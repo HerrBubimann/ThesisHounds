@@ -107,6 +107,7 @@ def test_independent_reviews_comparison_discussion_and_finalization(tmp_path, hu
             assert client.post(path + "/decisions", json=decision).status_code == 200
         # Revisions append instead of changing first reviews or older decisions.
         decision["conclusion"] = "Korrigierte menschliche Schlussfolgerung"
+        decision["expected_revision"] = client.get(path + "/decisions").json()[-1]["revision"]
         assert client.post(path + "/decisions", json=decision).status_code == 200
         after = client.get(path + "/comparison").json()
 

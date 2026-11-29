@@ -1,6 +1,6 @@
 """Exercise the complete human workflow through Streamlit and the actual HTTP API."""
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from app.config import Settings
 from app.main import create_app
@@ -16,6 +16,51 @@ from tests.fixtures.frontend import create_case_ui
 def click(app, label):
     next(button for button in app.button if button.label == label).click().run()
     assert not app.exception
+
+
+def test_failed_review_shows_a_safe_cause_and_reference(tmp_path):
+    api = create_app(Settings(_env_file=None, config_dir=CONFIG, document_store_dir=tmp_path))
+    with (
+        patch("app.main.create_provider", return_value=AssessmentProvider()),
+        TestClient(api) as client,
+    ):
+        base = "/api/v1/assessments"
+        key = client.post(
+            base,
+            json={"work_type": "PA1", "profile_id": "pa1-example", "profile_confirmed": True},
+        ).json()["id"]
+        service = api.state.runtime.assessments
+        with patch.object(
+            service.academic,
+            "run_checks",
+            AsyncMock(side_effect=TimeoutError("SYNTHETIC_PRIVATE_ERROR")),
+        ):
+            assert client.post(base + "/" + key + "/ai-review").status_code == 202
+
+            async def wait():
+                await service.tasks[key]
+
+            client.portal.call(wait)
+        failure_id = client.get(base + "/" + key).json()["failure"]["id"]
+
+        def backend(method, path, **kwargs):
+            return client.request(method, path, **kwargs).json()
+
+        with (
+            patch("frontend.assessment_review.request_backend", side_effect=backend),
+            patch("frontend.api_client.request_backend", side_effect=backend),
+        ):
+            ui = AppTest.from_string(
+                "from frontend.assessment_review import render_assessment_review\n"
+                "render_assessment_review()",
+                default_timeout=10,
+            )
+            ui.session_state.assessment_id = key
+            ui.run()
+            assert not ui.exception
+            assert any("Zeitlimit überschritten" in item.value for item in ui.error)
+            assert any(failure_id in item.value for item in ui.caption)
+            assert all("SYNTHETIC_PRIVATE_ERROR" not in item.value for item in ui.error)
 
 
 def test_synthetic_human_first_review_through_ui(tmp_path):

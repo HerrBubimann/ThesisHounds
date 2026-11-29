@@ -1,14 +1,39 @@
 """Explicit projections prevent independent review contents leaking through status APIs."""
 
 import asyncio
-import hashlib
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.assessments.catalog_responses import PilotCatalogResponse, RulesResponse
 from app.assessments.human_import import extract_review
+from app.assessments.profile_registry import AssessmentProfile
+from app.assessments.responses import (
+    AssessmentReportResponse,
+    AssessmentStatusResponse,
+    AssessmentSummaryResponse,
+)
+from app.assessments.review_responses import (
+    AcademicChecksResponse,
+    AcademicDecisionResponse,
+    ComparisonResponse,
+    CriterionDecisionResponse,
+    DecisionHistoryResponse,
+    DiscardImportResponse,
+    DiscussionResponse,
+    DocumentSecurityResponse,
+    EmptyResponse,
+    EvidenceResponse,
+    FeedbackResponse,
+    HumanImportResponse,
+    HumanReviewResponse,
+    MethodConfirmationResponse,
+    ProvenanceResponse,
+    ReviewerNoteResponse,
+    ReviewTimeResponse,
+)
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentRequest,
@@ -25,7 +50,11 @@ from app.assessments.schemas import (
 )
 from app.knowledge.importer import ImportRejected
 from app.llm.errors import LLMError
-from app.services.document_store import checked_pilot_root, load_pilot_document, pilot_documents
+from app.services.document_store import (
+    Document,
+    load_pilot_preview,
+    pilot_documents,
+)
 from app.workflows.assessment_workflow import AssessmentWorkflow
 
 router = APIRouter(prefix="/api/v1/assessments", tags=["Synthetic assessment MVP"])
@@ -45,7 +74,7 @@ class RulesPreview(BaseModel):
     work_type: Literal["PA1", "PA2", "BA"]
 
 
-@router.get("")
+@router.get("", response_model=list[AssessmentSummaryResponse])
 async def listing(service: Dependency):
     """ACL-filtered metadata only, including while independent contents are embargoed."""
     service.cleanup()
@@ -71,16 +100,20 @@ async def listing(service: Dependency):
     return sorted(rows, key=lambda row: row["created_at"], reverse=True)
 
 
-@router.post("/rules-preview")
+@router.post("/rules-preview", response_model=RulesResponse, response_model_exclude_unset=True)
 async def rules_preview(payload: RulesPreview, service: Dependency):
     return service.academic.rules(payload.program, payload.cohort, payload.work_type)
 
 
-@router.get("/pilot-documents")
+@router.get(
+    "/pilot-documents", response_model=PilotCatalogResponse, response_model_exclude_unset=True
+)
 async def registered_documents(service: Dependency):
     try:
         return {
-            "documents": pilot_documents(service.settings.pilot_document_dir),
+            "documents": await asyncio.to_thread(
+                pilot_documents, service.settings.pilot_document_dir
+            ),
             "profile_id": service.settings.pilot_profile_id,
             "inference_mode": service.settings.inference_mode,
         }
@@ -88,7 +121,7 @@ async def registered_documents(service: Dependency):
         raise LLMError(503, "PILOT_CATALOG_UNAVAILABLE_OR_CHANGED") from None
 
 
-@router.get("/profiles")
+@router.get("/profiles", response_model=list[AssessmentProfile], response_model_exclude_unset=True)
 async def profiles(service: Dependency):
     return [
         p.model_dump()
@@ -97,40 +130,45 @@ async def profiles(service: Dependency):
     ]
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=AssessmentStatusResponse)
 async def create(payload: AssessmentRequest, service: Dependency):
-    return service.create(payload)
+    return await service.create_async(payload)
 
 
-@router.get("/{assessment_id}")
+@router.get("/{assessment_id}", response_model=AssessmentStatusResponse)
 async def status(assessment_id: UUID, service: Dependency):
     return service.status(str(assessment_id))
 
 
-@router.get("/{assessment_id}/document")
+@router.get("/{assessment_id}/document", response_model=Document, response_model_exclude_unset=True)
 async def document(assessment_id: UUID, service: Dependency):
     # Only the fixed synthetic fixture can be created by the assessment API.
     return service.get(str(assessment_id)).document.model_dump()
 
 
-@router.get("/{assessment_id}/original-pdf", response_class=Response)
+@router.get(
+    "/{assessment_id}/original-pdf",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}}
+    },
+)
 async def original_pdf(assessment_id: UUID, service: Dependency):
     record = service.get(str(assessment_id))
-    document = record.document
+    document = record.document.model_copy(deep=True)
     if not document.source_sha256 or not service.settings.pilot_document_dir:
         raise LLMError(404, "ORIGINAL_PDF_NOT_AVAILABLE")
     try:
-        root = checked_pilot_root(service.settings.pilot_document_dir)
-        verified = load_pilot_document(root, document.document_id, record.id)
         # No PDF links, scripts or other suspicious objects reach the browser renderer.
         # No client-controlled filename, URL, classification or approval is accepted.
-        if verified != document or verified.security_inspection.get("indicators"):
-            raise ValueError("PDF_PREVIEW_REQUIRES_TEXT_FALLBACK")
-        data = (root / (verified.source_sha256 + ".pdf")).read_bytes()
-        if len(data) > 8_000_000 or hashlib.sha256(data).hexdigest() != document.source_sha256:
-            raise ValueError("PDF_CHANGED")
+        data = await asyncio.to_thread(
+            load_pilot_preview, service.settings.pilot_document_dir, document
+        )
     except (OSError, ValueError, KeyError, TypeError):
         raise LLMError(403, "ORIGINAL_PDF_NOT_CLEARED_FOR_PREVIEW") from None
+    # File I/O yielded control: deletion, ACL changes and live document changes must win.
+    if service.get(str(assessment_id)).document != document:
+        raise LLMError(409, "DOCUMENT_VERSION_CHANGED")
     return Response(
         data,
         media_type="application/pdf",
@@ -138,32 +176,48 @@ async def original_pdf(assessment_id: UUID, service: Dependency):
     )
 
 
-@router.get("/{assessment_id}/academic-checks")
+@router.get(
+    "/{assessment_id}/academic-checks",
+    response_model=AcademicChecksResponse,
+    response_model_exclude_unset=True,
+)
 async def academic_checks(assessment_id: UUID, service: Dependency):
     return service.academic_checks(str(assessment_id))
 
 
-@router.post("/{assessment_id}/academic-decisions")
+@router.post(
+    "/{assessment_id}/academic-decisions",
+    response_model=AcademicDecisionResponse,
+    response_model_exclude_unset=True,
+)
 async def academic_decide(assessment_id: UUID, payload: AcademicDecision, service: Dependency):
     return service.academic_decide(str(assessment_id), payload)
 
 
-@router.post("/{assessment_id}/human-review")
+@router.post("/{assessment_id}/human-review", response_model=AssessmentStatusResponse)
 async def human_review(assessment_id: UUID, payload: HumanReviewSubmission, service: Dependency):
     return service.submit_human(str(assessment_id), payload)
 
 
-@router.get("/{assessment_id}/human-review")
+@router.get(
+    "/{assessment_id}/human-review",
+    response_model=HumanReviewResponse,
+    response_model_exclude_unset=True,
+)
 async def original_human_review(assessment_id: UUID, service: Dependency):
     return service.human_review(str(assessment_id))
 
 
-@router.post("/{assessment_id}/human-review/start")
+@router.post("/{assessment_id}/human-review/start", response_model=AssessmentStatusResponse)
 async def begin_human_review(assessment_id: UUID, service: Dependency):
     return service.begin_human(str(assessment_id))
 
 
-@router.post("/{assessment_id}/human-review/import-preview")
+@router.post(
+    "/{assessment_id}/human-review/import-preview",
+    response_model=HumanImportResponse,
+    response_model_exclude_unset=True,
+)
 async def import_human_review(assessment_id: UUID, payload: HumanReviewImport, service: Dependency):
     service.access.require(str(assessment_id), "review")
     record = service.get(str(assessment_id))
@@ -183,104 +237,169 @@ async def import_human_review(assessment_id: UUID, payload: HumanReviewImport, s
     return service.import_human(str(assessment_id), preview)
 
 
-@router.get("/{assessment_id}/decision-ledger")
+@router.get(
+    "/{assessment_id}/decision-ledger",
+    response_model=DecisionHistoryResponse,
+    response_model_exclude_unset=True,
+)
 async def decision_ledger(assessment_id: UUID, service: Dependency):
     return service.decision_history(str(assessment_id))
 
 
-@router.get("/{assessment_id}/human-review/import-preview")
+@router.get(
+    "/{assessment_id}/human-review/import-preview",
+    response_model=HumanImportResponse | EmptyResponse,
+    response_model_exclude_unset=True,
+)
 async def human_import_preview(assessment_id: UUID, service: Dependency):
     return service.human_import_preview(str(assessment_id))
 
 
-@router.delete("/{assessment_id}/human-review/import-preview")
+@router.delete(
+    "/{assessment_id}/human-review/import-preview",
+    response_model=DiscardImportResponse,
+    response_model_exclude_unset=True,
+)
 async def discard_human_import(assessment_id: UUID, service: Dependency):
     return service.discard_human_import(str(assessment_id))
 
 
-@router.post("/{assessment_id}/ai-review", status_code=202)
+@router.post("/{assessment_id}/ai-review", status_code=202, response_model=AssessmentStatusResponse)
 async def ai_review(assessment_id: UUID, service: Dependency):
     return service.start_ai(str(assessment_id))
 
 
-@router.post("/{assessment_id}/release")
+@router.post("/{assessment_id}/release", response_model=AssessmentStatusResponse)
 async def release(assessment_id: UUID, payload: ExplicitRelease, service: Dependency):
     return service.release_ai(str(assessment_id))
 
 
-@router.get("/{assessment_id}/comparison")
+@router.get(
+    "/{assessment_id}/comparison",
+    response_model=ComparisonResponse,
+    response_model_exclude_unset=True,
+)
 async def comparison(assessment_id: UUID, service: Dependency):
     return service.comparison(str(assessment_id))
 
 
-@router.get("/{assessment_id}/provenance")
+@router.get(
+    "/{assessment_id}/provenance",
+    response_model=ProvenanceResponse,
+    response_model_exclude_unset=True,
+)
 async def provenance(assessment_id: UUID, service: Dependency):
     return service.provenance(str(assessment_id))
 
 
-@router.post("/{assessment_id}/finding-feedback")
+@router.post(
+    "/{assessment_id}/finding-feedback",
+    response_model=FeedbackResponse,
+    response_model_exclude_unset=True,
+)
 async def finding_feedback(assessment_id: UUID, payload: FindingFeedback, service: Dependency):
     return service.feedback(str(assessment_id), payload)
 
 
-@router.post("/{assessment_id}/reviewer-notes")
+@router.post(
+    "/{assessment_id}/reviewer-notes",
+    response_model=ReviewerNoteResponse,
+    response_model_exclude_unset=True,
+)
 async def reviewer_notes(assessment_id: UUID, payload: ReviewerNote, service: Dependency):
     return service.reviewer_note(str(assessment_id), payload)
 
 
-@router.post("/{assessment_id}/review-methods")
+@router.post(
+    "/{assessment_id}/review-methods",
+    response_model=MethodConfirmationResponse,
+    response_model_exclude_unset=True,
+)
 async def review_methods(assessment_id: UUID, payload: MethodConfirmation, service: Dependency):
     return service.confirm_method(str(assessment_id), payload)
 
 
-@router.post("/{assessment_id}/reviewer-time")
+@router.post(
+    "/{assessment_id}/reviewer-time",
+    response_model=ReviewTimeResponse,
+    response_model_exclude_unset=True,
+)
 async def reviewer_time(assessment_id: UUID, payload: ReviewerTimeAction, service: Dependency):
     return service.reviewer_time(str(assessment_id), payload)
 
 
-@router.get("/{assessment_id}/document-security")
+@router.get(
+    "/{assessment_id}/document-security",
+    response_model=DocumentSecurityResponse,
+    response_model_exclude_unset=True,
+)
 async def document_security(assessment_id: UUID, service: Dependency):
     return service.security_findings(str(assessment_id))
 
 
-@router.post("/{assessment_id}/document-security/review")
+@router.post(
+    "/{assessment_id}/document-security/review",
+    response_model=DocumentSecurityResponse,
+    response_model_exclude_unset=True,
+)
 async def review_document_security(
     assessment_id: UUID, payload: DocumentSecurityDecision, service: Dependency
 ):
     return service.review_security(str(assessment_id), payload)
 
 
-@router.post("/{assessment_id}/discussion")
+@router.post(
+    "/{assessment_id}/discussion",
+    response_model=DiscussionResponse,
+    response_model_exclude_unset=True,
+)
 async def discussion(assessment_id: UUID, payload: DiscussionRequest, service: Dependency):
     return await service.discuss(str(assessment_id), payload)
 
 
-@router.get("/{assessment_id}/findings/{finding_id}/evidence")
+@router.get(
+    "/{assessment_id}/findings/{finding_id}/evidence",
+    response_model=EvidenceResponse,
+    response_model_exclude_unset=True,
+)
 async def evidence(assessment_id: UUID, finding_id: UUID, service: Dependency):
     return service.evidence(str(assessment_id), str(finding_id))
 
 
-@router.post("/{assessment_id}/decisions")
+@router.post(
+    "/{assessment_id}/decisions",
+    response_model=CriterionDecisionResponse,
+    response_model_exclude_unset=True,
+)
 async def decide(assessment_id: UUID, payload: CriterionDecision, service: Dependency):
     return service.decide(str(assessment_id), payload)
 
 
-@router.post("/{assessment_id}/manual-review")
+@router.get(
+    "/{assessment_id}/decisions",
+    response_model=list[CriterionDecisionResponse],
+    response_model_exclude_unset=True,
+)
+async def decision_entries(assessment_id: UUID, service: Dependency):
+    return service.decision_entries(str(assessment_id))
+
+
+@router.post("/{assessment_id}/manual-review", response_model=AssessmentStatusResponse)
 async def manual_review(assessment_id: UUID, payload: ExplicitRelease, service: Dependency):
     return service.acknowledge_manual_review(str(assessment_id))
 
 
-@router.get("/{assessment_id}/draft")
+@router.get("/{assessment_id}/draft", response_model=AssessmentReportResponse)
 async def draft(assessment_id: UUID, service: Dependency):
     return service.draft(str(assessment_id))
 
 
-@router.post("/{assessment_id}/finalize")
+@router.post("/{assessment_id}/finalize", response_model=AssessmentReportResponse)
 async def finalize(assessment_id: UUID, payload: ExplicitRelease, service: Dependency):
     return service.finalize(str(assessment_id))
 
 
-@router.post("/{assessment_id}/cancel")
+@router.post("/{assessment_id}/cancel", response_model=AssessmentStatusResponse)
 async def cancel(assessment_id: UUID, service: Dependency):
     return await service.cancel(str(assessment_id))
 

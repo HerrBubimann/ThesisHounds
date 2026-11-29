@@ -11,6 +11,39 @@ unabhängige KI-Bewertung, Embargo, Vergleich, versionierte Entscheidungen und
 deterministischen Abschluss. Die aktive Schutzklasse kann durch menschliche Inhalte
 auf RESTRICTED steigen. Listen-/Statusprojektionen enthalten keine verdeckten Befunde.
 
+Die reine Statusprojektion (`assessments/status.py`) und die deterministische
+Gutachtenerstellung (`assessments/report.py`) sind vom Workflow getrennt.
+`assessments/record.py` enthält die flüchtigen Falldaten;
+`assessments/integrity.py` prüft die aktuelle Bindung und führt die verkettete
+Entscheidungshistorie. Vergleich, Gutachterarbeitsbereich, Belege und Provenienz
+werden durch `comparison_view.py`, `workspace_view.py`, `evidence_view.py` und
+`provenance_view.py` im selben Paket aufbereitet. Diese Ansichten erhalten erst
+nach den serverseitigen Freigabeprüfungen Zugriff auf den Fall.
+`assessments/state.py` definiert typisierte Phasen und erlaubte KI-Zustandsübergänge;
+der Workflow erzwingt Autorisierung, Integritätsprüfung und Offenlegung. Alle
+JSON-Endpunkte der Begutachtungs-API haben Pydantic-Antwortverträge in
+`assessments/responses.py`, `review_responses.py` und `catalog_responses.py`.
+Variable Prüfresultate bleiben in benannten Ergebnisfeldern; ungeprüfte
+YAML-Importwerte bleiben ausschließlich in der menschlichen Importvorschau
+erhalten. Optionale, nicht gesetzte Antwortfelder werden dort nicht ergänzt.
+Die Original-PDF ist als binäre Antwort dokumentiert.
+Bei Fehlern enthält der Status ausschließlich einen
+festen Fehlercode und eine zufällige Referenz-ID aus `assessments/diagnostics.py`.
+Dieselbe Referenz steht im flüchtigen Audit des Falls; Exception-Texte und
+Tracebacks werden nicht übernommen. Das Frontend zeigt die zugeordnete Ursache
+und die Referenz an.
+
+Beim Abschluss wird der Bericht einmal erzeugt. Der Freigabenachweis hasht genau
+den zurückgegebenen Text. Dokument-/Kataloghashes werden innerhalb einer synchronen
+Integritätsprüfung wiederverwendet; spätere Anfragen prüfen die aktuellen Inhalte
+erneut. Es gibt keinen anfrageübergreifenden Cache für Integritätsfreigaben.
+
+Die Sperrvermerkprüfung bestimmt Unicode-Formatzeichen einmal je unterschiedlichem
+Zeichen und entfernt sie anschließend gemeinsam. Jede Anfrage prüft weiterhin den
+aktuellen Text. Dokumentexporte normalisieren auch ungeprüft kopierte Schutzklassen;
+unbekannte Werte werden zu RESTRICTED. Damit erzeugen als Strings gesetzte
+Klassifizierungen keine Pydantic-Serialisierungswarnungen.
+
 `agents/academic_review.py` führt sechs begrenzte Geschwisteraufgaben aus:
 wissenschaftlicher Review, Formalien/Quellen, Sprache, Retrieval, Zitierformat und
 Zahlenprüfung. Gemeinsame Hashes binden sie an Dokument und Profil. Pflichtfehler

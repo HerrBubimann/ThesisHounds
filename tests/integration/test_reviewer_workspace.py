@@ -2,6 +2,8 @@ import json
 from uuid import uuid4
 
 import pytest
+from app.assessments.schemas import ReviewerNote, ReviewerTimeAction
+from pydantic import ValidationError
 
 from tests.integration.test_finding_feedback import assessment
 
@@ -20,6 +22,26 @@ def decide_all(client, path, *, primary=None, duplicate=None):
             "rationale": "SYNTHETIC_HUMAN_REASON",
         }
         assert client.post(path + "/decisions", json=body).status_code == 200
+
+
+@pytest.mark.parametrize("kind", ["note", "time"])
+def test_direct_activity_calls_revalidate_copied_inputs_without_changing_history(tmp_path, kind):
+    with assessment(tmp_path) as (app, _, _, key, _):
+        service = app.state.runtime.assessments
+        record = service.records[key]
+        audit_size, ledger_size = len(record.audit), len(record.decision_ledger)
+        if kind == "note":
+            value = ReviewerNote(criterion_id="methodology", text="SYNTHETIC_NOTE")
+            value = value.model_copy(update={"text": ""})
+            operation = service.reviewer_note
+        else:
+            value = ReviewerTimeAction(action="START").model_copy(update={"action": "PAUSE"})
+            operation = service.reviewer_time
+        with pytest.raises(ValidationError):
+            operation(key, value)
+        assert not record.reviewer_notes and not record.review_sessions
+        assert record.active_review_session is None
+        assert len(record.audit) == audit_size and len(record.decision_ledger) == ledger_size
 
 
 @pytest.mark.parametrize(
@@ -59,11 +81,21 @@ def test_notes_are_private_versioned_scoped_and_explicitly_selected_for_draft(tm
         assert "PRIVATE_REVIEW_NOTE" not in client.get(path).text
         decide_all(client, path)
         assert "PRIVATE_REVIEW_NOTE" not in client.get(path + "/draft").json()["text"]
-        body.update(note_id=first.json()["id"], include_in_draft=True, text="APPROVED_REVIEW_NOTE")
-        assert client.post(path + "/reviewer-notes", json=body).status_code == 200
+        body.update(
+            note_id=first.json()["id"],
+            include_in_draft=True,
+            text="APPROVED_REVIEW_NOTE",
+            expected_revision=first.json()["revision"],
+        )
+        second = client.post(path + "/reviewer-notes", json=body)
+        assert second.status_code == 200
         draft = client.get(path + "/draft").json()["text"]
         assert "APPROVED_REVIEW_NOTE" in draft and "PRIVATE_REVIEW_NOTE" not in draft
-        body.update(include_in_draft=False, text="WITHDRAWN_REVIEW_NOTE")
+        body.update(
+            include_in_draft=False,
+            text="WITHDRAWN_REVIEW_NOTE",
+            expected_revision=second.json()["revision"],
+        )
         assert client.post(path + "/reviewer-notes", json=body).status_code == 200
         assert "APPROVED_REVIEW_NOTE" not in client.get(path + "/draft").json()["text"]
         assert len(client.get(path + "/comparison").json()["reviewer_workspace"]["notes"]) == 1

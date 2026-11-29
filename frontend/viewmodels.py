@@ -18,6 +18,22 @@ class AssessmentSummary(TypedDict):
     classification: str
 
 
+def review_failure_message(code: str | None) -> str:
+    return {
+        "REVIEW_TIMEOUT": "Die KI-Prüfung hat das Zeitlimit überschritten.",
+        "REVIEW_RESOURCE_LIMIT": "Ein Ressourcenlimit oder Modellbudget wurde erreicht.",
+        "REVIEW_POLICY_BLOCKED": "Die KI-Prüfung wurde durch die Datenschutzrichtlinie gesperrt.",
+        "REVIEW_INVALID_REQUEST": "Die Anfrage zur KI-Prüfung ist ungültig oder überschreitet "
+        "das Kontextbudget.",
+        "REVIEW_INVALID_OUTPUT": "Die Modellantwort entspricht nicht dem erforderlichen Format.",
+        "REVIEW_MODEL_ERROR": "Der lokale Modelldienst hat eine fehlerhafte Antwort geliefert.",
+        "REVIEW_MODEL_UNAVAILABLE": "Der lokale Modelldienst oder das Modell ist nicht verfügbar.",
+        "REVIEW_INTEGRITY_FAILED": "Die Bindung an Dokument oder Bewertungen ist ungültig.",
+        "REVIEW_MULTIPLE_FAILURES": "Mehrere Teilprüfungen sind fehlgeschlagen.",
+        "REVIEW_INTERNAL_ERROR": "Die KI-Prüfung ist durch einen internen Fehler abgebrochen.",
+    }.get(code, "KI-Bewertung fehlgeschlagen. Modelle und Ressourcen prüfen.")
+
+
 def filter_assessments(rows: list[AssessmentSummary], search: str, state: str, work_type: str):
     query = search.casefold().strip()
     return [

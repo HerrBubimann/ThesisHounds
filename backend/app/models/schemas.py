@@ -46,3 +46,4 @@ class ChatResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+    code: str | None = None

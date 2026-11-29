@@ -8,7 +8,17 @@ from frontend.design import details, empty_state, label, status_badges
 
 
 def document_reader(path, record):
-    document = api_client.request_backend("GET", path + "/document")
+    render_document_text(path, record)
+    render_original_pdf(path, record.get("source_sha256"))
+
+
+@st.fragment
+def render_document_text(path, record):
+    try:
+        document = api_client.request_backend("GET", path + "/document")
+    except BackendError as exc:
+        st.error(str(exc))
+        return
     pages = document["pages"]
     st.subheader("Dokument")
     st.caption("Verifizierter extrahierter Text · kein Layout- oder OCR-Nachweis")
@@ -24,7 +34,20 @@ def document_reader(path, record):
         st.warning("Extraktionshinweise vorhanden; das Original manuell prüfen.")
         for warning in document["extraction_warnings"]:
             st.text(warning)
-    source_sha = document.get("source_sha256")
+    details(
+        {
+            "document_id": document["document_id"],
+            "source_sha256": document.get("source_sha256"),
+            "text_version": record.get("document_version"),
+            "extraction_version": document.get("extraction_version"),
+            "parser_version": document.get("parser_version"),
+        },
+        title="Dokumentversion und Extraktion",
+    )
+
+
+@st.fragment
+def render_original_pdf(path, source_sha):
     show = st.toggle("Original-PDF anzeigen", key=path + "_show_pdf", disabled=not source_sha)
     if not source_sha:
         st.caption(
@@ -51,16 +74,6 @@ def document_reader(path, record):
                 "PDF-Vorschau nicht freigegeben oder Original geändert. Der "
                 "extrahierte Text bleibt separat verfügbar."
             )
-    details(
-        {
-            "document_id": document["document_id"],
-            "source_sha256": source_sha,
-            "text_version": record.get("document_version"),
-            "extraction_version": document.get("extraction_version"),
-            "parser_version": document.get("parser_version"),
-        },
-        title="Dokumentversion und Extraktion",
-    )
 
 
 def evidence_card(path, finding_id):
@@ -137,7 +150,6 @@ def finding_card(path, finding, feedback):
 
 
 def review_explorer(path, record, comparison):
-    rows = comparison["criteria"]
     st.subheader("Wissenschaftlicher Arbeitsbereich")
     layout = st.radio(
         "Arbeitsbereich anzeigen als",
@@ -157,11 +169,19 @@ def review_explorer(path, record, comparison):
             "Keine bestätigte PDF-Inhaltsverzeichnis-Zuordnung."
         )
 
+    @st.fragment
     def review():
+        # A fragment rerun must recheck disclosure and read fresh feedback, not its old closure.
+        try:
+            current = api_client.request_backend("GET", path + "/comparison")
+        except BackendError as exc:
+            st.error(str(exc))
+            return
+        rows = current["criteria"]
         focus = st.selectbox(
             "Kriterium anzeigen",
             ["Alle", *[r["criterion_id"] for r in rows]],
-            key="review_workspace_focus",
+            key=path + "_review_workspace_focus",
         )
         query = st.text_input("Befunde durchsuchen", key=path + "_finding_search", max_chars=200)
         kinds = sorted(
@@ -174,7 +194,7 @@ def review_explorer(path, record, comparison):
         )
         kind = st.selectbox("Befundkategorie", ["Alle", *kinds], format_func=label)
         order = st.selectbox("Sortierung", ["Bewertungskatalog", "Seitenfolge"])
-        feedback = {f["finding_id"]: f for f in comparison.get("finding_feedback", [])}
+        feedback = {f["finding_id"]: f for f in current.get("finding_feedback", [])}
         visible = []
         for row in rows:
             if focus != "Alle" and row["criterion_id"] != focus:

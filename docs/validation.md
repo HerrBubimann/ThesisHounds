@@ -1,5 +1,128 @@
 # Tatsächlich ausgeführte Validierung
 
+## Versionskonflikte, getrennte UI-Aktualisierung und Ablaufanzeige vom 29.11.2026
+
+Entscheidungs- und Notizänderungen prüfen die vom Formular gelesene Revision je
+Kriterium beziehungsweise Notiz-ID vor dem synchronen Anhängen einer neuen Version.
+Veraltete Änderungen erhalten `REVIEW_REVISION_CONFLICT`, ohne Historienänderungen.
+Die Oberfläche bewahrt den Entwurf und übernimmt eine neuere Vergleichsbasis nur
+nach ausdrücklichem Abgleich. Die rein menschliche Begutachtung verwendet dieselbe
+Prüfung und einen geschützten Leseendpunkt für die Entscheidungsvergangenheit.
+
+Dokumenttext, PDF-Vorschau und Befundfilter laufen in getrennten Fragmenten mit
+frischen Backend-Prüfungen bei ihren jeweiligen Abrufen. Die Fortschrittsberechnung
+baut ihre Befund- und Feedbackindizes einmal je Anfrage auf. Der Fallstatus liefert
+das bisherige Aufbewahrungsende als `expires_at`; die lokale Restzeitanzeige warnt
+in den letzten fünf Minuten und verlängert die Frist nicht.
+
+Vollständiger Lauf mit `-W error`: **1214 Tests bestanden**, keine Fehlschläge,
+keine Skips und keine Warnungen, **171,36 s**. Kombinierte Zeilen-/Branch-Coverage:
+**87,56 %**, Mindestgrenze weiterhin 80 %.
+Beleg: `reports/review-round2-coverage.json`.
+Die 33 zusätzlichen Tests prüfen konkurrierende Änderungen, Formularzustände in
+zwei Tabs, ausdrücklich bestätigten Versionsabgleich, strikte Revisionseingaben,
+geschützte Entscheidungsabfragen, unveränderte Ablaufgrenzen, Feedbackzählung
+einschließlich Supplemental-Befunden und sechs echte Fragment-Neuläufe mit
+selektiven API-Abrufen sowie verweigertem Zugriff.
+
+Ruff, Formatprüfung (405 Python-Dateien), Syntaxprüfung, `pip check`, Bandit mit
+Medium-/Medium-Grenze und Artefakt-Datenschutzscan bestanden. Tests und Bandit
+liefen wegen der bekannten Windows-Temp-/Plugin-Cache-Rechte außerhalb der Sandbox.
+Keine neuen Abhängigkeiten oder realen Modell-/GPU-/Containerabnahmen.
+
+## API-Dateizugriffe, Gutachteraktivitäten und Fehlerverträge vom 29.11.2026
+
+Pilotdateien werden bei HTTP-Anlage, Katalogabfrage und Original-PDF-Abruf in
+Hintergrundthreads geladen. Die Vorschau liest die PDF einmal und liefert genau
+die geprüften Bytes aus. Nach dem Laden werden Zugriff und Dokumentbindung erneut
+geprüft; die Anlage prüft Kapazität und Katalog erneut. Notizen und Zeitmessung
+liegen in einem eigenen Modul, mit gemeinsamen Helfern für Sitzungsabschluss und
+Zeitübersicht. Entscheidungen, Notizen, Sitzungen und Prüfbündel haben benannte
+interne Datentypen. Fachliche API-Fehlercodes wählen nur bei passendem HTTP-Status
+einen fest erlaubten Hinweis im Frontend aus.
+
+Vollständiger Lauf mit `-W error`: **1181 Tests bestanden**, keine Fehlschläge,
+keine Skips und keine Warnungen, **163,78 s**. Kombinierte Zeilen-/Branch-Coverage:
+**87,32 %**, bei unveränderter Mindestgrenze von 80 %.
+Beleg: `reports/improvements-coverage.json`.
+Die 34 zusätzlichen Tests betreffen parallele Dateizugriffe, einmaliges PDF-Lesen,
+Zugriffsentzug/Dokumentänderung/Löschung während eines Abrufs, Kapazitätsprüfung
+nach dem Laden, Fehlercodes und datenschutzgerechte UI-Texte sowie die erneute
+Validierung direkt übergebener Gutachteraktionen vor Änderungen an der Historie.
+
+Ruff, Formatprüfung (399 Python-Dateien), Syntaxprüfung, `pip check`, Bandit
+mit Medium-/Medium-Grenze und Artefakt-Datenschutzscan bestanden. Bandit musste
+wegen blockierter temporärer Dateien seines Windows-Plugin-Caches außerhalb
+der Sandbox laufen. Keine neuen Abhängigkeiten oder Abnahmen
+realer Modell-/GPU-/Containerläufe.
+
+## Abschluss der Workflow-Refaktorierung vom 29.11.2026
+
+Die verbliebenen Punkte wurden bearbeitet: Falldaten, Integritäts-/Historienlogik
+und freigegebene Vergleichs-, Arbeitsbereichs-, Beleg- und Provenienzansichten
+sind eigene Module. Der Workflow umfasst jetzt 969 statt zuvor 1325 Zeilen.
+Alle JSON-Endpunkte unter `/api/v1/assessments` deklarieren Antwortmodelle;
+die Original-PDF ist als binäre Antwort spezifiziert. Nicht zuordenbare
+YAML-Quelldaten bleiben in der menschlichen Importvorschau erhalten, einschließlich
+Datum, Menge und numerischen Schlüsseln; sie werden nicht zu Bewertungen.
+
+Die bisherigen Pydantic-Warnungen sind behoben: Dokumentexporte normalisieren
+auch ungeprüft kopierte Klassifizierungen und verwenden bei unbekannten Werten
+RESTRICTED. Die Sperrvermerkprüfung untersucht Unicode-Formatzeichen einmal je
+unterschiedlichem Zeichen. Sie prüft weiterhin jeden aktuellen Dokumentstand;
+kein Prüfergebnis wird zwischen Anfragen zwischengespeichert.
+
+Vollständiger Lauf mit `-W error`: **1147 Tests bestanden**, 0 Fehler, 0 Fehlschläge,
+0 Skips, **keine Warnungen**, **133,24 s**; kombinierte Zeilen-/Branch-Coverage
+**87,19 %** (Minimum 80 %). Die 18 zusätzlichen Tests betreffen Antwortverträge,
+private Fehlerantworten, YAML-Kompatibilität, Klassifizierungsserialisierung,
+alle Unicode-Formatzeichen, erneute Dokumentprüfung und den Benchmark-CLI.
+Die drei Vertragstests wurden anschließend auch mit der abschließenden
+Erweiterung auf numerische YAML-Schlüssel erfolgreich ausgeführt.
+Belege: `reports/junit-review-completion.xml`,
+`reports/coverage-review-completion.json`.
+
+Die reale Status-API wurde vor und nach der Optimierung mit 100, 500 und 1000
+synthetischen Seiten gemessen: je Phase zehn sequenzielle Anfragen nach zwei
+Aufwärmaufrufen, null Modellaufrufe. Bei 1000 freigegebenen Seiten sank der Median
+von **374,3 auf 175,9 ms**, P95 von **411,5 auf 192,5 ms**. Die vollständige Tabelle,
+einschließlich des P95-Ausreißers bei 100 Seiten unter Embargo, und die
+Reproduktionsanleitung stehen in [Evaluation](evaluation.md#statuslatenz-bei-großen-synthetischen-dokumenten).
+Die Messung verwendet den In-Process-HTTP-Testserver und ist keine Produktions-SLA.
+Rohbelege: `reports/status-benchmark-before.json`, `reports/status-benchmark-after.json`.
+
+Ruff, Formatprüfung (395 Python-Dateien), Syntaxprüfung, `pip check` und Bandit
+mit Medium-/Medium-Grenze bestanden. Keine neuen Docker-/GPU-Abnahmen oder
+Remote-CI-Läufe; keine neuen Abhängigkeiten.
+
+## Workflow-Refactoring und Fehlerdiagnose vom 29.11.2026
+
+Statusprojektion, Gutachtenerstellung und gemeinsame Feedbackaufbereitung wurden
+aus dem Assessment-Workflow ausgelagert. Typisierte Phasen, geprüfte
+KI-Zustandsübergänge und Pydantic-Antwortmodelle ergänzen die bestehenden
+serverseitigen Freigaben. Fehler erhalten ausschließlich feste Codes und
+zufällige Referenz-IDs; das Frontend zeigt die passende Ursache an. Der Abschluss
+erzeugt den Bericht einmal und hasht exakt den zurückgegebenen Text.
+Dokument-/Kataloghashes werden nur innerhalb einer synchronen Integritätsprüfung
+wiederverwendet, nicht zwischen Anfragen.
+
+Abschließender Gesamtlauf: **1129 Tests bestanden**, 0 Fehler, 0 Fehlschläge,
+0 Skips in **164,77 s**; kombinierte Zeilen-/Branch-Coverage **86,76 %**
+(Minimum weiterhin 80 %). Zwei bekannte Pydantic-Serialisierungswarnungen aus
+`test_security_review.py` bleiben bestehen. 34 neue Tests betreffen ungültige
+Zustandswechsel, unveränderte Entwürfe, den finalen Texthash, erneute
+Integritätsprüfungen nach Dokumentänderungen, private Fehlerdiagnosen und deren
+Anzeige im Streamlit-Arbeitsbereich. Alle Modelle sind gemockt und alle Daten
+synthetisch.
+
+Ruff, Formatprüfung (383 Python-Dateien), Syntaxprüfung, `pip check` und Bandit
+mit Medium-/Medium-Grenze bestanden. Die Pfad-DLP-Regel ergab beim direkten Lesen
+des unveränderten Git-Index 0 verbotene Pfade; Git war nicht im Ausführungspfad
+verfügbar. Whitespaceprüfung der geänderten Zeilen bestanden. Belege:
+`reports/junit-review-improvements.xml`,
+`reports/coverage-review-improvements.json`.
+Keine neuen Docker-/GPU-Abnahmen oder Remote-CI-Läufe.
+
 ## Dokumentationsabgleich vom 29.11.2026
 
 Alle 135 Projekt-Markdown-Dateien (ohne `.venv`, `.runtime`, `reports` und Caches)

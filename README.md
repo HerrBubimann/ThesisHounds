@@ -158,9 +158,12 @@ Privacy-Benchmarks, npm-Audit, Trivy und Runtime-Smoke werden dort getrennt ausg
 Die kombinierte Coverage-Grenze bleibt **80 %**. Required Check:
 **`thesishounds-ci-gate`**, acht Pflichtjobs plus Gate.
 
-Nach der Korrektur der Engine-Anzeige im Frontend (Sidebar, Fallansicht,
-502-/503-Meldungen) bestanden am 29.11.2026 **1095 Tests bei 86,52 % kombinierter
-Coverage** ([Prüfstand](docs/validation.md)).
+Nach dem erweiterten Workflow-Refactoring und der Vervollständigung der
+Assessment-Antwortverträge bestanden am 29.11.2026 **1147 Tests ohne Warnungen bei
+87,19 % kombinierter Coverage** ([Prüfstand](docs/validation.md)). Die lokale
+Statusmessung mit 1000 synthetischen Seiten sank nach Optimierung der
+Unicode-Verarbeitung im Median von 374 auf 176 ms; Details und Messgrenzen:
+[Evaluation](docs/evaluation.md#statuslatenz-bei-großen-synthetischen-dokumenten).
 
 Lokaler Testnachweis der vLLM-Integration vom 29.11.2026: **1090 Tests bestanden,
 86,51 % kombinierte Coverage**. vLLM 0.34.0 ist optional als expliziter PUBLIC-

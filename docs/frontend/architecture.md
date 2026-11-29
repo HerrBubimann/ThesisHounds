@@ -25,6 +25,33 @@ Diese erste Tabelle dokumentiert die Ausgangslage, keine bereits erfolgte Abnahm
 
 ## Architekturentscheidung
 
+Der API-Client wertet bei Fehlerantworten zusätzlich feste fachliche `code`-Werte aus.
+HTTP-Status und Code müssen gemeinsam auf einer lokalen Allowlist stehen. Dadurch
+unterscheidet die Oberfläche etwa eine geänderte Dokumentversion, eine fehlende
+Vergleichsfreigabe und eine bereits laufende Zeitmessung und nennt den nächsten Schritt.
+Unbekannte Codes und nicht lesbare JSON-Fehlerantworten verwenden weiter den generischen
+Statustext. Backend-`detail` wird nicht angezeigt; das Antwortgrößenlimit gilt auch für
+Fehlerantworten. Die Backend-Allowlist steht in `app/llm/errors.py`, die festen UI-Texte
+in `frontend/api_client.py`.
+
+Entscheidungs- und Notizformulare merken sich ihre gelesene Revision über vollständige
+Seitenneuläufe hinweg. Ein neuer Backendstand aktualisiert diese Vergleichsbasis nicht
+automatisch. Die Oberfläche zeigt den geänderten gespeicherten Inhalt an; nach dem
+Vergleich kann der Nutzer die neue Basis ausdrücklich übernehmen und seinen Entwurf
+behalten. Das gilt auch für die rein menschliche Begutachtung. Ein Konflikt leert
+keine Formularfelder und erzeugt keinen automatischen zweiten Speicherversuch.
+
+Dokumenttext, Original-PDF und Befundfilter sind getrennte Streamlit-Fragmente. Suche
+und Filter starten damit jeweils ihren eigenen Bereich neu. Ein Text-Neulauf ruft
+`/document`, ein Befund-Neulauf `/comparison` und die aktivierte PDF-Vorschau
+`/original-pdf` frisch über den geschützten Client ab. Es werden weder Berechtigungen
+noch Dokument-/PDF-Antworten zwischen diesen Abrufen zwischengespeichert.
+
+Ein eigenes Fragment aktualisiert die verbleibende Aufbewahrungszeit alle 30 Sekunden
+lokal aus dem Backendfeld `expires_at`. Die Anzeige verwendet Europe/Berlin und warnt
+in den letzten fünf Minuten sowie nach Ablauf. Sie verlängert keine Aufbewahrungsfrist
+und löst keine neuen Backend-Anfragen aus.
+
 **Variante A: Streamlit beibehalten.** Version 1.67.0 und vorhandene FastAPI-,
 Formular-, Fragment-, Dialog- und AppTest-Pfade decken den unterstützten Ablauf ab.
 Eine React-Migration würde einen zweiten Zustands-/Test-/Buildpfad und neue

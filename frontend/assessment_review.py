@@ -9,6 +9,9 @@ from frontend.api_client import BackendError, request_backend
 from frontend.design import assessment_phase
 from frontend.evidence import review_explorer
 from frontend.navigation import PILOT_ENGINES
+from frontend.retention import render_retention
+from frontend.revision_editor import revision_editor, submit_change
+from frontend.viewmodels import review_failure_message
 
 BASE = "/api/v1/assessments"
 
@@ -27,6 +30,8 @@ def render_assessment_review():
         path = f"{BASE}/{st.session_state.assessment_id}"
         record = request_backend("GET", path)
         assessment_phase(record)
+        if record.get("expires_at"):
+            render_retention(record["expires_at"])
         st.caption(
             "Bewertungen liegen nur im flüchtigen RAM. Ein Neustart verliert den Fall; "
             "Hashes sind kein Nachweis revisionssicherer Archivierung."
@@ -141,9 +146,11 @@ def render_assessment_review():
             request_backend("POST", path + "/ai-review")
             st.rerun()
         if record["ai_state"] == "FAILED":
-            st.error(
-                "KI-Bewertung fehlgeschlagen. Modelle und Ressourcen prüfen; neue Demo anlegen."
-            )
+            failure = record.get("failure") or {}
+            st.error(review_failure_message(failure.get("code")))
+            st.caption("Nach Klärung der Ursache eine neue Begutachtung anlegen.")
+            if failure.get("id"):
+                st.caption("Fehlerreferenz: " + failure["id"])
             return
         if not record["human_completed"]:
             if (
@@ -328,24 +335,33 @@ def render_manual_final(path, record):
     if record["state"] == "FINALIZED":
         render_draft(path)
         return
+    ids = [c["id"] for c in record["profile"]["criteria"]]
+    decisions = request_backend("GET", path + "/decisions")
+    state = revision_editor(
+        path,
+        "decision",
+        {d["criterion_id"]: d for d in decisions},
+        ids,
+        ["conclusion", "rationale"],
+    )
     with st.form(path + "_manual_final"):
-        criterion = st.selectbox(
-            "Menschliche Entscheidung für", [c["id"] for c in record["profile"]["criteria"]]
-        )
+        criterion = st.selectbox("Menschliche Entscheidung für", ids)
         conclusion = st.text_area("Menschliche Schlussfolgerung")
         rationale = st.text_area("Begründung der Entscheidung")
-        if st.form_submit_button("Entscheidung versioniert speichern"):
-            request_backend(
-                "POST",
-                path + "/decisions",
-                json={
-                    "criterion_id": criterion,
-                    "include_ai_finding": False,
-                    "conclusion": conclusion,
-                    "rationale": rationale,
-                    "resolution": "KEEP_HUMAN",
-                },
-            )
+        if st.form_submit_button("Entscheidung versioniert speichern") and submit_change(
+            request_backend,
+            path,
+            "/decisions",
+            {
+                "criterion_id": criterion,
+                "include_ai_finding": False,
+                "conclusion": conclusion,
+                "rationale": rationale,
+                "resolution": "KEEP_HUMAN",
+            },
+            state,
+            criterion,
+        ):
             st.rerun()
     if record["state"] == "READY_FOR_FINALIZATION":
         render_draft(path)
@@ -440,6 +456,13 @@ def render_comparison(path, record):
             st.rerun()
 
     if comparison["discussion"]:
+        decision_state = revision_editor(
+            path,
+            "decision",
+            {d["criterion_id"]: d for d in comparison["decisions"]},
+            ids,
+            ["conclusion", "rationale", "include_ai_finding", "resolution", "include_finding_ids"],
+        )
         with st.form(path + "_criterion_decision"):
             criterion = st.selectbox("Menschliche Entscheidung für", ids)
             include = st.selectbox("KI-Befund übernehmen?", ["Ja", "Nein"], index=None)
@@ -476,10 +499,11 @@ def render_comparison(path, record):
                 if include is None:
                     st.warning("Übernahmeentscheidung ausdrücklich auswählen.")
                 else:
-                    request_backend(
-                        "POST",
-                        path + "/decisions",
-                        json={
+                    if submit_change(
+                        request_backend,
+                        path,
+                        "/decisions",
+                        {
                             "criterion_id": criterion,
                             "include_ai_finding": include == "Ja",
                             "conclusion": conclusion,
@@ -487,8 +511,10 @@ def render_comparison(path, record):
                             "include_finding_ids": selected_extras,
                             "resolution": resolution,
                         },
-                    )
-                    st.rerun()
+                        decision_state,
+                        criterion,
+                    ):
+                        st.rerun()
     if record["state"] == "READY_FOR_FINALIZATION":
         render_draft(path)
         if st.button("Gutachtenentwurf abschließend menschlich freigeben"):
@@ -607,6 +633,13 @@ def render_reviewer_workspace(path, comparison, *, writable=True):
             )
         if not writable:
             return
+        note_state = revision_editor(
+            path,
+            "note",
+            {n["id"]: n for n in workspace["notes"]},
+            [n["id"] for n in workspace["notes"]],
+            ["text", "include_in_draft"],
+        )
         edit_id = st.selectbox(
             "Vorhandene Anmerkung überarbeiten",
             [None, *[n["id"] for n in workspace["notes"]]],
@@ -615,8 +648,9 @@ def render_reviewer_workspace(path, comparison, *, writable=True):
                 if key is None
                 else next(n["text"][:80] for n in workspace["notes"] if n["id"] == key)
             ),
+            key=path + "_note_edit_id",
         )
-        editing = next((n for n in workspace["notes"] if n["id"] == edit_id), None)
+        editing = note_state["initial"].get(edit_id)
         criterion = st.selectbox(
             "Anmerkung zu Kriterium", [editing["criterion_id"]] if editing else criteria
         )
@@ -632,25 +666,34 @@ def render_reviewer_workspace(path, comparison, *, writable=True):
                 ),
             )
             text = st.text_area(
-                "Gutachteranmerkung / Antwort", value=editing["text"] if editing else ""
+                "Gutachteranmerkung / Antwort",
+                value=editing["text"] if editing else "",
+                key=path + "_note_text_" + (edit_id or "new"),
             )
-            include = st.checkbox("Diese Anmerkung für den Gutachtenentwurf freigeben", value=False)
+            include = st.checkbox(
+                "Diese Anmerkung für den Gutachtenentwurf freigeben",
+                value=editing["include_in_draft"] if editing else False,
+                key=path + "_note_include_" + (edit_id or "new"),
+            )
             if st.form_submit_button("Gutachteranmerkung speichern"):
                 if not text.strip():
                     st.warning("Bitte eine Anmerkung oder Antwort eintragen.")
                 else:
-                    request_backend(
-                        "POST",
-                        path + "/reviewer-notes",
-                        json={
+                    if submit_change(
+                        request_backend,
+                        path,
+                        "/reviewer-notes",
+                        {
                             "criterion_id": criterion,
                             "note_id": edit_id,
                             "question_id": question_id,
                             "text": text,
                             "include_in_draft": include,
                         },
-                    )
-                    st.rerun()
+                        note_state,
+                        edit_id,
+                    ):
+                        st.rerun()
         with st.form(path + "_reviewer_applied_method"):
             criterion = st.selectbox("Methodenprüfung zu Kriterium", criteria)
             family = st.selectbox(

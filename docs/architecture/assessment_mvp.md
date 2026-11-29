@@ -86,3 +86,37 @@ Assessment results are not legacy `/runs` objects and cannot be exposed through
 legacy lists. Stores are volatile and single-process with bounded histories/TTL.
 Deleting a case does not delete the separately curated public pilot catalog.
 Create a new case after a failed AI branch; no fallback silently publishes partial results.
+
+## Implementation boundaries
+
+`AssessmentWorkflow` owns access, disclosure and writable-state checks. The
+`assessments/reviewer_activity.py` module implements versioned notes, explicit
+review sessions and the shared session summary. Finalization closes sessions through
+the same helper. Direct activity inputs are revalidated before changing history.
+Internal decision entries, notes, sessions and review bundles have named `TypedDict`
+shapes in `assessments/data.py`; HTTP projections keep their separate Pydantic contracts.
+An absent review bundle is represented by `None`.
+
+HTTP creation uses `create_async`; synchronous `create` remains available for local
+benchmarks and service callers. Pilot loading and catalog enumeration run in worker
+threads. Capacity and catalog identity are rechecked after asynchronous creation loads.
+Original-PDF loading returns the exact bytes whose digest was checked, with a single
+PDF read. After the load, the route rechecks current access and document binding before
+returning bytes, including when a concurrent request deleted or changed the case.
+
+Decision and note requests carry `expected_revision`: zero creates a first version;
+an update must name the latest revision of that criterion or note ID. The check and
+append run together without yielding. Revisions retain their history-wide sequence
+numbers, so another criterion's update does not invalidate the read revision of this
+criterion. Missing revisions default to zero and therefore cannot overwrite existing
+content. A stale request returns HTTP 409 with `REVIEW_REVISION_CONFLICT`, without
+appending a decision, note, audit event or ledger entry. Returned records contain the
+new `revision`; the input-only `expected_revision` is not persisted or returned.
+`GET /{assessment_id}/decisions` provides the assigned case's decision history after
+the final-review gate, including in MANUAL_ONLY mode.
+
+The status includes `expires_at`, computed from creation time and the configured
+retention duration. Reads, edits and countdown updates do not extend that deadline.
+Existing running-task/busy checks can postpone actual cleanup. Workspace progress
+builds finding-to-criterion and feedback-count indexes once per projection; it keeps
+the existing history-entry counts, includes supplemental findings and ignores unknown IDs.

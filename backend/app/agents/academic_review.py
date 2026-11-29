@@ -3,7 +3,9 @@
 import asyncio
 import time
 from collections import Counter
+from typing import Any, Literal
 
+from app.assessments.data import CheckExecution, ReviewBundle, ReviewResults
 from app.assessments.provenance import content_digest
 from app.assessments.routine_checks import numerical_consistency
 from app.evaluation.retrieval import review_retrieval
@@ -35,7 +37,9 @@ class AcademicReviewServices:
         self.embeddings = embeddings or LocalEmbeddingRunner()
         self.citation_style = citation_style or LocalCitationStyle()
 
-    async def run_checks(self, document, profile, resolved, review, *, slots, runtime_limit):
+    async def run_checks(
+        self, document, profile, resolved, review, *, slots, runtime_limit
+    ) -> ReviewBundle:
         """Bounded siblings; required failures cancel and drain the whole task group.
 
         Only document/profile snapshots enter operations, never the human first review.
@@ -43,11 +47,13 @@ class AcademicReviewServices:
         """
         if classify(document.classification) != "PUBLIC":
             raise LLMError(403, "PARALLEL_PRIVATE_PROCESSING_NOT_RELEASED")
-        results, execution = {}, {}
+        results: dict[str, Any] = {}
+        execution: dict[str, CheckExecution] = {}
 
         async def run(name, operation, required=False):
             async with slots:
                 started = time.monotonic()
+                status: Literal["COMPLETED", "FAILED_REQUIRES_HUMAN"]
                 try:
                     async with asyncio.timeout(runtime_limit):
                         results[name] = await operation()
@@ -57,12 +63,13 @@ class AcademicReviewServices:
                         raise
                     status = "FAILED_REQUIRES_HUMAN"
                     results[name] = {"status": status}
+                value = results[name]
                 execution[name] = {
                     "status": status,
                     "required": required,
                     "seconds": time.monotonic() - started,
+                    "result_status": "MODEL_FINDINGS_REQUIRES_HUMAN",
                 }
-                value = results[name]
                 if isinstance(value, dict):
                     execution[name]["result_status"] = value.get(
                         "status", "LOCAL_FACTS_REQUIRES_HUMAN"
@@ -84,7 +91,14 @@ class AcademicReviewServices:
             for name, operation, required in operations:
                 group.create_task(run(name, operation, required), name="assessment:" + name)
         return {
-            "results": {name: results[name] for name, _, _ in operations},
+            "results": ReviewResults(
+                scientific_review=results["scientific_review"],
+                academic=results["academic"],
+                language=results["language"],
+                retrieval=results["retrieval"],
+                citation_style=results["citation_style"],
+                numerical=results["numerical"],
+            ),
             "execution": {name: execution[name] for name, _, _ in operations},
             "document_sha256": content_digest(document.pages),
             "profile_sha256": content_digest(profile.model_dump()),
@@ -94,7 +108,7 @@ class AcademicReviewServices:
         }
 
     @staticmethod
-    def summarize(bundle, findings):
+    def summarize(bundle: ReviewBundle, findings):
         """Stable synthesis of execution and unresolved evidence, never majority voting."""
         results = bundle["results"]
         flat = [v for f in findings for v in [f, *f.supplemental]]

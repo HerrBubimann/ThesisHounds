@@ -5,6 +5,9 @@ from app.schemas.domain import CompactSchemaModel, StrictModel
 from pydantic import ConfigDict, Field, model_validator
 
 Judgment = Literal["POSITIVE", "MIXED", "NEGATIVE", "NOT_ASSESSABLE"]
+DecisionResolution = Literal[
+    "KEEP_HUMAN", "ADOPT_AI", "MERGE", "CORRECT_AI", "REJECT_AI", "FURTHER_REVIEW", "LEAVE_OPEN"
+]
 
 
 class AssessmentRequest(StrictModel):
@@ -272,24 +275,17 @@ class DiscussionOutput(StrictModel):
     answer: str = Field(min_length=1, max_length=1800)
 
 
-class CriterionDecision(HumanInput):
+class CriterionDecisionContent(HumanInput):
     criterion_id: str = Field(min_length=1, max_length=40)
     include_ai_finding: bool  # Deliberately no preselected agreement.
     conclusion: str = Field(min_length=1, max_length=1000)
     rationale: str = Field(min_length=1, max_length=1000)
     include_finding_ids: list[str] = Field(default_factory=list, max_length=7)
-    resolution: (
-        Literal[
-            "KEEP_HUMAN",
-            "ADOPT_AI",
-            "MERGE",
-            "CORRECT_AI",
-            "REJECT_AI",
-            "FURTHER_REVIEW",
-            "LEAVE_OPEN",
-        ]
-        | None
-    ) = None
+    resolution: DecisionResolution | None = None
+
+
+class CriterionDecision(CriterionDecisionContent):
+    expected_revision: int = Field(default=0, ge=0, strict=True)
 
 
 class ExplicitRelease(StrictModel):
@@ -303,13 +299,17 @@ class DocumentSecurityDecision(HumanInput):
     confirmed: Literal[True]
 
 
-class ReviewerNote(HumanInput):
+class ReviewerNoteContent(HumanInput):
     note_id: str | None = Field(default=None, max_length=100)
     criterion_id: str = Field(min_length=1, max_length=40)
     finding_id: str | None = Field(default=None, max_length=100)
     question_id: str | None = Field(default=None, max_length=100)
     text: str = Field(min_length=1, max_length=2000)
     include_in_draft: bool = False
+
+
+class ReviewerNote(ReviewerNoteContent):
+    expected_revision: int = Field(default=0, ge=0, strict=True)
 
 
 class MethodConfirmation(StrictModel):

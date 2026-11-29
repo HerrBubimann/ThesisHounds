@@ -199,6 +199,7 @@ UUID, Schemata, Scope, Zustand und Freigabe werden serverseitig geprüft.
 | POST `/finding-feedback`, `/reviewer-notes`, `/review-methods`, `/reviewer-time` | versioniertes Feedback/Notizen, belegte Methodenbestätigung, explizite Sitzungszeit |
 | POST `/discussion` | RESTRICTED-Modellweitergabe aktuell durch Privacy-Gate gesperrt |
 | POST `/manual-review`, `/decisions` | menschliche Prüfung ohne KI-Diskussion / Kriterienentscheidung |
+| GET `/decisions` | eigene Kriterienentscheidungen nach Freigabe; auch nach menschlicher Erstbewertung in MANUAL_ONLY |
 | GET `/draft`; POST `/finalize` | menschlich zusammengestellter Entwurf / endgültige Freigabe |
 | POST `/cancel`; DELETE Basispfad | abbrechen / zugewiesenen Fall löschen |
 
@@ -207,6 +208,18 @@ Bewertungen, Diskussionsdaten und Notizen bleiben flüchtig. TXT/Markdown werden
 Frontend aus dem autorisierten Entwurf heruntergeladen; keine automatische externe Abgabe.
 Alle übrigen Suffixe der Tabelle sind fallbezogen. Kein Backend-/Ollama-Port wird
 im Standard nach außen veröffentlicht.
+
+Entscheidungen und Notizänderungen verwenden `expected_revision`. Für die erste
+Version ist der Wert `0` (auch der Standard bei fehlendem Feld); weitere Änderungen
+müssen die zuletzt gelesene `revision` desselben Kriteriums beziehungsweise derselben
+Notiz-ID mitsenden. Ein veralteter Stand erhält HTTP 409 und den Fehlercode
+`REVIEW_REVISION_CONFLICT`, ohne neue Historieneinträge. Die Oberfläche behält den
+Entwurf und verlangt vor einem erneuten Versuch einen ausdrücklichen Versionsabgleich.
+
+Der Fallstatus liefert `expires_at` für die bestehende Aufbewahrungsfrist ab Anlage.
+Die Oberfläche zeigt die Frist in Europe/Berlin, aktualisiert die Restzeit lokal alle
+30 Sekunden und warnt in den letzten fünf Minuten. Das Lesen und Bearbeiten eines
+Falls verlängert die Frist nicht; laufende Verarbeitung kann die Bereinigung verzögern.
 
 ## Native Entwicklung
 

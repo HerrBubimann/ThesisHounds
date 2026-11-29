@@ -150,7 +150,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def handle_llm_error(_request: Request, exc: LLMError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
-            content={"detail": exc.detail, "code": f"HTTP_{exc.status_code}"},
+            content={"detail": exc.detail, "code": exc.code},
         )
 
     @application.exception_handler(RequestValidationError)
