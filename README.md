@@ -13,13 +13,35 @@ verwenden. Vertrauliche Arbeiten, Hochschul-SSO, produktiver Mehrbenutzerbetrieb
 externe KI, dokumentbezogene öffentliche Recherche und KI-Punktevergabe sind gesperrt.
 Beispielkriterien sind keine offiziellen DHBW-Kataloge.
 
+## Überblick
+
+| Bereich | Aktueller Stand |
+|---|---|
+| Oberfläche | Streamlit mit Dokumentansicht, Befundvergleich und Gutachterwerkzeugen |
+| Backend | FastAPI mit serverseitigen Zugriffs-, Datenschutz- und Freigabeprüfungen |
+| Begutachtung | unabhängige menschliche und KI-Erstbewertung oder `MANUAL_ONLY` |
+| Inferenz | In-Process-Mock; lokale Ollama-/vLLM-Piloten benötigen eigene Freigaben |
+| Speicherung | flüchtige Fälle im RAM, begrenzte Aufbewahrung, kein Wiederanlauf nach Neustart |
+| Export | deterministischer Gutachtenentwurf als TXT oder Markdown |
+
+**Navigation:** [Ablauf](#unterstützter-begutachtungsablauf) ·
+[Architektur](#architektur-und-funktionen) ·
+[Versionskonflikte](#versionen-und-bearbeitung) ·
+[Schnellstart](#voraussetzungen-und-schnellstart) ·
+[Konfiguration](#konfiguration-und-sicherheitsgrenzen) ·
+[Aufbewahrung](#daten-und-aufbewahrung) ·
+[Validierung](#entwicklung-und-validierung) ·
+[Dokumentation](#dokumentationswegweiser-und-historie)
+
+Die Diagramme verwenden Mermaid und werden auf GitHub direkt dargestellt.
+
 ## Unterstützter Begutachtungsablauf
 
 1. Über **Neue Begutachtung** Arbeitstyp, Studiengang, Jahrgang, zugelassenes Dokument
    und Bewertungskatalog wählen; Testdatengrenze und Anlage ausdrücklich bestätigen.
 2. Dokument lesen und menschliche Erstbewertung je Pflichtkriterium verfassen oder eine
    lokale JSON-/YAML-/PDF-/DOCX-Importvorschau prüfen und ergänzen. Entwürfe können
-   ausdrücklich in der Browsersitzung gespeichert werden; die Erstfreigabe wird als
+   ausdrücklich in der Streamlit-Sitzung gespeichert werden; die Erstfreigabe wird als
    eigener integritätsgeprüfter, flüchtiger Bewertungsstand erhalten.
 3. Unabhängige KI-Prüfung starten. Sie erhält keine menschliche Erstbewertung; Ergebnisse
    bleiben bis zum Abschluss beider Bewertungen und ausdrücklicher Vergleichsfreigabe verborgen.
@@ -38,6 +60,25 @@ Dieser Modus öffnet keine KI-Funktionen. Die API verlangt bei der Anlage
 `profile_confirmed: true`; Dokument-/Katalogwechsel und veränderte Erstbewertungen
 sperren die weitere Offenlegung. RAM-Snapshots sind keine revisionssichere Archivierung.
 
+Das folgende Diagramm zeigt den regulären Ablauf vereinfacht. Menschliche und
+KI-Erstbewertung können unabhängig voneinander laufen. Für den Vergleich müssen
+beide vollständig vorliegen und die erforderlichen Sicherheitsprüfungen geklärt sein.
+
+```mermaid
+flowchart TB
+    Start["Zugelassenes Dokument und Katalog<br/>bestätigen"] --> Mode{"Begutachtungsmodus"}
+    Mode -->|AI_ASSISTED| Human["Menschliche Erstbewertung<br/>verfassen und freigeben"]
+    Mode -->|AI_ASSISTED| AI["Unabhängige KI-Prüfung<br/>ohne menschliche Bewertung"]
+    Human --> Release["Beide Bewertungen vollständig:<br/>Vergleich ausdrücklich freigeben"]
+    AI --> Release
+    Release --> Compare["Belege prüfen, Einschätzungen vergleichen<br/>und Befunde klären"]
+    Compare --> Decide["Menschliche Schlussentscheidung je Kriterium"]
+    Mode -->|MANUAL_ONLY| Manual["Menschliche Erstbewertung<br/>ohne Modellaufruf freigeben"]
+    Manual --> Decide
+    Decide --> Draft["Deterministischen Gutachtenentwurf prüfen"]
+    Draft --> Final["Ausdrücklich abschließen und lokal exportieren"]
+```
+
 [Einfach erklärt](Erklärungs.md) · [vollständiger Ablauf](docs/frontend/review_workflow.md) ·
 [Anlage, API und Pilotvoraussetzungen](docs/setup.md)
 
@@ -45,18 +86,18 @@ sperren die weitere Offenlegung. RAM-Snapshots sind keine revisionssichere Archi
 
 ```mermaid
 flowchart TB
-    Browser[Lokaler Browser] --> UI[Streamlit-Arbeitsbereich]
-    UI --> API[FastAPI / ACL / Privacy / Freigaben]
-    API --> Assessment[AssessmentWorkflow: unabhängige Bewertungen]
-    API --> Legacy[Legacy A–D: LangGraph]
-    Assessment --> Checks[Parallele lokale Prüfungen und gemeinsames Ergebnis]
-    Assessment --> Gateway[Gemeinsames LLMGateway: Routing und Budgets]
+    Browser["Lokaler Browser"] --> UI["Streamlit: Gutachterarbeitsbereich"]
+    UI --> API["FastAPI: ACL, Privacy,<br/>Integrität und Freigaben"]
+    API --> Assessment["AssessmentWorkflow:<br/>unabhängige Bewertungen"]
+    API --> Legacy["Legacy A–D: LangGraph"]
+    Assessment --> Checks["Sechs lokale Prüfpfade<br/>und gemeinsames Ergebnis"]
+    Assessment --> Gateway["LLMGateway: Modellrouting,<br/>Queue und Budgets"]
     Legacy --> Gateway
-    Gateway --> Mock[Standard: In-Process-Mock]
-    Gateway --> Pilot[Optional: freigegebener lokaler Ollama-Pilot]
-    Gateway --> VLLM[Optional: experimenteller vLLM-PUBLIC-Pilot]
-    Checks --> Local[Textbelege / Richtlinien / öffentliche Metadaten-Snapshots]
-    Assessment --> Human[Menschliche Entscheidungen und Schlussfreigabe]
+    Gateway --> Mock["Standard: In-Process-Mock"]
+    Gateway --> Pilot["Optional: freigegebener<br/>Ollama-Pilot"]
+    Gateway --> VLLM["Optional: experimenteller<br/>vLLM-PUBLIC-Pilot"]
+    Checks --> Local["Originaltext, Richtlinien und<br/>öffentliche Metadaten-Snapshots"]
+    Assessment --> Human["Menschliche Entscheidungen<br/>und Schlussfreigabe"]
 ```
 
 - Pflichtkriterien, kontrollierte semantische Spezialistenplanung, begrenzte
@@ -73,9 +114,98 @@ flowchart TB
 - A–E-Evaluationslabor und Modellbenchmark als CLI. Das UI besitzt keine
   Benchmark-Report-API und zeigt keine erfundenen Messwerte.
 
+### Sechs Prüfpfade mit gemeinsamen Grenzen
+
+Die Prüfungen erhalten Dokument- und Katalogkopien, keine menschliche Erstbewertung.
+Standardmäßig laufen höchstens zwei Prüfaufgaben und ein Modellaufruf gleichzeitig;
+die sechs Pfade bedeuten daher keine sechs gleichzeitig laufenden Modelle.
+
+```mermaid
+flowchart LR
+    Input["Dokument, Katalog<br/>und lokale Regeln"] --> Scientific["Wissenschaftliche Bewertung<br/>über LLMGateway"]
+    Input --> Academic["Formalien und Quellen"]
+    Input --> Language["Sprache"]
+    Input --> Retrieval["Retrieval und Fundstellen"]
+    Input --> Citation["Zitierformat"]
+    Input --> Numerical["Numerische Konsistenz"]
+    Scientific --> Bundle["Prüfbündel: Ergebnisse,<br/>Laufstatus und Provenienz"]
+    Academic --> Bundle
+    Language --> Bundle
+    Retrieval --> Bundle
+    Citation --> Bundle
+    Numerical --> Bundle
+    Bundle --> Review["Nach Freigabe: menschliche<br/>Belegprüfung und Entscheidung"]
+```
+
+Wissenschaftliche Bewertung und Formalien-/Quellenprüfung sind erforderliche Pfade.
+Fehler dort verhindern den erfolgreichen Abschluss der KI-Prüfung. Fehlende oder
+fehlgeschlagene optionale Werkzeuge bleiben als Einschränkungen sichtbar.
+Erfolgreiche Ausführung und Modellübereinstimmung belegen keine fachliche Richtigkeit.
+
+### Orientierung im Repository
+
+```text
+ThesisHounds/
+├── backend/app/
+│   ├── api/           FastAPI-Endpunkte und geschützte Antwortverträge
+│   ├── assessments/   Falldaten, Zustände, Revisionen und Gutachtenansichten
+│   ├── workflows/     Koordination der unabhängigen Begutachtung
+│   ├── agents/        wissenschaftliche Bewertung und lokale Prüfwerkzeuge
+│   ├── llm/           Gateway, Modellrouting und Provider
+│   ├── security/      Zugriffs-, Datenschutz- und Sicherheitsprüfungen
+│   └── research/      lokale Quellenprüfung und öffentliche Metadaten
+├── frontend/          Streamlit-Seiten, API-Client und getrennte Ansichtsfragmente
+├── config/            Modelle, Kataloge, Ausführungsgrenzen und Policies
+├── infrastructure/    Container, lokale Dienste und Prüfskripte
+├── tests/             Unit-, Integrations- und Sicherheitsprüfungen
+└── docs/              Setup, Architektur, Evaluation und Abnahmen
+```
+
 [Architektur](docs/architecture.md) · [Frontend](docs/frontend/architecture.md) ·
 [Prüfwerkzeuge](docs/research/reviewer_productivity_tools_2026-11-28.md) ·
 [Evaluation](docs/evaluation.md)
+
+## Versionen und Bearbeitung
+
+Entscheidungen und Gutachternotizen werden versioniert. Ein Formular merkt sich die
+gelesene Revision über Seitenneuläufe hinweg. Hat ein anderer Tab denselben Stand
+inzwischen geändert, weist das Backend den veralteten Speicherversuch zurück.
+Der lokale Entwurf bleibt erhalten; die neue Vergleichsbasis wird erst nach
+ausdrücklichem Abgleich übernommen.
+
+```mermaid
+sequenceDiagram
+    participant A as Tab A
+    participant B as Tab B
+    participant API as FastAPI und Workflow
+    A->>API: Entscheidung in Revision 1 lesen
+    API-->>A: Revision 1
+    B->>API: Dieselbe Entscheidung lesen
+    API-->>B: Revision 1
+    A->>API: Änderung mit expected_revision = 1
+    API-->>A: Gespeichert, Revision 2
+    B->>API: Eigener Entwurf mit expected_revision = 1
+    API-->>B: HTTP 409, REVIEW_REVISION_CONFLICT
+    Note over B: Entwurf bleibt erhalten
+    B->>API: Aktuellen Stand lesen
+    API-->>B: Revision 2
+    Note over B: Fassungen vergleichen und neue Basis bestätigen
+    B->>API: Erneuter Speicherversuch mit expected_revision = 2
+    API-->>B: Gespeichert, Revision 3
+```
+
+Die Darstellung gilt sinngemäß auch für Notizen. Die Revision wird je Kriterium
+beziehungsweise Notiz-ID geprüft; Änderungen an anderen Kriterien lösen keinen
+Konflikt aus. Die Nummern folgen der jeweiligen gesamten Entscheidungshistorie
+oder Notizhistorie und müssen deshalb für ein einzelnes Objekt nicht lückenlos sein.
+Für eine erste Version gilt `expected_revision: 0`; bei Änderungen ist die zuletzt
+gelesene `revision` erforderlich. Details: [Assessment-API](docs/setup.md#assessment-api).
+
+Dokumenttext, PDF-Vorschau und Befundfilter aktualisieren sich als getrennte
+Streamlit-Fragmente. Jeder tatsächliche Abruf durchläuft die Backendprüfungen erneut.
+Pilotdateien werden im Hintergrund geladen; die Original-PDF wird pro Abruf einmal
+gelesen und genau in der geprüften Fassung ausgeliefert. Nach dem Laden werden Zugriff
+und Dokumentbindung erneut geprüft.
 
 ## Voraussetzungen und Schnellstart
 
@@ -143,6 +273,66 @@ müssen außerhalb des Repositorys liegen. Nur das Frontend veröffentlicht eine
 Loopback-Port; Netze der Verarbeitungsdienste bleiben intern. Produktionsmodi
 verweigern den Start. Die gemeinsame Demo-Identität ist keine Hochschulanmeldung.
 
+### Container und erreichbare Schnittstellen
+
+Im Basisstack hat nur das Frontend einen Host-Port. Backend und Ollama sind über
+getrennte interne Netze verbunden. Das Diagramm zeigt die Containeranordnung;
+im Standard verarbeitet der In-Process-Mock die Modellaufrufe im Backend.
+`compose.ci.yaml` ersetzt zusätzlich den Ollama-Container durch einen Testdienst.
+
+```mermaid
+flowchart TB
+    Browser["Lokaler Browser"] --> Port["127.0.0.1:8501, Standardport"]
+    subgraph Containers["Compose-Basisstack"]
+        Frontend["Frontend: Streamlit"]
+        Backend["Backend: FastAPI, kein Host-Port"]
+        Ollama["Ollama: lokaler Modelldienst,<br/>kein Host-Port"]
+        Frontend -->|frontend_api, intern| Backend
+        Backend -.->|inference, intern| Ollama
+    end
+    Port --> Frontend
+```
+
+`FRONTEND_PORT` kann den veröffentlichten Port ändern. Zusätzliche Dienste und der
+vLLM-Pilot haben eigene Composevarianten und Voraussetzungen; die Zeichnung zeigt
+keine Freigabe für einen Hochschul- oder Mehrbenutzerbetrieb.
+
+## Daten und Aufbewahrung
+
+Zugelassene Pilotdateien und öffentliche Metadatenbestände werden separat durch den
+Operator verwaltet. Eine Begutachtung erzeugt daraus einen flüchtigen Fall im Backend.
+Menschliche Erstbewertung und KI-Ergebnis erhalten dokument- und kataloggebundene
+Snapshots; Hashes und Versionshistorien ersetzen keine dauerhafte Archivierung.
+
+```mermaid
+flowchart TB
+    Catalog["Separater Pilotkatalog und öffentliche Metadaten<br/>außerhalb des Repositorys"]
+    subgraph RAM["Flüchtiger Backend-Speicher"]
+        Case["Fall mit Bewertungen, Snapshots,<br/>Notizen und Entscheidungen"]
+        Draft["Deterministischer Gutachtenentwurf"]
+        Case --> Draft
+    end
+    Catalog -->|geprüft laden| Case
+    Draft -->|ausdrücklicher Download| Export["Lokale TXT- oder Markdown-Datei"]
+    Case -->|expires_at erreicht| Cleanup{"Laufende Verarbeitung beendet?"}
+    Cleanup -->|ja| Deleted["Fall aus dem Backend entfernt"]
+    Cleanup -->|nein: später erneut prüfen| Cleanup
+    Case -->|DELETE oder Backendneustart| Deleted
+```
+
+- **Frist:** standardmäßig 3600 Sekunden ab Anlage eines Assessments. Das Statusfeld
+  `expires_at` nennt das Aufbewahrungsende; laufende Verarbeitung kann die tatsächliche
+  Bereinigung verzögern. Lesen, Bearbeiten und Finalisieren verlängern die Frist nicht.
+- **Anzeige:** die Restzeit aktualisiert sich lokal alle 30 Sekunden. In den letzten
+  fünf Minuten und nach Ablauf erscheint ein Hinweis; Zeitangaben nutzen Europe/Berlin.
+- **Neustart:** Fälle, Bewertungen und Entscheidungen werden nicht wiederhergestellt.
+  Auch ein finalisierter Fall bleibt flüchtig.
+- **Löschung:** das Entfernen eines Falls löscht nicht den separat verwalteten
+  Pilotkatalog und keine bereits heruntergeladenen Exporte.
+
+[Datenhaltung und Human-First-Gates](docs/architecture/human_first_assessment.md) ·
+[Aufbewahrungs- und Sicherheitsgrenzen](docs/security.md)
+
 ## Entwicklung und Validierung
 
 ```powershell
@@ -158,12 +348,32 @@ Privacy-Benchmarks, npm-Audit, Trivy und Runtime-Smoke werden dort getrennt ausg
 Die kombinierte Coverage-Grenze bleibt **80 %**. Required Check:
 **`thesishounds-ci-gate`**, acht Pflichtjobs plus Gate.
 
-Nach dem erweiterten Workflow-Refactoring und der Vervollständigung der
-Assessment-Antwortverträge bestanden am 29.11.2026 **1147 Tests ohne Warnungen bei
-87,19 % kombinierter Coverage** ([Prüfstand](docs/validation.md)). Die lokale
-Statusmessung mit 1000 synthetischen Seiten sank nach Optimierung der
+Der zuletzt dokumentierte Gesamtlauf vom **29.11.2026** umfasst den Schutz vor
+Versionskonflikten, getrennte UI-Aktualisierungen und die Ablaufanzeige:
+
+| Lokale Prüfung | Dokumentiertes Ergebnis |
+|---|---|
+| Gesamte Testsuite mit `-W error` | **1214 bestanden**, keine Skips und keine Warnungen |
+| Kombinierte Zeilen-/Branch-Coverage | **87,56 %**, Mindestgrenze 80 % |
+| Laufzeit der Gesamtsuite | 171,36 Sekunden |
+| Ruff, Format und Syntax | bestanden |
+| `pip check`, Bandit und Artefakt-Datenschutzscan | bestanden |
+
+Die Werte sind lokale Nachweise mit synthetischen Daten; sie belegen keinen neuen
+Remote-CI-Lauf und keine reale Modell-/GPU-/Containerabnahme.
+Vollständige Bedingungen und Historie: [Prüfstand](docs/validation.md).
+
+Die lokale Statusmessung mit 1000 synthetischen Seiten sank nach Optimierung der
 Unicode-Verarbeitung im Median von 374 auf 176 ms; Details und Messgrenzen:
 [Evaluation](docs/evaluation.md#statuslatenz-bei-großen-synthetischen-dokumenten).
+
+<details>
+<summary>Frühere Integrations- und Validierungsstände</summary>
+
+Nach dem erweiterten Workflow-Refactoring und der Vervollständigung der
+Assessment-Antwortverträge bestanden am 29.11.2026 **1147 Tests ohne Warnungen bei
+87,19 % kombinierter Coverage**. Die folgenden Nachweise gehören zu früheren
+Integrationsständen; ihre jeweiligen Grenzen bleiben dokumentiert.
 
 Lokaler Testnachweis der vLLM-Integration vom 29.11.2026: **1090 Tests bestanden,
 86,51 % kombinierte Coverage**. vLLM 0.34.0 ist optional als expliziter PUBLIC-
@@ -190,6 +400,8 @@ Bandit, Datenschutzscan und Docker-Konfigurationsprüfung bestanden.
 Backend-/Frontend-Build, Container-E2E, Browserprüfung und Imagescans stammen aus
 der vorherigen Frontenditeration. Unfixierte Basisimagebefunde und institutionelle
 Freigaben bleiben offen; ein erfolgreicher Remote-CI-Lauf ist damit nicht belegt.
+
+</details>
 
 [Prüfstand](docs/validation.md) · [CI und Merge-Schutz](docs/ci-cd.md) ·
 [Sicherheit](docs/security.md) · [Produktionsblocker](docs/security/production_readiness.md)
