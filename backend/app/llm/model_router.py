@@ -1,6 +1,6 @@
 """Privacy-first routing. Manual assignments are never presented as measured ability."""
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -35,7 +35,12 @@ class CapabilityRecord(BaseModel):
     reviewed_by: str = Field(min_length=1)
     measured_at: str = Field(min_length=1)
     mocked: bool = True
+    inference_engine: Literal["OLLAMA", "VLLM", "MAGNITUDE"] | None = None
+    engine_version: str | None = Field(default=None, min_length=1, max_length=100)
     scores: dict[TaskType, float] = Field(default_factory=dict)
+    infrastructure: dict[str, Annotated[float, Field(ge=0, allow_inf_nan=False)] | None] = Field(
+        default_factory=dict
+    )
 
 
 class ResourceBudget(BaseModel):
@@ -81,13 +86,23 @@ class ModelRouter:
         required_tasks: tuple[TaskType, ...] = (),
     ) -> RoutingDecision:
         resources = resources or ResourceBudget()
+
+        # Legacy bare tags remain valid only when they identify one registry entry.
+        def digest(model):
+            scoped = (model.provider, model.name)
+            if scoped in available:
+                return available[scoped]
+            if sum(m.name == model.name for m in self.registry.enabled()) == 1:
+                return available.get(model.name)
+            return None
+
         candidates = []
         for model in self.registry.enabled():
-            if role not in model.allowed_roles or model.name not in available:
+            if role not in model.allowed_roles or digest(model) is None:
                 continue
             if (
                 model.expected_digest
-                and available[model.name].removeprefix("sha256:") != model.expected_digest
+                and digest(model).removeprefix("sha256:") != model.expected_digest
             ):
                 continue
             try:
@@ -108,7 +123,14 @@ class ModelRouter:
             for record in self.records:
                 if (
                     record.model_id == model.id
-                    and record.model_digest == available[model.name]
+                    and record.model_digest == digest(model)
+                    and (
+                        model.provider not in {"vllm", "magnitude"}
+                        or (
+                            record.inference_engine == model.inference_engine
+                            and record.engine_version == model.engine_version
+                        )
+                    )
                     and not record.mocked
                     and {task, *required_tasks} <= record.scores.keys()
                 ):
@@ -134,7 +156,7 @@ class ModelRouter:
             )
         return RoutingDecision(
             model_id=model.id,
-            model_digest=available[model.name],
+            model_digest=digest(model),
             task_type=task,
             role=role,
             source=source,

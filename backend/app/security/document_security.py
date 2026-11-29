@@ -162,7 +162,6 @@ def inspect_document(document) -> SecurityReport:
 async def optional_semantic_check(gateway, config, document, budget):
     """Optional approved local reviewer; a verdict never grants rights or proves safety."""
     from app.llm.errors import LLMError
-    from app.llm.providers.ollama import OllamaProvider
     from app.schemas.domain import StrictModel
     from app.security.information_flow import InformationLabel
 
@@ -171,18 +170,22 @@ async def optional_semantic_check(gateway, config, document, budget):
         rationale: str = Field(min_length=1, max_length=300)
 
     calls_before = budget.calls
-    mocked = not isinstance(gateway.providers.get("ollama"), OllamaProvider)
+    mocked = gateway.is_mocked()
     model_id = config.limits.semantic_injection_model_id
     if model_id is None:
         return {"status": "NOT_ENABLED", "label": "UNKNOWN", "executed": False, "mocked": mocked}
     try:
         model = gateway.registry.get(model_id, "reviewer")
-        gateway.registry.require_pilot_artifacts([model_id], model.approved_endpoint)
+        gateway.registry.require_pilot_artifacts(
+            [model_id], model.approved_endpoint, model.provider
+        )
         if document.classification != "PUBLIC":
             raise ValueError("PRIVATE_CLASSIFIER_DENIED")
         route = await gateway.route("injection", "reviewer", document.classification, model_id)
         model = gateway.registry.get(route.model_id)
-        gateway.registry.require_pilot_artifacts([model.id], model.approved_endpoint)
+        gateway.registry.require_pilot_artifacts(
+            [model.id], model.approved_endpoint, model.provider
+        )
         response, indicator = await gateway.complete(
             route.model_id,
             "reviewer",

@@ -8,7 +8,7 @@ Diese Regeln sind verbindlich. Sie schützen die Codequalität und die vertrauli
 2. **Merge nur bei grünem `thesishounds-ci-gate`** und mindestens einer Freigabe durch ein anderes Teammitglied. Offene Review-Kommentare werden vor dem Merge aufgelöst.
 3. **Nur synthetische Daten.** Keine echten wissenschaftlichen Arbeiten, Gutachten, Prompts mit echten Inhalten, Modellantworten zu echten Arbeiten oder personenbezogenen Daten im Repository. Das gilt auch für Tests, Issues, PR-Beschreibungen, Screenshots und CI-Logs.
 4. **Keine Secrets im Repository.** Konfiguration gehört in `.env` (ignoriert), Beispiele in `.env.example` ohne echte Werte. Wurde ein Secret versehentlich committet, wird es sofort widerrufen und das Team informiert.
-5. **Keine externen KI-APIs.** LLM-Zugriffe laufen ausschließlich über `LLMGateway` und den lokalen Ollama-Provider. In Tests werden LLMs immer gemockt.
+5. **Keine externen KI-APIs.** LLM-Zugriffe laufen ausschließlich über `LLMGateway` und die lokalen Provider (Standard-Mock, Ollama, optionaler vLLM-PUBLIC-Pilot). In Tests werden LLMs immer gemockt.
 6. **Qualitätsgrenzen werden nicht abgesenkt**, um eine Pipeline grün zu bekommen. Das betrifft Coverage-Grenzwert, Scanner-Schwellen, Skips und `continue-on-error`. Ausnahmen folgen dem [Ausnahmeverfahren](ci-cd.md#ausnahmen).
 
 ## Arbeitsablauf
@@ -37,7 +37,7 @@ Windows ohne `make`: `.\.venv\Scripts\python.exe infrastructure/scripts/run_ci.p
 | `tests/unit/` | einzelne Komponenten, keine Netzwerk- oder Docker-Abhängigkeit |
 | `tests/integration/` | Zusammenspiel: API, Frontend ↔ Backend, vollständige Workflows, Mock-Ollama über HTTP, Compose-Konfiguration |
 | `tests/security/` | Datenschutz- und Agenten-Grenzen (LOCAL_ONLY, Tools, AgentSpecs, Limits) |
-| `tests/fixtures/` | gemeinsame synthetische Daten und Mocks (`WorkflowProvider`, `mock_ollama`) |
+| `tests/fixtures/` | gemeinsame synthetische Daten und Mocks (`WorkflowProvider`, `mock_ollama`, vLLM-HTTP-Mock in `vllm.py`) |
 
 - Neue Funktionen brauchen Tests. Bugfixes brauchen einen Test, der den Fehler vorher reproduziert.
 - Neue Sicherheitsgrenzen bekommen einen Test in `tests/security/`.
@@ -68,7 +68,8 @@ Ein Approval bestätigt, dass der Reviewer die Änderung verstanden hat. Es ist 
 
 ## Dokumentation
 
-Betroffene Doku im selben PR aktualisieren: [README](../README.md), [Architektur](architecture.md), [Setup](setup.md), [Sicherheit](security.md), [CI/CD](ci-cd.md). Tatsächlich durchgeführte Abnahmen kommen mit Datum in [validation.md](validation.md). Es werden keine Ergebnisse behauptet, die nicht ausgeführt wurden.
+Betroffene Doku im selben PR aktualisieren: [README](../README.md), [Einfach erklärt](../Erklärungs.md), [Architektur](architecture.md), [Setup](setup.md), [Sicherheit](security.md), [CI/CD](ci-cd.md). Tatsächlich durchgeführte Abnahmen kommen mit Datum in [validation.md](validation.md). Es werden keine Ergebnisse behauptet, die nicht ausgeführt wurden.
+
 ## Vertrauliche Daten und Entwicklungswerkzeuge
 
 Keine echten Arbeiten, Unternehmensinformationen, Gutachten, privaten Chatverläufe,

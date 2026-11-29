@@ -1,11 +1,20 @@
 # Risk register
 
+Ergänzung 29.11.2026: Für die optionalen vLLM-/Magnitude-PUBLIC-Piloten wurden
+keine neuen Risikoeinstufungen vergeben. Kontrollen und
+offene Abnahmen stehen im [vLLM Security Review](vllm_security_review.md), im
+[Magnitude Security Review](magnitude_security_review.md) und im
+[Bedrohungsmodell](threat_model.md#optionaler-vllm-pilot-ergänzung-29112026).
+
 ## Document Security, 27.11.2026
 
 Qualitative Einschätzung, vorgeschlagene Rollen, keine erteilte Risikoannahme.
 [Prüfnachweise](../evaluation/security_results.md) beziehen sich auf lokale
 synthetische Tests. Frühere Imagebefunde weiter unten sind historische Scans;
-ein aktueller Docker-/Trivy-Lauf wurde hier nicht ausgeführt.
+die damalige Aussage zur fehlenden Engine ist historisch. Lokale App-Builds,
+Mock-E2E und Trivy vom 28.11.2026 sind in [validation.md](../validation.md) belegt.
+Je zuletzt gescanntem App-Image verbleiben 95 HIGH-/2 CRITICAL-Zuordnungen ohne
+verfügbaren Fix; Zielhostabnahme und Risikoannahme bleiben offen.
 
 | ID / Priorität | Risiko / Einstufung Wahrscheinlichkeit–Schaden | Kontrolle / konkreter Nachweis | Offen / vorgeschlagener Owner |
 |---|---|---|---|
@@ -21,8 +30,9 @@ ein aktueller Docker-/Trivy-Lauf wurde hier nicht ausgeführt.
 
 ### Reihenfolge bis zu den Präsentationen
 
-Bis **15.12.2026** zuerst überprüfbare Zielhost-/Worker-Netzisolation und erneute
-Docker-/Imagescans; parallel fachlich bestätigten PA1-Experimentkatalog und
+Lokale App-Docker-/Imagescans sind am 28.11.2026 nachgewiesen. Bis **15.12.2026**
+bleiben überprüfbare Zielhost-/Worker-Netzisolation und zielhostbezogene Neubauten/
+Scans offen; parallel fachlich bestätigten PA1-Experimentkatalog und
 freigegebene lokale Modellartefakte beschaffen. Danach einen kontrollierten
 PUBLIC-PDF→Human-Erstreview→lokale KI→Gegenprüfung→Human-Finale-Lauf mit
 Originalhash/Provenance und realen Messwerten zeigen. Ohne die Freigaben bleibt
@@ -49,7 +59,6 @@ Scans und Testgrenzen stehen im [Hardening-Bericht](hardening_results.md).
 | SEC-R4: Bibliografie verliert Klassifizierung/Scope | M/H | immutable Eintragsklasse, IDs, Maximumregel, Fremdscope-Deny; acht neue Regressionen | künftige Adapter und berechtigte Fehlklassifizierung / Backend+Datenschutz |
 | SEC-R5: große/langsame API-/Modellnachricht | H/M | vor Handler 1-MiB-/15-s-Grenze; Antworten 8 MB, Modellgesamtdeadline | viele parallele Verbindungen und Zielhostlast unvermessen / Backend+IT |
 | SEC-R6: bekannte OS-Image-Schwachstellen | M/H | vollständiger Offline-Trivy-Scan; pip entfernt; keine Fixable-HIGH/CRITICAL-Ausnahme | je App-Image 100 HIGH und 2 CRITICAL ohne gemeldete Korrektur; kein Exploitability-Nachweis, Produktion weiterhin gesperrt / DevOps+Security |
-
 
 ## Mosbach-/Quellen-Folgeaudit, 27.11.2026
 

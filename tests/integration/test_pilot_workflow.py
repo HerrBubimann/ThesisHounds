@@ -1,4 +1,4 @@
-"""Actual PDF worker and API; Ollama HTTP responses remain explicit CI mocks."""
+"""Actual PDF worker and API; engine HTTP responses remain explicit CI mocks."""
 
 import hashlib
 import json
@@ -14,7 +14,14 @@ from fastapi.testclient import TestClient
 from streamlit.testing.v1 import AppTest
 
 from tests.fixtures.assessments import AssessmentProvider, human_submission
+from tests.fixtures.frontend import create_case_ui
+from tests.fixtures.magnitude import inventory as magnitude_inventory
+from tests.fixtures.magnitude import response as magnitude_response
+from tests.fixtures.magnitude import setup_magnitude
 from tests.fixtures.pilot import pilot_setup
+from tests.fixtures.vllm import discovery as vllm_discovery
+from tests.fixtures.vllm import response as vllm_response
+from tests.fixtures.vllm import setup_vllm
 
 
 def test_local_pilot_needs_actual_artifact_and_catalog_evidence(tmp_path):
@@ -34,26 +41,45 @@ def test_local_pilot_needs_actual_artifact_and_catalog_evidence(tmp_path):
         create_provider(config, async_client)
 
 
-def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path):
-    directory, catalog, key = pilot_setup(tmp_path)
-    config = Settings(
-        _env_file=None,
-        config_dir=directory,
-        document_store_dir=tmp_path / "runtime",
-        inference_mode="local_pilot",
-        pilot_model_id="qwen",
-        pilot_profile_id="pa1-example",
-        pilot_document_dir=catalog,
-    )
+@pytest.mark.parametrize("engine", ["ollama", "vllm", "magnitude"])
+def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path, engine):
+    if engine == "vllm":
+        config, vllm_model, key = setup_vllm(tmp_path)
+        catalog = config.pilot_document_dir
+    elif engine == "magnitude":
+        config, magnitude_model, key = setup_magnitude(tmp_path)
+        catalog = config.pilot_document_dir
+    else:
+        directory, catalog, key = pilot_setup(tmp_path)
+        config = Settings(
+            _env_file=None,
+            config_dir=directory,
+            document_store_dir=tmp_path / "runtime",
+            inference_mode="local_pilot",
+            pilot_model_id="qwen",
+            pilot_profile_id="pa1-example",
+            pilot_document_dir=catalog,
+        )
     text = next(iter(load_pilot_document(catalog, key, "").pages.values())).strip()
     prompts = []
 
     async def controlled_http(_self, request):
+        if engine == "magnitude" and request.url.path == "/inference/v1/models":
+            return httpx.Response(200, json=magnitude_inventory(magnitude_model))
+        if engine == "vllm" and request.url.path in {"/version", "/v1/models"}:
+            return httpx.Response(200, json=vllm_discovery(vllm_model, request.url.path))
         if request.url.path == "/api/tags":
             return httpx.Response(
                 200, json={"models": [{"name": "qwen3:8b", "size": 1, "digest": "a" * 64}]}
             )
-        assert request.url.path == "/api/chat"
+        assert (
+            request.url.path
+            == {
+                "vllm": "/v1/chat/completions",
+                "magnitude": "/inference/v1/chat/completions",
+                "ollama": "/api/chat",
+            }[engine]
+        )
         payload = json.loads(request.content)
         prompts.append(payload)
         data = json.loads(payload["messages"][-1]["content"])
@@ -74,6 +100,10 @@ def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path)
                 for c in data["criteria"]
             ]
         }
+        if engine == "vllm":
+            return httpx.Response(200, json=vllm_response(vllm_model, json.dumps(result)))
+        if engine == "magnitude":
+            return httpx.Response(200, json=magnitude_response(magnitude_model, json.dumps(result)))
         return httpx.Response(
             200,
             json={
@@ -97,6 +127,7 @@ def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path)
                 "/api/v1/assessments",
                 json={
                     "work_type": "PA1",
+                    "profile_confirmed": True,
                     "profile_id": "pa1-example",
                     "document_id": key,
                 },
@@ -177,6 +208,7 @@ def test_pilot_abort_delete_and_restart_explicitly_have_no_recovery(tmp_path):
                 "/api/v1/assessments",
                 json={
                     "work_type": "PA1",
+                    "profile_confirmed": True,
                     "profile_id": "pa1-example",
                     "document_id": key,
                 },
@@ -215,19 +247,16 @@ def test_pilot_pdf_can_be_selected_in_ui_with_explicit_inference_mode(tmp_path, 
             assert response.is_success
             return response.json()
 
-        with patch("frontend.assessment_review.request_backend", side_effect=backend):
+        with (
+            patch("frontend.assessment_review.request_backend", side_effect=backend),
+            patch("frontend.api_client.request_backend", side_effect=backend),
+        ):
             ui = AppTest.from_string(
                 "from frontend.assessment_review import render_assessment_review\n"
                 "render_assessment_review()",
                 default_timeout=10,
             ).run()
-            next(
-                b for b in ui.button if b.label == "Kontrollierte Pilotdatei auswählen"
-            ).click().run()
-            assert not ui.exception
-            assert next(s for s in ui.selectbox if s.label == "Geprüfte Test-PDF").value == key
-            assert next(s for s in ui.selectbox if s.label == "Arbeitstyp").options == ["PA1"]
-            next(b for b in ui.button if b.label == "Pilotbegutachtung anlegen").click().run()
+            create_case_ui(ui, document_id=key)
             assert not ui.exception
             assert any("operatorgeprüfte Pilot-PDF" in c.value for c in ui.caption)
             expected = (

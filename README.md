@@ -1,244 +1,439 @@
 # ThesisHounds
 
-**Document Security, 27.11.2026:** Der bestehende PDF-Eingang, Agenten-/Modellaufrufe
-und der menschliche Review sind zusätzlich abgesichert. **737 Tests bestanden,
-87,02 % kombinierte Coverage**. Quarantäne, serverseitige Tool-/Scopekontrollen
-und neutrale Sicherheitsentscheidungen sind mit synthetischen Daten geprüft.
-Echte Modellinferenz, vollständige OS-Workerisolation und Rendering/OCR sind
-weiter offen; private Produktion bleibt gesperrt.
-[Sicherheitsarchitektur](docs/security/prompt_injection.md) ·
-[PDF-Grenzen](docs/security/pdf_security.md) ·
-[Prüfprotokoll](docs/evaluation/security_results.md) ·
-[Requirements-Matrix](docs/requirements/traceability.md).
-Frühere Zahlen und Berichte darunter sind historische Stände; die aktuell
-fehlenden Audit-/Remediation-Markdown-Dateien sind keine neuen Abnahmebelege.
-
-**Semantische adaptive Planung 27.11.2026:** Der vorhandene Assessmentpfad kann
-strukturierte lokale LLM-Pläne mit Methodengebrauch, freien Spezialistenaufgaben,
-Kriterienbindung und Originalbelegen validieren. Regex bleibt eine explizite Baseline;
-der Standardprovider simuliert weiterhin. **699 Tests, 87,37 % Coverage**.
-Reale Modellqualität und notwendige Modell-/Katalogfreigaben bleiben offen.
-[Architektur und A/B/C-Vergleich](docs/architecture/semantic_adaptive_planning.md) ·
-[Prüfnachweise](docs/evaluation/semantic_planning_results.md).
-
-**Post-Audit Remediation 27.11.2026:** Der kontrollierte PDF-Pfad ist mit dem
-bestehenden AssessmentWorkflow und Ollama-Adapter verbunden. **672 Tests, 87,30 %
-Coverage**; positive Modellantworten im Nachweis bleiben simuliert. Der reale
-Pilot wartet weiterhin auf bestätigten PA1-Experimentkatalog, freigegebene
-Modellartefakte und einen tatsächlichen lokalen Lauf. Standard: `INFERENCE_MODE=mock`.
-Keine privaten Uploads oder Hochschulfreigabe. Aktueller Einstieg:
-[Phasenbericht und Roadmap](docs/remediation/2026-11-27-remediation.md) ·
-[G01–G30 Backlog](docs/remediation/2026-11-27-backlog.md) ·
-[Prüfprotokoll](docs/remediation/2026-11-27-verification.md) ·
-[Pilotanleitung](docs/remediation/2026-11-27-pilot-runbook.md).
-
-**Historisch: Advanced Review 27.11.2026:** Lokales Kontextmanagement, strukturierte
-Konsistenz-/Evidenzprüfung, bedarfsgebundene Eskalation, geschützte Provenance und
-versioniertes Befundfeedback sind im bestehenden Reviewpfad integriert.
-**627 Tests, 89,08 % Coverage**; Fairness/Ablation bislang ausschließlich mit Mocks.
-[Audit](docs/architecture/advanced_review_audit.md) ·
-[Ergebnisse und Grenzen](docs/evaluation/advanced_review_results.md).
-
-**Security-Folgeaudit 27.11.2026:** Frontend-IP-Pinning, getrennte Modellbereitstellung,
-Manifest-Digestprüfung, Bibliografie-IFC und Größen-/Zeitlimits ergänzt.
-568 lokale Tests bestanden; bekannte offene Basisimagebefunde und Produktionsblocker
-stehen im [Bericht dieser Sicherheitsiteration](docs/security/hardening_results.md).
-
-**Mosbach-Erweiterung 27.11.2026:** Quellengebundene Kandidatenprofile für PA1/DS25,
-PA2/DS24 und BA/DS23, lokale Knowledge-Base-/Metadatenimporte, Formalien-/Quellenprüfung
-und menschliche Prüfentscheidungen sind ergänzt. Alle offiziellen Profile bleiben
-bis zur bestätigten Gültigkeit/Freigabe Kandidaten; die Demo verwendet weiterhin
-Beispielkriterien. Keine externen Recherche-APIs und keine echten Arbeiten freigegeben.
-[Originalquellen/Anwendbarkeit](docs/dhbw/mosbach_sources.md) ·
-[Import und Profile](docs/dhbw/assessment_profiles.md) ·
-[lokale Quellenprüfung/GROBID-Grenzen](docs/research/citation_verification.md) ·
-[Nachweise der Mosbach-Erweiterung](docs/evaluation/mosbach_results.md).
-
 [![CI](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml)
 
-Lokale, datenschutzorientierte Infrastructure Foundation des DHBW-Projekts zur Begutachtung wissenschaftlicher Arbeiten. Version 0.2 erweitert FastAPI, Streamlit und einen gemeinsamen Ollama-Service um einen kontrollierten LangGraph-Workflow mit mehreren Modellen und dynamischen Subagenten.
+Lokale Entwicklungsbasis zur unabhängigen Zweitbegutachtung von PA1, PA2 und
+Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 29.11.2026.**
+FastAPI bleibt Sicherheitsinstanz; Streamlit stellt den Gutachterarbeitsbereich
+bereit. Ein separater LangGraph-Ablauf dient den gekennzeichneten Legacy-Experimenten.
 
-Der Standard führt **synthetische Beispielanalysen mit Mockantworten** aus. Der unabhängige Bewertungs-MVP ergänzt menschliche Erstbewertung, kriteriumsweise Zweitbewertung, serverseitige Freigaben, Vergleich und menschliche Finalisierung. PA1/PA2/BA verwenden ausdrücklich inoffizielle Beispielprofile. Ein operatorgeprüfter PUBLIC-/synthetischer PDF-Pfad ist ergänzt; privater Upload, produktives RAG und Hochschulauthentifizierung stehen weiterhin aus. Ein echter positiver Modelllauf wurde für diesen Arbeitsstand nicht nachgewiesen.
+**Standard ist Mock-Inferenz mit synthetischen Daten.** Ein kontrollierter Pilot
+kann unabhängig geprüfte öffentliche PDFs und freigegebene lokale Modellartefakte
+verwenden. Vertrauliche Arbeiten, Hochschul-SSO, produktiver Mehrbenutzerbetrieb,
+externe KI, dokumentbezogene öffentliche Recherche und KI-Punktevergabe sind gesperrt.
+Beispielkriterien sind keine offiziellen DHBW-Kataloge.
 
-**Sicherheitsstand 2026-11-26:** Der Standardbetrieb verwendet ausschließlich einen lokalen Mock ohne Netzwerkzugriff. Freie Chattexte und Analyseaufträge sind gesperrt; menschliche Kommentare bleiben RESTRICTED und werden nicht an Modelle weitergegeben. Die KI-Diskussion bleibt bis zur Freigabe gesperrt; ausdrücklich bestätigte menschliche Prüfung ohne Modell bleibt möglich. UNIVERSITY_SECURE und die externen Modi verweigern den Start. Echte Arbeiten bleiben bis zur Infrastruktur-, Rechts- und Organisationsfreigabe gesperrt. [Gap Analysis und Implementierungsplan](docs/security/gap_analysis.md), [Sicherheitsarchitektur](docs/security/privacy_architecture.md), [Tests](docs/security/privacy_test_results.md), [Produktionsblocker](docs/security/production_readiness.md).
+## Überblick
 
-Professorenfeedback: [Gap Analysis und Backlog](docs/architecture/professor_feedback_gap.md), [Umsetzungsstand](docs/architecture/implementation_status.md), [MVP-Anleitung](docs/architecture/assessment_mvp.md), [Hochschulbetrieb](docs/architecture/university_deployment.md), [Recherche](docs/research/state_of_the_art.md), [Risiken](docs/security/risk_register.md) und [offene Fragen](docs/stakeholders/open_questions.md). Öffentliche Recherche und KI-Punktevergabe bleiben deaktiviert. Die Sitzungsspeicherung ist flüchtig; echte studentische Arbeiten sind noch nicht freigegeben.
+| Bereich | Aktueller Stand |
+|---|---|
+| Oberfläche | Streamlit mit Dokumentansicht, Befundvergleich und Gutachterwerkzeugen |
+| Backend | FastAPI mit serverseitigen Zugriffs-, Datenschutz- und Freigabeprüfungen |
+| Begutachtung | unabhängige menschliche und KI-Erstbewertung oder `MANUAL_ONLY` |
+| Inferenz | In-Process-Mock; lokale Ollama-/vLLM-/Magnitude-Piloten benötigen eigene Freigaben |
+| Speicherung | flüchtige Fälle im RAM, begrenzte Aufbewahrung, kein Wiederanlauf nach Neustart |
+| Export | deterministischer Gutachtenentwurf als TXT oder Markdown |
 
-## Architektur
+**Navigation:** [Ablauf](#unterstützter-begutachtungsablauf) ·
+[Architektur](#architektur-und-funktionen) ·
+[Versionskonflikte](#versionen-und-bearbeitung) ·
+[Schnellstart](#voraussetzungen-und-schnellstart) ·
+[Konfiguration](#konfiguration-und-sicherheitsgrenzen) ·
+[Aufbewahrung](#daten-und-aufbewahrung) ·
+[Validierung](#entwicklung-und-validierung) ·
+[Dokumentation](#dokumentationswegweiser-und-historie)
 
-Wissenschaftliches Engineering: [Requirements Traceability](docs/requirements/traceability.md),
-[Model Routing](docs/architecture/model_routing.md), [adaptive Agenten](docs/architecture/adaptive_agents.md),
-[Evidence Validation](docs/architecture/evidence_validation.md) und
-[Evaluationsergebnisse](docs/evaluation/results.md). Der kriteriumsweise MVP ergänzt
-jetzt verpflichtende Coverage, kontrollierte Zusatzanalysen, adversariale Gegenprüfung
-und einen Evidence Explorer. Das A–E-Evaluation-Lab läuft standardmäßig mit Mocks;
-reale Modellqualität und menschliche Referenzbefunde bleiben ausdrücklich offen.
+Die Diagramme verwenden Mermaid und werden auf GitHub direkt dargestellt.
+
+## Unterstützter Begutachtungsablauf
+
+1. Über **Neue Begutachtung** Arbeitstyp, Studiengang, Jahrgang, zugelassenes Dokument
+   und Bewertungskatalog wählen; Testdatengrenze und Anlage ausdrücklich bestätigen.
+2. Dokument lesen und menschliche Erstbewertung je Pflichtkriterium verfassen oder eine
+   lokale JSON-/YAML-/PDF-/DOCX-Importvorschau prüfen und ergänzen. Entwürfe können
+   ausdrücklich in der Streamlit-Sitzung gespeichert werden; die Erstfreigabe wird als
+   eigener integritätsgeprüfter, flüchtiger Bewertungsstand erhalten.
+3. Unabhängige KI-Prüfung starten. Sie erhält keine menschliche Erstbewertung; Ergebnisse
+   bleiben bis zum Abschluss beider Bewertungen und ausdrücklicher Vergleichsfreigabe verborgen.
+4. Mensch-/KI-Einschätzungen neutral vergleichen, Befunde und Originalzitate prüfen,
+   Rückfragen und Notizen dokumentieren und pro Kriterium menschlich entscheiden.
+5. Deterministischen Gutachtenentwurf prüfen und ausdrücklich abschließen.
+   TXT-/Markdown-Export ist lokal; PDF-/DOCX-Gutachtenexport ist nicht angebunden.
+
+Die RESTRICTED-KI-Diskussion bleibt durch die Backendpolicy gesperrt. Eine
+dokumentierte menschliche Prüfung ohne Modell ist möglich. Ein Zitat, Metadatentreffer
+oder Modellkonsens beweist keine fachliche Richtigkeit.
+
+Alternativ lässt sich bei der Anlage **MANUAL_ONLY** wählen: Erstbewertung,
+kriterienspezifische Schlussentscheidungen und Finalisierung ohne Modellaufruf.
+Dieser Modus öffnet keine KI-Funktionen. Die API verlangt bei der Anlage
+`profile_confirmed: true`; Dokument-/Katalogwechsel und veränderte Erstbewertungen
+sperren die weitere Offenlegung. RAM-Snapshots sind keine revisionssichere Archivierung.
+
+Das folgende Diagramm zeigt den regulären Ablauf vereinfacht. Menschliche und
+KI-Erstbewertung können unabhängig voneinander laufen. Für den Vergleich müssen
+beide vollständig vorliegen und die erforderlichen Sicherheitsprüfungen geklärt sein.
 
 ```mermaid
 flowchart TB
-    Browser[Lokaler Browser] -->|127.0.0.1:8501| UI[Streamlit Control Center]
-    UI -->|internes frontend_api-Netz| API[FastAPI]
-    API --> Runtime[Run Manager und LangGraph Orchestrator]
-    Runtime --> Supervisors[Content / Methodology / Formal Supervisor]
-    Supervisors --> Factory[Validierte Agent Factory]
-    Factory --> Specialists[Dynamische Subagenten]
-    Specialists --> Review[Evidenzprüfung / Cross-Model Review / Konflikte]
-    Review --> Synthesis[Syntheseentwurf und menschliche Freigabe]
-    Runtime --> Gateway[LLM Gateway mit Policy und Budgets]
-    Specialists --> Gateway
-    Review --> Gateway
-    Gateway -->|internes inference-Netz| Ollama[Ein Ollama-Service]
-    Ollama --- Models[(Persistente Modelle: Qwen / Mistral / Llama)]
-    Runtime --- Docs[(Temporäre synthetische Dokumente)]
+    Start["Zugelassenes Dokument und Katalog<br/>bestätigen"] --> Mode{"Begutachtungsmodus"}
+    Mode -->|AI_ASSISTED| Human["Menschliche Erstbewertung<br/>verfassen und freigeben"]
+    Mode -->|AI_ASSISTED| AI["Unabhängige KI-Prüfung<br/>ohne menschliche Bewertung"]
+    Human --> Release["Beide Bewertungen vollständig:<br/>Vergleich ausdrücklich freigeben"]
+    AI --> Release
+    Release --> Compare["Belege prüfen, Einschätzungen vergleichen<br/>und Befunde klären"]
+    Compare --> Decide["Menschliche Schlussentscheidung je Kriterium"]
+    Mode -->|MANUAL_ONLY| Manual["Menschliche Erstbewertung<br/>ohne Modellaufruf freigeben"]
+    Manual --> Decide
+    Decide --> Draft["Deterministischen Gutachtenentwurf prüfen"]
+    Draft --> Final["Ausdrücklich abschließen und lokal exportieren"]
 ```
 
-Im lokalen Compose-Stack sind beide Laufzeitnetze intern. Nur das Frontend veröffentlicht einen Loopback-Port. Die Modellbereitstellung verwendet kurzzeitig eine separate internetfähige Konfiguration und stoppt vorher die Analyseanwendung. Die separate Hochschulvariante benötigt ein durch die Hochschule abgesichertes Inferenznetz; siehe Betriebsanleitung.
+[Einfach erklärt](Erklärungs.md) · [vollständiger Ablauf](docs/frontend/review_workflow.md) ·
+[Anlage, API und Pilotvoraussetzungen](docs/setup.md)
 
-## Voraussetzungen
+## Architektur und Funktionen
 
-- Python **3.12**, Git, Docker Engine/Desktop mit Linux-Containern und Compose ab v2.24. Container und CI verwenden Python 3.12.16.
-- Windows: Docker Desktop mit WSL2-Backend und aktivierter Virtualisierung. Linux: Docker Engine und Compose-Plugin. macOS: Docker Desktop, CPU-Inferenz im vorliegenden Stack.
-- Als Planungswert mindestens 16 GB verfügbarer RAM und etwa 30 GB freier Speicher für drei quantisierte Modelle, Images und Build-Caches. Der tatsächliche Bedarf ist modell- und hardwareabhängig.
-- Internet zur Installation, für Image-Builds und Modelldownloads. Spätere Laufzeit kann ohne Internet erfolgen.
-- Optional NVIDIA-GPU mit unterstütztem Treiber; unter Linux zusätzlich NVIDIA Container Toolkit. Docker auf macOS verwendet hier keine Metal-Beschleunigung.
+```mermaid
+flowchart TB
+    Browser["Lokaler Browser"] --> UI["Streamlit: Gutachterarbeitsbereich"]
+    UI --> API["FastAPI: ACL, Privacy,<br/>Integrität und Freigaben"]
+    API --> Assessment["AssessmentWorkflow:<br/>unabhängige Bewertungen"]
+    API --> Legacy["Legacy A–D: LangGraph"]
+    Assessment --> Checks["Sechs lokale Prüfpfade<br/>und gemeinsames Ergebnis"]
+    Assessment --> Gateway["LLMGateway: Modellrouting,<br/>Queue und Budgets"]
+    Legacy --> Gateway
+    Gateway --> Mock["Standard: In-Process-Mock"]
+    Gateway --> Pilot["Optional: freigegebener<br/>Ollama-Pilot"]
+    Gateway --> VLLM["Optional: experimenteller<br/>vLLM-PUBLIC-Pilot"]
+    Gateway --> Magnitude["Optional: experimenteller<br/>Magnitude-PUBLIC-Pilot"]
+    Checks --> Local["Originaltext, Richtlinien und<br/>öffentliche Metadaten-Snapshots"]
+    Assessment --> Human["Menschliche Entscheidungen<br/>und Schlussfreigabe"]
+```
 
-## Schnellstart: Windows / PowerShell
+- Pflichtkriterien, kontrollierte semantische Spezialistenplanung, begrenzte
+  unabhängige Modellgegenprüfung und dokument-/profilgebundene Provenance.
+- Sechs begrenzte parallele Prüfpfade: wissenschaftliche Bewertung, Formalien/Quellen,
+  Sprache, Retrieval, Zitierformat und numerische Konsistenz. Optionale Dienste brauchen
+  eigene lokale Artefakte und Freigaben; Ausführungserfolg ist keine Qualitätsbestätigung.
+- Konservative Reproduzierbarkeitsfragen, kontextgebundene Zahlenhinweise, lokale
+  Dublettenvorschläge, versionierte Gutachternotizen und explizite Sitzungszeitmessung.
+- Offlineimporte öffentlicher Metadaten einschließlich kontrollierter RIS-/CSL-Exporte,
+  versionierter SQLite-/FTS5-Bestände und getrenntem öffentlichem Sync-Prozess.
+- Quelleninspektor, Mosbach-Richtlinienvorschau und geschützter Original-PDF-Viewer.
+  Ohne bestätigte PDF-Geometrie werden keine visuellen Belegkoordinaten erfunden.
+- A–E-Evaluationslabor und Modellbenchmark als CLI. Das UI besitzt keine
+  Benchmark-Report-API und zeigt keine erfundenen Messwerte.
 
-Im Repository-Stamm ausführen. Eine vorhandene `.env` erhalten.
+### Sechs Prüfpfade mit gemeinsamen Grenzen
+
+Die Prüfungen erhalten Dokument- und Katalogkopien, keine menschliche Erstbewertung.
+Standardmäßig laufen höchstens zwei Prüfaufgaben und ein Modellaufruf gleichzeitig;
+die sechs Pfade bedeuten daher keine sechs gleichzeitig laufenden Modelle.
+
+```mermaid
+flowchart LR
+    Input["Dokument, Katalog<br/>und lokale Regeln"] --> Scientific["Wissenschaftliche Bewertung<br/>über LLMGateway"]
+    Input --> Academic["Formalien und Quellen"]
+    Input --> Language["Sprache"]
+    Input --> Retrieval["Retrieval und Fundstellen"]
+    Input --> Citation["Zitierformat"]
+    Input --> Numerical["Numerische Konsistenz"]
+    Scientific --> Bundle["Prüfbündel: Ergebnisse,<br/>Laufstatus und Provenienz"]
+    Academic --> Bundle
+    Language --> Bundle
+    Retrieval --> Bundle
+    Citation --> Bundle
+    Numerical --> Bundle
+    Bundle --> Review["Nach Freigabe: menschliche<br/>Belegprüfung und Entscheidung"]
+```
+
+Wissenschaftliche Bewertung und Formalien-/Quellenprüfung sind erforderliche Pfade.
+Fehler dort verhindern den erfolgreichen Abschluss der KI-Prüfung. Fehlende oder
+fehlgeschlagene optionale Werkzeuge bleiben als Einschränkungen sichtbar.
+Erfolgreiche Ausführung und Modellübereinstimmung belegen keine fachliche Richtigkeit.
+
+### Orientierung im Repository
+
+```text
+ThesisHounds/
+├── backend/app/
+│   ├── api/           FastAPI-Endpunkte und geschützte Antwortverträge
+│   ├── assessments/   Falldaten, Zustände, Revisionen und Gutachtenansichten
+│   ├── workflows/     Koordination der unabhängigen Begutachtung
+│   ├── agents/        wissenschaftliche Bewertung und lokale Prüfwerkzeuge
+│   ├── llm/           Gateway, Modellrouting und Provider
+│   ├── security/      Zugriffs-, Datenschutz- und Sicherheitsprüfungen
+│   └── research/      lokale Quellenprüfung und öffentliche Metadaten
+├── frontend/          Streamlit-Seiten, API-Client und getrennte Ansichtsfragmente
+├── config/            Modelle, Kataloge, Ausführungsgrenzen und Policies
+├── infrastructure/    Container, lokale Dienste und Prüfskripte
+├── tests/             Unit-, Integrations- und Sicherheitsprüfungen
+└── docs/              Setup, Architektur, Evaluation und Abnahmen
+```
+
+[Architektur](docs/architecture.md) · [Frontend](docs/frontend/architecture.md) ·
+[Prüfwerkzeuge](docs/research/reviewer_productivity_tools_2026-11-28.md) ·
+[Evaluation](docs/evaluation.md)
+
+## Versionen und Bearbeitung
+
+Entscheidungen und Gutachternotizen werden versioniert. Ein Formular merkt sich die
+gelesene Revision über Seitenneuläufe hinweg. Hat ein anderer Tab denselben Stand
+inzwischen geändert, weist das Backend den veralteten Speicherversuch zurück.
+Der lokale Entwurf bleibt erhalten; die neue Vergleichsbasis wird erst nach
+ausdrücklichem Abgleich übernommen.
+
+```mermaid
+sequenceDiagram
+    participant A as Tab A
+    participant B as Tab B
+    participant API as FastAPI und Workflow
+    A->>API: Entscheidung in Revision 1 lesen
+    API-->>A: Revision 1
+    B->>API: Dieselbe Entscheidung lesen
+    API-->>B: Revision 1
+    A->>API: Änderung mit expected_revision = 1
+    API-->>A: Gespeichert, Revision 2
+    B->>API: Eigener Entwurf mit expected_revision = 1
+    API-->>B: HTTP 409, REVIEW_REVISION_CONFLICT
+    Note over B: Entwurf bleibt erhalten
+    B->>API: Aktuellen Stand lesen
+    API-->>B: Revision 2
+    Note over B: Fassungen vergleichen und neue Basis bestätigen
+    B->>API: Erneuter Speicherversuch mit expected_revision = 2
+    API-->>B: Gespeichert, Revision 3
+```
+
+Die Darstellung gilt sinngemäß auch für Notizen. Die Revision wird je Kriterium
+beziehungsweise Notiz-ID geprüft; Änderungen an anderen Kriterien lösen keinen
+Konflikt aus. Die Nummern folgen der jeweiligen gesamten Entscheidungshistorie
+oder Notizhistorie und müssen deshalb für ein einzelnes Objekt nicht lückenlos sein.
+Für eine erste Version gilt `expected_revision: 0`; bei Änderungen ist die zuletzt
+gelesene `revision` erforderlich. Details: [Assessment-API](docs/setup.md#assessment-api).
+
+Dokumenttext, PDF-Vorschau und Befundfilter aktualisieren sich als getrennte
+Streamlit-Fragmente. Jeder tatsächliche Abruf durchläuft die Backendprüfungen erneut.
+Pilotdateien werden im Hintergrund geladen; die Original-PDF wird pro Abruf einmal
+gelesen und genau in der geprüften Fassung ausgeliefert. Nach dem Laden werden Zugriff
+und Dokumentbindung erneut geprüft.
+
+## Voraussetzungen und Schnellstart
+
+Für den Containerbetrieb: Docker mit Linux-Containern und Compose mit Unterstützung
+für [`!reset` / `!override`](https://docs.docker.com/reference/compose-file/merge/).
+Für native Entwicklung zusätzlich **Python 3.12**, Git und
+eine eigene virtuelle Umgebung. Docker/CI pinnen Python **3.12.16**; der zuletzt
+geprüfte Windows-Interpreter war **3.12.6**. Alle direkten Python-Abhängigkeiten sind
+gepinnt; Installation erfolgt aus Hash-Locks.
+
+Der folgende Einstieg baut nur Backend und Frontend und ersetzt Ollama durch den
+vorhandenen, deutlich gekennzeichneten CI-Mock. Keine Modellgewichte nötig:
 
 ```powershell
-Copy-Item .env.example .env
+# Im Repository-Stamm; vorhandene .env nicht überschreiben:
+if (-not (Test-Path -LiteralPath '.env')) { Copy-Item .env.example .env }
+docker compose build backend frontend
+docker compose -f compose.yaml -f compose.ci.yaml up -d --no-build --pull never --wait --wait-timeout 180
+```
+
+Unter Linux/macOS die erste Zeile durch
+`test -f .env || cp .env.example .env` ersetzen. Danach dieselben Dockerbefehle.
+Oberfläche: **[http://localhost:8501](http://localhost:8501)**.
+Beenden: `docker compose -f compose.yaml -f compose.ci.yaml down`.
+
+Die zuvor gestartete Vorschau nutzt das getrennte Projekt
+`thesishounds-frontend-preview`. Falls sie noch läuft, verwaltet man sie mit
+`docker compose -p thesishounds-frontend-preview -f compose.yaml -f compose.ci.yaml …`.
+Nicht gleichzeitig einen zweiten Stack auf denselben Port/Netzbereich starten.
+
+Für den regulären Stack mit echtem, zunächst modelllosem Ollama-Service:
+`docker compose build` und anschließend
+`docker compose up -d --no-build --pull never --wait --wait-timeout 180`.
+Auch dort bleibt `INFERENCE_MODE=mock` der Standard.
+Modellbereitstellung, GPU, Offline-/Hochschulbetrieb und native Entwicklung:
+[Setup](docs/setup.md). Der optionale vLLM-Pilot ist ein eigener Stack
+(`compose.vllm.yaml`) mit separater, geprüfter Konfiguration:
+[vLLM](docs/infrastructure/vllm.md). Der optionale Magnitude-Pilot verwendet
+`compose.magnitude.yaml`, eine geprüfte einzelne GGUF-Datei und ein eigenes internes
+Netz; zunächst als CPU-Profil. Anleitung mit Architekturdiagramm:
+[Magnitude](docs/infrastructure/magnitude.md). Reale Engine-/GPU-/Netzwerkabnahmen
+stehen aus. Verfügbare Hardware und tatsächliche Modellanforderungen
+müssen separat geprüft werden; Registry-Ressourcenwerte sind Schätzungen.
+
+## Konfiguration und Sicherheitsgrenzen
+
+| Datei / Bereich | Aufgabe |
+|---|---|
+| `config/models.yaml`, `config/agents.yaml` | Modelle, Rollen, Artefaktnachweise und manuelle Zuordnungen |
+| `config/model_capabilities.yaml` | derzeit leere empirische Fähigkeitsmatrix |
+| `config/execution.yaml` | Agenten-/Modellparallelität, Kontext, Budget, Timeout und Aufbewahrung |
+| `config/policies.yaml` | LOCAL_ONLY und feste Provider-/Werkzeuggrenzen |
+| `config/assessment_profiles/` | inoffizielle PA1-/PA2-/BA-Beispielkataloge |
+| `config/institutions/dhbw/mosbach/` | versionierte Quellen und noch nicht aktivierte institutionelle Kandidaten |
+| `config/vllm/serve.yaml` | Laborstartwerte des optionalen vLLM-Servers (nur `compose.vllm.yaml`) |
+| `compose*.yaml` | Basisstack, CI-Mock, GPU, Provisioning, GROBID, öffentlicher Sync, Hochschule (startet nicht), vLLM |
+| `.env` / `.env.example` | lokale Betriebsparameter; Compose reicht nur ausdrücklich gelistete Werte durch, `INFERENCE_MODE` gehört im Basisstack nicht dazu |
+| `frontend/.streamlit/config.toml` | lokales Theme und ausgeschaltete Nutzungstelemetrie |
+
+Standard: zwei parallele Agenten/Prüfaufgaben, **ein Modellaufruf gleichzeitig**,
+ein aktiver Lauf, sechs dynamische Agenten, maximal zwei neu geplante Spezialisten,
+32 Modellaufrufe und 100000 konservativ reservierte Tokens. Höchstens acht Aufrufe
+warten 30 Sekunden auf einen Modellslot. TTL: 3600 Sekunden, maximal 20 aufbewahrte
+Datensätze je Runtime-Speicher.
+
+Bewertungen und Entscheidungen sind flüchtig und gehen beim Backendneustart verloren.
+Sitzungsentwürfe sind kein dauerhafter Speicher. Dokument-/Snapshot-/Artefaktstores
+müssen außerhalb des Repositorys liegen. Nur das Frontend veröffentlicht einen
+Loopback-Port; Netze der Verarbeitungsdienste bleiben intern. Produktionsmodi
+verweigern den Start. Die gemeinsame Demo-Identität ist keine Hochschulanmeldung.
+
+### Container und erreichbare Schnittstellen
+
+Im Basisstack hat nur das Frontend einen Host-Port. Backend und Ollama sind über
+getrennte interne Netze verbunden. Das Diagramm zeigt die Containeranordnung;
+im Standard verarbeitet der In-Process-Mock die Modellaufrufe im Backend.
+`compose.ci.yaml` ersetzt zusätzlich den Ollama-Container durch einen Testdienst.
+
+```mermaid
+flowchart TB
+    Browser["Lokaler Browser"] --> Port["127.0.0.1:8501, Standardport"]
+    subgraph Containers["Compose-Basisstack"]
+        Frontend["Frontend: Streamlit"]
+        Backend["Backend: FastAPI, kein Host-Port"]
+        Ollama["Ollama: lokaler Modelldienst,<br/>kein Host-Port"]
+        Frontend -->|frontend_api, intern| Backend
+        Backend -.->|inference, intern| Ollama
+    end
+    Port --> Frontend
+```
+
+`FRONTEND_PORT` kann den veröffentlichten Port ändern. Zusätzliche Dienste und der
+vLLM-Pilot haben eigene Composevarianten und Voraussetzungen; die Zeichnung zeigt
+keine Freigabe für einen Hochschul- oder Mehrbenutzerbetrieb.
+
+## Daten und Aufbewahrung
+
+Zugelassene Pilotdateien und öffentliche Metadatenbestände werden separat durch den
+Operator verwaltet. Eine Begutachtung erzeugt daraus einen flüchtigen Fall im Backend.
+Menschliche Erstbewertung und KI-Ergebnis erhalten dokument- und kataloggebundene
+Snapshots; Hashes und Versionshistorien ersetzen keine dauerhafte Archivierung.
+
+```mermaid
+flowchart TB
+    Catalog["Separater Pilotkatalog und öffentliche Metadaten<br/>außerhalb des Repositorys"]
+    subgraph RAM["Flüchtiger Backend-Speicher"]
+        Case["Fall mit Bewertungen, Snapshots,<br/>Notizen und Entscheidungen"]
+        Draft["Deterministischer Gutachtenentwurf"]
+        Case --> Draft
+    end
+    Catalog -->|geprüft laden| Case
+    Draft -->|ausdrücklicher Download| Export["Lokale TXT- oder Markdown-Datei"]
+    Case -->|expires_at erreicht| Cleanup{"Laufende Verarbeitung beendet?"}
+    Cleanup -->|ja| Deleted["Fall aus dem Backend entfernt"]
+    Cleanup -->|nein: später erneut prüfen| Cleanup
+    Case -->|DELETE oder Backendneustart| Deleted
+```
+
+- **Frist:** standardmäßig 3600 Sekunden ab Anlage eines Assessments. Das Statusfeld
+  `expires_at` nennt das Aufbewahrungsende; laufende Verarbeitung kann die tatsächliche
+  Bereinigung verzögern. Lesen, Bearbeiten und Finalisieren verlängern die Frist nicht.
+- **Anzeige:** die Restzeit aktualisiert sich lokal alle 30 Sekunden. In den letzten
+  fünf Minuten und nach Ablauf erscheint ein Hinweis; Zeitangaben nutzen Europe/Berlin.
+- **Neustart:** Fälle, Bewertungen und Entscheidungen werden nicht wiederhergestellt.
+  Auch ein finalisierter Fall bleibt flüchtig.
+- **Löschung:** das Entfernen eines Falls löscht nicht den separat verwalteten
+  Pilotkatalog und keine bereits heruntergeladenen Exporte.
+
+[Datenhaltung und Human-First-Gates](docs/architecture/human_first_assessment.md) ·
+[Aufbewahrungs- und Sicherheitsgrenzen](docs/security.md)
+
+## Entwicklung und Validierung
+
+```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --require-hashes -r requirements-dev.lock
-# Baut die Mock-Demo; keine Modellgewichte erforderlich:
-docker compose build
-# Offline starten:
-docker compose up -d --no-build --pull never --wait --wait-timeout 180
-.\.venv\Scripts\python.exe infrastructure/scripts/smoke.py --chat
-.\.venv\Scripts\python.exe infrastructure/scripts/smoke.py --analysis --mode D
-```
-
-Im bereits von Codex vorbereiteten Checkout ist `.venv` vorhanden; die Installation muss dort nicht wiederholt werden. Dashboard: **[http://localhost:8501](http://localhost:8501)**; bei IPv6-Abweichungen `http://127.0.0.1:8501` verwenden. Im Control Center eine synthetische Analyse starten, den Agentenbaum verfolgen und Befunde anschließend menschlich prüfen.
-
-## Schnellstart: Linux / macOS
-
-```bash
-cp .env.example .env
-python3.12 -m venv .venv
-.venv/bin/python -m pip install --require-hashes -r requirements-dev.lock
-docker compose build
-docker compose up -d --no-build --pull never --wait --wait-timeout 180
-.venv/bin/python infrastructure/scripts/smoke.py --analysis --mode D
-```
-
-`provision.py` ist optional: Es verlangt dokumentierte Artefakt-/Lizenzfreigaben,
-Version, Herkunft und vollständigen Digest. Die mitgelieferten Modelle besitzen
-diese Freigabe nicht; Downloads werden deshalb verweigert. Die eigenständige
-Provisioning-Zone startet keine Verarbeitungsdienste, berührt kein aktives
-Modell-Volume und entfernt ihr Online-Netz im `finally`-Schritt.
-[Details und Wiederherstellung](docs/setup.md#unterbrochene-bereitstellung).
-
-## Konfiguration und Betriebsmodi
-
-| Datei | Aufgabe |
-| --- | --- |
-| `config/models.yaml` | Modell-IDs, Hersteller, Provider, Rollen, Fähigkeiten, Kontext und Ressourcenschätzungen |
-| `config/agents.yaml` | Modellzuordnung für Orchestrator, Synthese und drei Supervisoren; standardmäßig Content + Methodology |
-| `config/execution.yaml` | Parallelität, Laufzeiten, Delegation, Token-/Aufrufbudgets und Aufbewahrung |
-| `config/policies.yaml` | `LOCAL_ONLY`, Provider- und Werkzeug-Allowlist |
-| `.env` | Ports, HTTP-Timeouts und Container-CPU-/RAM-Limits; `LLM_MODEL` für den bestehenden Einzelchat |
-
-Compose bindet `config/` schreibgeschützt ein. Nach Konfigurationsänderungen das Backend mit `docker compose restart backend` neu starten; das beendet laufende Analysen. Nach Änderungen an `.env` ist `docker compose up -d` erforderlich. Ein Modellwechsel benötigt zusätzlich eine erneute Bereitstellung. Optionale Gemma-, DeepSeek- oder Phi-Modelle können als weitere lokale Registry-Einträge ergänzt werden; deren Schema- und Kontextkompatibilität muss separat getestet werden.
-
-Standardlimits: drei Supervisoren, sechs Subagenten, zwei aktive Agenten, **ein Modellaufruf gleichzeitig**, Delegationstiefe zwei, maximal drei Iterationen pro Subagent, 32 Modellaufrufe und 100000 konservativ reservierte Tokens pro Analyse. Das Laufzeitlimit beträgt eine Stunde. Standardmäßig wird das Modell nach jedem Aufruf entladen, um CPU-/GPU-Speicher freizugeben; dies kostet Ladezeit. Details und zulässige Konfigurationsgrenzen stehen in [Architektur](docs/architecture.md).
-
-`LOCAL_ONLY` bleibt die aktivierbare Datenschutzpolicy. Davon getrennt wählt `DEPLOYMENT_MODE` zwischen lokaler und explizit freigegebener hochschulinterner Ollama-Infrastruktur. `EXPERIMENTAL` wird weiterhin abgewiesen. Externe Provider sind nur vorbereitete Erweiterungspunkte; es gibt keinen externen Fallback und keine aktivierbare Cloud-Anbindung.
-
-## Evaluationsmodi
-
-| Modus | Ausführung |
-| --- | --- |
-| A | Ein LLM-Aufruf liefert Befunde mit einem einfachen Prompt. |
-| B | Statische Hierarchie mit einem gemeinsamen LLM, ohne Cross-Model Review. |
-| C | Statische Hierarchie mit verschiedenen Herstellern und Cross-Model Review. |
-| D | Dynamische AgentSpecs, verschiedene Hersteller, Cross-Model Review und deterministische Belegprüfung. |
-
-Alle Modi verwenden dieselben synthetischen Seiten und frei wählbare Bewertungskriterien. Ein gefundener Textbeleg beweist keine fachliche Richtigkeit. Modellzustimmung ist kein Wahrheitsbeweis. Details zu Messgrößen und notwendigen menschlichen Referenzbewertungen: [Evaluation](docs/evaluation.md).
-
-## GPU, Stoppen und Neustart
-
-```bash
-docker compose -f compose.yaml -f compose.gpu.yaml up -d --no-build --pull never --wait --wait-timeout 180
-docker compose -f compose.yaml -f compose.gpu.yaml exec ollama ollama ps
-# Mit dem Python-Interpreter der virtuellen Umgebung ausführen:
-python infrastructure/scripts/smoke.py --gpu --analysis --mode D
-docker compose -f compose.yaml -f compose.gpu.yaml down
-```
-
-CPU-Stack stoppen: `docker compose down`. Modelle bleiben erhalten; **`down -v` löscht das Modell-Volume**. Analyseläufe, Befunde und menschliche Entscheidungen sind absichtlich flüchtig und gehen bei Backend-Neustart verloren. Ein Modellwechsel benötigt keinen separaten Ollama-Container.
-
-## Tests und CI
-
-Dieselben Pflichtprüfungen wie in GitHub Actions laufen auch lokal. Es werden keine echten LLMs und keine GPU benötigt, alle Modellantworten sind Mocks.
-
-```bash
-make ci                 # lint, format-check, alle Tests mit Coverage, security, docker-check
-make test-unit | test-integration | test-security | test
-make lint | format-check | coverage | security | docker-check
-make docker-smoke       # benötigt Docker: Images bauen, Stack mit Mock-LLM, End-to-End-Test
-make format             # Ruff-Autofix und Formatierung
-```
-
-Ohne `make` (z. B. Windows) gelten dieselben Ziele direkt:
-
-```powershell
 .\.venv\Scripts\python.exe infrastructure/scripts/run_ci.py ci
-.\.venv\Scripts\python.exe infrastructure/scripts/run_ci.py test-unit coverage
 ```
 
-Unter Linux/macOS `.venv/bin/python` verwenden. Berichte landen in `reports/` (JUnit, `coverage.xml`, `coverage/html/index.html`, Scannerberichte). Bandit und pip-audit werden beim ersten Aufruf von `security` aus `requirements-security.lock` in `.tools/scanners` installiert. Gitleaks und Trivy laufen lokal nur, wenn sie installiert sind, und werden sonst als `SKIPPED` ausgewiesen. In der CI sind sie verpflichtend.
+POSIX: `.venv/bin/python` verwenden. Weitere Ziele stehen im
+[Makefile](Makefile) und in [CONTRIBUTING](docs/contributing.md).
+`run_ci.py ci` umfasst nicht den vollständigen GitHub-Workflow: zusätzliche
+Privacy-Benchmarks, npm-Audit, Trivy und Runtime-Smoke werden dort getrennt ausgeführt.
+Die kombinierte Coverage-Grenze bleibt **80 %**. Required Check:
+**`thesishounds-ci-gate`**, acht Pflichtjobs plus Gate.
 
-### Pull-Request-Prozess und verpflichtende Checks
+Der zuletzt dokumentierte Gesamtlauf vom **29.11.2026** umfasst zusätzlich den
+optionalen Magnitude-Piloten mit HTTP-/SSE-, Sicherheits- und Workflowtests:
 
-1. Feature-Branch von `main` anlegen, Änderungen mit Tests umsetzen, `make ci` ausführen.
-2. Pull Request auf `main` öffnen und das [Template](.github/pull_request_template.md) ausfüllen.
-3. Die [CI-Pipeline](docs/ci-cd.md) läuft automatisch: Code Quality, Unit-, Integrations- und Sicherheitstests, Coverage, Bandit, pip-audit, Gitleaks, Docker-Validierung, Image-Build mit Trivy-Scan und Runtime-Smoke-Tests.
-4. Verpflichtender Status Check ist **`thesishounds-ci-gate`**. Er ist nur grün, wenn jeder Job erfolgreich war. Fehlgeschlagene, abgebrochene oder übersprungene Jobs, fehlende Testberichte und übersprungene Tests lassen ihn fehlschlagen.
-5. Merge erst nach grünem Gate, einer Freigabe durch ein anderes Teammitglied und aufgelösten Review-Kommentaren. Der Branch muss auf dem Stand von `main` sein.
+| Lokale Prüfung | Dokumentiertes Ergebnis |
+|---|---|
+| Gesamte Testsuite mit `-W error` | **1297 bestanden**, keine Skips und keine Warnungen |
+| Kombinierte Zeilen-/Branch-Coverage | **87,39 %**, Mindestgrenze 80 % |
+| Laufzeit der Gesamtsuite | 201,14 Sekunden |
+| Ruff, Format und Syntax | bestanden |
+| `pip check`, Bandit und Artefakt-Datenschutzscan | bestanden |
+| Statische Dockerprüfung | alle neun Compose-Varianten bestanden |
 
-> **Hinweis:** Das GitHub-Ruleset, das diese Regeln erzwingt, ist vorbereitet ([`github_ruleset.json`](infrastructure/scripts/github_ruleset.json)), aber erst wirksam, wenn ein Repository-Admin es angelegt hat. Siehe [Einrichtung](docs/ci-cd.md#github-ruleset-für-main).
+Die Werte sind lokale Nachweise mit synthetischen Daten; sie belegen keinen neuen
+Remote-CI-Lauf und keine reale Modell-/GPU-/Containerabnahme.
+Vollständige Bedingungen und Historie: [Prüfstand](docs/validation.md).
 
-Verbindliche Teamregeln: [docs/contributing.md](docs/contributing.md).
+Die lokale Statusmessung mit 1000 synthetischen Seiten sank nach Optimierung der
+Unicode-Verarbeitung im Median von 374 auf 176 ms; Details und Messgrenzen:
+[Evaluation](docs/evaluation.md#statuslatenz-bei-großen-synthetischen-dokumenten).
 
-### Coverage-Anforderungen
+<details>
+<summary>Frühere Integrations- und Validierungsstände</summary>
 
-Die kombinierte Coverage (Zeilen + Branches) aller Testsuites muss mindestens **80 %** betragen (`fail_under` in `pyproject.toml`). Gemessen wurden am 26.11.2026 85,1 %. Der Wert wird nur erhöht, nie abgesenkt.
+Nach dem erweiterten Workflow-Refactoring und der Vervollständigung der
+Assessment-Antwortverträge bestanden am 29.11.2026 **1147 Tests ohne Warnungen bei
+87,19 % kombinierter Coverage**. Die folgenden Nachweise gehören zu früheren
+Integrationsständen; ihre jeweiligen Grenzen bleiben dokumentiert.
 
-### Fehlerbehebung bei fehlgeschlagenen Pipelines
+Lokaler Testnachweis der vLLM-Integration vom 29.11.2026: **1090 Tests bestanden,
+86,51 % kombinierte Coverage**. vLLM 0.34.0 ist optional als expliziter PUBLIC-
+Pilot über den bestehenden Gateway integriert; Ollama bleibt Standard. Provider-
+Verträge, strukturierte Antworten/Streaming, Manifestintegrität, Queue-/Budget-
+grenzen, DNS-Pinning und der vollständige PDF-Pilot sind mit Mocks getestet.
+Ruff, Format, Syntax, Bandit, Dependency-Konsistenz, acht statische Composevarianten
+und Artifact-Privacy bestanden. Echte GPU-/Netzwerk-/Cache-/Modellqualitätsabnahme
+und Hochschulfreigaben fehlen; der Docker-Daemon war nicht erreichbar.
 
-| Job rot | Vorgehen |
-| --- | --- |
-| Code Quality | `make format`, danach `make lint` |
-| Unit/Integration/Security Tests | Job Summary und Artefakt `*-test-report` ansehen, lokal `make test-unit` usw. |
-| Test Coverage | Tests ergänzen; HTML-Bericht im Artefakt `coverage-report` |
-| Security Checks | Artefakt `security-scan-report`; Abhängigkeit aktualisieren, Secret widerrufen. Ausnahmen nur nach [Verfahren](docs/ci-cd.md#ausnahmen) |
-| Docker Validation/Build | `make docker-check` bzw. `make docker-smoke`; Trivy-Berichte im Artefakt `docker-scan-report` |
-| nur Quality Gate | Gate-Summary nennt fehlende Berichte oder übersprungene Tests |
+Vorheriger Magnitude-Testnachweis vom 29.11.2026: **1026 Tests bestanden,
+86,89 % kombinierte Coverage**. Die Magnitude-Machbarkeitsprüfung ergänzt
+Engine-Metadaten, den Model-Center-Status, Prefillmetriken und Sicherheitsregressionen.
+Die technische Magnitude-Integration war damals zurückgestellt; Ollama bleibt
+vorgesehener Standard. Ruff, Syntaxprüfung, Dependency-Konsistenz, Artifact-Privacy
+und sieben statische Composevarianten bestanden. Echte Magnitude-/GPU-/Egress-
+oder Qualitätsmessungen liegen nicht vor; der Docker-Daemon war nicht erreichbar.
 
-Weitere Fälle: [docs/ci-cd.md#fehlerbehebung](docs/ci-cd.md#fehlerbehebung). Echte Inferenz, GPU und Offline-Abnahme erfolgen auf Zielhardware mit dem Smoke-Script. Der tatsächlich ausgeführte Prüfumfang ist in [validation.md](docs/validation.md) dokumentiert.
+Vorheriger lokaler Testnachweis vom 28.11.2026: **1005 Tests bestanden,
+86,77 % kombinierte Coverage**. Das Human-First-Gate wurde um vollständige
+Integritäts-/Versionsbindungen, kontrollierte Importvorschauen, ein menschliches
+Entscheidungsledger und einen rein menschlichen Ablauf erweitert. Ruff, Syntaxprüfung,
+Bandit, Datenschutzscan und Docker-Konfigurationsprüfung bestanden.
+Backend-/Frontend-Build, Container-E2E, Browserprüfung und Imagescans stammen aus
+der vorherigen Frontenditeration. Unfixierte Basisimagebefunde und institutionelle
+Freigaben bleiben offen; ein erfolgreicher Remote-CI-Lauf ist damit nicht belegt.
 
-## API und Dokumentation
+</details>
 
-Die bisherigen Endpunkte `/health`, `/api/v1/status`, `/api/v1/models` und `/api/v1/chat` bleiben erhalten. Die lokale Modellliste unter `/models` behält ihren Vertrag; `/models/status` ergänzt Registry-, Hersteller- und Verfügbarkeitsinformationen.
+[Prüfstand](docs/validation.md) · [CI und Merge-Schutz](docs/ci-cd.md) ·
+[Sicherheit](docs/security.md) · [Produktionsblocker](docs/security/production_readiness.md)
 
-Neu: `/api/v1/agents`, `/agents/{agent_id}`, `/runs`, `/runs/{run_id}`, `/runs/{run_id}/graph`, `/runs/{run_id}/findings`, `/runs/{run_id}/cancel`, `/findings/{finding_id}/review` und `/system/resources`. Methoden und Beispiele: [Setup und API](docs/setup.md).
+## Dokumentationswegweiser und Historie
 
-- [Architektur, Workflow und Erweiterungspunkte](docs/architecture.md)
-- [Sicherheit und bekannte Grenzen](docs/security.md)
-- [Entwicklungsumgebung, DHBW-Server und Fehlerbehebung](docs/setup.md)
-- [Wissenschaftliche Evaluation](docs/evaluation.md)
-- [Prüfstand und offene Abnahme](docs/validation.md)
-- [CI/CD-Pipeline, Sicherheitsschwellen und Ruleset](docs/ci-cd.md)
-- [Entwicklungsregeln für das Team](docs/contributing.md)
+- [vLLM: optionaler PUBLIC-Pilot, API, Konfiguration und Reproduktion](docs/infrastructure/vllm.md)
+- [GPU-Anforderungen](docs/infrastructure/gpu_requirements.md) · [vLLM Security Review](docs/security/vllm_security_review.md) · [ADR 009](docs/decisions/009-optional-vllm-serving.md)
+- [Magnitude: optionaler PUBLIC-Pilot, Containerstart und offene Abnahme](docs/infrastructure/magnitude.md)
+- [Ollama/Magnitude: Vergleichsprotokoll ohne erfundene Messwerte](docs/evaluation/inference_engine_comparison.md)
+- [Magnitude Security Review](docs/security/magnitude_security_review.md) · [ADR 010](docs/decisions/010-magnitude-public-pilot.md) · [historischer ADR 008](docs/decisions/008-inference-engine-selection.md)
+- [Requirements und Umsetzungsstand](docs/requirements/traceability.md)
+- [Human-First-Audit, Umsetzung und Testnachweise](docs/architecture/human_first_assessment.md)
+- [Automation Bias: Forschungsgrundlage](docs/research/automation_bias.md)
+- [Kontrolliertes Reliance-Studienprotokoll](docs/evaluation/human_ai_reliance.md)
+- [DHBW-Quellen und Anwendbarkeit](docs/dhbw/mosbach_sources.md)
+- [Lokale wissenschaftliche Infrastruktur](docs/research/local_scientific_infrastructure.md)
+- [Offene Hochschulfragen](docs/stakeholders/open_questions.md)
+- [Frontendnachweise und verbleibende Grenzen](docs/frontend/limitations.md)
 
-Lokale Verarbeitung macht das System **nicht automatisch DSGVO-konform**. Das aktuelle MVP besitzt keine Benutzeridentifikation und ist keine freigegebene Mehrbenutzeranwendung. Vor vertraulicher oder produktiver Nutzung sind Datenschutzbewertung, Authentifizierung, Zugriffsrechte, Verschlüsselung, Löschung und Betriebsfreigabe erforderlich.
+Historische Iterationen bleiben in den jeweiligen Berichten erhalten:
+[Advanced Review: 627 Tests](docs/evaluation/advanced_review_results.md),
+[semantische Planung: 699 Tests](docs/evaluation/semantic_planning_results.md),
+[Dokumentsicherheit: 737 Tests](docs/evaluation/security_results.md),
+[parallele Prüfungen: 878 Tests](docs/evaluation/parallel_review_results.md),
+[Gutachterwerkzeuge: 934 Tests](docs/evaluation/reviewer_productivity_results.md).
+Nicht vorhandene Remediation-Dateien werden nicht als aktuelle Anleitung verlinkt.
+Ein bestätigter offizieller Detailkatalog, reale Modellqualität und institutionelle
+Freigaben werden durch diese Entwicklungsnachweise nicht ersetzt.

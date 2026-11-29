@@ -27,23 +27,30 @@ class PolicyEngine:
         self.engine = PrivacyPolicyEngine()
         self.pilot_endpoint: str | None = None
         self.pilot_models: frozenset[str] = frozenset()
+        self.pilot_provider: str = "ollama"
         # EXPERIMENTAL needs an isolated runner without access to this document store.
         if config.mode != "LOCAL_ONLY" or config.experimental_enabled:
             raise ValueError("EXPERIMENTAL requires a separate isolated runner; not enabled here")
 
     def check(self, model: ModelDefinition, classification: str | None, role: str) -> None:
         level = classify(classification)
+        pilot_approved = (
+            model.id in self.pilot_models
+            and model.provider == self.pilot_provider
+            and model.approved_endpoint.rstrip("/") == self.pilot_endpoint
+        )
+        provider_approved = (
+            (
+                model.provider == "ollama"
+                and (model.approved_endpoint == "http://ollama:11434" or pilot_approved)
+            )
+            or (model.provider == "vllm" and pilot_approved and model.vllm_approved())
+            or (model.provider == "magnitude" and pilot_approved and model.magnitude_approved())
+        )
         approved = (
             model.local
-            and model.provider == "ollama"
+            and provider_approved
             and model.deployment_type == "LOCAL"
-            and (
-                model.approved_endpoint == "http://ollama:11434"
-                or (
-                    model.id in self.pilot_models
-                    and model.approved_endpoint.rstrip("/") == self.pilot_endpoint
-                )
-            )
             and model.data_processing_location == "PRIVATE_PROCESSING_ZONE"
             and model.network_access == "APPROVED_INFERENCE_ONLY"
             and not model.telemetry_enabled
@@ -68,7 +75,7 @@ class PolicyEngine:
             authorized=model.enabled and role in model.allowed_roles,
             local_boundary_verified=approved,
             target_approved=approved,
-            external=not model.local or model.provider != "ollama",
+            external=not model.local or not provider_approved,
         )
         if (
             model.provider not in self.config.allowed_providers

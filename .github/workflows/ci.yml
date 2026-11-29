@@ -60,6 +60,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-python-deps
+      - name: Install pinned optional citeproc test runtime (no lifecycle scripts)
+        run: npm ci --prefix infrastructure/citeproc --ignore-scripts --no-audit --no-fund
       - name: Run unit tests (mocked LLM providers)
         env:
           COVERAGE_FILE: reports/coverage/unit.coverage
@@ -161,6 +163,9 @@ jobs:
             --progress-spinner off -f json -o reports/security/pip-audit.json \
             -r backend/requirements.lock -r frontend/requirements.lock \
             -r requirements-dev.lock -r requirements-security.lock
+      - name: Audit pinned citeproc dependency
+        if: ${{ !cancelled() }}
+        run: npm audit --prefix infrastructure/citeproc --package-lock-only --omit=dev --audit-level=low
       - name: Gitleaks (blocks every detected secret, output redacted)
         if: ${{ !cancelled() }}
         run: |
@@ -308,7 +313,7 @@ jobs:
           docker compose -f compose.yaml -f compose.gpu.yaml config --quiet
           docker compose -f compose.provision.yaml config --quiet
           docker compose -f compose.yaml -f compose.ci.yaml config --quiet
-      - name: Validate healthchecks, networks, volumes, ports, env and GPU reservation
+      - name: Validate all stacks including optional vLLM isolation, image pin and GPU limits
         # Includes standalone university rendering with synthetic .invalid endpoint;
         # no university network, credentials or live models are needed in CI.
         run: python3 infrastructure/scripts/validate_docker.py

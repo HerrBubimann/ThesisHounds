@@ -43,6 +43,17 @@ validieren; vorhandene Regeln niemals pauschal flushen. Die Vorlage enthält kei
 Host-INPUT-/OUTPUT-/Docker-Resolver-Vollabsicherung und ersetzt keine Standortregeln.
 Linux-Hostregeln wirken bei Docker Desktop gegebenenfalls nur in der VM.
 
+Ergänzung 29.11.2026: Der eigenständige optionale Stack `compose.vllm.yaml` ersetzt
+das Inferenznetz durch `vllm_inference` (172.30.40.0/24, intern, ohne IPv6). Backend
+172.30.40.2, vLLM 172.30.40.3; das Frontend-Netz wird mit denselben Adressen
+wiederverwendet, die UI ist nur auf `127.0.0.1:8502` gebunden. vLLM veröffentlicht
+keinen Port, hat Container-Loopback-DNS, `pull_policy: never` und keine Containerlogs.
+Der Adapter erlaubt nur `vllm:8000` auf der gepinnten IP oder Loopbackziele auf Port
+8001 und nur feste Pfade (Models, Chat, Health, Version, Metrics). Weil die Subnetze
+überlappen, wird der Stack alternativ zum Standardstack betrieben. Dies ist statisch
+geprüft; eine laufende Netz-/Egressabnahme fehlt
+([vLLM Security Review](vllm_security_review.md)).
+
 `compose.university.yaml` benutzt weiterhin ein extern administriertes Netz. Sein
 Netzname ist **kein** Isolationsbeweis. SECURITY_MODE=UNIVERSITY_SECURE verweigert
 bis zur Implementierung und Abnahme der fehlenden Adapter den Start.
@@ -64,5 +75,11 @@ bis zur Implementierung und Abnahme der fehlenden Adapter den Start.
    Nur kontrollierte Testziele und synthetische Marker verwenden. UI-Browser
    einschließlich Webfonts, WebSocket und Cache im echten Browser untersuchen.
 
-Aktueller Status und tatsächliche Ausführung stehen in `privacy_test_results.md`.
+Der öffentliche Metadaten-Sync hat ein eigenes Compose-Projekt ohne private Netze
+oder Dokumentmounts. Dessen festes Datensatz- und Hashverfahren erlaubt keine aus
+privaten Arbeiten abgeleiteten Abfragen. Der Transport benötigt eine getrennte
+Zielhost-/Egressabnahme; die inzwischen acht Composevarianten sind statisch geprüft.
+
+Aktueller vorhandener lokaler Nachweis: [validation.md](../validation.md).
+Historische Netzproben stehen in `privacy_test_results.md`.
 Eine Config-Prüfung oder CI-Probe ersetzt keine Hochschulnetzabnahme.

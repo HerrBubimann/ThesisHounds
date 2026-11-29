@@ -1,0 +1,110 @@
+# Standalone optional PUBLIC pilot. No Ollama or Magnitude dependency.
+# Requires pre-reviewed config, artifact and document directories outside the repo.
+name: thesishounds-vllm
+
+services:
+  frontend:
+    extends:
+      file: compose.yaml
+      service: frontend
+    ports: !override
+      - "127.0.0.1:${VLLM_FRONTEND_PORT:-8502}:8501"
+    extra_hosts: !override ["backend:172.30.10.2"]
+
+  backend:
+    extends:
+      file: compose.yaml
+      service: backend
+    environment:
+      INFERENCE_MODE: local_pilot
+      LOCAL_INFERENCE_PROVIDER: vllm
+      VLLM_BASE_URL: http://vllm:8000
+      VLLM_AUTH_TOKEN: ${VLLM_API_KEY:?Provide a reviewed local service key}
+      VLLM_ARTIFACT_DIR: /models
+      PILOT_MODEL_ID: ${VLLM_MODEL_ID:?Provide the approved registry model ID}
+      PILOT_PROFILE_ID: ${VLLM_PROFILE_ID:?Provide an approved PUBLIC experiment profile}
+      PILOT_ARCHITECTURE: A
+      PILOT_DOCUMENT_DIR: /pilot-documents
+      MAX_CONCURRENT_MODEL_REQUESTS: "2"
+    volumes: !override
+      - ${VLLM_CONFIG_DIR:?Provide reviewed runtime config}:/app/config:ro
+      - ${VLLM_MODEL_DIR:?Provide the complete reviewed snapshot}:/models:ro
+      - ${VLLM_DOCUMENT_DIR:?Provide the registered PUBLIC pilot catalog}:/pilot-documents:ro
+    depends_on: !override
+      vllm:
+        condition: service_healthy
+    networks: !override
+      frontend_api:
+        ipv4_address: 172.30.10.2
+      vllm_inference:
+        ipv4_address: 172.30.40.2
+    extra_hosts: !override ["vllm:172.30.40.3"]
+
+  vllm:
+    image: vllm/vllm-openai:v0.34.0@sha256:20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1
+    platform: linux/amd64
+    pull_policy: never
+    user: "2000:0"
+    entrypoint: [vllm, serve]
+    command: [--config, /serving/serve.yaml, --served-model-name, "${VLLM_SERVED_MODEL_NAME:?Provide the exact approved model alias}"]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 512
+    cpus: 8
+    mem_limit: 16g
+    shm_size: 1g
+    restart: "on-failure:3"
+    stop_grace_period: 60s
+    logging:
+      driver: none
+    environment:
+      VLLM_API_KEY: ${VLLM_API_KEY:?Provide a reviewed local service key}
+      VLLM_NO_USAGE_STATS: "1"
+      DO_NOT_TRACK: "1"
+      HF_HUB_OFFLINE: "1"
+      TRANSFORMERS_OFFLINE: "1"
+      HF_HUB_DISABLE_TELEMETRY: "1"
+      OTEL_SDK_DISABLED: "true"
+      VLLM_LOGGING_LEVEL: WARNING
+      HOME: /tmp/vllm
+      HF_HOME: /cache/huggingface
+      VLLM_CACHE_ROOT: /cache/vllm
+      TRITON_CACHE_DIR: /cache/triton
+    volumes:
+      - ${VLLM_MODEL_DIR:?Provide the complete reviewed snapshot}:/models:ro
+      - ./config/vllm/serve.yaml:/serving/serve.yaml:ro
+    tmpfs:
+      - /tmp:rw,exec,nosuid,size=1g,uid=2000,gid=0,mode=1770
+      - /cache:rw,exec,nosuid,size=4g,uid=2000,gid=0,mode=1770
+    dns: [127.0.0.1]
+    networks:
+      vllm_inference:
+        ipv4_address: 172.30.40.3
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              device_ids: ["${VLLM_GPU_DEVICE:-0}"]
+              capabilities: [gpu]
+    healthcheck:
+      test: [CMD, python3, -c, "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 300s
+
+networks:
+  frontend_api:
+    internal: true
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+  vllm_inference:
+    internal: true
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 172.30.40.0/24

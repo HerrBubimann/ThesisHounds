@@ -17,7 +17,9 @@ from app.core.runtime import AnalysisRuntime
 from app.llm.model_registry import ModelRegistry
 from app.llm.providers.base import LLMProvider
 from app.llm.providers.demo import DemoProvider
+from app.llm.providers.magnitude import MagnitudeProvider
 from app.llm.providers.ollama import OllamaProvider
+from app.llm.providers.vllm import VLLMProvider
 from app.models.schemas import ErrorResponse, HealthResponse
 from app.security.access_control import DEMO_PRINCIPAL, current_principal
 from app.security.audit_service import disable_content_logging
@@ -35,7 +37,7 @@ def create_provider(config: Settings, client: httpx.AsyncClient) -> LLMProvider:
     if config.pilot_architecture == "E":
         models.append(config.pilot_verifier_model_id)
     registry = ModelRegistry.load(config.config_dir / "models.yaml").require_pilot_artifacts(
-        models, str(config.ollama_base_url)
+        models, str(config.inference_base_url), config.local_inference_provider
     )
     config.llm_model = registry.get(config.pilot_model_id).name
     profile = ProfileRegistry(config.config_dir / "assessment_profiles").get(
@@ -43,6 +45,10 @@ def create_provider(config: Settings, client: httpx.AsyncClient) -> LLMProvider:
     )
     if profile.status != "EXPERIMENT" or profile.data_classification != "PUBLIC":
         raise ValueError("CONFIRMED_PA1_EXPERIMENT_CATALOG_REQUIRED")
+    if config.local_inference_provider == "vllm":
+        return VLLMProvider(config, client, registry)
+    if config.local_inference_provider == "magnitude":
+        return MagnitudeProvider(config, client, registry)
     return OllamaProvider(config, client)
 
 
@@ -67,12 +73,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             cafile=str(config.ollama_ca_file) if config.ollama_ca_file else None
         )
         headers = (
-            {"Authorization": f"Bearer {config.ollama_auth_token.get_secret_value()}"}
-            if config.ollama_auth_token
+            {"Authorization": f"Bearer {config.inference_auth_token.get_secret_value()}"}
+            if config.inference_auth_token
             else {}
         )
         async with httpx.AsyncClient(
-            base_url=str(config.ollama_base_url),
+            base_url=str(config.inference_base_url),
             trust_env=False,
             follow_redirects=False,
             verify=tls,
@@ -138,9 +144,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             ]
             if runtime
             else [],
-            "inference": "LOCAL_OLLAMA_PILOT"
-            if config.inference_mode == "local_pilot"
-            else "IN_PROCESS_MOCK_ONLY",
+            "inference": config.inference_label,
             "telemetry": "DISABLED",
             **readiness_status(),
         }
@@ -149,7 +153,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def handle_llm_error(_request: Request, exc: LLMError) -> JSONResponse:
         return JSONResponse(
             status_code=exc.status_code,
-            content={"detail": exc.detail, "code": f"HTTP_{exc.status_code}"},
+            content={"detail": exc.detail, "code": exc.code},
         )
 
     @application.exception_handler(RequestValidationError)

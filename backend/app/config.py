@@ -1,10 +1,19 @@
 """Validated environment configuration; no prompt or response persistence."""
 
+import re
 import tempfile
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AliasChoices, Field, HttpUrl, SecretStr, field_validator, model_validator
+from pydantic import (
+    AliasChoices,
+    Field,
+    HttpUrl,
+    SecretStr,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.security.privacy_policy_engine import SecurityMode
@@ -17,6 +26,13 @@ class Settings(BaseSettings):
     deployment_mode: Literal["local", "university"] = "local"
     security_mode: SecurityMode = SecurityMode.DEVELOPMENT
     inference_mode: Literal["mock", "local_pilot"] = "mock"
+    local_inference_provider: Literal["ollama", "vllm", "magnitude"] = "ollama"
+    magnitude_base_url: HttpUrl | None = None
+    magnitude_auth_token: SecretStr | None = None
+    magnitude_artifact_dir: Path | None = None
+    vllm_base_url: HttpUrl | None = None
+    vllm_auth_token: SecretStr | None = None
+    vllm_artifact_dir: Path | None = None
     pilot_model_id: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,39}$")
     pilot_verifier_model_id: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,39}$")
     pilot_architecture: Literal["A", "E"] = "A"
@@ -30,6 +46,7 @@ class Settings(BaseSettings):
     enable_public_research: bool = False
     enable_internal_research: bool = False
     enable_ai_scoring: bool = False
+    enable_local_language_tool: bool = False
     max_concurrent_model_requests: int = Field(default=1, ge=1, le=4)
     llm_model: str = Field(
         default="qwen3:8b",
@@ -50,18 +67,115 @@ class Settings(BaseSettings):
     config_dir: Path = Path(__file__).resolve().parents[2] / "config"
     document_store_dir: Path = Path(tempfile.gettempdir()) / "thesishounds-demo" / "documents"
     public_metadata_dir: Path | None = None
+    local_embedding_manifest_dir: Path | None = None
+    citation_style_dir: Path | None = None
+
+    @property
+    def inference_base_url(self) -> HttpUrl:
+        if self.local_inference_provider == "magnitude":
+            return self.magnitude_base_url
+        if self.local_inference_provider == "vllm":
+            if self.vllm_base_url is None:
+                raise ValueError("EXPLICIT_LOCAL_VLLM_ENDPOINT_REQUIRED")
+            return self.vllm_base_url
+        return self.ollama_base_url
+
+    @property
+    def inference_auth_token(self) -> SecretStr | None:
+        if self.local_inference_provider == "magnitude":
+            return self.magnitude_auth_token
+        return (
+            self.vllm_auth_token
+            if self.local_inference_provider == "vllm"
+            else self.ollama_auth_token
+        )
+
+    @property
+    def inference_label(self) -> str:
+        if self.inference_mode == "mock":
+            return "IN_PROCESS_MOCK_ONLY"
+        if self.local_inference_provider == "magnitude":
+            return "LOCAL_MAGNITUDE_PILOT"
+        return (
+            "LOCAL_VLLM_PILOT" if self.local_inference_provider == "vllm" else "LOCAL_OLLAMA_PILOT"
+        )
 
     @field_validator("llm_model")
     @classmethod
-    def require_local_model(cls, value: str) -> str:
+    def require_local_model(cls, value: str, info: ValidationInfo) -> str:
         value = value.strip()
-        if not value or "/" in value or ":cloud" in value or value.endswith("-cloud"):
+        if (
+            not value
+            or ("/" in value and info.data.get("local_inference_provider") != "magnitude")
+            or ":cloud" in value
+            or value.endswith("-cloud")
+        ):
             raise ValueError("Use a local model tag, for example qwen3:8b.")
         return value
+
+    @field_validator(
+        "vllm_base_url",
+        "vllm_auth_token",
+        "vllm_artifact_dir",
+        "magnitude_base_url",
+        "magnitude_auth_token",
+        "magnitude_artifact_dir",
+        mode="before",
+    )
+    @classmethod
+    def empty_optional_vllm_setting(cls, value):
+        return None if value == "" else value
 
     @model_validator(mode="after")
     def require_internal_ollama(self) -> "Settings":
         require_supported_mode(self.security_mode)
+        if self.magnitude_base_url is not None:
+            endpoint = self.magnitude_base_url
+            if (
+                endpoint.scheme != "http"
+                or endpoint.host not in {"magnitude", "localhost", "127.0.0.1", "[::1]"}
+                or endpoint.port != 10100
+                or endpoint.username
+                or endpoint.password
+                or endpoint.path not in {None, "/"}
+                or endpoint.query
+                or endpoint.fragment
+            ):
+                raise ValueError("EXPLICIT_LOCAL_MAGNITUDE_ENDPOINT_REQUIRED")
+        if self.local_inference_provider == "magnitude" and (
+            self.inference_mode != "local_pilot"
+            or self.deployment_mode != "local"
+            or self.magnitude_base_url is None
+            or self.magnitude_auth_token is None
+            or not re.fullmatch(r"[!-~]{16,512}", self.magnitude_auth_token.get_secret_value())
+            or self.magnitude_artifact_dir is None
+            or self.pilot_architecture != "A"
+            or self.max_concurrent_model_requests != 1
+        ):
+            raise ValueError("MAGNITUDE_REQUIRES_BOUND_SINGLE_MODEL_PUBLIC_PILOT")
+        if self.vllm_base_url is not None:
+            vllm = self.vllm_base_url
+            if (
+                vllm.scheme != "http"
+                or (vllm.host, vllm.port)
+                not in {("vllm", 8000), ("localhost", 8001), ("127.0.0.1", 8001), ("::1", 8001)}
+                or vllm.username
+                or vllm.password
+                or vllm.path not in {None, "/"}
+                or vllm.query
+                or vllm.fragment
+            ):
+                raise ValueError("EXPLICIT_LOCAL_VLLM_ENDPOINT_REQUIRED")
+        if self.local_inference_provider == "vllm" and (
+            self.inference_mode != "local_pilot"
+            or self.deployment_mode != "local"
+            or self.vllm_base_url is None
+            or self.vllm_auth_token is None
+            or len(self.vllm_auth_token.get_secret_value()) < 16
+            or self.vllm_artifact_dir is None
+            or self.pilot_architecture != "A"
+        ):
+            raise ValueError("VLLM_REQUIRES_LOCAL_ENDPOINT_KEY_ARTIFACT_AND_SINGLE_MODEL_PILOT")
         value = self.ollama_base_url
         local = value.host in {"ollama", "localhost", "127.0.0.1", "::1"}
         approved_university = (
@@ -93,10 +207,21 @@ class Settings(BaseSettings):
             source_root
         ):
             raise ValueError("Metadata snapshots must be outside the source repository.")
+        for directory in (self.local_embedding_manifest_dir, self.citation_style_dir):
+            if directory and directory.resolve().is_relative_to(source_root):
+                raise ValueError(
+                    "Reviewed scientific artifacts must be outside the source repository."
+                )
         if self.pilot_document_dir and self.pilot_document_dir.resolve().is_relative_to(
             source_root
         ):
             raise ValueError("Pilot documents must be outside the source repository.")
+        if self.vllm_artifact_dir and self.vllm_artifact_dir.resolve().is_relative_to(source_root):
+            raise ValueError("Serving artifacts must be outside the source repository.")
+        if self.magnitude_artifact_dir and self.magnitude_artifact_dir.resolve().is_relative_to(
+            source_root
+        ):
+            raise ValueError("Serving artifacts must be outside the source repository.")
         if self.inference_mode == "local_pilot" and (
             self.deployment_mode != "local"
             or not self.pilot_model_id

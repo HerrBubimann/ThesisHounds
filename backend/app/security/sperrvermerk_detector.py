@@ -83,7 +83,10 @@ def detect_sperrvermerk(
 ) -> Detection:
     parts = [*(pages or {}).values(), *(metadata or {}).values(), *ocr]
     original = unicodedata.normalize("NFKC", "\n".join(parts))
-    original = "".join(c for c in original if unicodedata.category(c) != "Cf")
+    # Inspect each distinct character once; format controls still disappear on every scan.
+    format_characters = {ord(c): None for c in set(original) if unicodedata.category(c) == "Cf"}
+    if format_characters:
+        original = original.translate(format_characters)
     original = re.sub(r"(?<=\w)[-\u00ad]\s*\n\s*(?=\w)", "", original)
     normalized = re.sub(r"\s+", " ", original.casefold())
     matches = tuple(term for term in TERMS if term in normalized)

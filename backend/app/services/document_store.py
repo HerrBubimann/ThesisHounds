@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_validator
 
 from app.security.classification import Classification, classify
 from app.security.sperrvermerk_detector import detect_sperrvermerk
@@ -32,6 +32,11 @@ class Document(BaseModel):
     @classmethod
     def safe_classification(cls, value):
         return classify(value)
+
+    @field_serializer("classification")
+    def serialize_classification(self, value):
+        # model_copy/model_construct can bypass validators; keep exports canonical and closed.
+        return classify(value).value
 
     @property
     def sperrvermerk(self):
@@ -165,6 +170,19 @@ def register_pilot_pdf(root: Path, data: bytes, approval: PilotApproval) -> str:
 
 
 def load_pilot_document(root: Path, document_id: str, analysis_id: str) -> Document:
+    document, _ = _load_pilot_document(root, document_id, analysis_id)
+    return document
+
+
+def load_pilot_preview(root: Path, expected: Document) -> bytes:
+    """Return the exact bytes verified against the registered document and preview policy."""
+    document, data = _load_pilot_document(root, expected.document_id, expected.analysis_id)
+    if document != expected or document.security_inspection.get("indicators"):
+        raise ValueError("PDF_PREVIEW_REQUIRES_TEXT_FALLBACK")
+    return data
+
+
+def _load_pilot_document(root: Path, document_id: str, analysis_id: str) -> tuple[Document, bytes]:
     import re
 
     root = checked_pilot_root(root)
@@ -177,6 +195,9 @@ def load_pilot_document(root: Path, document_id: str, analysis_id: str) -> Docum
     if path.stat().st_size > 4_000_000 or pdf.stat().st_size > 8_000_000:
         raise ValueError("PILOT_DOCUMENT_SIZE_DENIED")
     wrapper = json.loads(path.read_bytes())
+    data = pdf.read_bytes()
+    if len(data) > 8_000_000:
+        raise ValueError("PILOT_DOCUMENT_SIZE_DENIED")
     PilotApproval.model_validate(wrapper["approval"])
     document = Document.model_validate(wrapper["document"])
     text_digest = hashlib.sha256(
@@ -185,7 +206,7 @@ def load_pilot_document(root: Path, document_id: str, analysis_id: str) -> Docum
     if not (
         document.document_id == document_id
         and document.source_sha256 == sha
-        and hashlib.sha256(pdf.read_bytes()).hexdigest() == sha
+        and hashlib.sha256(data).hexdigest() == sha
         and document.digest == text_digest
         and document.classification == "PUBLIC"
         and document.extraction_version == "bounded-pypdf.v1"
@@ -193,7 +214,7 @@ def load_pilot_document(root: Path, document_id: str, analysis_id: str) -> Docum
         and not document.sperrvermerk.detected
     ):
         raise ValueError("PILOT_DOCUMENT_INTEGRITY_DENIED")
-    return document.model_copy(update={"analysis_id": analysis_id}, deep=True)
+    return document.model_copy(update={"analysis_id": analysis_id}, deep=True), data
 
 
 def pilot_documents(root: Path | None) -> list[dict]:

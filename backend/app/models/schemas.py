@@ -19,7 +19,9 @@ class ModelsResponse(BaseModel):
 
 class StatusResponse(BaseModel):
     backend: Literal["ok"] = "ok"
-    ollama: Literal["available", "unavailable"]
+    ollama: Literal["available", "unavailable", "not_configured"]
+    inference_engine: str = "OLLAMA"
+    provider_status: Literal["available", "unavailable"] = "unavailable"
     model: str
     model_available: bool
     detail: str
@@ -44,3 +46,4 @@ class ChatResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     detail: str
+    code: str | None = None

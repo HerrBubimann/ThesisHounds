@@ -1,5 +1,15 @@
 # Capability benchmark protocol and matrix
 
+Stand: 29.11.2026. Ausgabevertrag `synthetic-capabilities.v4`; elf Dimensionen.
+v4 ergänzt Engine, konfigurierte/beobachtete Engineversion, Artefaktdigest mit
+Gültigkeitsbereich, Quantisierung, Median/P95/P99 und Clientwallzeit.
+`--provider` akzeptiert `mock`, `ollama` oder `vllm`; alle Modelle eines Laufs
+müssen denselben Provider haben (Engines in getrennten Läufen vergleichen).
+`--parallelism 1..4` begrenzt Dispatchjobs, hebt aber den bestehenden Gateway-
+Modellslot nicht an. `--parallelism-grid` mit eindeutigen Werten aus 1, 2 und 4
+erzeugt eine `inference-parallelism-matrix.v1`. `--stream-metrics` misst optional
+das erste nicht leere Antwortfragment, keine exakte TTFT; fehlende Telemetrie bleibt null.
+
 Beitrag: OFF-2/3/5, ENG-1. `app.evaluation.model_benchmark` erweitert die vorhandenen
 Probes auf elf Dimensionen. Registry-Schätzungen sind keine Benchmarkergebnisse.
 
@@ -28,9 +38,13 @@ $env:PYTHONPATH = 'backend'
 .\.venv\Scripts\python.exe -m app.evaluation.model_benchmark --provider mock --models qwen mistral llama --repeats 2 --output reports/model-capabilities-mock.json
 ```
 
-Der getrennte lokale Aufruf `--provider ollama` nutzt ausschließlich bereits lokal
-vorhandene Modelle und den IP-gepinnten, freigegebenen Endpoint; keine Downloads,
-keine externe API und kein Umgehen des Production Gates für echte Arbeiten.
+Der getrennte lokale Aufruf `--provider ollama` bzw. `--provider vllm` nutzt
+ausschließlich bereits lokal vorhandene Modelle und den IP-gepinnten, freigegebenen
+Endpoint; keine Downloads, keine externe API und kein Umgehen des Production Gates
+für echte Arbeiten. Zusätzlich muss `INFERENCE_MODE=local_pilot` mit passendem
+`LOCAL_INFERENCE_PROVIDER`, geprüftem Katalog und Modell konfiguriert sein; ein bloß
+installierter Modelltag genügt nicht. vLLM-Protokoll: [vLLM-Performance](vllm_performance.md).
+[Pilotvoraussetzungen](../setup.md#kontrollierter-public-pilot).
 Vorher Lizenzen, Artefakte, Modell-Digests und Hardware abnehmen. Stabile Gewichte,
 quantisierte Variante, Dataset-/Prompthash, Softwarestand und Betriebseinstellungen
 dokumentieren. Gemessene Qualität erst nach menschlichem Review in die Capability-

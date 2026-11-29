@@ -1,7 +1,56 @@
+from enum import StrEnum
+
+
+class APIErrorCode(StrEnum):
+    DOCUMENT_CHANGED = "DOCUMENT_VERSION_CHANGED"
+    REVIEW_BINDING_CHANGED = "REVIEW_DOCUMENT_OR_PROFILE_CHANGED"
+    REVIEW_INTEGRITY_FAILED = "INDEPENDENT_REVIEW_INTEGRITY_FAILED"
+    REVIEW_BINDING_FAILED = "INDEPENDENT_REVIEW_BINDING_FAILED"
+    REVIEW_STATE_CONFLICT = "REVIEW_STATE_CONFLICT"
+    INITIAL_REVIEW_SUBMITTED = "INITIAL_REVIEW_ALREADY_SUBMITTED"
+    REVIEWS_INCOMPLETE = "INDEPENDENT_REVIEWS_INCOMPLETE"
+    RELEASE_REQUIRED = "REVIEW_RELEASE_REQUIRED"
+    HUMAN_REVIEW_REQUIRED = "INDEPENDENT_HUMAN_REVIEW_REQUIRED"
+    AI_ALREADY_STARTED = "AI_REVIEW_ALREADY_STARTED"
+    SESSION_ACTIVE_OR_LIMIT = "REVIEW_SESSION_ACTIVE_OR_LIMIT"
+    NO_OWN_SESSION = "NO_OWN_ACTIVE_REVIEW_SESSION"
+    MANUAL_ONLY = "MANUAL_ONLY_AI_DISABLED"
+    PDF_PREVIEW_DENIED = "ORIGINAL_PDF_NOT_CLEARED_FOR_PREVIEW"
+    IMPORT_CONFIRMATION_REQUIRED = "REVIEW_IMPORT_CONFIRMATION_REQUIRED"
+    REVISION_CONFLICT = "REVIEW_REVISION_CONFLICT"
+
+
+PUBLIC_ERROR_STATUSES: dict[str, int] = {
+    APIErrorCode.DOCUMENT_CHANGED: 409,
+    APIErrorCode.REVIEW_BINDING_CHANGED: 409,
+    APIErrorCode.REVIEW_INTEGRITY_FAILED: 409,
+    APIErrorCode.REVIEW_BINDING_FAILED: 409,
+    APIErrorCode.REVIEW_STATE_CONFLICT: 409,
+    APIErrorCode.INITIAL_REVIEW_SUBMITTED: 409,
+    APIErrorCode.REVIEWS_INCOMPLETE: 409,
+    APIErrorCode.RELEASE_REQUIRED: 409,
+    APIErrorCode.HUMAN_REVIEW_REQUIRED: 409,
+    APIErrorCode.AI_ALREADY_STARTED: 409,
+    APIErrorCode.SESSION_ACTIVE_OR_LIMIT: 409,
+    APIErrorCode.NO_OWN_SESSION: 409,
+    APIErrorCode.MANUAL_ONLY: 403,
+    APIErrorCode.PDF_PREVIEW_DENIED: 403,
+    APIErrorCode.IMPORT_CONFIRMATION_REQUIRED: 422,
+    APIErrorCode.REVISION_CONFLICT: 409,
+}
+
+
 class LLMError(Exception):
     """Sanitized public error; never attach raw provider content."""
 
-    def __init__(self, status_code: int, detail: str) -> None:
+    def __init__(self, status_code: int, detail: str, *, code: APIErrorCode | None = None) -> None:
         self.status_code = status_code
         self.detail = detail
+        # Only fixed, status-bound codes may cross the API; never promote arbitrary detail text.
+        candidate = code or detail
+        self.code = (
+            str(candidate)
+            if PUBLIC_ERROR_STATUSES.get(candidate) == status_code
+            else f"HTTP_{status_code}"
+        )
         super().__init__(detail)

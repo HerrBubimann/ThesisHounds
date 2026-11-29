@@ -41,5 +41,13 @@ approved; select exact candidates after resources and licenses are known.
 This prepares provisioning; it does not grant a license, download a model or verify
 artifact bytes. No Hugging Face credentials or remote model code enter the runtime.
 
+Addendum 2026-11-29: the optional vLLM pilot uses a separate `serving_artifact`
+manifest instead of `huggingface`: a complete FP16 safetensors snapshot with every
+file name and SHA-256, model and tokenizer revisions, chat-template version and three
+review flags. `expected_digest` is the canonical manifest digest. The read-only
+`infrastructure/scripts/verify_serving.py` checks a pre-provisioned local snapshot
+and never downloads. Details: [model serving](../infrastructure/model_serving.md),
+[vLLM](../infrastructure/vllm.md).
+
 Sources checked 2026-11-26: [Ollama import](https://docs.ollama.com/import),
 [Hugging Face security](https://huggingface.co/docs/hub/en/security-pickle).

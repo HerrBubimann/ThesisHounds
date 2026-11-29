@@ -1,6 +1,8 @@
 import asyncio
 import json
+import math
 from collections.abc import Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -91,14 +93,80 @@ class LLMGateway:
         max_parallel: int = 1,
         sequential_loading: bool = True,
         capability_records=(),
+        max_queued: int = 8,
+        queue_timeout: float = 30,
     ) -> None:
+        if (
+            type(max_parallel) is not int
+            or not 1 <= max_parallel <= 4
+            or type(max_queued) is not int
+            or not 0 <= max_queued <= 32
+            or not isinstance(queue_timeout, int | float)
+            or isinstance(queue_timeout, bool)
+            or not math.isfinite(queue_timeout)
+            or not 0 < queue_timeout <= 300
+        ):
+            raise ValueError("BOUNDED_MODEL_ADMISSION_REQUIRED")
         self.registry = registry
         self.providers = providers
         self.policy = policy
         self.sequential_loading = sequential_loading
-        self.slots = asyncio.Semaphore(1 if sequential_loading else max_parallel)
+        self.capacity = 1 if sequential_loading else max_parallel
+        self.slots = asyncio.Semaphore(self.capacity)
+        self.max_queued, self.queue_timeout = max_queued, queue_timeout
+        self.outstanding = 0
         self.audit: AuditService | None = None
         self.router = ModelRouter(registry, policy, capability_records)
+
+    @asynccontextmanager
+    async def admission(self):
+        if self.outstanding >= self.capacity + self.max_queued:
+            raise LLMError(429, "MODEL_QUEUE_FULL")
+        self.outstanding += 1
+        acquired = False
+        try:
+            try:
+                async with asyncio.timeout(self.queue_timeout):
+                    await self.slots.acquire()
+                    acquired = True
+            except TimeoutError:
+                raise LLMError(429, "MODEL_QUEUE_TIMEOUT") from None
+            yield
+        finally:
+            if acquired:
+                self.slots.release()
+            self.outstanding -= 1
+
+    def is_mocked(self, model_id: str | None = None) -> bool:
+        from app.llm.providers.magnitude import MagnitudeProvider
+        from app.llm.providers.ollama import OllamaProvider
+        from app.llm.providers.vllm import VLLMProvider
+
+        providers = (
+            [self.providers.get(self.registry.get(model_id).provider)]
+            if model_id
+            else list(self.providers.values())
+        )
+        return not providers or any(
+            not isinstance(p, OllamaProvider | VLLMProvider | MagnitudeProvider) for p in providers
+        )
+
+    async def available_models(self, classification, role):
+        available, approved = {}, set()
+        for model in self.registry.enabled():
+            try:
+                self.policy.check(model, classification, role)
+            except LLMError:
+                continue
+            if role in model.allowed_roles:
+                approved.add(model.provider)
+        for key in sorted(approved):
+            provider = self.providers.get(key)
+            if provider is None:
+                continue
+            for model in await provider.discover():
+                available[(key, model.name)] = model.digest
+        return available
 
     async def route(
         self,
@@ -113,10 +181,9 @@ class LLMGateway:
         required_tasks: tuple[TaskType, ...] = (),
     ) -> RoutingDecision:
         if available is None:
-            provider = self.providers.get("ollama")
-            if provider is None:
+            if not self.providers:
                 raise LLMError(503, "Lokaler Provider fehlt.")
-            available = {m.name: m.digest for m in await provider.discover()}
+            available = await self.available_models(classification, role)
         # The live gateway policy remains mandatory, even if it is replaced/unavailable.
         self.router.policy = self.policy
         return self.router.select(
@@ -182,7 +249,7 @@ class LLMGateway:
         _validate_token_bounds(input_bound, max_tokens)
         if input_bound + max_tokens > model.context_length:
             raise LLMError(422, "Anfrage überschreitet das konservative Kontextbudget.")
-        async with self.slots:
+        async with self.admission():
             self.policy.check(model, classification, role)
             if self.audit and label:
                 self.audit.record(
