@@ -22,6 +22,8 @@ class ExecutionLimits(BaseModel):
     max_dynamic_agents: int = Field(default=6, ge=1, le=32)
     max_parallel_agents: int = Field(default=2, ge=1, le=8)
     max_parallel_model_calls: int = Field(default=1, ge=1, le=4)
+    max_queued_model_calls: int = Field(default=8, ge=0, le=32)
+    model_queue_timeout_seconds: float = Field(default=30, gt=0, le=300)
     sequential_model_loading: bool = True
     max_delegation_depth: int = Field(default=2, ge=1, le=2)
     max_iterations: int = Field(default=3, ge=1, le=10)
@@ -70,9 +72,17 @@ class RuntimeConfig:
         ids = [settings.pilot_model_id]
         if settings.pilot_architecture == "E":
             ids.append(settings.pilot_verifier_model_id)
-        self.models = self.models.require_pilot_artifacts(ids, str(settings.ollama_base_url))
+        self.models = self.models.require_pilot_artifacts(
+            ids, str(settings.inference_base_url), settings.local_inference_provider
+        )
+        if settings.local_inference_provider == "vllm" and (
+            self.limits.sequential_model_loading
+            or "vllm" not in self.policy.config.allowed_providers
+        ):
+            raise ValueError("VLLM_REQUIRES_RESIDENT_LOADING_AND_EXPLICIT_PROVIDER_POLICY")
         self.policy.pilot_models = frozenset(ids)
-        self.policy.pilot_endpoint = str(settings.ollama_base_url).rstrip("/")
+        self.policy.pilot_endpoint = str(settings.inference_base_url).rstrip("/")
+        self.policy.pilot_provider = settings.local_inference_provider
         self.agents.single_model = settings.pilot_model_id
         self.agents.orchestrator_model = settings.pilot_model_id
         self.agents.synthesis_model = settings.pilot_model_id

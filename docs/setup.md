@@ -1,6 +1,12 @@
 # Einrichtung, API und Serverbetrieb
 
-Stand: 28.11.2026. Standard: `SECURITY_MODE=DEVELOPMENT`, `INFERENCE_MODE=mock`.
+Stand: 29.11.2026. Standard: `SECURITY_MODE=DEVELOPMENT`, `INFERENCE_MODE=mock`.
+Einsteigerfreundliche Gesamterklärung: [Erklärungs.md](../Erklärungs.md).
+
+Optionaler experimenteller vLLM-PUBLIC-Pilot als eigener Stack (`compose.vllm.yaml`,
+eigene geprüfte Konfigurationskopie, eine NVIDIA-GPU, Architektur A):
+[Betrieb und Grenzen](infrastructure/vllm.md), [GPU](infrastructure/gpu_requirements.md).
+Magnitude ist untersucht, aber nicht integriert: [Machbarkeit](infrastructure/magnitude.md).
 
 Neue Begutachtungsoberfläche:
 [Navigation, Anlageassistent und Reviewablauf](frontend/review_workflow.md),
@@ -47,7 +53,6 @@ Python/CI-Basis: 3.12.16; unterstützte native Minorversion: 3.12. Direkte Pins 
 in `backend/requirements.txt` und `frontend/requirements.txt`, aufgelöste Pakete in
 vier Hash-Locks. Aktuell: FastAPI 0.165.0, Streamlit 1.67.0, streamlit-pdf 2.1.0,
 LangGraph 1.2.24, HTTPX 0.28.1, Pydantic 2.14.4 und pypdf 7.2.0.
-
 
 Alle Befehle aus dem Repository-Stamm ausführen. `.env` einmal aus `.env.example` kopieren. Bei einer vorhandenen Foundation die Datei erhalten und die neuen Ressourcenvariablen bei Bedarf ergänzen; Compose besitzt Standardwerte.
 
@@ -137,10 +142,10 @@ Smoke-Test mit `--gpu --analysis --mode D` ausführen. Das gleiche Modell-Volume
 
 | Methode | Pfad unter `/api/v1` | Zweck |
 | --- | --- | --- |
-| GET | `/status` | Bestehender Backend-/Ollama-/Standardmodellstatus |
+| GET | `/status` | Backend-/Provider-/Standardmodellstatus inklusive `inference_engine` und `provider_status`; unter vLLM meldet das Altfeld `ollama` `not_configured` |
 | GET | `/models` | Bestehende lokale Modellliste mit Name, Größe und Digest |
-| GET | `/models/status` | Registry-Einträge und Discovery; unter Mock keine echte Artefaktverfügbarkeit |
-| GET | `/models/capabilities` | Vorhandene Fähigkeitsnachweise, derzeit leere Matrix |
+| GET | `/models/status` | Registry-Einträge, providergebundene Discovery, registrierte/aktive Engine und `engine_comparison` (Ollama/vLLM/Magnitude ohne Messwerte); unter Mock keine echte Artefaktverfügbarkeit |
+| GET | `/models/capabilities` | Vorhandene Fähigkeitsnachweise (derzeit leere Matrix) und `engine_results` je Routingdatensatz |
 | GET | `/security/status` | Betriebsmodus, Produktionsblocker und Freigabestatus |
 | POST | `/chat` | Fester synthetischer Verbindungstest, ausschließlich `{ "prompt": "Test" }` |
 | GET | `/agents` | Konfigurierte statische Definitionen und erstellte Agenteninstanzen |
@@ -150,8 +155,9 @@ Smoke-Test mit `--gpu --analysis --mode D` ausführen. Das gleiche Modell-Volume
 | GET | `/runs/{run_id}/graph` | Agentenknoten und Parent-Child-Kanten |
 | GET | `/runs/{run_id}/findings` | Befunde, Belege, Reviews, Konflikte und Human-Status |
 | POST | `/runs/{run_id}/cancel` | Lauf kontrolliert abbrechen |
+| DELETE | `/runs/{run_id}` | Lauf einschließlich Dokument, Agenten und Befunden löschen |
 | POST | `/runs/{run_id}/findings/{finding_id}/review` | Menschliche Entscheidung und optionale Bearbeitung innerhalb des angegebenen Runs |
-| GET | `/system/resources` | Lokale Ressourcen und aktive Ausführungen |
+| GET | `/system/resources` | Lokale Ressourcen, aktive Ausführungen und aktive Engine; unter vLLM bleiben Aktivitätsmetriken während eines offenen Embargos `null` |
 
 Zusätzlich `GET /health` für Backend-Liveness. Fehlender Modellbestand macht den Backend-Prozess nicht unhealthy. Ein verfügbarer Modelltag bestätigt noch keine erfolgreiche Inferenz.
 
@@ -183,7 +189,10 @@ UUID, Schemata, Scope, Zustand und Freigabe werden serverseitig geprüft.
 | POST `/api/v1/assessments/rules-preview` | validierte Mosbach-Richtlinienvorschau ohne Freigabe |
 | GET `/{id}`, `/{id}/document` | sichere Statusprojektion / zugewiesener Dokumenttext |
 | GET `/original-pdf` | erneut geprüftes registriertes PUBLIC-Original; kein Ersatz-PDF für Textfixtures |
-| POST `/human-review`, `/ai-review`, `/release` | unabhängige Erstbewertung / KI-Start / ausdrückliche Vergleichsfreigabe |
+| POST `/human-review/start`; POST / GET `/human-review` | idempotenter Bearbeitungsbeginn; vollständige Erstfreigabe / eigener eingefrorener Stand |
+| POST / GET / DELETE `/human-review/import-preview` | lokale JSON-/YAML-/PDF-/DOCX-Importvorschau ohne KI anlegen / anzeigen / verwerfen |
+| POST `/ai-review`, `/release` | KI-Start (HTTP 202) / ausdrückliche Vergleichsfreigabe |
+| GET `/decision-ledger` | versionierter menschlicher Entscheidungsverlauf |
 | GET `/comparison`, `/provenance`, `/findings/{finding_id}/evidence` | freigegebene Ergebnisse, Herkunft und Originalbelege |
 | GET `/academic-checks`; POST `/academic-decisions` | lokale Formalien-/Quellenprüfung und menschliche Entscheidungen |
 | GET `/document-security`; POST `/document-security/review` | menschliche Klärung von Sicherheitshinweisen nach Erstbewertung |
@@ -248,10 +257,20 @@ Nach Konfiguration in derselben Umgebung neu starten und ausschließlich die
 registrierte Datei auswählen. Legacy-Runs sind in diesem Modus gesperrt.
 
 **Die ausgelieferte Basis-Compose-Datei reicht diese Pilotvariablen nicht durch.**
-Eine Änderung nur in der Host-`.env` aktiviert dort keinen Pilot. Ein neuer
-Container-Pilotpfad benötigt eine überprüfte Betreiberkonfiguration einschließlich
-schreibgeschützter externer Katalog-/PDF-Mounts; die Doku erfindet dafür keinen
-bereits ausgelieferten Override. CLI-/Test-Erfolg ersetzt keine organisatorische Freigabe.
+Eine Änderung nur in der Host-`.env` aktiviert dort keinen Pilot. Für einen
+Ollama-Containerpilot gibt es keinen ausgelieferten Override; er benötigt eine
+überprüfte Betreiberkonfiguration einschließlich schreibgeschützter externer
+Katalog-/PDF-Mounts. CLI-/Test-Erfolg ersetzt keine organisatorische Freigabe.
+
+Der optionale vLLM-Pilot (`LOCAL_INFERENCE_PROVIDER=vllm`) ist dagegen als eigener
+Stack `compose.vllm.yaml` ausgeliefert. Er setzt `local_pilot`, Architektur A und
+schreibgeschützte externe Konfigurations-, Modell- und Dokumentverzeichnisse. Die
+Konfigurationskopie muss vLLM in `policies.yaml` erlauben,
+`sequential_model_loading: false` setzen und ein vollständig geprüftes
+`serving_artifact` enthalten; die mitgelieferte `config/` erfüllt das absichtlich
+nicht. Nativ sind nur `http://localhost:8001` bzw. `127.0.0.1`/`::1` auf Port 8001
+zulässig; der Schlüssel `VLLM_AUTH_TOKEN` muss mindestens 16 Zeichen haben.
+Anleitung und offene Abnahmen: [vLLM](infrastructure/vllm.md).
 
 ## Vorbereitung eines DHBW-Servers
 
@@ -283,6 +302,10 @@ Abhängigkeiten kontrolliert über direkte Pins ändern und mit `uv==0.13.10` au
 uv pip compile backend/requirements.txt --python-version 3.12 --universal --generate-hashes --output-file backend/requirements.lock
 uv pip compile frontend/requirements.txt --python-version 3.12 --universal --generate-hashes --output-file frontend/requirements.lock
 uv pip compile requirements-dev.txt --python-version 3.12 --universal --generate-hashes --output-file requirements-dev.lock
+uv pip compile requirements-security.txt --python-version 3.12 --universal --generate-hashes --output-file requirements-security.lock
 ```
+
+`requirements-security.lock` enthält nur die CI-Scanner (Bandit, pip-audit) und bleibt
+bewusst getrennt von der geprüften Anwendungsumgebung.
 
 Danach Entwicklungsinstallation, Tests, Images und echte Smoke-Tests aktualisieren. Dockerbasisimages verwenden konkrete Tags; Drittanbieter-Actions im Workflow sind dagegen auf Commit-SHAs gepinnt. Release-/Paketversionen ersetzen keine Herkunfts- und Freigabeprüfung.

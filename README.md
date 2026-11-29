@@ -3,7 +3,7 @@
 [![CI](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml)
 
 Lokale Entwicklungsbasis zur unabhängigen Zweitbegutachtung von PA1, PA2 und
-Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 28.11.2026.**
+Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 29.11.2026.**
 FastAPI bleibt Sicherheitsinstanz; Streamlit stellt den Gutachterarbeitsbereich
 bereit. Ein separater LangGraph-Ablauf dient den gekennzeichneten Legacy-Experimenten.
 
@@ -54,6 +54,7 @@ flowchart TB
     Legacy --> Gateway
     Gateway --> Mock[Standard: In-Process-Mock]
     Gateway --> Pilot[Optional: freigegebener lokaler Ollama-Pilot]
+    Gateway --> VLLM[Optional: experimenteller vLLM-PUBLIC-Pilot]
     Checks --> Local[Textbelege / Richtlinien / öffentliche Metadaten-Snapshots]
     Assessment --> Human[Menschliche Entscheidungen und Schlussfreigabe]
 ```
@@ -110,7 +111,9 @@ Für den regulären Stack mit echtem, zunächst modelllosem Ollama-Service:
 `docker compose up -d --no-build --pull never --wait --wait-timeout 180`.
 Auch dort bleibt `INFERENCE_MODE=mock` der Standard.
 Modellbereitstellung, GPU, Offline-/Hochschulbetrieb und native Entwicklung:
-[Setup](docs/setup.md). Verfügbare Hardware und tatsächliche Modellanforderungen
+[Setup](docs/setup.md). Der optionale vLLM-Pilot ist ein eigener Stack
+(`compose.vllm.yaml`) mit separater, geprüfter Konfiguration:
+[vLLM](docs/infrastructure/vllm.md). Verfügbare Hardware und tatsächliche Modellanforderungen
 müssen separat geprüft werden; Registry-Ressourcenwerte sind Schätzungen.
 
 ## Konfiguration und Sicherheitsgrenzen
@@ -123,13 +126,16 @@ müssen separat geprüft werden; Registry-Ressourcenwerte sind Schätzungen.
 | `config/policies.yaml` | LOCAL_ONLY und feste Provider-/Werkzeuggrenzen |
 | `config/assessment_profiles/` | inoffizielle PA1-/PA2-/BA-Beispielkataloge |
 | `config/institutions/dhbw/mosbach/` | versionierte Quellen und noch nicht aktivierte institutionelle Kandidaten |
-| `.env` / `.env.example` | lokale Betriebsparameter; keine Berechtigung zur Produktionsfreigabe |
+| `config/vllm/serve.yaml` | Laborstartwerte des optionalen vLLM-Servers (nur `compose.vllm.yaml`) |
+| `compose*.yaml` | Basisstack, CI-Mock, GPU, Provisioning, GROBID, öffentlicher Sync, Hochschule (startet nicht), vLLM |
+| `.env` / `.env.example` | lokale Betriebsparameter; Compose reicht nur ausdrücklich gelistete Werte durch, `INFERENCE_MODE` gehört im Basisstack nicht dazu |
 | `frontend/.streamlit/config.toml` | lokales Theme und ausgeschaltete Nutzungstelemetrie |
 
 Standard: zwei parallele Agenten/Prüfaufgaben, **ein Modellaufruf gleichzeitig**,
 ein aktiver Lauf, sechs dynamische Agenten, maximal zwei neu geplante Spezialisten,
-32 Modellaufrufe und 100000 konservativ reservierte Tokens. TTL: 3600 Sekunden,
-maximal 20 aufbewahrte Datensätze je Runtime-Speicher.
+32 Modellaufrufe und 100000 konservativ reservierte Tokens. Höchstens acht Aufrufe
+warten 30 Sekunden auf einen Modellslot. TTL: 3600 Sekunden, maximal 20 aufbewahrte
+Datensätze je Runtime-Speicher.
 
 Bewertungen und Entscheidungen sind flüchtig und gehen beim Backendneustart verloren.
 Sitzungsentwürfe sind kein dauerhafter Speicher. Dokument-/Snapshot-/Artefaktstores
@@ -152,7 +158,28 @@ Privacy-Benchmarks, npm-Audit, Trivy und Runtime-Smoke werden dort getrennt ausg
 Die kombinierte Coverage-Grenze bleibt **80 %**. Required Check:
 **`thesishounds-ci-gate`**, acht Pflichtjobs plus Gate.
 
-Aktueller lokaler Testnachweis vom 28.11.2026: **1005 Tests bestanden,
+Nach der Korrektur der Engine-Anzeige im Frontend (Sidebar, Fallansicht,
+502-/503-Meldungen) bestanden am 29.11.2026 **1095 Tests bei 86,52 % kombinierter
+Coverage** ([Prüfstand](docs/validation.md)).
+
+Lokaler Testnachweis der vLLM-Integration vom 29.11.2026: **1090 Tests bestanden,
+86,51 % kombinierte Coverage**. vLLM 0.34.0 ist optional als expliziter PUBLIC-
+Pilot über den bestehenden Gateway integriert; Ollama bleibt Standard. Provider-
+Verträge, strukturierte Antworten/Streaming, Manifestintegrität, Queue-/Budget-
+grenzen, DNS-Pinning und der vollständige PDF-Pilot sind mit Mocks getestet.
+Ruff, Format, Syntax, Bandit, Dependency-Konsistenz, acht statische Composevarianten
+und Artifact-Privacy bestanden. Echte GPU-/Netzwerk-/Cache-/Modellqualitätsabnahme
+und Hochschulfreigaben fehlen; der Docker-Daemon war nicht erreichbar.
+
+Vorheriger Magnitude-Testnachweis vom 29.11.2026: **1026 Tests bestanden,
+86,89 % kombinierte Coverage**. Die Magnitude-Machbarkeitsprüfung ergänzt
+Engine-Metadaten, den Model-Center-Status, Prefillmetriken und Sicherheitsregressionen.
+Magnitude bleibt bis zur Laufzeit-/Sicherheitsabnahme zurückgestellt; Ollama bleibt
+vorgesehener Standard. Ruff, Syntaxprüfung, Dependency-Konsistenz, Artifact-Privacy
+und sieben statische Composevarianten bestanden. Echte Magnitude-/GPU-/Egress-
+oder Qualitätsmessungen liegen nicht vor; der Docker-Daemon war nicht erreichbar.
+
+Vorheriger lokaler Testnachweis vom 28.11.2026: **1005 Tests bestanden,
 86,77 % kombinierte Coverage**. Das Human-First-Gate wurde um vollständige
 Integritäts-/Versionsbindungen, kontrollierte Importvorschauen, ein menschliches
 Entscheidungsledger und einen rein menschlichen Ablauf erweitert. Ruff, Syntaxprüfung,
@@ -166,6 +193,11 @@ Freigaben bleiben offen; ein erfolgreicher Remote-CI-Lauf ist damit nicht belegt
 
 ## Dokumentationswegweiser und Historie
 
+- [vLLM: optionaler PUBLIC-Pilot, API, Konfiguration und Reproduktion](docs/infrastructure/vllm.md)
+- [GPU-Anforderungen](docs/infrastructure/gpu_requirements.md) · [vLLM Security Review](docs/security/vllm_security_review.md) · [ADR 009](docs/decisions/009-optional-vllm-serving.md)
+- [Magnitude: Machbarkeit und zurückgestellte Integration](docs/infrastructure/magnitude.md)
+- [Ollama/Magnitude: Vergleichsprotokoll ohne erfundene Messwerte](docs/evaluation/inference_engine_comparison.md)
+- [Magnitude Security Review](docs/security/magnitude_security_review.md) · [ADR 008](docs/decisions/008-inference-engine-selection.md)
 - [Requirements und Umsetzungsstand](docs/requirements/traceability.md)
 - [Human-First-Audit, Umsetzung und Testnachweise](docs/architecture/human_first_assessment.md)
 - [Automation Bias: Forschungsgrundlage](docs/research/automation_bias.md)

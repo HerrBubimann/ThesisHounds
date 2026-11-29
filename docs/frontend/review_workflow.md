@@ -5,10 +5,14 @@
    Keine freie PDF-Einlieferung. Local-Pilot benötigt den passenden Dokument-/Katalogpfad.
 3. Testdatengrenze und Datenschutzhinweise ausdrücklich bestätigen.
 4. Tatsächlich angebotenen Bewertungs-/Experimentkatalog mit Kriterien und Herkunft prüfen.
-5. Zusammenfassung bestätigen und genau einen Backendfall anlegen.
-6. Originaltext lesen und unabhängige Erstbewertung je Kriterium verfassen.
+5. Modus wählen („Mit unabhängiger KI-Zweitbewertung“ = `AI_ASSISTED` oder „Rein
+   menschlich ohne KI“ = `MANUAL_ONLY`), Zusammenfassung bestätigen und genau einen
+   Backendfall anlegen. `MANUAL_ONLY` überspringt die Schritte 7 bis 10 ohne Modellaufruf.
+6. Originaltext lesen und unabhängige Erstbewertung je Kriterium verfassen oder eine
+   lokale JSON-/YAML-/PDF-/DOCX-Importvorschau prüfen, ergänzen und ausdrücklich bestätigen.
    „Entwurf in Sitzung speichern“ gibt noch nichts frei. Unveränderliche Erstfreigabe
    benötigt eine eigene Bestätigung; die API validiert alle Kriterien.
+   Details: [Human-First-Oberfläche](human_review_workflow.md).
 7. Unabhängige KI-Prüfung starten. Sie darf parallel zur Erstbewertung laufen,
    erhält aber keine menschlichen Bewertungen. Solange sie läuft, wird nur der echte
    Ausführungsstatus abgefragt; keine erfundenen Prozentwerte/Restzeiten.

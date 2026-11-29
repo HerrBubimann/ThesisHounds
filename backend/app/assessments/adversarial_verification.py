@@ -7,7 +7,6 @@ import time
 from app.assessments.schemas import AdversarialChallenge, AssessmentFinding
 from app.assessments.scientific_consistency import interpretation_context
 from app.llm.errors import LLMError
-from app.llm.providers.ollama import OllamaProvider
 from app.security.classification import combine
 from app.security.information_flow import InformationLabel
 from app.services.context_management import LocalContextIndex
@@ -149,8 +148,7 @@ async def verify_finding(
                 "duration_seconds": time.monotonic() - started,
                 "model_calls": budget.calls - calls,
                 "observed_tokens": budget.observed_tokens - tokens,
-                "mocked": route.model_digest == "MOCK"
-                or not isinstance(gateway.providers["ollama"], OllamaProvider),
+                "mocked": route.model_digest == "MOCK" or gateway.is_mocked(model.id),
                 "role": "COUNTER_REVIEWER",
                 "origin": "MODEL_INTERPRETATION",
                 "semantic_truth_verified": False,

@@ -42,8 +42,10 @@ Klärungsbedarf sichtbar. Cancel/TTL/Delete/Shutdown behandeln weiterhin den gan
 Assessmentdatensatz. Nach Neustart ist die RAM-Demoanalyse verloren, nicht erfolgreich
 fortgesetzt; durable verschlüsselte Wiederaufnahme bleibt Produktionsarbeit.
 
-Benchmark v3 ergänzt begrenzte parallele Dispatchjobs und optionale Streamingmessung
-im selben Gateway. Tokenrate verwendet gemeldete Generationstokens/-dauer;
+Benchmark v3 ergänzte begrenzte parallele Dispatchjobs und optionale Streamingmessung
+im selben Gateway; v4 (29.11.2026) ergänzt Engine-/Versions-/Manifestmetadaten,
+vLLM als Provider und eine Parallelitätsmatrix mit Perzentilen
+([vLLM-Protokoll](vllm_performance.md)). Tokenrate verwendet gemeldete Generationstokens/-dauer;
 Zeit bis zum ersten sichtbaren Fragment ist nur ein Proxy, exakte TTFT bleibt null.
 Die ausdrückliche Gutachtersitzungszeit zählt nur gestartete Sitzungen nach Freigabe;
 sie misst weder Aufmerksamkeit noch nachgewiesene Zeitersparnis.

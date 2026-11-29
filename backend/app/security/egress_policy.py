@@ -20,11 +20,29 @@ ENDPOINTS = {
     ("http", "::1", 11434): frozenset({"::1"}),
 }
 PATHS = frozenset({"/api/chat", "/api/tags", "/api/show", "/api/ps"})
+VLLM_ENDPOINTS = {
+    ("http", "vllm", 8000): frozenset({"172.30.40.3"}),
+    ("http", "localhost", 8001): frozenset({"127.0.0.1", "::1"}),
+    ("http", "127.0.0.1", 8001): frozenset({"127.0.0.1"}),
+    ("http", "::1", 8001): frozenset({"::1"}),
+}
+VLLM_PATHS = frozenset({"/v1/models", "/v1/chat/completions", "/health", "/version", "/metrics"})
 inference_dispatch: ContextVar[str | None] = ContextVar("inference_dispatch", default=None)
 
 
 def approved_target(url: httpx.URL, settings: "Settings | None" = None) -> frozenset[str]:
     addresses = ENDPOINTS.get((url.scheme, url.host, url.port or 80))
+    paths = PATHS
+    if settings and settings.local_inference_provider == "vllm":
+        configured = httpx.URL(str(settings.inference_base_url))
+        addresses = VLLM_ENDPOINTS.get((url.scheme, url.host, url.port or 80))
+        if (url.scheme, url.host, url.port) != (
+            configured.scheme,
+            configured.host,
+            configured.port,
+        ):
+            addresses = None
+        paths = VLLM_PATHS
     if settings and settings.deployment_mode == "university":
         configured = httpx.URL(str(settings.ollama_base_url))
         pins = frozenset(settings.university_ollama_ips)
@@ -47,7 +65,7 @@ def approved_target(url: httpx.URL, settings: "Settings | None" = None) -> froze
             and url.host in settings.university_ollama_hosts
         ):
             addresses = pins
-    if not addresses or url.userinfo or url.query or url.fragment or url.path not in PATHS:
+    if not addresses or url.userinfo or url.query or url.fragment or url.path not in paths:
         raise LLMError(403, "NETWORK_TARGET_DENIED")
     return addresses
 

@@ -25,7 +25,7 @@ flowchart LR
     Store --> Delete[TTL / explicit deletion / orphan sweep]
     Review --> Delete
     Policy --> Audit[Local technical metadata audit]
-    Policy -. approved PUBLIC pilot only .-> Pinned[Pinned local Ollama adapter]
+    Policy -. approved PUBLIC pilot only .-> Pinned[Pinned local Ollama or optional vLLM adapter]
   end
   Browser[Demo browser] --> API[API authorization and no-store]
   API --> Review
@@ -51,7 +51,7 @@ Suchtext. Vertrauliche Fragestellungen dürfen daraus nicht hinausfließen.
 | Klassifizierung | Document default RESTRICTED, Fixture explizit PUBLIC; Sperrvermerk lokal. |
 | Speicherung | Legacy-Fixture als UUID-JSON außerhalb des Repositorys; Assessment einschließlich Gutachten, Chat und Erstbewertung nur RAM. |
 | Verarbeitung | Modell-/Agentenkontext durch serverseitige Label und erlaubte Dokumente begrenzt. Unabhängiger Review erhält keine menschliche Erstbewertung. |
-| Weiterleitung | Default: keine Netzwerk-Inferenz. Optionaler freigegebener lokaler PUBLIC-Pilot über denselben Gateway; niemals externe Provider. |
+| Weiterleitung | Default: keine Netzwerk-Inferenz. Optionaler freigegebener lokaler PUBLIC-Pilot (Ollama oder vLLM) über denselben Gateway; niemals externe Provider. vLLM-Streaming wird intern gepuffert und erst nach Validierung und Freigabe sichtbar. |
 | Zwischenspeicherung | Begrenzte Run-/Assessment-/Agentenzahl; fallbezogener flüchtiger UI-Entwurf, kein Browser-localStorage und kein externer Cache. Öffentliche SQLite-/FTS5-Snapshots sind separate kuratierte Referenzen. |
 | Bibliografie/DOI | Kandidaten, Nennungen und Einträge behalten Klasse und Analyse-/Dokument-ID; Zusammenführung nutzt höchste Klasse. Quellenreview verweigert fremden Scope. |
 | Ausgabe | Zuweisung und Rechte sowie Ergebnisembargo; Modelltext als Text, menschliche Finalisierung, höchste Schutzklasse. Expliziter TXT-/Markdown-Download des autorisierten menschlichen Entwurfs; geschützte PUBLIC-Original-PDF-Ansicht. Keine automatische Übermittlung. |

@@ -17,6 +17,13 @@ TECH_PAGES = (
     "Systemstatus",
     "Einstellungen",
 )
+# Backend inference labels of a configured local pilot; anything else is the mock.
+PILOT_ENGINES = {"LOCAL_OLLAMA_PILOT": "Ollama", "LOCAL_VLLM_PILOT": "vLLM"}
+
+
+def inference_label(inference):
+    engine = PILOT_ENGINES.get(inference)
+    return f"lokaler Modellpilot ({engine})" if engine else "Mock-Inferenz"
 
 
 def navigate(page):
@@ -62,14 +69,7 @@ def sidebar(security):
                 )
         st.divider()
         if security:
-            st.caption(
-                "DEVELOPMENT · "
-                + (
-                    "lokaler Modellpilot"
-                    if security.get("inference") == "LOCAL_OLLAMA_PILOT"
-                    else "Mock-Inferenz"
-                )
-            )
+            st.caption("DEVELOPMENT · " + inference_label(security.get("inference")))
             st.caption("Local-Only · externe Recherche gesperrt")
             st.caption(
                 "Gemeinsame Demo-Identität; keine Hochschulanmeldung. Keine vertraulichen Arbeiten."

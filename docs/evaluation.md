@@ -1,6 +1,6 @@
 # Wissenschaftliche Evaluation: Verfahren und Grenzen
 
-Stand: 28.11.2026. Es gibt zwei getrennte Vergleichswege:
+Stand: 29.11.2026. Es gibt zwei getrennte Vergleichswege:
 Legacy-Runs A–D und das kriteriumsbezogene CLI-Labor A–E. Sie dürfen nicht als
 identische Experimente zusammengefasst werden. Vorhandene Resultate sind
 technische Mock-/Synthetiknachweise, keine bestätigte fachliche Modellqualität.
@@ -54,15 +54,19 @@ keine unabhängig erhobene Halluzinationsrate.
   Sie sind keine vollständig isolierten Modell-/Containerpeaks.
 - Originalbelegzustände, Kriterienabdeckung und offene Konflikt-/Prüfkandidaten.
 - Modell-/Prompt-/Dokument-/Katalogherkunft, Routing und Agentenbeziehungen.
-- Modellbenchmark v3: begrenzte Dispatchparallelität, optionale Streamingmessung,
-  Tokenrate und Zeit bis zum ersten nicht leeren Inhaltsfragment.
-  Diese Fragmentzeit ist **keine exakte TTFT**.
+- Modellbenchmark `synthetic-capabilities.v4` (Mock, Ollama oder vLLM): begrenzte
+  Dispatchparallelität, optionale Parallelitätsmatrix mit Median/P95/P99, optionale
+  Streamingmessung, Tokenrate, Engine-/Versions-/Artefaktherkunft und Zeit bis zum
+  ersten nicht leeren Inhaltsfragment. Diese Fragmentzeit ist **keine exakte TTFT**.
+  Das Kriterienlabor A–E unterstützt nur `mock` und `ollama`.
 - Gutachterwerkzeuge: mechanische Kandidaten-/Gruppenzahlen und Qualitätsmetriken
   ausschließlich bei passenden menschlichen Adjudikationen. Explizite Sitzungszeit
   ist kein Nachweis von Aufmerksamkeit oder Zeitersparnis.
 
 Die Oberfläche **Evaluation Lab** besitzt noch keine Report-HTTP-Schnittstelle.
-Sie zeigt deshalb keine erfundenen Benchmarks. Modellfähigkeitseinträge bleiben
+Sie zeigt deshalb keine erfundenen Benchmarks. Der Bereich „Inference Engines und
+Quantisierung“ zeigt nur vorhandene `engine_results` aus `/api/v1/models/capabilities`;
+ohne Datensätze bleibt er ausdrücklich leer. Modellfähigkeitseinträge bleiben
 leer, solange keine überprüften, digestgebundenen Messungen vorliegen.
 
 ## Menschliche Referenzbewertungen

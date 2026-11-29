@@ -1,5 +1,120 @@
 # Tatsächlich ausgeführte Validierung
 
+## Dokumentationsabgleich vom 29.11.2026
+
+Alle 135 Projekt-Markdown-Dateien (ohne `.venv`, `.runtime`, `reports` und Caches)
+wurden gegen den aktuellen Arbeitsstand einschließlich der noch nicht committeten
+vLLM-Integration abgeglichen. Ein lokales Skript prüfte relative Links, Anker,
+in Backticks genannte Repository-Pfade, Dateinamen, YAML-/Codeschlüssel und
+`/api/v1`-Pfade gegen Code und Konfiguration. Ergebnis: keine defekten Links oder
+Anker; verbleibende Treffer sind bewusste Hinweise auf nicht vorhandene historische
+Verzeichnisse (`docs/audit/`, `docs/remediation/`), erzeugte Reportdateien oder
+Upstream-Begriffe. Strukturprüfung der geänderten Dateien (Codeblöcke, Tabellen,
+Überschriftenebenen, Leerzeilen, Whitespace) und `git diff --check` bestanden.
+Ein Markdown-Linter ist im Repository nicht konfiguriert und lokal nicht installiert.
+Dieser Abgleich selbst änderte weder Tests noch Code noch Konfiguration.
+
+## Frontend-Korrektur der Engine-Anzeige vom 29.11.2026
+
+Behoben: Sidebar und Fallansicht erkennen neben `LOCAL_OLLAMA_PILOT` jetzt auch
+`LOCAL_VLLM_PILOT` (vorher „Mock-Inferenz“ bzw. Mocktext im vLLM-Pilot); die
+502-/503-Meldungen des Frontendclients sind engine-neutral; ein Zeichensatzfehler
+in der Fallansicht ist korrigiert. Fünf neue parametrisierte Regressionstests in
+`tests/integration/test_frontend.py`.
+
+Gesamtlauf danach: **1095 Tests bestanden**, 0 Fehlschläge, 0 Skips, 2 bekannte
+Pydantic-Serialisierungswarnungen, **136,77 s**; kombinierte Coverage **86,52 %**
+(Minimum 80 %). Ruff und Formatprüfung (374 Dateien) bestanden. Kein neuer
+Docker-, Bandit-, Dependency- oder Remote-CI-Lauf.
+
+## Optionale vLLM-Integration vom 29.11.2026
+
+Abschließender Gesamtlauf: **1090 Tests, 0 Fehler, 0 Fehlschläge, 0 Skips** in
+**133,68 s**; kombinierte Zeilen-/Branch-Coverage **86,51 %**. Das Minimum bleibt
+80 Prozent, der Required Check `thesishounds-ci-gate` und seine acht Pflichtjobs
+bleiben erhalten. Zwei bestehende Pydantic-Serialisierungswarnungen aus
+`test_security_review.py` betreffen als Strings gesetzte Klassifizierungs-Enums.
+Belege: `reports/junit-vllm.xml`, `reports/coverage-vllm.xml`.
+
+Die 64 zusätzlichen Tests gegenüber dem Magnitude-Stand betreffen Providerverträge,
+die tatsächlichen Finding-/AgentSpec-Schemas, JSON/SSE/Usage, Schemawiederholungen
+unter gemeinsamem Budget, Gesamtdeadline und Streamcancel, Manifeständerungen,
+Endpunkt-/DNS-Pins, Klassifizierung, parallele Kontexte, Queuegrenzen, Metrik-
+Embargo, Offline-Provisioning und Hardwareinventur. Der vorhandene vollständige
+PDF-Pilot bis zur menschlichen Finalisierung läuft zusätzlich durch den vLLM-
+Adapter mit HTTP-Mock. Keine dieser Prüfungen verwendet echte Modellgewichte.
+
+Im ersten erweiterten PDF-Pilottest schlug der vLLM-Fall fehl: im wissenschaftlichen
+Review bestanden noch Ollama-feste Discovery-/Provenancezugriffe. Diese wurden auf
+den vorhandenen Gateway umgestellt. Der Test und beide vollständigen Folgeläufe
+bestanden; es gibt keinen verbleibenden Testfehlschlag. Fehlende echte Runtime-
+prüfungen werden ausdrücklich nicht als bestandene oder übersprungene GPU-Tests gezählt.
+
+Ruff, Formatprüfung, Syntaxprüfung, `pip check` und Artifact-Privacy bestanden.
+Bandit prüfte **19.529 Codezeilen**, **0 Scanfehler**, **0 blockierende MEDIUM-/
+MEDIUM-Confidence-Befunde**; Beleg `reports/bandit-vllm.json`. Es gibt keinen neuen
+Dependency-Audit oder vLLM-Imagescan; Locks blieben unverändert. Git war auf dem
+Ausführungspfad nicht verfügbar, daher kein Git-Index-/Whitespacecheck. Die
+geänderten Markdown-Dateien und ihre relativen Links wurden separat geprüft.
+
+Die acht statischen Composevarianten bestehen einschließlich des optionalen
+vLLM-Stacks. Geprüft sind unter anderem Image-Pin, GPU-Zuweisung, Rechte, interne
+Netze, read-only Mounts, Logging- und Offlinekonfiguration. Das ist kein laufender
+Container-/GPU-/Log-/Egressnachweis. Die offizielle vLLM-0.34.0-Imagemanifestabfrage
+lieferte den dokumentierten Digest, ohne Layerdownload.
+
+Die CLI-Mockmatrix mit angefragter Parallelität 1/2/4 bestand mit **33 gültigen
+Fällen**, jeweils beobachtetem Dispatch-Peak **1** entsprechend der unveränderten
+Standardkonfiguration. `reports/inference-mock-matrix.json` ist ausschließlich
+MOCK; daraus werden keine realen Modell-/GPU-/Qualitätswerte abgeleitet.
+
+Eine RTX 3080 mit 10 GB VRAM wurde inventarisiert. Der Docker-Daemon war nicht
+erreichbar. Kein vLLM-Serverstart, kein Modell-/Image-Layerdownload, keine reale
+Inferenz, kein GPU-Benchmark, keine Netzwerk-/Cacheabnahme und kein Remote-CI-Lauf
+fanden statt. Modell- und Hochschulfreigaben fehlen.
+[Betrieb und Reproduktionsbefehle](infrastructure/vllm.md),
+[Security Review](security/vllm_security_review.md),
+[Versuchsprotokoll](evaluation/vllm_performance.md),
+[ADR 009](decisions/009-optional-vllm-serving.md).
+
+## Magnitude-Machbarkeitsprüfung vom 29.11.2026
+
+Die vollständige lokale Suite besteht mit **1026 Tests, 0 Fehlern, 0 Fehlschlägen
+und 0 Skips** in **130,08 s**. Kombinierte Zeilen-/Branch-Coverage: **86,89 %**;
+das Minimum bleibt **80 %**. Es gab zwei Pydantic-Serialisierungswarnungen in
+`test_security_review.py` zu als Strings gesetzten Klassifizierungs-Enums.
+`thesishounds-ci-gate` und die acht Pflichtjobs wurden nicht verändert.
+Belege: `reports/junit-magnitude.xml` und `reports/coverage-magnitude.xml`.
+
+Die 18 zusätzlichen Tests prüfen Engine-/Herstellermetadaten, Versionsvalidierung,
+den schreibgeschützten Model-Center-Status und die Sperre nicht freigegebener
+Magnitude-/Cloud-/Proxy-Dispatches. Die vorhandenen Messungstests prüfen zusätzlich
+Prefillrate und die Trennung konfigurierter Engine, tatsächlichem Mock und
+unbekannten Messwerten. Zuvor bestanden 58 gezielte Regressionen.
+
+Ruff, Formatprüfung (354 Python-Dateien), Syntaxprüfung, `pip check`, alle sieben
+statischen Composevarianten und das Artifact-Privacy-Gate bestanden. Relative
+Links der vier neuen Dokumente wurden geprüft. Ein Git-Index-/Whitespacecheck war
+wegen fehlendem Git auf dem Ausführungspfad nicht verfügbar. Kein vollständiger
+Remote-CI-Lauf, neuer Imagebuild oder Dependency-/Imagescan wird behauptet.
+
+Der dokumentierte CLI-Smoke mit Mock, 8192 Tokens und zwei angefragten Jobs
+bestand mit **11 gültigen Fällen** und beobachtetem Dispatch-Peak **1**.
+`reports/engine-mock.json` weist ausschließlich MOCK aus, ohne beobachtete
+Engineversion oder behauptete Modellleistung. Ein vorheriger Versuch mit 4096
+Tokens scheiterte bei allen Fällen an der konservativen Kontextreservierung
+vor Dispatch (422); dies wird im Versuchsprotokoll ausdrücklich abgegrenzt.
+
+Die offiziellen Magnitude-Quellen wurden geprüft; kein Modell wurde bezogen und
+kein Magnitude-Provider freigeschaltet. Docker war als CLI vorhanden, der Daemon
+war nicht erreichbar. Ein echter API-/GPU-/Egress-/Cache-/Qualitätsversuch fand
+deshalb nicht statt. [Machbarkeit](infrastructure/magnitude.md),
+[Versuchsprotokoll](evaluation/inference_engine_comparison.md),
+[Security Review](security/magnitude_security_review.md) und
+[ADR 008](decisions/008-inference-engine-selection.md) dokumentieren die Grenzen.
+
+## Vorherige Nachweise
+
 Nachweisstand: **28.11.2026, Europe/Berlin**. Die folgende Übersicht trennt
 ausgeführte lokale Prüfungen, frühere Nachweise und offene Abnahmen. Auf die
 abgeschlossene Markdown-Pflege folgte eine Implementierungsnachprüfung der

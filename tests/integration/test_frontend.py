@@ -57,6 +57,38 @@ def test_frontend_client_sanitizes_upstream_errors() -> None:
         assert "PRIVATE_UPSTREAM" not in str(error.value)
 
 
+@pytest.mark.parametrize(
+    ("inference", "label"),
+    [
+        ("IN_PROCESS_MOCK_ONLY", "DEVELOPMENT · Mock-Inferenz"),
+        ("LOCAL_OLLAMA_PILOT", "DEVELOPMENT · lokaler Modellpilot (Ollama)"),
+        ("LOCAL_VLLM_PILOT", "DEVELOPMENT · lokaler Modellpilot (vLLM)"),
+    ],
+)
+def test_sidebar_labels_each_inference_engine(inference, label) -> None:
+    def backend(method, path, **kwargs):
+        if path == "/api/v1/security/status":
+            return {"mode": "DEVELOPMENT", "inference": inference}
+        if path == "/api/v1/assessments":
+            return []
+        raise AssertionError(path)
+
+    with patch("frontend.api_client.request_backend", side_effect=backend):
+        app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+        assert not app.exception
+        captions = [caption.value for caption in app.sidebar.caption]
+        assert label in captions
+
+
+@pytest.mark.parametrize("status", [502, 503])
+def test_model_service_errors_do_not_name_a_specific_engine(status) -> None:
+    with patch("httpx.Client.send", return_value=httpx.Response(status, text="UPSTREAM")):
+        with pytest.raises(BackendError) as error:
+            request_backend("GET", "/api/v1/models")
+    assert "Ollama" not in str(error.value)
+    assert "lokale Modelldienst" in str(error.value)
+
+
 def test_control_center_displays_mock_run_and_graph():
     from app.schemas.domain import AgentRecord, RunRecord
 

@@ -429,10 +429,8 @@ class AssessmentWorkflow:
             "institutional_rules": record.institutional_rules,
             "security": {
                 "mode": self.settings.security_mode.value,
-                "inference": "LOCAL_OLLAMA_PILOT"
-                if self.settings.inference_mode == "local_pilot"
-                else "IN_PROCESS_MOCK_ONLY",
-                "endpoint": str(self.settings.ollama_base_url)
+                "inference": self.settings.inference_label,
+                "endpoint": str(self.settings.inference_base_url)
                 if self.settings.inference_mode == "local_pilot"
                 else "in-process://demo",
                 "authorized_demo_models": [m.id for m in self.config.models.enabled()],

@@ -12,11 +12,13 @@ begrenzt; Antworten maximal 8 MB. Modellaufrufe bleiben ausschließlich im Backe
 | Anlage | `GET .../profiles`, `GET .../pilot-documents`, `POST /api/v1/assessments` |
 | Dokument | `GET .../{id}/document`; `GET .../{id}/original-pdf` für registrierte Originale |
 | Vergleich / Belege | vorhandene `/comparison`, `/findings/{finding_id}/evidence`, `/provenance` |
-| Review | bestehende `/human-review`, `/ai-review`, `/release`, `/finding-feedback`, `/discussion`, `/manual-review`, `/decisions` |
+| Review | bestehende `/human-review`, `/human-review/start`, `/ai-review`, `/release`, `/finding-feedback`, `/discussion`, `/manual-review`, `/decisions` |
+| Import / Verlauf | `POST`/`GET`/`DELETE .../human-review/import-preview` für die lokale Importvorschau; `GET .../decision-ledger` für den menschlichen Entscheidungsverlauf |
+| Dokumentsicherheit | `GET .../document-security`, `POST .../document-security/review` nach der Erstbewertung |
 | Gutachterwerkzeuge | bestehende `/reviewer-notes`, `/review-methods`, `/reviewer-time` |
 | Quellen / Formalien | bestehende `/academic-checks`, `/academic-decisions` |
 | Richtlinien | neues `POST /api/v1/assessments/rules-preview` mit festem validiertem Schema |
-| Modelle | bestehendes `/api/v1/models/status`; neues lesendes `/api/v1/models/capabilities` |
+| Modelle | bestehendes `/api/v1/models/status` inklusive `engine_comparison`; lesendes `/api/v1/models/capabilities` inklusive `engine_results` (Model Center und Evaluation Lab) |
 | Sicherheit / Ressourcen | bestehende `/api/v1/security/status`, `/api/v1/system/resources`, `/health` |
 | Abschluss / Verwaltung | bestehende `/draft`, `/finalize`, `/cancel`, `DELETE .../{id}` |
 

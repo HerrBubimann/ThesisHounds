@@ -26,7 +26,29 @@ Stand: 28.11.2026. Der Umbau erhält Streamlit/FastAPI und die bestehenden Schut
 - Keine organisatorische Freigabe, abgeschlossene Zielhostabnahme oder garantierte
   DSGVO-Konformität. Keine automatisch berechnete Note oder automatische Abgabe.
 
+## Engine-Anzeige im vLLM-Pilot (behoben 29.11.2026)
+
+Model Center und Evaluation Lab zeigen Engine, Familie, Quantisierung, Version,
+Endpunkt und den Ollama-/vLLM-/Magnitude-Status ohne Messwerte. Drei ältere
+Anzeigestellen kannten nur den Ollama-Pilot und sind korrigiert:
+
+- Die Sidebar (`frontend/navigation.py`) zeigt jetzt „lokaler Modellpilot (Ollama)“
+  bzw. „lokaler Modellpilot (vLLM)“. Vorher erschien bei `LOCAL_VLLM_PILOT`
+  fälschlich „Mock-Inferenz“.
+- Die Fallansicht (`frontend/assessment_review.py`) erkennt beide Pilot-Engines und
+  nennt „Lokaler Ollama-Pilot“ bzw. „Lokaler vLLM-Pilot“. Ein Zeichensatzfehler
+  („Demo-Identit?t“) wurde dabei ebenfalls behoben.
+- Die festen Fehlermeldungen für HTTP 502/503 (`frontend/api_client.py`) sprechen
+  engine-neutral vom „lokalen Modelldienst“ statt von Ollama.
+
+Regressionstests: `test_sidebar_labels_each_inference_engine` und
+`test_model_service_errors_do_not_name_a_specific_engine` in
+`tests/integration/test_frontend.py`.
+
 ## Ausgeführte lokale Abnahme
+
+Die folgenden Zahlen gehören zur Frontenditeration vom 28.11.2026. Neuere
+Gesamtläufe stehen in [validation.md](../validation.md).
 
 - Vollständiges pytest: **940 bestanden**, keine Fehler/Skips, **88,31 s**.
 - Kombinierte Zeilen-/Branch-Coverage: **87,05 %**, unverändertes Minimum 80 %.

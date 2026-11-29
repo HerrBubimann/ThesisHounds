@@ -23,6 +23,19 @@ liegt außerhalb der Anwendungsrechtegarantie.
 
 Die [vollständige Pfadübersicht](prompt_injection.md), [PDF-Grenzen](pdf_security.md)
 und [Agentenprüfungen](agent_security.md) konkretisieren diese Grenzen.
+
+## Optionaler vLLM-Pilot: Ergänzung 29.11.2026
+
+Zusammenfassung aus dem [vLLM Security Review](vllm_security_review.md); alle
+Kontrollen sind nur mit Mocks bzw. statisch geprüft.
+
+| Bedrohung | Kontrolle | Restgrenze |
+|---|---|---|
+| ungeschützte vLLM-Endpunkte (Health, Metrics, Betriebsfunktionen) | kein veröffentlichter Port, eigenes internes Netz, Bearerkey, Transport-Allowlist fester Pfade | privilegierte Hostprozesse; keine laufende Netzabnahme |
+| ausgetauschte oder ergänzte Modelldateien | vollständiges SHA-256-Manifest beim Start, Fingerprint-Recheck vor Dispatch, read-only Mounts | keine kryptografische Attestierung eines kompromittierten Servers |
+| Querverbindung zwischen Anfragen über den KV-Cache | Prefix Caching aus, zufällige Request-ID und Cache-Salt je Anfrage | echte GPU-Cacheisolation nicht abgenommen ([Cacheisolation](inference_cache_isolation.md)) |
+| Rückschluss auf KI-Aktivität vor der Freigabe | vLLM-Aktivitätsmetriken während eines offenen Embargos unterdrückt | nur Serveraggregate; Hostsampler fehlt |
+| Telemetrie oder Downloads aus dem Server | `VLLM_NO_USAGE_STATS`, HF-Offline, `pull_policy: never`, keine Containerlogs | Konfiguration, kein beobachteter Paketnachweis |
 Der optionale lokale Klassifikator ist nicht freigegeben/empirisch getestet.
 PUBLIC-Pilot und deterministische Tests sind möglich; private Verarbeitung,
 SSO, Zielhost-/Netz-/Speicherabnahme bleiben blockiert. Nachfolgende Abschnitte
@@ -39,7 +52,6 @@ Eingängen werden durch den aktuellen kontrollierten PUBLIC-Pilot präzisiert.
 | Disclosure | Bibliografie-Derivat verliert Taint/Analysebereich | Eintragsklasse und Scope, Maximumregel, Fremdscope-Deny vor Modellaufruf | künftige Adapter prüfen |
 | Denial of service | große/langsame Bodies oder unbeschränkte Antwort | vor Handler begrenzen, 15-s-Bodydeadline, 8-MB-Antworten, Modellgesamtdeadline | Zielhostquoten/Mehrbenutzerlast |
 | Repudiation | Scannergate wird mit Schwachstellenfreiheit verwechselt | vollständiger Befundbericht mit DBzeitpunkt und getrenntem Gateergebnis | Risikoannahme und Patchprozess institutionell offen |
-
 
 ## Ergänzung: Hochschulwissen und Bibliografie (27.11.2026)
 

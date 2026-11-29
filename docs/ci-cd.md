@@ -11,7 +11,7 @@ Repository-Ruleset/Branch Protection voraus; bestehende Rulesets wurden nicht ve
 
 Die Pipeline in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) prüft jede Änderung, bevor sie in `main` gelangt. Verbindlich ist ein einziger Status Check: **`thesishounds-ci-gate`**. Er ist nur grün, wenn alle Pflicht-Jobs tatsächlich erfolgreich waren.
 
-Stand der Implementierung: 28.11.2026. Acht Pflichtjobs plus Gate; letzte vorhandene lokale Nachweise unter [validation.md](validation.md). Der Remote-Status ist nicht durch diesen Text verifiziert.
+Stand der Implementierung: 29.11.2026. Acht Pflichtjobs plus Gate; letzte vorhandene lokale Nachweise unter [validation.md](validation.md). Der Remote-Status ist nicht durch diesen Text verifiziert. Die vLLM-Integration ergänzt nur Tests in den bestehenden Suiten und die statische vLLM-Composeprüfung; Jobs, Gate und Coverage-Grenze sind unverändert. CI startet keinen vLLM-Server und nutzt keine GPU.
 
 ## Auslöser
 
@@ -59,7 +59,7 @@ flowchart LR
 | **security** | `tests/security`, Bandit, pip-audit, Gitleaks | siehe [Schwellen](#sicherheitsschwellen) |
 | **privacy-security** | Gitindex-DLP, Datenschutzregressionen, Privacy-/Academic-Benchmarks und Canaryprüfung | fehlgeschlagene/fehlende/übersprungene Pflichtnachweise |
 | **coverage** | kombiniert die Coverage-Daten der drei Testjobs, XML + HTML + Terminal | Unterschreitung von `fail_under`, fehlenden Coverage-Daten |
-| **docker-validation** | `docker compose config` für CPU, GPU, Provisionierung, CI-Mock, University, GROBID und öffentlichen Sync; [`validate_docker.py`](../infrastructure/scripts/validate_docker.py); `docker buildx build --check` | ungültiger Konfiguration oder Regelverstoß |
+| **docker-validation** | `docker compose config` für CPU, GPU, Provisionierung und CI-Mock; [`validate_docker.py`](../infrastructure/scripts/validate_docker.py) rendert und prüft acht Varianten (zusätzlich University, GROBID, öffentlicher Sync und der optionale vLLM-Stack mit Imagepin, einer GPU, internem Netz und read-only Mounts); `docker buildx build --check` | ungültiger Konfiguration oder Regelverstoß |
 | **docker-build** | baut Frontend, Backend und Ollama-Image, Trivy-Scan, Runtime-Smoke 1 (echtes Ollama-Image ohne Modell) und 2 (End-to-End mit Mock-LLM) | Buildfehler, Trivy-Befund über Schwelle, fehlgeschlagenem Smoke-Test |
 | **thesishounds-ci-gate** | wertet alle Jobs und Testberichte aus | siehe unten |
 

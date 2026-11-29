@@ -21,6 +21,7 @@ VARIANTS = {
     "university": ["compose.university.yaml"],
     "grobid": ["compose.yaml", "compose.grobid.yaml"],
     "scientific-sync": ["compose.scientific-sync.yaml"],
+    "vllm": ["compose.vllm.yaml"],
 }
 EXPECTED_SERVICES = {"frontend", "backend", "ollama"}
 REQUIRED_FILES = [
@@ -61,6 +62,19 @@ def render(files: list[str]) -> dict:
                     "COMPOSE_PROFILES": "local-parser",
                 }
                 if "compose.grobid.yaml" in files
+                else {}
+            ),
+            **(
+                {
+                    "VLLM_CONFIG_DIR": str(ROOT / "config"),
+                    "VLLM_MODEL_DIR": str(ROOT / "config"),
+                    "VLLM_DOCUMENT_DIR": str(ROOT / "config"),
+                    "VLLM_API_KEY": "synthetic-ci-vllm-key-not-for-runtime",
+                    "VLLM_MODEL_ID": "synthetic-vllm",
+                    "VLLM_SERVED_MODEL_NAME": "synthetic-vllm",
+                    "VLLM_PROFILE_ID": "synthetic-profile",
+                }
+                if files == ["compose.vllm.yaml"]
                 else {}
             ),
             **(
@@ -134,6 +148,8 @@ def check_variant(name: str, config: dict) -> list[str]:
     expected = EXPECTED_SERVICES - {"ollama"} if name == "university" else EXPECTED_SERVICES
     if name == "grobid":
         expected = expected | {"grobid"}
+    if name == "vllm":
+        expected = {"frontend", "backend", "vllm"}
     if name == "provision":
         expected = {"model-provisioner"}
     if set(services) != expected:
@@ -197,7 +213,7 @@ def check_variant(name: str, config: dict) -> list[str]:
     ):
         errors.append("ci-mock: ollama must reuse the backend image without building")
     if (
-        name not in {"ci-mock", "university"}
+        name not in {"ci-mock", "university", "vllm"}
         and ollama.get("environment", {}).get("OLLAMA_NO_CLOUD") != "1"
     ):
         errors.append("ollama: OLLAMA_NO_CLOUD=1 required")
@@ -231,6 +247,76 @@ def check_variant(name: str, config: dict) -> list[str]:
             errors.append("provision: bind mounts are forbidden")
         if provisioner.get("user") != "10001:10001" or provisioner.get("ports"):
             errors.append("provision: non-root and no published ports required")
+    if name == "vllm":
+        errors.extend(check_vllm(config))
+    return errors
+
+
+def check_vllm(config):
+    errors = []
+    server = config.get("services", {}).get("vllm", {})
+    backend = config.get("services", {}).get("backend", {})
+    if (
+        server.get("image") != "vllm/vllm-openai:v0.34.0@sha256:"
+        "20fdb089454afbb324efa4110a2c025ff7b27cc1a086e07aa580b18df8ad1ce1"
+    ):
+        errors.append("vllm: pinned official version and image digest required")
+    if server.get("user") != "2000:0" or server.get("privileged") or server.get("ipc") == "host":
+        errors.append("vllm: non-root, non-privileged and private IPC required")
+    if server.get("pull_policy") != "never" or server.get("logging", {}).get("driver") != "none":
+        errors.append("vllm: runtime downloads and content-capable container logs denied")
+    if set(server.get("networks", {})) != {"vllm_inference"} or server.get("dns") != ["127.0.0.1"]:
+        errors.append("vllm: dedicated internal network and disabled external DNS required")
+    if not all(server.get(key) for key in ("cpus", "mem_limit", "shm_size", "pids_limit")):
+        errors.append("vllm: resource limits required")
+    devices = (
+        server.get("deploy", {}).get("resources", {}).get("reservations", {}).get("devices", [])
+    )
+    if (
+        len(devices) != 1
+        or devices[0].get("driver") != "nvidia"
+        or len(devices[0].get("device_ids", [])) != 1
+    ):
+        errors.append("vllm: exactly one explicit NVIDIA device required")
+    mounts = {m.get("target"): m for m in server.get("volumes", [])}
+    if set(mounts) != {"/models", "/serving/serve.yaml"} or any(
+        not m.get("read_only") for m in mounts.values()
+    ):
+        errors.append("vllm: only read-only artifacts and server config may be mounted")
+    if set(backend.get("depends_on", {})) != {"vllm"}:
+        errors.append("vllm: backend must not depend on other engines")
+    environment = server.get("environment", {})
+    for key in (
+        "VLLM_NO_USAGE_STATS",
+        "DO_NOT_TRACK",
+        "HF_HUB_OFFLINE",
+        "TRANSFORMERS_OFFLINE",
+        "HF_HUB_DISABLE_TELEMETRY",
+    ):
+        if environment.get(key) != "1":
+            errors.append(f"vllm: {key}=1 required")
+    # This deliberately flat checked-in profile keeps validation stdlib-only in
+    # the Docker CI job. Actual vLLM CLI/config parsing remains a runtime check.
+    entries = re.findall(
+        r"^([a-z0-9-]+):\s*(\S+)\s*$",
+        (ROOT / "config/vllm/serve.yaml").read_text("utf-8"),
+        re.MULTILINE,
+    )
+    serving = dict(entries)
+    if len(entries) != len(serving):
+        errors.append("vllm: duplicate serving profile keys")
+    if any(
+        serving.get(key) != "false"
+        for key in (
+            "trust-remote-code",
+            "enable-prefix-caching",
+            "enable-log-requests",
+            "enable-log-outputs",
+        )
+    ):
+        errors.append("vllm: remote code, shared prefix cache and content logs must be disabled")
+    if serving.get("tensor-parallel-size") != "1" or serving.get("pipeline-parallel-size") != "1":
+        errors.append("vllm: multi-GPU not released")
     return errors
 
 

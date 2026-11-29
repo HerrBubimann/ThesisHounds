@@ -1,5 +1,11 @@
 # Datenschutz und Sicherheitsgrenzen
 
+Ergänzung 29.11.2026: Der optionale vLLM-PUBLIC-Pilot ändert keine dieser Grenzen.
+Er benötigt eine eigene geprüfte Konfiguration und ein eigenes internes Netz; seine
+Laufzeit-, Netzwerk- und Cacheabnahme fehlt: [vLLM Security Review](security/vllm_security_review.md),
+[Cacheisolation](security/inference_cache_isolation.md). Magnitude ist nicht freigeschaltet:
+[Magnitude Security Review](security/magnitude_security_review.md).
+
 Aktueller Implementierungsstand 28.11.2026: [verbindliche Privacy-Architektur](security/privacy_architecture.md)
 und [Production Gate](security/production_readiness.md). Standard: In-Process-Mock. Registrierte synthetische/geprüfte PUBLIC-PDFs und ein
 freigegebener lokaler Pilot sind kontrollierte Ausnahmen; private Arbeiten und
@@ -13,7 +19,7 @@ Die Foundation ist für lokalen Entwicklungsbetrieb mit freigegebenen synthetisc
 
 Host, Docker-Daemon, Administratoren, Backend und lokaler Browser gehören zur Vertrauensbasis. Interne Netze verhindern keinen Zugriff durch Host-Administratoren. Zwischen Containern gibt es keine Authentifizierung oder TLS. Der lokale Einzelplatzbetrieb ist keine produktive Mehrbenutzerlösung.
 
-`LOCAL_ONLY` ist der Standard und einzige aktivierbare Modus. Jeder Inferenzaufruf läuft durch `LLMGateway` und `PolicyEngine`. Modelle müssen lokal, aktiviert, für die Rolle und Datenklassifizierung freigegeben und dem aktiven Ollama-Provider zugeordnet sein. Unbekannte Klassifizierungen gelten als `RESTRICTED`. API-Clients und AgentSpecs können die Dokumentklassifizierung nicht setzen. Der Dokumentkontext und seine Klassifizierung werden serverseitig zugeordnet; Modellselbstauskünfte sind dafür bedeutungslos.
+`LOCAL_ONLY` ist der Standard und einzige aktivierbare Modus. Jeder Inferenzaufruf läuft durch `LLMGateway` und `PolicyEngine`. Modelle müssen lokal, aktiviert, für die Rolle und Datenklassifizierung freigegeben und dem aktiven Provider zugeordnet sein (Ollama; im optionalen Pilot vLLM nur mit expliziter Pilotbindung, vollständig geprüftem Artefakt und Policyfreigabe). Unbekannte Klassifizierungen gelten als `RESTRICTED`. API-Clients und AgentSpecs können die Dokumentklassifizierung nicht setzen. Der Dokumentkontext und seine Klassifizierung werden serverseitig zugeordnet; Modellselbstauskünfte sind dafür bedeutungslos.
 
 `EXPERIMENTAL` ist als separate Konfigurationsgrenze definiert und wird in diesem Prozess ausdrücklich abgewiesen. Es existiert keine Cloud-Anbindung und kein externer Fallback. Eine spätere Implementierung benötigt einen getrennten Runner ohne Mounts, Netzwerkzugriff oder Objektzugriff auf den lokalen Dokumentenspeicher bzw. interne Befunde. Nur ausdrücklich freigegebene synthetische/öffentliche Exporte dürften hineingelangen. Ein Schalter im aktuellen Frontend genügt dafür nicht.
 
@@ -21,9 +27,9 @@ Host, Docker-Daemon, Administratoren, Backend und lokaler Browser gehören zur V
 
 | Schutz | Umsetzung |
 | --- | --- |
-| Netzwerk | Zwei interne Docker-Netze, keine veröffentlichten Backend-/Ollama-Ports, Frontend nur IPv4-Loopback |
-| Provider-Ziele | Ollama-Adresse nur interner Service oder Loopback; HTTP-Proxyvariablen und Redirects werden nicht für Inferenz verwendet |
-| Lokale Inferenz | Standard In-Process-Mock; optional freigegebener lokaler Ollama-Pilot; `OLLAMA_NO_CLOUD=1`; kein externer Provider |
+| Netzwerk | Zwei interne Docker-Netze, keine veröffentlichten Backend-/Ollama-Ports, Frontend nur IPv4-Loopback; der vLLM-Stack nutzt stattdessen ein eigenes internes Inferenznetz ohne vLLM-Port |
+| Provider-Ziele | Ollama-Adresse nur interner Service oder Loopback; vLLM nur `vllm:8000` oder Loopback-Port 8001; HTTP-Proxyvariablen und Redirects werden nicht für Inferenz verwendet |
+| Lokale Inferenz | Standard In-Process-Mock; optional freigegebener lokaler Ollama-Pilot oder experimenteller vLLM-PUBLIC-Pilot; `OLLAMA_NO_CLOUD=1` bzw. `VLLM_NO_USAGE_STATS=1`; kein externer Provider |
 | Telemetrie/Tracing | Streamlit-Nutzungsstatistiken aus; `LANGSMITH_TRACING=false`, `LANGCHAIN_TRACING_V2=false`, `OTEL_SDK_DISABLED=true` auch im Backend-Code erzwungen; keine Exporter |
 | Modell-/Tool-Allowlist | Bekannte Modell-ID und freigegebene Rolle erforderlich; einziges Dokumentwerkzeug erhält nur den laufbezogenen Kontext |
 | Keine Codeausführung | AgentSpecs sind Daten. Keine Python-Dateierzeugung, Shell, freien HTTP-Aufrufe, Dateipfade oder modellgesteuerten Tool-Dispatcher |

@@ -11,7 +11,6 @@ from pydantic import Field
 
 from app.llm.errors import LLMError
 from app.llm.model_router import TaskType
-from app.llm.providers.ollama import OllamaProvider
 from app.schemas.domain import AgentRecord, AgentSpec, CompactSchemaModel, StrictModel
 from app.security.classification import combine
 from app.security.information_flow import InformationLabel
@@ -216,7 +215,7 @@ async def plan_specialists(gateway, config, document, profile, budget, index, av
         "version": "semantic-adaptive-planning.v1",
         "mode": mode,
         "status": "DISABLED",
-        "mocked": not isinstance(gateway.providers["ollama"], OllamaProvider),
+        "mocked": gateway.is_mocked(config.agents.orchestrator_model),
         "proposals": [],
         "semantic_validity": "NOT_EXPERT_VERIFIED",
     }

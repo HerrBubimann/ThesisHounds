@@ -70,6 +70,18 @@ class AISecondReviewer:
     def __init__(self, gateway: LLMGateway, config: RuntimeConfig):
         self.gateway, self.config = gateway, config
 
+    async def _complete_with_retries(self, *args, **kwargs):
+        """Every attempt passes through the same policy and shared call budget."""
+        for attempt in range(self.config.limits.max_retries + 1):
+            try:
+                return await self.gateway.complete(*args, **kwargs)
+            except LLMError as exc:
+                if (
+                    exc.status_code not in {502, 503, 504}
+                    or attempt == self.config.limits.max_retries
+                ):
+                    raise
+
     async def _observe(
         self,
         criterion,
@@ -226,10 +238,10 @@ class AISecondReviewer:
             "model_load_seconds": response.load_duration_seconds,
         }
         if self.config.limits.capture_inference_resources and isinstance(
-            self.gateway.providers["ollama"], OllamaProvider
+            self.gateway.providers.get(model.provider), OllamaProvider
         ):
             try:
-                resources = await self.gateway.providers["ollama"].resources()
+                resources = await self.gateway.providers[model.provider].resources()
                 loaded = [m for m in resources["loaded_models"] if m["name"] == model.name]
                 performance["reported_loaded_model_bytes"] = sum(m["size_bytes"] for m in loaded)
                 performance["vram_bytes"] = loaded_vram_bytes(loaded)
@@ -263,8 +275,7 @@ class AISecondReviewer:
             manufacturer=model.manufacturer,
             agent_id=agent_id,
             model_digest=route.model_digest,
-            mocked=route.model_digest == "MOCK"
-            or not isinstance(self.gateway.providers["ollama"], OllamaProvider),
+            mocked=route.model_digest == "MOCK" or self.gateway.is_mocked(model.id),
             routing=route.model_dump(),
             origin=origin,
             data_classification=document.classification,
@@ -314,7 +325,7 @@ class AISecondReviewer:
         if architecture == "E" and self.config.limits.max_conflict_reviews < 1:
             raise LLMError(503, "ADVERSARIAL_REVIEW_DISABLED")
         # No human review/store/runtime reference is accepted by this interface.
-        available = {m.name: m.digest for m in await self.gateway.providers["ollama"].discover()}
+        available = await self.gateway.available_models(document.classification, "specialist")
         structure = structure_document(document)
         index = LocalContextIndex(document)
         assignments = {s.id: s.model_id for s in self.config.agents.supervisors}
@@ -337,7 +348,7 @@ class AISecondReviewer:
             )
         if architecture == "A":
             batch_started, batch_calls_before = time.monotonic(), budget.calls
-            _, batch = await self.gateway.complete(
+            _, batch = await self._complete_with_retries(
                 single.model_id,
                 single.role,
                 document.classification,

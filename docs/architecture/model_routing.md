@@ -8,6 +8,11 @@ Die Policy wird unmittelbar vor der Inferenz weiterhin erneut geprüft.
 
 Ein `CapabilityRecord` benötigt Modell-ID und exakten bereitgestellten SHA256-Digest,
 Benchmarkversion, Daten-/Prompthash, Hardware-ID, Messzeit und Reviewnachweis.
+Optional trägt er `inference_engine` (`OLLAMA` oder `VLLM`) und `engine_version`;
+vLLM-Evidenz gilt nur für die passende Engineversion und den Manifestdigest.
+Discovery ist seit 29.11.2026 an `(provider, model_name)` gebunden, sodass
+gleichnamige Modelle verschiedener Engines keine Verfügbarkeit oder Digests teilen
+([Mehrmodellbetrieb](../infrastructure/multi_model_deployment.md)).
 Mock-, veraltete oder aufgabenfremde Messungen steuern keine Auswahl. Mehrdeutige
 Datensätze und Scores außerhalb [0,1] werden abgelehnt. Gleiche Scores werden
 reproduzierbar nach Modell-ID entschieden. Das prüft Metadatenkonsistenz und ersetzt
@@ -25,7 +30,7 @@ UNMEASURED. Backend-RAM und belegter Ollama-VRAM sind keine freien GPU-Kapazitä
 Die Model Registry enthält bisher Ressourcenabschätzungen, keine belegten Maxima.
 `resources_verified` wird durch Operatorlimits allein nicht wahr.
 
-Die Capability-Probes v3 (`synthetic-capabilities.v3`) decken elf Dimensionen ab: Textverständnis, Methodik,
+Die Capability-Probes v4 (`synthetic-capabilities.v4`) decken elf Dimensionen ab: Textverständnis, Methodik,
 Argumentation, Formalia, Quellen, Deutsch, strukturiertes JSON, Toolanforderungen,
 Injection, Textbelege und Ressourcen. Automatisch gemessen werden Schemaerfolg,
 Laufzeit, gemeldete Tokens und wörtliche Übereinstimmung. Fachliche Qualität benötigt

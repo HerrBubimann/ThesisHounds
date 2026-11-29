@@ -1,5 +1,11 @@
 # Risk register
 
+Ergänzung 29.11.2026: Für den optionalen vLLM-PUBLIC-Pilot und die zurückgestellte
+Magnitude-Integration wurden keine neuen Risikoeinstufungen vergeben. Kontrollen und
+offene Abnahmen stehen im [vLLM Security Review](vllm_security_review.md), im
+[Magnitude Security Review](magnitude_security_review.md) und im
+[Bedrohungsmodell](threat_model.md#optionaler-vllm-pilot-ergänzung-29112026).
+
 ## Document Security, 27.11.2026
 
 Qualitative Einschätzung, vorgeschlagene Rollen, keine erteilte Risikoannahme.
@@ -53,7 +59,6 @@ Scans und Testgrenzen stehen im [Hardening-Bericht](hardening_results.md).
 | SEC-R4: Bibliografie verliert Klassifizierung/Scope | M/H | immutable Eintragsklasse, IDs, Maximumregel, Fremdscope-Deny; acht neue Regressionen | künftige Adapter und berechtigte Fehlklassifizierung / Backend+Datenschutz |
 | SEC-R5: große/langsame API-/Modellnachricht | H/M | vor Handler 1-MiB-/15-s-Grenze; Antworten 8 MB, Modellgesamtdeadline | viele parallele Verbindungen und Zielhostlast unvermessen / Backend+IT |
 | SEC-R6: bekannte OS-Image-Schwachstellen | M/H | vollständiger Offline-Trivy-Scan; pip entfernt; keine Fixable-HIGH/CRITICAL-Ausnahme | je App-Image 100 HIGH und 2 CRITICAL ohne gemeldete Korrektur; kein Exploitability-Nachweis, Produktion weiterhin gesperrt / DevOps+Security |
-
 
 ## Mosbach-/Quellen-Folgeaudit, 27.11.2026
 

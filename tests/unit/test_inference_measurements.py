@@ -22,6 +22,8 @@ def test_token_throughput_uses_provider_generation_time_not_request_wall_time():
             text="synthetic",
             model="x",
             output_tokens=60,
+            input_tokens=100,
+            prompt_duration_seconds=0.5,
             generation_duration_seconds=2,
             total_duration_seconds=10,
             load_duration_seconds=7,
@@ -29,8 +31,16 @@ def test_token_throughput_uses_provider_generation_time_not_request_wall_time():
         )
     )
     assert measured["tokens_per_second"] == 30 and measured["provider_total_seconds"] == 10
+    assert measured["prefill_tokens_per_second"] == 200
     assert measured["first_content_chunk_seconds"] == 8 and measured["ttft_seconds"] is None
     assert completion_metrics(Completion(text="x", model="x"))["tokens_per_second"] is None
+    assert completion_metrics(Completion(text="x", model="x"))["prefill_tokens_per_second"] is None
+    assert (
+        completion_metrics(
+            Completion(text="x", model="x", input_tokens=10, prompt_duration_seconds=0)
+        )["prefill_tokens_per_second"]
+        is None
+    )
     with pytest.raises(ValueError):
         Completion(text="x", model="x", generation_duration_seconds=float("nan"))
     with pytest.raises(ValueError):
@@ -185,5 +195,11 @@ def test_benchmark_matrix_keeps_unmeasured_metrics_null():
             assert measured["mean_first_content_chunk_seconds"] is None
             assert measured["mean_ttft_seconds"] is None
             assert measured["inference_sample_counts"]["model_load_seconds"] == 0
+            assert measured["mean_prefill_tokens_per_second"] is None
+        for row in result["results"]:
+            assert row["inference_engine"] == "MOCK"
+            assert row["configured_inference_engine"] == "OLLAMA"
+            assert row["engine_version_observed"] is None
+            assert row["artifact_sha256"] is None and row["digest_scope"] == "MOCK"
 
     asyncio.run(scenario())

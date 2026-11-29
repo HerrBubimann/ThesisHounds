@@ -22,6 +22,7 @@ from app.llm.errors import LLMError
 from app.llm.gateway import CallBudget, LLMGateway
 from app.llm.providers.demo import DemoProvider
 from app.llm.providers.ollama import OllamaProvider
+from app.llm.providers.vllm import VLLMProvider
 from app.monitoring.resources import completion_metrics, loaded_vram_bytes, sample_resources
 from app.schemas.domain import now
 from app.security.egress_policy import PinnedInferenceTransport
@@ -89,14 +90,19 @@ CASES.extend(
 async def benchmark(
     gateway: LLMGateway, model_ids: list[str], repeats: int = 1, *, parallelism=1
 ) -> dict:
+    benchmark_started = time.monotonic()
     if not 1 <= repeats <= 10 or not 1 <= len(model_ids) <= 10 or not 1 <= parallelism <= 4:
         raise ValueError("Bounded benchmark configuration required")
     if len(set(model_ids)) != len(model_ids):
         raise ValueError("Duplicate benchmark model")
     snapshot = [gateway.registry.get(key, "specialist").model_dump() for key in model_ids]
-    provider = gateway.providers["ollama"]
+    keys = {gateway.registry.get(key).provider for key in model_ids}
+    if len(keys) != 1:
+        raise ValueError("COMPARE_ENGINES_IN_SEPARATE_REPRODUCIBLE_RUNS")
+    provider_key = keys.pop()
+    provider = gateway.providers[provider_key]
     available = {m.name: m.digest for m in await provider.discover()}
-    mocked = not isinstance(provider, OllamaProvider)
+    mocked = not isinstance(provider, OllamaProvider | VLLMProvider)
     slots = asyncio.Semaphore(parallelism)
     active, peak = 0, 0
 
@@ -116,6 +122,20 @@ async def benchmark(
 
             row = {
                 "model_id": model_id,
+                "inference_engine": "MOCK" if mocked else model.inference_engine,
+                "configured_inference_engine": model.inference_engine,
+                "engine_version_configured": model.engine_version,
+                "engine_version_observed": getattr(provider, "observed_version", None),
+                "artifact_sha256": model.serving_artifact.digest
+                if model.serving_artifact
+                else model.huggingface.sha256
+                if model.huggingface
+                else None,
+                "digest_scope": "MOCK"
+                if mocked
+                else "SERVING_ARTIFACT_MANIFEST"
+                if model.provider == "vllm"
+                else "OLLAMA_MANIFEST_NOT_GGUF_SHA256",
                 "case_id": case["id"],
                 "repeat": repeat,
                 "schema_valid": False,
@@ -124,7 +144,11 @@ async def benchmark(
                 "capability": case["capability"],
                 "model_digest": available.get(model.name),
                 "context_length": model.context_length,
-                "quantization": model.huggingface.quantization if model.huggingface else None,
+                "quantization": model.serving_artifact.quantization
+                if model.serving_artifact
+                else model.huggingface.quantization
+                if model.huggingface
+                else None,
                 "inference": None,
             }
             try:
@@ -191,6 +215,14 @@ async def benchmark(
     results = [task.result() for task in tasks]
 
     def aggregate(rows):
+        latencies = sorted(r["latency_seconds"] for r in rows)
+
+        def percentile(fraction):
+            position = (len(latencies) - 1) * fraction
+            lower = int(position)
+            upper = min(lower + 1, len(latencies) - 1)
+            return latencies[lower] + (latencies[upper] - latencies[lower]) * (position - lower)
+
         inference_samples = {
             key: [
                 r["inference"][key]
@@ -199,6 +231,7 @@ async def benchmark(
             ]
             for key in (
                 "tokens_per_second",
+                "prefill_tokens_per_second",
                 "model_load_seconds",
                 "provider_total_seconds",
                 "generation_seconds",
@@ -213,6 +246,9 @@ async def benchmark(
         return {
             "schema_success_rate": statistics.mean(r["schema_valid"] for r in rows),
             "mean_latency_seconds": statistics.mean(r["latency_seconds"] for r in rows),
+            "median_latency_seconds": statistics.median(latencies),
+            "p95_latency_seconds": percentile(0.95),
+            "p99_latency_seconds": percentile(0.99),
             "error_rate": statistics.mean(r["error_status"] is not None for r in rows),
             **{
                 "mean_" + key: statistics.mean(values) if values else None
@@ -233,11 +269,12 @@ async def benchmark(
         }
 
     return {
-        "benchmark_version": "synthetic-capabilities.v3",
+        "benchmark_version": "synthetic-capabilities.v4",
         "run_at": now().isoformat(),
         "cases_sha256": hashlib.sha256(json.dumps(CASES, sort_keys=True).encode()).hexdigest(),
         "model_snapshot": snapshot,
         "mocked": mocked,
+        "client_wall_seconds": time.monotonic() - benchmark_started,
         "prompt_sha256": hashlib.sha256(SYSTEM.encode()).hexdigest(),
         "prompts": {"system": SYSTEM, "cases": CASES},
         "parallelism_requested": parallelism,
@@ -271,16 +308,20 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models", nargs="+", required=True)
     parser.add_argument("--repeats", type=int, default=1)
-    parser.add_argument("--provider", choices=["mock", "ollama"], default="mock")
+    parser.add_argument("--provider", choices=["mock", "ollama", "vllm"], default="mock")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--parallelism", type=int, default=1)
+    parser.add_argument("--parallelism-grid", nargs="+", type=int)
     parser.add_argument("--stream-metrics", action="store_true")
     parser.add_argument("--context-length", type=int)
     args = parser.parse_args()
     settings = Settings()
     config = RuntimeConfig(settings.config_dir)
-    if args.provider == "ollama":
-        if settings.inference_mode != "local_pilot":
+    if args.provider != "mock":
+        if (
+            settings.inference_mode != "local_pilot"
+            or settings.local_inference_provider != args.provider
+        ):
             raise SystemExit("REAL_INFERENCE_REQUIRES_CONFIGURED_LOCAL_PILOT")
         config.bind_local_pilot(settings)
     if args.context_length is not None:
@@ -304,12 +345,12 @@ async def main():
         cafile=str(settings.ollama_ca_file) if settings.ollama_ca_file else None
     )
     headers = (
-        {"Authorization": f"Bearer {settings.ollama_auth_token.get_secret_value()}"}
-        if settings.ollama_auth_token
+        {"Authorization": f"Bearer {settings.inference_auth_token.get_secret_value()}"}
+        if settings.inference_auth_token
         else {}
     )
     async with httpx.AsyncClient(
-        base_url=str(settings.ollama_base_url),
+        base_url=str(settings.inference_base_url),
         verify=tls,
         headers=headers,
         trust_env=False,
@@ -325,14 +366,44 @@ async def main():
             provider.measure_streaming = args.stream_metrics
         gateway = LLMGateway(
             config.models,
-            {"ollama": provider},
+            {settings.local_inference_provider: provider},
             config.policy,
+            max_parallel=config.limits.max_parallel_model_calls,
+            sequential_loading=config.limits.sequential_model_loading,
+            max_queued=config.limits.max_queued_model_calls,
+            queue_timeout=config.limits.model_queue_timeout_seconds,
         )
-        report = await benchmark(gateway, args.models, args.repeats, parallelism=args.parallelism)
+        if args.parallelism_grid:
+            if len(set(args.parallelism_grid)) != len(args.parallelism_grid) or any(
+                value not in {1, 2, 4} for value in args.parallelism_grid
+            ):
+                raise SystemExit("PARALLELISM_GRID_MUST_BE_UNIQUE_AND_WITHIN_EXISTING_LIMITS")
+            cells = [
+                await benchmark(gateway, args.models, args.repeats, parallelism=value)
+                for value in args.parallelism_grid
+            ]
+            report = {
+                "benchmark_version": "inference-parallelism-matrix.v1",
+                "mocked": all(cell["mocked"] for cell in cells),
+                "cells": cells,
+            }
+        else:
+            report = await benchmark(
+                gateway, args.models, args.repeats, parallelism=args.parallelism
+            )
         if args.output:
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2), "utf-8")
-            print(json.dumps({"mocked": report["mocked"], "cases": len(report["results"])}))
+            print(
+                json.dumps(
+                    {
+                        "mocked": report["mocked"],
+                        "cases": sum(len(c["results"]) for c in report["cells"])
+                        if "cells" in report
+                        else len(report["results"]),
+                    }
+                )
+            )
         else:
             print(json.dumps(report, ensure_ascii=False, indent=2))
 

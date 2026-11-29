@@ -16,6 +16,9 @@ from streamlit.testing.v1 import AppTest
 from tests.fixtures.assessments import AssessmentProvider, human_submission
 from tests.fixtures.frontend import create_case_ui
 from tests.fixtures.pilot import pilot_setup
+from tests.fixtures.vllm import discovery as vllm_discovery
+from tests.fixtures.vllm import response as vllm_response
+from tests.fixtures.vllm import setup_vllm
 
 
 def test_local_pilot_needs_actual_artifact_and_catalog_evidence(tmp_path):
@@ -35,26 +38,33 @@ def test_local_pilot_needs_actual_artifact_and_catalog_evidence(tmp_path):
         create_provider(config, async_client)
 
 
-def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path):
-    directory, catalog, key = pilot_setup(tmp_path)
-    config = Settings(
-        _env_file=None,
-        config_dir=directory,
-        document_store_dir=tmp_path / "runtime",
-        inference_mode="local_pilot",
-        pilot_model_id="qwen",
-        pilot_profile_id="pa1-example",
-        pilot_document_dir=catalog,
-    )
+@pytest.mark.parametrize("engine", ["ollama", "vllm"])
+def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path, engine):
+    if engine == "vllm":
+        config, vllm_model, key = setup_vllm(tmp_path)
+        catalog = config.pilot_document_dir
+    else:
+        directory, catalog, key = pilot_setup(tmp_path)
+        config = Settings(
+            _env_file=None,
+            config_dir=directory,
+            document_store_dir=tmp_path / "runtime",
+            inference_mode="local_pilot",
+            pilot_model_id="qwen",
+            pilot_profile_id="pa1-example",
+            pilot_document_dir=catalog,
+        )
     text = next(iter(load_pilot_document(catalog, key, "").pages.values())).strip()
     prompts = []
 
     async def controlled_http(_self, request):
+        if engine == "vllm" and request.url.path in {"/version", "/v1/models"}:
+            return httpx.Response(200, json=vllm_discovery(vllm_model, request.url.path))
         if request.url.path == "/api/tags":
             return httpx.Response(
                 200, json={"models": [{"name": "qwen3:8b", "size": 1, "digest": "a" * 64}]}
             )
-        assert request.url.path == "/api/chat"
+        assert request.url.path == ("/v1/chat/completions" if engine == "vllm" else "/api/chat")
         payload = json.loads(request.content)
         prompts.append(payload)
         data = json.loads(payload["messages"][-1]["content"])
@@ -75,6 +85,8 @@ def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path)
                 for c in data["criteria"]
             ]
         }
+        if engine == "vllm":
+            return httpx.Response(200, json=vllm_response(vllm_model, json.dumps(result)))
         return httpx.Response(
             200,
             json={

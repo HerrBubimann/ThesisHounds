@@ -3,7 +3,10 @@
 Der Einstieg ist das Dashboard. Der Arbeitsbereich enthält **Neue Begutachtung**,
 **Meine Begutachtungen**, **Quellenprüfung** und **DHBW-Richtlinien**. Technik bleibt
 unter einem eigenen aufklappbaren Bereich: Agent Control Center, Model Center,
-Evaluation Lab, Security Center, Systemstatus, Einstellungen.
+Evaluation Lab, Security Center, Systemstatus, Einstellungen. Das Model Center zeigt
+seit 29.11.2026 zusätzlich registrierte und aktive Engine, Modellfamilie,
+Quantisierung, Engineversion, Endpunkt und den Ollama-/vLLM-/Magnitude-Status ohne
+Messwerte; das Evaluation Lab zeigt vorhandene Engine-Messreihen oder einen leeren Zustand.
 
 Die Navigation verwendet benannte native Buttons und `st.session_state.page`.
 Keine Dokument-IDs, Notizen oder Modellprompts werden in Queryparameter geschrieben.

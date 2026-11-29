@@ -26,6 +26,9 @@ def completion_metrics(response):
         "tokens_per_second": response.output_tokens / response.generation_duration_seconds
         if response.output_tokens is not None and response.generation_duration_seconds
         else None,
+        "prefill_tokens_per_second": response.input_tokens / response.prompt_duration_seconds
+        if response.input_tokens is not None and response.prompt_duration_seconds
+        else None,
         "first_content_chunk_seconds": response.first_content_seconds,
         "ttft_seconds": None,
         "first_content_scope": "CLIENT_FIRST_NONEMPTY_CONTENT_CHUNK_NOT_EXACT_TOKEN_BOUNDARY",

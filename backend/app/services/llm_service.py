@@ -24,10 +24,12 @@ class LLMService:
         provider: LLMProvider | None = None,
     ) -> None:
         self.settings = settings
+        if settings.local_inference_provider == "vllm" and (provider is None or gateway is None):
+            raise ValueError("VLLM_REQUIRES_BOUND_PILOT_GATEWAY")
         self.provider = provider or OllamaProvider(settings, client)
         self.gateway = gateway or LLMGateway(
             ModelRegistry.load(settings.config_dir / "models.yaml"),
-            {"ollama": self.provider},
+            {settings.local_inference_provider: self.provider},
             PolicyEngine(PolicyConfig()),
         )
 
@@ -39,14 +41,24 @@ class LLMService:
             models = await self.list_models()
         except LLMError as exc:
             return StatusResponse(
-                ollama="unavailable",
+                ollama="not_configured"
+                if self.settings.local_inference_provider == "vllm"
+                else "unavailable",
+                inference_engine=self.settings.local_inference_provider.upper(),
+                provider_status="unavailable",
                 model=self.settings.llm_model,
                 model_available=False,
                 detail=exc.detail,
             )
         available = any(model.name == self.settings.llm_model for model in models)
         return StatusResponse(
-            ollama="available",
+            ollama="not_configured"
+            if self.settings.local_inference_provider == "vllm"
+            else "available",
+            inference_engine="MOCK"
+            if isinstance(self.provider, DemoProvider)
+            else self.settings.local_inference_provider.upper(),
+            provider_status="available",
             model=self.settings.llm_model,
             model_available=available,
             detail="DEVELOPMENT: synthetischer Mock-Provider, keine KI-Inferenz."

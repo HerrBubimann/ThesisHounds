@@ -1,17 +1,20 @@
 # Empirical model selection
 
-Code review date: 2026-11-28. The assignments in `config/agents.yaml` remain manual
+Code review date: 2026-11-29. The assignments in `config/agents.yaml` remain manual
 development defaults. `config/model_capabilities.yaml` is empty; no measured model
 ranking or automatic approval is supplied. Publisher diversity is not statistical
 independence, and registry memory estimates are not hardware measurements.
 
 ## Current probe
 
-`app.evaluation.model_benchmark` emits `synthetic-capabilities.v3`.
+`app.evaluation.model_benchmark` emits `synthetic-capabilities.v4` (v4 adds engine,
+configured/observed engine version, manifest digest and quantization metadata).
 The same guarded gateway handles eleven task dimensions, schema success/failure,
 call duration, observed token completeness and available resource snapshots.
 Bounded job parallelism (1–4) respects the existing model semaphore; it does not
-grant more inference slots.
+grant more inference slots. `--provider` accepts `mock`, `ollama` or `vllm`;
+`--parallelism-grid` additionally writes an `inference-parallelism-matrix.v1`
+([vLLM protocol](../evaluation/vllm_performance.md)).
 
 ```powershell
 $env:PYTHONPATH='backend'
@@ -20,7 +23,7 @@ $env:PYTHONPATH='backend'
 
 Mock mode requires no installed model weights. Reports are explicitly synthetic
 and must not be used to rank real Qwen/Mistral/Llama artifacts.
-A real `--provider ollama` run additionally requires a configured `local_pilot`,
+A real `--provider ollama` or `--provider vllm` run additionally requires a configured `local_pilot`,
 approved exact model artifacts/digests and registered public test data.
 [Actual pilot prerequisites](../setup.md#kontrollierter-public-pilot).
 There is no automatic model download or external fallback.

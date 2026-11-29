@@ -39,7 +39,6 @@ from app.evaluation.metrics import (
 from app.llm.errors import LLMError
 from app.llm.gateway import CallBudget, LLMGateway
 from app.llm.providers.demo import DemoProvider
-from app.llm.providers.ollama import OllamaProvider
 from app.monitoring.resources import sample_resources
 from app.schemas.domain import StrictModel, now
 from app.security.egress_policy import PinnedInferenceTransport
@@ -167,7 +166,7 @@ async def run_experiment(
         pilot_dir is None or profile.status != "EXPERIMENT" or request.variations != ["baseline"]
     ):
         raise ValueError("PILOT_CORPUS_REQUIRES_REGISTERED_FILES_CONFIRMED_CATALOG_AND_BASELINE")
-    if isinstance(gateway.providers["ollama"], OllamaProvider) and profile.status != "EXPERIMENT":
+    if not gateway.is_mocked() and profile.status != "EXPERIMENT":
         raise ValueError("REAL_EVALUATION_REQUIRES_CONFIRMED_CATALOG")
     rows, calls = [], 0
     for document_id, variation, ablation in product(
@@ -304,7 +303,7 @@ async def run_experiment(
         "version": "evaluation-lab.v1",
         "finding_fingerprint_version": "scientific-evidence.v2",
         "run_at": now().isoformat(),
-        "mocked": not isinstance(gateway.providers["ollama"], OllamaProvider),
+        "mocked": gateway.is_mocked(),
         "hardware": {
             "id": hardware_id,
             "platform": platform.system(),

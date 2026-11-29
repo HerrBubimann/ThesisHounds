@@ -97,8 +97,9 @@ def read_response(response):
             429: "Ein Ressourcenlimit oder Modellbudget wurde erreicht.",
             413: "Die Anfrage überschreitet das zulässige Größenlimit.",
             408: "Die Anfrage wurde nicht rechtzeitig vollständig übertragen.",
-            502: "Ollama hat eine fehlerhafte Antwort geliefert.",
-            503: "Ollama oder das konfigurierte Modell ist momentan nicht verfügbar.",
+            502: "Der lokale Modelldienst hat eine fehlerhafte Antwort geliefert.",
+            503: "Der lokale Modelldienst oder das konfigurierte Modell ist momentan "
+            "nicht verfügbar.",
             504: "Die Modellantwort hat zu lange gedauert. Bitte später erneut versuchen.",
         }
         raise BackendError(messages.get(response.status_code, "Backend-Anfrage fehlgeschlagen."))

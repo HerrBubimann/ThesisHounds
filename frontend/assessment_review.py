@@ -8,6 +8,7 @@ import streamlit as st
 from frontend.api_client import BackendError, request_backend
 from frontend.design import assessment_phase
 from frontend.evidence import review_explorer
+from frontend.navigation import PILOT_ENGINES
 
 BASE = "/api/v1/assessments"
 
@@ -31,13 +32,14 @@ def render_assessment_review():
             "Hashes sind kein Nachweis revisionssicherer Archivierung."
         )
         pilot_document = record.get("document_id", "synthetic-demo") != "synthetic-demo"
-        real_mode = record.get("security", {}).get("inference") == "LOCAL_OLLAMA_PILOT"
+        inference = record.get("security", {}).get("inference")
+        real_mode = inference in PILOT_ENGINES
         with st.expander("Betriebsmodus, Dokument und Datenschutz"):
             st.caption(f"{record['state']} · Infrastruktur: {record['deployment_mode']}")
             st.caption(
                 f"Schutzklasse: {record.get('classification', 'RESTRICTED')} · "
                 f"Sperrvermerk erkannt: {record.get('sperrvermerk_detected', False)} · "
-                "Zugriff: gemeinsame synthetische Demo-Identit?t · Speicherung: zeitlich begrenzt"
+                "Zugriff: gemeinsame synthetische Demo-Identität · Speicherung: zeitlich begrenzt"
             )
             st.caption(
                 f"Dokument: {record.get('document_classification', 'PUBLIC')} "
@@ -67,7 +69,7 @@ def render_assessment_review():
         if record.get("human_completed"):
             render_document_security(path)
         st.caption(
-            "Inferenzmodus: Lokaler Ollama-Pilot; Laufstatus separat prüfen."
+            f"Inferenzmodus: Lokaler {PILOT_ENGINES[inference]}-Pilot; Laufstatus separat prüfen."
             if real_mode
             else "Inferenzmodus: Mock; keine reale Modellinferenz."
         )

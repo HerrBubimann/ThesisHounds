@@ -1,6 +1,6 @@
 # Architektur und Entscheidungen
 
-Stand: 28.11.2026. Der primäre Bedienpfad ist der unabhängige Assessment-Workflow.
+Stand: 29.11.2026. Der primäre Bedienpfad ist der unabhängige Assessment-Workflow.
 Der LangGraph-Orchestrator unter `/api/v1/runs` bleibt ein getrennter Legacy-
 Experimentpfad. Beide nutzen dasselbe Gateway und dieselben Datenschutzgrenzen.
 
@@ -38,15 +38,24 @@ Details: [Frontend](frontend/architecture.md), [Reviewablauf](frontend/review_wo
 Der Basis-Stack enthält FastAPI, Streamlit und einen Ollama-Service; `compose.ci.yaml`
 ersetzt den letzten durch einen Mock. Optionale GROBID-/Sync-/Provisioningdateien
 haben getrennte Aufgaben. Standardinferenz ist ein In-Process-Mock; ein geprüfter
-lokaler Pilot nutzt Ollama. Das Backend bleibt ein einzelner Prozess. `LLMService`
-ist eine kompatible Gatewayfassade ohne separaten Inferenzpfad.
+lokaler Pilot nutzt Ollama. Optional kann ein experimenteller PUBLIC-Pilot über
+`LOCAL_INFERENCE_PROVIDER=vllm` und den eigenständigen Stack `compose.vllm.yaml`
+denselben Gateway mit genau einem vLLM-Server nutzen (Architektur A, eine GPU,
+keine automatische Engineumschaltung). Magnitude ist nur als Machbarkeitsprüfung
+dokumentiert und nicht integriert ([ADR 008](decisions/008-inference-engine-selection.md),
+[ADR 009](decisions/009-optional-vllm-serving.md)). Das Backend bleibt ein einzelner
+Prozess. `LLMService` ist eine kompatible Gatewayfassade ohne separaten Inferenzpfad.
 
 | Pfad unter `backend/app/` | Verantwortung |
 | --- | --- |
 | `llm/providers/base.py` | Provider-Protokoll: Completion, Structured Output, Health, Modell-/Capability-Discovery, Ressourcen |
+| `llm/providers/demo.py` | In-Process-Mock des Standardbetriebs, keine Netzwerkinferenz |
 | `llm/providers/ollama.py` | Ollama-HTTP-Adapter, Timeouts, Fehlerbereinigung, Modellprüfung, Tokenmetadaten |
-| `llm/model_registry.py` | Validierte YAML-Modellkonfiguration und Rollenfreigaben |
-| `llm/gateway.py` | Policy je Aufruf, Kontext-/Tokenreservierung, gemeinsames Inferenzsemaphore, strukturierte Antwortvalidierung |
+| `llm/providers/vllm.py` | Optionaler vLLM-Adapter (OpenAI-kompatibles Chat-/Schema-/SSE-Protokoll), Versions-/Alias-/Snapshotbindung, resident ohne Entladen |
+| `llm/artifacts.py` | Lokale SHA-256-Prüfung vollständiger Safetensors-Snapshots und schneller Fingerprint-Recheck, kein Download |
+| `llm/model_registry.py` | Validierte YAML-Modellkonfiguration, Rollenfreigaben, Engine-/Familienmetadaten und vLLM-`serving_artifact` |
+| `llm/model_router.py` | Policy-zuerst-Routing, an `(provider, model_name)` gebundene Discovery, `MANUAL_DEFAULT` ohne geprüfte Messdaten |
+| `llm/gateway.py` | Policy je Aufruf, Kontext-/Tokenreservierung, gemeinsames Inferenzsemaphore mit begrenzter Warteschlange, strukturierte Antwortvalidierung |
 | `core/configuration.py` | Validierung und Abgleich der vier Konfigurationsdateien |
 | `core/task_planner.py` | Planprüfung, erlaubte Supervisoren, Mindestbesetzung, azyklische Abhängigkeiten |
 | `core/orchestrator.py` | Master Orchestrator und fester LangGraph mit sieben Schritten |
@@ -90,7 +99,7 @@ Orchestrator ist Ebene 0, Supervisoren Ebene 1, spezialisierte Subagenten Ebene 
 
 Die YAML-Dateien werden beim Backend-Start geladen. Standardwerte: höchstens drei Supervisoren, sechs spezialisierte Agenten, zwei gleichzeitig ausführende Agenten, ein aktiver Run, ein gleichzeitiger Modellaufruf. Die drei Supervisorrollen und zwei Hierarchieebenen bilden die Sicherheitsobergrenze dieser Version. Innerhalb der validierten Grenzen lassen sich Limits konfigurieren; größere Parallelitäts-/Subagentenzahlen erfordern eine bewusste Anpassung der Standardwerte und ausreichende Ressourcen.
 
-Das Gateway besitzt ein gemeinsames Semaphore für sämtliche Agenten und den Einzelchat. Bei `sequential_model_loading: true` wird exakt ein Inferenzaufruf zugelassen und Ollama erhält `keep_alive: 0`. Bei `false` werden höchstens `max_parallel_model_calls` zugelassen und ein Modell darf fünf Minuten geladen bleiben. Zusätzlich begrenzen Ollamas `OLLAMA_NUM_PARALLEL` und `OLLAMA_MAX_LOADED_MODELS` die tatsächliche Last. Das ist kein VRAM-Scheduler mit Speicherprognose; Ressourcenschätzungen der Registry sind Planungswerte.
+Das Gateway besitzt ein gemeinsames Semaphore für sämtliche Agenten und den Einzelchat. Bei `sequential_model_loading: true` wird exakt ein Inferenzaufruf zugelassen und Ollama erhält `keep_alive: 0`. Bei `false` werden höchstens `max_parallel_model_calls` zugelassen und ein Modell darf fünf Minuten geladen bleiben. Zusätzlich begrenzen Ollamas `OLLAMA_NUM_PARALLEL` und `OLLAMA_MAX_LOADED_MODELS` die tatsächliche Last. Das ist kein VRAM-Scheduler mit Speicherprognose; Ressourcenschätzungen der Registry sind Planungswerte. Vor dem Semaphore dürfen höchstens `max_queued_model_calls` Aufrufe (Standard 8) bis zu `model_queue_timeout_seconds` (Standard 30 s) warten; volle oder abgelaufene Warteschlangen scheitern mit HTTP 429 vor weiterem Budgetverbrauch. Der vLLM-Pilot verlangt `sequential_model_loading: false`, weil vLLM das Modell resident hält ([Ressourcenmanagement](infrastructure/resource_management.md)).
 
 Jeder Analyseaufruf reserviert vor Inferenz ein Aufrufkontingent sowie ein konservatives Tokenkontingent. Die Eingabeschätzung zählt die UTF-8-Bytes der JSON-serialisierten Nachrichten einschließlich Rollen, Escape-Zeichen und Ausgabeschema und reserviert dafür jeweils ein Token. Hinzu kommen 512 Tokens für das Chat-Template, 32 Tokens je Nachricht sowie das Ausgabelimit. Das ist ausdrücklich eine konservative Reservierung, keine gemessene Tokenzahl oder modellgenaue Tokenisierung. Eine pauschale Division durch durchschnittliche Zeichen oder Bytes je Token wird nicht verwendet, weil sie etwa bei Unicode, Code oder kurzen Fragmenten unterschätzen kann. Auch diese Template-Puffer sind keine garantierte Obergrenze für beliebige Modelle; für exakte Vorabzählung wäre der geprüfte Tokenizer samt Chat-Template des jeweiligen Modells nötig. Die Schätzung kann Anfragen früher ablehnen, als die tatsächliche Tokenzahl es erfordern würde. Kontextgrenzen gelten vor dem Aufruf.
 
@@ -118,7 +127,6 @@ DEVELOPMENT benutzt eine gemeinsame synthetische Demo-Identität. ACL-Prüfungen
 sind implementiert, aber keine Hochschul-SSO-/Mandantentrennung. Assessment- und
 Legacy-Speicher sind getrennt und flüchtig. Öffentlich kuratierte Referenzkataloge
 und Modellgewichte haben einen separaten Lebenszyklus.
-
 
 Läufe, Befunde, Agenten und Entscheidungen liegen im Arbeitsspeicher eines Backend-Prozesses. LangGraph nutzt keine Cloud, keinen Checkpointer und keine externe Zustandspersistenz. Prozessneustart verliert den Laufzustand. Keine mehreren Uvicorn-Worker oder Replikate verwenden. Standardmäßig werden abgeschlossene Ausführungen nach einer Stunde entfernt, auch wenn menschliche Freigabe noch aussteht; bei neuen Läufen kann die Grenze von 20 aufbewahrten Läufen ältere abgeschlossene Ausführungen verdrängen.
 

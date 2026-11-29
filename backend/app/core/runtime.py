@@ -27,16 +27,19 @@ class AnalysisRuntime:
         if settings.inference_mode == "local_pilot":
             self.config.bind_local_pilot(settings)
         self.provider, self.mocked = provider, mocked
+        self.provider_key = settings.local_inference_provider
         limits = self.config.limits
         self.gateway = LLMGateway(
             self.config.models,
-            {"ollama": provider},
+            {self.provider_key: provider},
             self.config.policy,
             max_parallel=min(
                 limits.max_parallel_model_calls, settings.max_concurrent_model_requests
             ),
             sequential_loading=limits.sequential_model_loading,
             capability_records=self.config.capabilities,
+            max_queued=self.config.limits.max_queued_model_calls,
+            queue_timeout=self.config.limits.model_queue_timeout_seconds,
         )
         self.agents = AgentRegistry(limits)
         self.engine = ExecutionEngine(self.gateway, self.agents, limits)
@@ -301,12 +304,27 @@ class AnalysisRuntime:
         return [
             {
                 **m.model_dump(),
+                "inference_engine": m.inference_engine,
+                "active_inference_engine": ("MOCK" if self.mocked else self.provider_key.upper())
+                if m.provider == self.provider_key
+                else None,
+                "engine_version_observed": getattr(self.provider, "observed_version", None)
+                if m.provider == self.provider_key
+                else None,
+                "engine_version_source": "SERVER_REPORTED_NOT_REMOTE_ATTESTATION"
+                if getattr(self.provider, "observed_version", None)
+                and m.provider == self.provider_key
+                else "UNMEASURED",
                 "availability": "available"
-                if m.name in local
+                if m.provider == self.provider_key and m.name in local
+                else "not_configured"
+                if m.provider != self.provider_key
                 else "missing"
                 if state == "available"
                 else state,
-                "digest": local[m.name].digest if m.name in local else None,
+                "digest": local[m.name].digest
+                if m.provider == self.provider_key and m.name in local
+                else None,
             }
             for m in self.config.models.models.values()
         ]
@@ -320,8 +338,22 @@ class AnalysisRuntime:
                 a.status == AgentStatus.RUNNING for a in self.agents.records.values()
             ),
             "limits": self.config.limits.model_dump(),
-            "vram_scope": "Memory occupied by Ollama models, not GPU total/utilization",
+            "inference_engine": "MOCK" if self.mocked else self.provider_key.upper(),
+            "vram_scope": "Model memory when reported; not GPU total/utilization",
         }
+        if self.provider_key == "vllm" and any(
+            not record.ai_released for record in self.assessments.records.values()
+        ):
+            result.update(
+                loaded_models=[],
+                active_requests=None,
+                waiting_requests=None,
+                kv_cache_usage_fraction=None,
+                metrics_status="HUMAN_FIRST_EMBARGO",
+                active_runs=None,
+                active_agents=None,
+            )
+            return result
         try:
             result.update(await self.provider.resources())
         except LLMError:

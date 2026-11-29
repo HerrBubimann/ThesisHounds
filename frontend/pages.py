@@ -323,7 +323,8 @@ def models():
         "Model Center", "Lokale Modellregistrierung und nachgewiesene Fähigkeiten.", area="Technik"
     )
     security = api_client.request_backend("GET", "/api/v1/security/status")
-    rows = api_client.request_backend("GET", "/api/v1/models/status")["models"]
+    model_status = api_client.request_backend("GET", "/api/v1/models/status")
+    rows = model_status["models"]
     if security.get("inference") == "IN_PROCESS_MOCK_ONLY":
         st.warning(
             "MOCK · Registrierte Verfügbarkeit ist simuliert; keine Aussage "
@@ -337,8 +338,17 @@ def models():
                 {
                     "Modell": r["name"],
                     "Hersteller": r["manufacturer"],
+                    "Modellfamilie": r.get("model_family") or "Nicht dokumentiert",
+                    "Quantisierung": (r.get("serving_artifact") or r.get("huggingface") or {}).get(
+                        "quantization"
+                    )
+                    or "Nicht dokumentiert",
+                    "Registrierte Engine": r.get("inference_engine", "Nicht nachgewiesen"),
+                    "Aktive Engine": r.get("active_inference_engine") or "Nicht konfiguriert",
+                    "Engine-Version": r.get("engine_version_observed") or "Nicht gemessen",
                     "Status": r["availability"],
                     "Freigabe": r.get("approval_status"),
+                    "Bereitstellungsort": r.get("approved_endpoint") or "Nicht konfiguriert",
                     "Aufgaben": ", ".join(r.get("allowed_roles", [])),
                     "Digest": r.get("discovered_digest") or r.get("digest") or "Nicht nachgewiesen",
                 }
@@ -349,6 +359,44 @@ def models():
         )
         for row in rows:
             details(row, title=row["name"] + " · Version, Artefakt und Ressourcenlimits")
+    comparison = model_status.get("engine_comparison")
+    if comparison:
+        st.subheader("Ollama / vLLM / Magnitude")
+        if comparison.get("vllm"):
+            st.info(
+                "vLLM ist als optionaler experimenteller PUBLIC-Pilot implementiert. "
+                "GPU-Betrieb, Netzwerkisolation und wissenschaftliche Qualität sind "
+                "noch nicht abgenommen. Die Hochschul- und Produktionsfreigabe bleibt offen."
+            )
+        st.info(
+            "Ollama bleibt die Standardinfrastruktur. Magnitude ist experimentell; "
+            "die Integration wartet auf Laufzeit- und Sicherheitsnachweise. "
+            "Lokaler Magnitude-Betriebsstatus und Engine-Version sind nicht geprüft."
+        )
+        empty_state(
+            "Kein gemessener Engine-Vergleich",
+            "Für Magnitude liegen keine freigegebenen Performance- oder "
+            "Qualitätsmessungen vor. Ein Ollama/vLLM-Vergleich ist ebenfalls nicht erhoben. "
+            "Es erfolgt kein automatischer Engine-Wechsel.",
+        )
+        details(comparison, title="Engine-Status und fehlende Freigaben")
+        if comparison.get("active_engine") == "VLLM":
+            resources = api_client.request_backend("GET", "/api/v1/system/resources")
+            st.caption("Serveraggregate; keine Zuordnung zu Dokumenten oder Personen.")
+            for column, (key, title) in zip(
+                st.columns(2),
+                (
+                    ("active_requests", "Aktive Modellanfragen"),
+                    ("waiting_requests", "Wartende Modellanfragen"),
+                ),
+                strict=True,
+            ):
+                column.metric(
+                    title,
+                    resources.get(key)
+                    if resources.get(key) is not None
+                    else "Nicht verfügbar / Embargo",
+                )
     capabilities = api_client.request_backend("GET", "/api/v1/models/capabilities")
     st.subheader("Capability Matrix")
     if capabilities["records"]:
@@ -371,6 +419,20 @@ def evaluation():
         "Wissenschaftliche Ergebnisse benötigen versionierte Messungen und Referenzbewertungen.",
         area="Technik",
     )
+    engine_results = api_client.request_backend("GET", "/api/v1/models/capabilities").get(
+        "engine_results", []
+    )
+    st.subheader("Inference Engines und Quantisierung")
+    if engine_results:
+        for result in engine_results:
+            status_badges(result["measurement_origin"])
+            details(result, title=result["model_id"] + " · " + result["engine"])
+    else:
+        empty_state(
+            "Keine freigegebenen Engine-Messreihen",
+            "Ollama/vLLM: Durchsatz, Latenz, Quantisierung, GPU-Speicher, "
+            "Parallelitätsskalierung und menschlich bestätigte Qualität sind nicht erhoben.",
+        )
     empty_state(
         "Report-Ansicht noch nicht angebunden",
         "Das bestehende CLI-Evaluationslabor erzeugt lokale Reports. Es "
