@@ -1,7 +1,8 @@
 # ADR 008: Ollama beibehalten, Magnitude nach Laufzeitnachweis erneut prüfen
 
 Status: **angenommen für den Entwicklungsstand**, 29.11.2026.
-Magnitude-Integration: **zurückgestellt**, keine Produktionsfreigabe.
+Historischer Entscheidungsstand: Zurückstellung der technischen Integration durch
+[ADR 010](010-magnitude-public-pilot.md) ersetzt. Keine Produktionsfreigabe.
 
 ## Kontext
 

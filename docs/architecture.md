@@ -74,8 +74,10 @@ haben getrennte Aufgaben. Standardinferenz ist ein In-Process-Mock; ein geprüft
 lokaler Pilot nutzt Ollama. Optional kann ein experimenteller PUBLIC-Pilot über
 `LOCAL_INFERENCE_PROVIDER=vllm` und den eigenständigen Stack `compose.vllm.yaml`
 denselben Gateway mit genau einem vLLM-Server nutzen (Architektur A, eine GPU,
-keine automatische Engineumschaltung). Magnitude ist nur als Machbarkeitsprüfung
-dokumentiert und nicht integriert ([ADR 008](decisions/008-inference-engine-selection.md),
+keine automatische Engineumschaltung). Magnitude nutzt optional denselben Gateway
+als einzelner residenter PUBLIC-Pilot über `compose.magnitude.yaml`, zunächst ohne
+GPU-Geräte. Reale Engine-/Netzwerkabnahmen bleiben offen
+([ADR 010](decisions/010-magnitude-public-pilot.md),
 [ADR 009](decisions/009-optional-vllm-serving.md)). Das Backend bleibt ein einzelner
 Prozess. `LLMService` ist eine kompatible Gatewayfassade ohne separaten Inferenzpfad.
 
@@ -85,6 +87,7 @@ Prozess. `LLMService` ist eine kompatible Gatewayfassade ohne separaten Inferenz
 | `llm/providers/demo.py` | In-Process-Mock des Standardbetriebs, keine Netzwerkinferenz |
 | `llm/providers/ollama.py` | Ollama-HTTP-Adapter, Timeouts, Fehlerbereinigung, Modellprüfung, Tokenmetadaten |
 | `llm/providers/vllm.py` | Optionaler vLLM-Adapter (OpenAI-kompatibles Chat-/Schema-/SSE-Protokoll), Versions-/Alias-/Snapshotbindung, resident ohne Entladen |
+| `llm/providers/magnitude.py` | Optionaler Magnitude-Adapter, exakte Modell-ID und lokale GGUF-Prüfung, JSON/SSE, kein Entladen oder Cloudproxy |
 | `llm/artifacts.py` | Lokale SHA-256-Prüfung vollständiger Safetensors-Snapshots und schneller Fingerprint-Recheck, kein Download |
 | `llm/model_registry.py` | Validierte YAML-Modellkonfiguration, Rollenfreigaben, Engine-/Familienmetadaten und vLLM-`serving_artifact` |
 | `llm/model_router.py` | Policy-zuerst-Routing, an `(provider, model_name)` gebundene Discovery, `MANUAL_DEFAULT` ohne geprüfte Messdaten |

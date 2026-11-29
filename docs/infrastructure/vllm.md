@@ -2,7 +2,8 @@
 
 Stand **29.11.2026**. P0 ist als experimenteller **PUBLIC-Pilot** implementiert.
 Echte GPU-, Netzwerk- und Hochschulabnahme stehen aus. Ollama bleibt der vorgesehene
-Standard; der Entwicklungsstandard bleibt MOCK. Magnitude bleibt zurückgestellt.
+Standard; der Entwicklungsstandard bleibt MOCK. Magnitude ist inzwischen ebenfalls
+als [optionaler PUBLIC-Pilot](magnitude.md) implementiert, ohne reale Abnahme.
 Es wurden keine Modellgewichte oder Container heruntergeladen und kein GPU-Modellserver gestartet.
 
 ## Machbarkeit und Versionsnachweis

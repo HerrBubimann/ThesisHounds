@@ -1,164 +1,179 @@
-# Magnitude: Machbarkeit und Integrationsstand
+# Magnitude: optionaler lokaler PUBLIC-Pilot
 
-Prüfstand: **29.11.2026**. Entscheidung: **technisch plausibel, Laufzeitintegration
-zurückgestellt**. Ollama bleibt die vorgesehene Standardinfrastruktur für die DHBW
-Mosbach. Der aktuelle Entwicklungsmodus verwendet weiterhin den In-Process-Mock.
-Ein `MagnitudeProvider`, ein aktivierbarer Magnitude-Modus und ein Compose-Profil
-werden erst nach den unten genannten Nachweisen geliefert. Dies ist das Ergebnis
-der ausdrücklich bedingten Machbarkeitsprüfung, keine abgeschlossene Integration.
+Stand **29.11.2026**: `MagnitudeProvider`, Pilotbindung, HTTP-/SSE-Vertragstests und
+`compose.magnitude.yaml` sind implementiert. Ollama bleibt Standardinfrastruktur,
+Mock der Entwicklungsstandard. Realer Engine-/GPU-Betrieb, Engine-Egress,
+Cachelöschung und wissenschaftliche Qualität sind **nicht abgenommen**.
+[ADR 010](../decisions/010-magnitude-public-pilot.md) ersetzt die ursprüngliche
+Zurückstellung der technischen Integration aus [ADR 008](../decisions/008-inference-engine-selection.md).
 
-## Quellen und Beweisgrenzen
+## Vertrag und Grenzen
 
-Geprüft wurden [Produktseite](https://magnitude.dev/),
-[Modelle](https://magnitude.dev/models), [Herstellerbenchmarks](https://magnitude.dev/benchmarks),
-[Dokumentation](https://docs.magnitude.dev/) und das
-[offizielle Repository](https://github.com/magnitudedev/magnitude).
-Die Quellcodeprüfung bezieht sich auf Commit
-`38c49115ba8d628113010d0032cbb4d1e1cdfddc`; `main` ist kein Deployment-Pin.
-Die [GitHub-Releaseabfrage](https://api.github.com/repos/magnitudedev/magnitude/releases/latest)
-lieferte CLI **0.3.8**, veröffentlicht am 28.11.2026, Tag
-`@magnitudedev/cli@0.3.8`. Das belegt weder einen lokal laufenden Engine-Build noch
-einen geprüften Container-Digest. CLI-, Engine- und Containeridentität müssen beim
-späteren Versuch separat erfasst werden.
+Geprüft wurden CLI **0.3.8**, Quellstand
+`38c49115ba8d628113010d0032cbb4d1e1cdfddc`,
+[Endpunktreferenz](https://docs.magnitude.dev/api/endpoints),
+[API-Übersicht](https://docs.magnitude.dev/api/overview),
+[Docker-Anleitung](https://docs.magnitude.dev/installation/docker) und
+[Chat-Protokoll](https://github.com/magnitudedev/magnitude/blob/38c49115ba8d628113010d0032cbb4d1e1cdfddc/inference/engine/serving/src/chat.rs).
+Der Quellstand ist kein geprüfter Container-Digest; diesen liefert der Betreiber.
 
-Herstellerangaben zu Beschleunigung, Hardware und Datenschutz sind Hypothesen.
-Es wurden keine Modelle oder Container heruntergeladen, keine Installationsskripte
-ausgeführt und keine Dokumente an Magnitude geschickt. `magnitude` und `ollama`
-waren nicht auf dem Ausführungspfad auffindbar. `docker ps` scheiterte am fehlenden
-Docker-Desktop-Linux-Engine-Pipe. Damit waren Engine-Smoke, Paketmitschnitt,
-GPU-Lasttest und ein echter Geschwindigkeitsvergleich hier nicht möglich.
+| Endpunkt | Verwendung |
+|---|---|
+| `GET /health` | Dienstbereitschaft; keine Modell-/Qualitätsattestierung |
+| `GET /inference/v1/models` | Exakte genehmigte Modell-ID muss genau einmal vorkommen |
+| `POST /inference/v1/chat/completions` | Chat, JSON-Schema, optional intern gepuffertes SSE |
 
-## Audit des bestehenden Repositories
+Nur diese drei Pfade sind freigegeben. Basis-URL ist die **Root-URL**, etwa
+`http://magnitude:10100`, ohne `/inference/v1`. DNS wird gegen feste IPs geprüft
+und die Verbindung an die geprüfte IP gebunden. Bearer-Schlüssel, eigene Request-ID,
+keine Umgebungsproxys oder Redirects. Cloudproxys, Responses, Downloads,
+Modellverwaltung, UI und andere Hosts/Ports bleiben über den Backendtransport gesperrt.
 
-| Komponente | Vorhandener Vertrag / Grenze | Folgerung |
-|---|---|---|
-| `llm/providers/base.py` | `complete`, `discover`, `health`, `capabilities`, `resources`; Usage und optionale Zeitwerte | Ein späterer Adapter muss diesen Vertrag verwenden |
-| `llm/providers/ollama.py` | `/api/tags`, `/api/chat`, `/api/show`, `/api/ps`; Digestkontrolle, begrenzte Antworten, Streaming, Deadlines | Funktionierender Ollama-Adapter bleibt erhalten |
-| `llm/gateway.py` | Policy vor Dispatch, Schema-/Actor-/Dokumentscope, Tokenbudget, Semaphore, ContextVar | Kein direkter alternativer Aufrufpfad |
-| `llm/model_registry.py` | Hersteller, Modellversion, Digest, HF-Artefakt, Rollen, Endpunkt und Freigaben | Engineidentität wird aus `provider` abgeleitet; `engine_version` ist optionale Operator-Metadaten |
-| `llm/model_router.py` | Policy/Ressourcen vor bewerteten Aufgabenbefunden; manueller Standard ohne Evidenz | Keine neue Engine-Rangfolge ohne empirische Grundlage |
-| `security/policy_engine.py` und `privacy_policy_engine.py` | LOCAL_ONLY, freigegebener Ollama-Pfad, PUBLIC im Entwicklungsmodus | Ein Allowlist-Eintrag allein schaltet Magnitude nicht frei |
-| `security/egress_policy.py` | Feste Host-/IP-/Port-/Pfadgrenzen, DNS-Pinning, keine Redirects/Umgebungsproxys | Magnitude- und Cloud-Proxy-Pfade bleiben gesperrt |
-| `main.py`, `core/configuration.py` | Mock oder geprüfter Ollama-Pilot; Modell-/Profil-/Dokumentbindung | Keine neue Umgebungsvariable zur Umgehung des Piloten |
-| Compose / Provisioning | Interne Netze, explizit getrennte Beschaffung, Nicht-Root, Limits | Kein Magnitude-Download im Reviewstart |
-| `evaluation/model_benchmark.py`, `evaluation/lab.py` | Synthetische Fälle, Prompt-/Datensatzhashes, Schema-/Fehlerraten und begrenzte Parallelität | Bestehende Auswertung weiterverwenden; Mock ist keine echte Messung |
-| `config/model_capabilities.yaml` | Leere Evidenzmatrix | Keine reale Modellqualität oder Enginepräferenz nachgewiesen |
-| `frontend/pages.py:models` | Schreibgeschützte Registry-/Capabilityansicht | Konfigurierte und aktive Engine, fehlende Version und Vergleichsfreigabe sichtbar |
+```mermaid
+flowchart LR
+    UI["Streamlit: localhost:8503"] --> API["FastAPI: Pilot, ACL,<br/>PUBLIC und Human-First"]
+    API --> Gateway["LLMGateway: Schema,<br/>Budget, ein Aufruf gleichzeitig"]
+    Gateway --> Transport["DNS-Pinning<br/>drei erlaubte Pfade"]
+    Transport --> Engine["Magnitude 0.3.8<br/>internes Netz, kein Hostport"]
+    GGUF["Geprüfte einzelne GGUF<br/>read-only /models"] --> API
+    GGUF --> Engine
+    Seed["Saubere vorab erzeugte<br/>Konfiguration, read-only"] --> Engine
+    Engine --> Scratch["State, Cache und Logs<br/>im flüchtigen tmpfs"]
+```
 
-## Tatsächliche API-Funktionen
+Der Adapter sendet `cache_prompt: false`, neuen `cache_salt`, `store: false`,
+`n: 1` und bei strukturierten Ausgaben ein JSON-Schema. Die unabhängige
+Gatewayvalidierung bleibt maßgeblich: Best-effort-Constraints von Upstream sind
+keine harte Schema- oder Qualitätsgarantie. Leere, abgeschnittene oder ungültige
+Ausgaben, Tools, Refusals, gemischte Stream-IDs und ungültige Tokenzahlen scheitern
+sanitisiert. Gesamtdeadline und 8-MB-Antwortgrenze gelten auch für SSE. Cancel
+schließt den Stream und gibt den Gatewayplatz frei. Kein Ersatzprovider.
 
-Die [offizielle Endpunktreferenz](https://docs.magnitude.dev/api/endpoints)
-dokumentiert den Basisdienst auf Port 10100. Verwendbar wären ausschließlich
-serverseitig autorisierte lokale Ziele mit exakt begrenzten Pfaden:
+Erforderlich sind ein residentes Modell, Architektur A und höchstens ein
+gleichzeitiger Modellaufruf. `unload=True` wird ausdrücklich abgewiesen.
+Usage und gemeldete endliche Zeitwerte werden übernommen. Fehlende Usage wird
+konservativ budgetiert; Version, Ladezeit, VRAM/RAM bleiben ohne Messquelle unbekannt.
 
-| Funktion | Offizieller Nachweis | ThesisHounds-Status |
-|---|---|---|
-| Modellliste | `GET /inference/v1/models` | Nicht angebunden; Verfügbarkeit ist noch keine GGUF-Digestattestierung |
-| Chat Completion | `POST /inference/v1/chat/completions` | Dokumentiert; kein lokaler Vertragstest gegen Engine erfolgt |
-| Streaming | Chat mit `stream: true`, SSE | Dokumentiert; kein Ollama-NDJSON-Parser wiederverwendbar |
-| Health | `GET /health` | Dienstbereitschaft, kein Beweis für Modell-/Schemafunktion |
-| JSON-Schema | `response_format.type=json_schema` im Quellcode | Vorhanden; Einschränkungen unten |
-| Tokenstatistik | `usage`, optional `stream_options.include_usage` im Quellcode | Nicht mit ThesisHounds gemessen |
-| Timeout / Fehler | Client- und Gatewayverantwortung | Bestehende Deadlines, Größenlimits und sanitisierten Fehler beibehalten |
-| Modellgröße / VRAM / Capabilityerkennung | Kein hier abgenommener Adaptervertrag | Unbekannt; keine erfundenen `/api/ps`- oder `/api/show`-Entsprechungen |
-| Entladen nach Aufruf | Kein hier verifizierter API-Vertrag zum vorhandenen `unload`-Parameter | Offen; `unload=True` darf nicht stillschweigend ignoriert werden |
+## Artefakte und externe Konfiguration
 
-Die [API-Übersicht](https://docs.magnitude.dev/api/overview) verlangt genaue IDs aus
-der Modellliste und beschreibt Laden beim ersten Aufruf. Download/Modellverwaltung
-gehören nicht zur Inferenz-API. Modellliste, lokal vorhandene Datei und geladenes
-Modell müssen deshalb getrennt geprüft werden.
+Keine Modelle sind durch dieses Feature vorab genehmigt. Ein geeignetes GGUF mit
+eingebettetem Tokenizer/Chat-Template separat beschaffen und unabhängig prüfen.
+Das Snapshotverzeichnis enthält **genau eine Datei**, keine Symlinks, Sidecars,
+weiteren Modelle oder externen Drafter. Mehrteilige GGUFs sind nicht unterstützt.
 
-### Schemafähige Findings und AgentSpecs
+Eine externe Kopie von `config/` verwenden. Beim eigenen Eintrag in `models.yaml`
+die vorhandenen Modell-/Rollen-/Privacyfelder beibehalten und ergänzen. Dieses
+Fragment ist eine Vorlage, keine ausführbare Freigabe:
 
-Im geprüften [Chat-Protokoll und Parser](https://github.com/magnitudedev/magnitude/blob/38c49115ba8d628113010d0032cbb4d1e1cdfddc/inference/engine/serving/src/chat.rs)
-sind `json_object`, `json_schema` mit `name`, `schema`, `strict` sowie `usage`
-vorhanden. Entscheidend: Der Parser beschreibt die Constraint-Erzeugung als
-**best effort**, unabhängig vom `strict`-Wert. Das Flag allein beweist keine harte
-Schemagarantie. Die [Schemavalidierung](https://github.com/magnitudedev/magnitude/blob/38c49115ba8d628113010d0032cbb4d1e1cdfddc/inference/engine/chat/src/schema.rs)
-prüft Schema und Werte; externe Referenzen werden abgewiesen, Formate als
-Annotationen behandelt. [Upstream-Schematests](https://github.com/magnitudedev/magnitude/blob/38c49115ba8d628113010d0032cbb4d1e1cdfddc/inference/engine/chat/tests/schema_constraints.rs)
-enthalten auch ausdrücklich erfasste Grammar-Relaxationen.
+```yaml
+provider: magnitude
+name: "EXAKTE_ID_AUS_DER_LOKALEN_MODELLLISTE"
+engine_version: "0.3.8"
+version: "MODELLREPOSITORY_COMMIT_40_HEX"
+expected_digest: "GGUF_SHA256_64_HEX"
+approved_endpoint: "http://magnitude:10100"
+streaming_support: true
+magnitude_artifact:
+  repository: "AUTOR/REPOSITORY"
+  revision: "MODELLREPOSITORY_COMMIT_40_HEX"
+  filename: "reviewed-model.gguf"
+  sha256: "GGUF_SHA256_64_HEX"
+  chat_template_version: "GEPRUEFTE_TEMPLATE_VERSION"
+  license: "GEPRUEFTE_MODELLLIZENZ"
+  quantization: "GEPRUEFTE_QUANTISIERUNG"
+  reviewed_by: "VERANTWORTLICHE_PERSON"
+  reviewed_at: "DATUM_DER_PRUEFUNG"
+  license_reviewed: false
+  provenance_reviewed: false
+  security_reviewed: false
+```
 
-Vor einem Adapter sind die echten Pydantic-Schemas von Findings, `AIObservation`
-und AgentSpecs mit `$defs`, internen `$ref`, Enums, Arrays, Bounds und verbotenen
-Zusatzfeldern zu testen. Trunkierung, ungültiges JSON, leere Inhalte und unerbetene
-Toolaufrufe müssen fehlschlagen. Die unabhängige Gatewayvalidierung bleibt zwingend;
-keine Regex-Extraktion, schemalose Reparatur oder externe Wiederholung.
+ID, Hersteller und Familie beschreiben das tatsächliche Modell; Ollama-Tags werden
+nicht automatisch umgedeutet. Alle Artefaktprüfungen sowie die äußeren Lizenz-,
+Sicherheits- und Freigabestatus müssen vor Aktivierung bestätigt sein. Modellrevision
+muss dem Artefaktcommit entsprechen, `expected_digest` dem Einzeldatei-SHA-256.
+Das Modell muss lokal, für PUBLIC, benötigte Rollen, Chat und strukturierte Ausgabe
+zugelassen sein. Ungeprüfte Kandidaten deaktiviert lassen.
 
-## Modelle, Artefakte und Lizenz
+```powershell
+$env:PYTHONPATH = 'backend'
+.venv/Scripts/python.exe infrastructure/scripts/verify_serving.py --config-dir C:/approved/th-config --model-id magnitude_pilot --artifact-dir C:/approved/gguf
+```
 
-Die [Modellseite](https://magnitude.dev/models) nennt derzeit GGUF-Familien Qwen
-3.5–3.8, Gemma 4, LFM 2.5/3, Nemotron 3/3.5, Muse Glimmer, DeepSeek V4.1 und
-GLM-5.3 Flash. Beispiele sind Qwen3.5 4B und Qwen3.8 27B. Dies sind Herstellerangaben
-zur Unterstützung, keine lokale Kompatibilitäts- oder Qualitätsmessung.
-Die bestehenden Registrytags `qwen3:8b`, `mistral:7b` und `llama3.1:8b` sind durch
-diese Liste nicht als identisch nutzbare Artefakte bestätigt. Kein automatisches
-Mapping auf anders benannte neuere Modelle und keine neue Modellfreigabe.
+Der Inspector prüft lokale Dateiintegrität. Der Provider prüft zusätzlich Freigaben,
+GGUF-Magic und vor/nach Inferenz die unveränderte Dateibindung. Der angezeigte Digest
+ist **lokaler GGUF-Digest, keine Fernattestierung geladener Servergewichte**.
+Der Betreiber muss die Magnitude-Modell-ID mit genau dieser Datei verbinden.
 
-Die [Projektlizenz](https://github.com/magnitudedev/magnitude/blob/38c49115ba8d628113010d0032cbb4d1e1cdfddc/LICENSE)
-ist Apache-2.0. Modellgewichte, Quants, Drafter und sonstige mitgelieferte Artefakte
-benötigen jeweils ihre eigene Lizenz-/Provenienzprüfung; die Enginelizenz ersetzt
-diese nicht. Hochschulfreigaben liegen nicht vor.
+In externer `execution.yaml`: `sequential_model_loading: false` und
+`max_parallel_model_calls: 1`. In `policies.yaml` `magnitude` ausdrücklich
+in `allowed_providers` aufnehmen. Bestätigtes PA1-EXPERIMENT-Profil und registrierter
+PUBLIC-Dokumentkatalog bleiben nach [Setup](../setup.md) Pflicht.
 
-Die bestehende YAML-Registry bleibt die Quelle für Modell-ID, `manufacturer`,
-Modell-`version`, `expected_digest`, `weights_origin`, Kontext, Endpunkt und
-Sicherheitsstatus. HF-Metadaten führen Repository, Commitrevision, Format,
-Quantisierung, Datei-SHA-256, Lizenz und Reviewangaben. Für einen späteren Versuch
-muss das Beschaffungsmanifest zusätzlich den exakten GGUF-Dateinamen und alle
-Shard-/Drafter-Digests aufführen. Ein Ollama-Manifestdigest ist **kein** Nachweis,
-dass dieselben GGUF-Bytes in Magnitude liegen.
+## Optionaler Containerstart
 
-`provider: magnitude` lässt sich als Metadatum beschreiben; das erteilt keine
-Ausführungsfreigabe. `inference_engine` leitet sich eindeutig aus `provider` ab
-(`OLLAMA`, `MAGNITUDE`, `MOCK`, sonst `UNSUPPORTED`), ohne Hersteller umzubenennen.
-`engine_version` ist eine optionale, konfigurierte Version, kein beobachteter Wert.
-Die Status-API meldet die tatsächliche Mocksubstitution separat und lässt die
-beobachtete Version `null`. Fremde Provider erhalten keine Ollama-Verfügbarkeit
-oder Ollama-Digests durch zufällig gleiche Modellnamen.
+Ein geprüftes offizielles Image separat vorladen. `MAGNITUDE_IMAGE` benötigt
+`magnitudedev/magnitude@sha256:…` oder einen entsprechend gepinnten Tag.
+Kein automatischer Pull. CLI-Version wird vor Start gegen 0.3.8 geprüft.
+SBOM-/Schwachstellenprüfung, Plattform und native Engineidentität separat abnehmen.
 
-## Docker- und Hardwaremachbarkeit
+Eine **saubere getrennte Magnitude-Installation** desselben Images ohne Arbeiten
+oder Cloudcredentials provisionieren. Das GGUF dort ebenfalls unter `/models`
+read-only einbinden, mit `magnitude models folders add /models` registrieren und
+exakte ID über die Modellliste ermitteln. Die entstandene
+`/data/.magnitude/config.json` prüfen und als externe Seeddatei bereitstellen:
+keine Cloudprovider, fremden Ordner/Modelle/Drafter, Updates deaktiviert.
+Modellverwaltungskonfiguration nicht erfinden; das offizielle CLI verwaltet sie.
+Siehe [Konfigurationsreferenz](https://docs.magnitude.dev/reference/configuration-file).
+Keine HF-Anmeldung, Chatverläufe, Schlüsseldateien oder gesamten Home-Verzeichnisse
+übernehmen. Der Betriebsschlüssel wird beim Start explizit gesetzt.
 
-Die [Dockeranleitung](https://docs.magnitude.dev/installation/docker) beschreibt
-`magnitudedev/magnitude`, x64/ARM64, CPU, CUDA und Vulkan, `/data` als persistentes
-Verzeichnis sowie UID 1000. Linux-NVIDIA benötigt den Container Toolkit; CUDA
-setzt dort Ampere oder neuer voraus. Windows-NVIDIA nutzt WSL2; Mac-Container haben
-keinen Metal-Zugriff. Ein Speicherlimit wird für die Modellplatzierung berücksichtigt.
-Das Image prüft weiterhin auf Updates. Der Netzwerkschlüssel berechtigt im Container
-auch zur Webanwendung. Diese Eigenschaften müssen im Zielbetrieb berücksichtigt werden.
+Variablen aus [`.env.example`](../../.env.example) in geschützter lokaler Umgebung setzen:
 
-Es wird **keine `compose.magnitude.yaml`** mit ungetesteter Sicherheitswirkung
-ausgeliefert. Noch fehlen ein geprüftes Image mit unveränderlichem Digest,
-SBOM-/Schwachstellenprüfung, passende Artefakte und ein laufender Abnahmerechner.
-Der offizielle [Dockerfile](https://github.com/magnitudedev/magnitude/blob/38c49115ba8d628113010d0032cbb4d1e1cdfddc/packaging/docker/Dockerfile)
-liefert einen Healthcheck und startet nicht als Root. Ob Read-only-Rootfs,
-Capability-Drop und beschränkte Scratchbereiche mit JIT/Kerneltuning funktionieren,
-ist praktisch nachzuweisen.
+| Variable | Inhalt |
+|---|---|
+| `MAGNITUDE_IMAGE` | geprüfter unveränderlicher offizieller Imagedigest |
+| `MAGNITUDE_API_KEY` | eigener zufälliger Schlüssel, 16–512 druckbare Zeichen ohne Leerzeichen |
+| `MAGNITUDE_CONFIG_DIR` | externe geprüfte ThesisHounds-Konfiguration |
+| `MAGNITUDE_MODEL_DIR` | externes Verzeichnis mit genau einem geprüften GGUF |
+| `MAGNITUDE_SEED_CONFIG` | geprüfte vorab erzeugte Magnitude-`config.json` |
+| `MAGNITUDE_DOCUMENT_DIR` | externer zugelassener PUBLIC-Pilotkatalog |
+| `MAGNITUDE_MODEL_ID`, `MAGNITUDE_PROFILE_ID` | ThesisHounds-Registry-ID und bestätigte Profil-ID |
 
-Eine spätere optionale Compose-Datei muss versionierte Engine-/Containeridentität,
-eigenes Modell-/Statevolume ohne Dokumentmounts, read-only GGUF-Eingang, CPU-/RAM-/PID-
-Limits, kein Hostport, ein internes Netz ohne zusätzliche Egressanbindung und
-minimale Rechte enthalten. NVIDIA-Geräte kommen ausschließlich über eine separate
-GPU-Variante hinzu. RAM-Limit ist kein VRAM-Limit: tatsächliche VRAM-Belegung separat
-messen. SSD-Kapazität, Lesebandbreite und I/O-Konkurrenz sind bei Expert-Offloading
-Versuchsparameter. Native und VM-Läufe dürfen nicht ungekennzeichnet verglichen werden.
+```powershell
+docker compose -f compose.magnitude.yaml config --quiet
+docker compose -f compose.magnitude.yaml up -d --pull never --wait --wait-timeout 600
+```
 
-## Freigabe zum nächsten Integrationsschritt
+Standardstack vorher stoppen: Netzbereiche überlappen. Frontend:
+`http://127.0.0.1:8503`. Backend/Magnitude publizieren keine Hostports.
+Magnitude besitzt nur das interne Netz `172.30.50.0/24`, deaktiviertes externes DNS,
+UID 1000, Read-only-Rootfs, entfernte Capabilities und CPU-/RAM-/PID-Limits.
+`/data` und `/tmp` sind begrenzte tmpfs-Bereiche; die Seeddatei wird bei jedem Start
+neu kopiert. Containerlogs sind deaktiviert. Zunächst CPU-Profil ohne GPU-Geräte;
+Limits sind keine Benchmarks.
 
-1. Freigegebenen isolierten Testhost und verantwortliche Betreiber benennen;
-   ausschließlich synthetische oder ausdrücklich freigegebene öffentliche Daten.
-2. Release/Engine/Image und jedes Modellartefakt unveränderlich identifizieren;
-   Lizenz-, Provenienz- und Lieferkettenprüfung abschließen.
-3. Auf dem Zielhost lokale API, Schemas, SSE, Usage, Deadlines, Fehler und den
-   Umgang mit dem bestehenden `unload`-Vertrag nachweisen.
-4. Ausgehende Verbindungen, Logs, Cachepartitionen und Löschung gemäß
-   [Security Review](../security/magnitude_security_review.md) prüfen.
-5. Erst dann den vorhandenen Providervertrag erweitern, explizite serverseitige
-   Endpunkt-/IP-/Pfadautorisierung und Mock-Vertragstests ergänzen. Kein OpenAI-SDK
-   mit implizitem Cloudstandard, kein externer Fallback.
-6. [Vergleichsprotokoll](../evaluation/inference_engine_comparison.md) durchführen;
-   Routing bleibt bis zur bewerteten Evidenz unverändert.
+Nativ sind alternativ nur `http://localhost:10100`, `127.0.0.1:10100` oder
+`[::1]:10100` möglich. Dazu `LOCAL_INFERENCE_PROVIDER=magnitude`,
+`INFERENCE_MODE=local_pilot`, `MAGNITUDE_BASE_URL`, `MAGNITUDE_AUTH_TOKEN`,
+`MAGNITUDE_ARTIFACT_DIR` und bestehende Pilotvariablen setzen. Dokumente und
+Artefakte liegen außerhalb des Repositories. Hostfirewall, Enginekonfiguration
+und Dateibindung bleiben Betreiberaufgaben.
 
-Die Umsetzung erfordert voraussichtlich Änderungen an Adapter, Transport, Policy,
-Pilotbindung, Modellidentitätsprüfung, Runtime/Status und Compose. Der Aufwand ist
-mehr als ein Austausch der Base-URL; eine belastbare Zeit-/Kostenmessung fehlt.
-Entscheidung und Wiederaufnahmebedingungen: [ADR 008](../decisions/008-inference-engine-selection.md).
+## Nachweise und offene Abnahme
+
+Synthetische HTTP-Vertragstests prüfen JSON/SSE, Schemas, Usage, Fehler, Abbruch,
+Modellbindung, Artefaktänderungen, DNS-Pinning und gesperrte Proxyziele.
+Der vollständige PDF-/Human-First-/Freigabe-/Finalisierungsablauf verwendet den
+tatsächlichen Adapter mit kontrolliertem HTTP. Das ist keine reale Modellinferenz.
+Statische Composevalidierung benötigt weder GPU noch laufenden Docker-Daemon.
+Ausgeführte Ergebnisse: [Validierung](../validation.md).
+
+Vor Betrieb auf dem Zielhost prüfen: Containerstart unter den Rechte-/Scratchgrenzen,
+exakte Modellzuordnung, Anwendungsschemas, fehlende Modelle ohne Downloads,
+Start-/Fehler-/Shutdown-Egress, Cachetrennung und State-/Loglöschung. tmpfs garantiert
+keine sichere Speicherüberschreibung oder ausgeschlossenen Hostswap. Interne
+Docker-Netze ersetzen keine Firewallabnahme.
+[Security Review](../security/magnitude_security_review.md) und
+[Vergleichsprotokoll](../evaluation/inference_engine_comparison.md) beschreiben die
+Versuche. Keine gemessene Enginepräferenz oder institutionelle Qualitätsfreigabe.

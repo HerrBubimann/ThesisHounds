@@ -369,9 +369,11 @@ def models():
                 "noch nicht abgenommen. Die Hochschul- und Produktionsfreigabe bleibt offen."
             )
         st.info(
-            "Ollama bleibt die Standardinfrastruktur. Magnitude ist experimentell; "
-            "die Integration wartet auf Laufzeit- und Sicherheitsnachweise. "
-            "Lokaler Magnitude-Betriebsstatus und Engine-Version sind nicht geprüft."
+            "Ollama bleibt die Standardinfrastruktur. Magnitude ist als optionaler "
+            "experimenteller PUBLIC-Pilot implementiert. Reale Modellqualität und "
+            "Netzwerkisolation sind noch nicht abgenommen. Die Engine-Version wird "
+            "über die Inferenz-API nicht beobachtet. Der GGUF-Digest stammt aus der "
+            "lokalen Dateiprüfung und attestiert keine auf dem Server geladenen Gewichte."
         )
         empty_state(
             "Kein gemessener Engine-Vergleich",

@@ -80,6 +80,12 @@ class RuntimeConfig:
             or "vllm" not in self.policy.config.allowed_providers
         ):
             raise ValueError("VLLM_REQUIRES_RESIDENT_LOADING_AND_EXPLICIT_PROVIDER_POLICY")
+        if settings.local_inference_provider == "magnitude" and (
+            self.limits.sequential_model_loading
+            or self.limits.max_parallel_model_calls != 1
+            or "magnitude" not in self.policy.config.allowed_providers
+        ):
+            raise ValueError("MAGNITUDE_REQUIRES_RESIDENT_SINGLE_MODEL_AND_EXPLICIT_POLICY")
         self.policy.pilot_models = frozenset(ids)
         self.policy.pilot_endpoint = str(settings.inference_base_url).rstrip("/")
         self.policy.pilot_provider = settings.local_inference_provider

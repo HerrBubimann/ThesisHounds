@@ -6,7 +6,8 @@ Der optionale vLLM-0.34.0-Adapter ist im bestehenden Gateway implementiert.
 Echte Engine-/GPU-/Fachqualitätsmessungen liegen weiterhin **nicht vor**.
 [vLLM-Protokoll](vllm_performance.md), [Parallelität](concurrent_agent_benchmark.md)
 und [Quantisierung](quantization_benchmark.md) ergänzen reproduzierbare Versuche.
-Der nachfolgende Magnitude-Entscheidungsstand bleibt entsprechend abgegrenzt.
+Magnitude ist ebenfalls als optionaler PUBLIC-Pilot implementiert; reale
+Engine-/Hardware-/Qualitätsmessungen fehlen weiterhin.
 
 Ollama-GGUF und vLLM-Safetensors sind keine identischen Artefakte. Möglichst gleiche
 Basismodellrevision, Tokenizer, Template, Sampling, Kontext, Präzision und Hardware
@@ -17,8 +18,8 @@ werden nicht automatisch zu menschlich bestätigter Fachqualität.
 
 Stand **29.11.2026**. Ergebnisstatus: **NOT_MEASURED**. Es liegen weder gepaarte
 ThesisHounds-Inferenzmessungen noch menschlich bestätigte Qualitätsbefunde für
-Magnitude vor. Die [Machbarkeitsprüfung](../infrastructure/magnitude.md) stellt
-die Laufzeitintegration zurück. Daher gibt es keine Geschwindigkeitsrangfolge,
+Magnitude vor. Die [Integrationsanleitung](../infrastructure/magnitude.md) beschreibt
+den optionalen Piloten und die offene Laufzeitabnahme. Daher gibt es keine Geschwindigkeitsrangfolge,
 keine Empfehlung zur Engineumschaltung und keine neuen Capability-Scores.
 
 ## Gegenwärtiger Ergebnisstand
@@ -102,7 +103,8 @@ Modelldigest, Kontext und Ressourcen-Snapshots. Ergänzt sind **Prefillrate** so
 pro Ergebnis die konfigurierte und tatsächliche Engine, konfigurierte Version,
 unbekannte beobachtete Version und separater Artefaktdigest. Das Ollama-Digestfeld
 ist ausdrücklich als Manifestdigest markiert. Der Benchmark unterstützt `mock`,
-`ollama` und jetzt `vllm`; `--provider magnitude` ist nicht implementiert.
+`ollama`, `vllm` und `magnitude`. Bei Magnitude ist der Digest ausdrücklich als
+lokaler GGUF-Digest ohne Fernattestierung markiert; die Engineversion bleibt unbeobachtet.
 
 Beispiel eines **reinen Funktionstests**, aus dem kein realer Performancevergleich
 abgeleitet werden darf, in PowerShell aus dem Repository:
@@ -115,7 +117,11 @@ $env:PYTHONPATH = 'backend'
 Echte Ollama-Läufe verlangen weiterhin einen vollständig konfigurierten
 `local_pilot` mit dokumentierten Artefakt-/Profil-/Dokumentfreigaben. Der Benchmark
 meldet bereits den beobachteten Gatewaydispatch-Peak; Jobparallelität erhöht dessen
-Semaphore nicht. Ein Magnitude-Laufbefehl wird erst mit abgenommenem Adapter ergänzt.
+Semaphore nicht. Für Magnitude nach separater Zielhostabnahme und vollständig
+konfiguriertem PUBLIC-Pilot beispielsweise `--models magnitude_pilot --provider magnitude
+--stream-metrics --parallelism 1 --output reports/magnitude-pilot.json` verwenden;
+die Registry-ID muss zum eigenen freigegebenen Eintrag passen. Diesen realen
+Benchmark haben wir hier nicht ausgeführt.
 Es wurde kein Ergebnis als neue Routerevidenz eingetragen.
 
 Ein zusätzlicher CLI-Smoke mit 4096 Tokens wurde bereits vor Dispatch mit 422
@@ -150,5 +156,6 @@ unzulässige Bewertungsänderungen ein. Keine echten Werkzeuge freischalten.
 
 Eine Enginepräferenz setzt vorab definierte fachliche Mindestwerte, akzeptierte
 Fehlerraten, Datenschutzabnahme und einen reproduzierten Ressourcenvorteil voraus.
-Bis dahin bleibt der vorhandene Router unverändert. Die Model-Center-Ansicht
-kennzeichnet Magnitude als experimentell, nicht geprüft und ohne Messwerte.
+Bis dahin bleibt die Auswahlstrategie ohne Enginepräferenz. Vorhandene Evidenz
+ist zusätzlich an die passende Engineversion gebunden. Die Model-Center-Ansicht
+kennzeichnet Magnitude als experimentell, mit offener realer Abnahme und ohne Messwerte.

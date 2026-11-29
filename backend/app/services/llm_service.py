@@ -24,8 +24,10 @@ class LLMService:
         provider: LLMProvider | None = None,
     ) -> None:
         self.settings = settings
-        if settings.local_inference_provider == "vllm" and (provider is None or gateway is None):
-            raise ValueError("VLLM_REQUIRES_BOUND_PILOT_GATEWAY")
+        if settings.local_inference_provider != "ollama" and (provider is None or gateway is None):
+            raise ValueError(
+                settings.local_inference_provider.upper() + "_REQUIRES_BOUND_PILOT_GATEWAY"
+            )
         self.provider = provider or OllamaProvider(settings, client)
         self.gateway = gateway or LLMGateway(
             ModelRegistry.load(settings.config_dir / "models.yaml"),
@@ -42,7 +44,7 @@ class LLMService:
         except LLMError as exc:
             return StatusResponse(
                 ollama="not_configured"
-                if self.settings.local_inference_provider == "vllm"
+                if self.settings.local_inference_provider != "ollama"
                 else "unavailable",
                 inference_engine=self.settings.local_inference_provider.upper(),
                 provider_status="unavailable",
@@ -53,7 +55,7 @@ class LLMService:
         available = any(model.name == self.settings.llm_model for model in models)
         return StatusResponse(
             ollama="not_configured"
-            if self.settings.local_inference_provider == "vllm"
+            if self.settings.local_inference_provider != "ollama"
             else "available",
             inference_engine="MOCK"
             if isinstance(self.provider, DemoProvider)

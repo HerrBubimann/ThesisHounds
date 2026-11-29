@@ -1,9 +1,9 @@
 # Production readiness: BLOCKED
 
 **Inferenz-Engines, 29.11.2026:** Der optionale vLLM-PUBLIC-Pilot und die
-Magnitude-Machbarkeitsprüfung heben keine Sperre auf. vLLM ist nur mit Mocks
+der optionale Magnitude-PUBLIC-Pilot heben keine Sperre auf. Beide sind nur mit Mocks
 getestet; GPU-, Netzwerk-, Cache-, Log- und Modellqualitätsabnahme fehlen, und
-kein Modellartefakt ist freigegeben. Magnitude ist nicht integriert.
+kein Modellartefakt ist durch diese Implementierungen freigegeben.
 [vLLM Security Review](vllm_security_review.md) ·
 [Magnitude Security Review](magnitude_security_review.md).
 

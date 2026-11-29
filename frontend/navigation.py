@@ -18,7 +18,11 @@ TECH_PAGES = (
     "Einstellungen",
 )
 # Backend inference labels of a configured local pilot; anything else is the mock.
-PILOT_ENGINES = {"LOCAL_OLLAMA_PILOT": "Ollama", "LOCAL_VLLM_PILOT": "vLLM"}
+PILOT_ENGINES = {
+    "LOCAL_OLLAMA_PILOT": "Ollama",
+    "LOCAL_VLLM_PILOT": "vLLM",
+    "LOCAL_MAGNITUDE_PILOT": "Magnitude",
+}
 
 
 def inference_label(inference):

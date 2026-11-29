@@ -23,10 +23,12 @@ def test_engine_status_and_model_center_make_no_unreleased_requests(tmp_path):
         comparison = payload["engine_comparison"]
         assert comparison["default_engine"] == "OLLAMA" and comparison["active_engine"] == "MOCK"
         assert comparison["measured_comparison"] is None
-        assert comparison["magnitude"]["local_status"] == "NOT_PROBED"
+        assert comparison["magnitude"]["local_status"] == "NOT_CONFIGURED"
         assert comparison["magnitude"]["performance"] is None
         assert comparison["magnitude"]["quality"] is None
-        assert comparison["magnitude"]["approval_status"] == "UNAPPROVED"
+        assert (
+            comparison["magnitude"]["approval_status"] == "NO_UNIVERSITY_OR_CONFIDENTIAL_APPROVAL"
+        )
         assert not comparison["automatic_engine_routing"]
         unavailable = next(r for r in payload["models"] if r["id"] == candidate.id)
         assert unavailable["inference_engine"] == "MAGNITUDE"
@@ -43,7 +45,7 @@ def test_engine_status_and_model_center_make_no_unreleased_requests(tmp_path):
         with patch("frontend.api_client.request_backend", side_effect=backend):
             ui = AppTest.from_string("from frontend.pages import models\nmodels()").run()
             assert not ui.exception
-            assert any("Magnitude ist experimentell" in item.value for item in ui.info)
+            assert any("Magnitude ist als optionaler" in item.value for item in ui.info)
             assert "Aktive Engine" in ui.dataframe[0].value.columns
             assert ui.dataframe[0].value.iloc[0]["Aktive Engine"] == "MOCK"
             assert ui.dataframe[0].value.iloc[0]["Engine-Version"] == "Nicht gemessen"

@@ -22,6 +22,7 @@ VARIANTS = {
     "grobid": ["compose.yaml", "compose.grobid.yaml"],
     "scientific-sync": ["compose.scientific-sync.yaml"],
     "vllm": ["compose.vllm.yaml"],
+    "magnitude": ["compose.magnitude.yaml"],
 }
 EXPECTED_SERVICES = {"frontend", "backend", "ollama"}
 REQUIRED_FILES = [
@@ -75,6 +76,20 @@ def render(files: list[str]) -> dict:
                     "VLLM_PROFILE_ID": "synthetic-profile",
                 }
                 if files == ["compose.vllm.yaml"]
+                else {}
+            ),
+            **(
+                {
+                    "MAGNITUDE_IMAGE": "magnitudedev/magnitude@sha256:" + "a" * 64,
+                    "MAGNITUDE_CONFIG_DIR": str(ROOT / "config"),
+                    "MAGNITUDE_MODEL_DIR": str(ROOT / "config"),
+                    "MAGNITUDE_DOCUMENT_DIR": str(ROOT / "config"),
+                    "MAGNITUDE_SEED_CONFIG": str(ROOT / ".env.example"),
+                    "MAGNITUDE_API_KEY": "synthetic-ci-magnitude-key-not-for-runtime",
+                    "MAGNITUDE_MODEL_ID": "synthetic-magnitude",
+                    "MAGNITUDE_PROFILE_ID": "synthetic-profile",
+                }
+                if files == ["compose.magnitude.yaml"]
                 else {}
             ),
             **(
@@ -150,6 +165,8 @@ def check_variant(name: str, config: dict) -> list[str]:
         expected = expected | {"grobid"}
     if name == "vllm":
         expected = {"frontend", "backend", "vllm"}
+    if name == "magnitude":
+        expected = {"frontend", "backend", "magnitude"}
     if name == "provision":
         expected = {"model-provisioner"}
     if set(services) != expected:
@@ -213,7 +230,7 @@ def check_variant(name: str, config: dict) -> list[str]:
     ):
         errors.append("ci-mock: ollama must reuse the backend image without building")
     if (
-        name not in {"ci-mock", "university", "vllm"}
+        name not in {"ci-mock", "university", "vllm", "magnitude"}
         and ollama.get("environment", {}).get("OLLAMA_NO_CLOUD") != "1"
     ):
         errors.append("ollama: OLLAMA_NO_CLOUD=1 required")
@@ -249,6 +266,53 @@ def check_variant(name: str, config: dict) -> list[str]:
             errors.append("provision: non-root and no published ports required")
     if name == "vllm":
         errors.extend(check_vllm(config))
+    if name == "magnitude":
+        errors.extend(check_magnitude(config))
+    return errors
+
+
+def check_magnitude(config):
+    errors = []
+    services = config.get("services", {})
+    server, backend = services.get("magnitude", {}), services.get("backend", {})
+    if not re.fullmatch(
+        r"magnitudedev/magnitude(?::[\w.-]+)?@sha256:[0-9a-f]{64}", server.get("image", "")
+    ):
+        errors.append("magnitude: reviewed official image digest required")
+    if server.get("user") != "1000:1000" or server.get("privileged") or server.get("ipc") == "host":
+        errors.append("magnitude: non-root, non-privileged and private IPC required")
+    if server.get("pull_policy") != "never" or server.get("logging", {}).get("driver") != "none":
+        errors.append("magnitude: runtime downloads and container logs denied")
+    if set(server.get("networks", {})) != {"magnitude_inference"} or server.get("dns") != [
+        "127.0.0.1"
+    ]:
+        errors.append("magnitude: isolated inference network and disabled external DNS required")
+    if not all(server.get(k) for k in ("cpus", "mem_limit", "pids_limit")):
+        errors.append("magnitude: bounded resources required")
+    mounts = {m.get("target"): m for m in server.get("volumes", [])}
+    if set(mounts) != {"/models", "/seed/config.json", "/serving/start.sh"} or any(
+        not m.get("read_only") for m in mounts.values()
+    ):
+        errors.append("magnitude: only read-only GGUF, seed and startup script allowed")
+    scratch = {m.split(":", 1)[0] for m in server.get("tmpfs", [])}
+    # Compare container mount targets; this does not create a temporary file.
+    if scratch != {"/data", "/tmp"}:  # nosec B108
+        errors.append("magnitude: ephemeral data and scratch required")
+    environment = server.get("environment", {})
+    if environment.get("MAGNITUDE_EXPECTED_VERSION") != "0.3.8" or not environment.get(
+        "MAGNITUDE_NETWORK_KEY"
+    ):
+        errors.append("magnitude: pinned CLI version and local service key required")
+    if set(backend.get("depends_on", {})) != {"magnitude"}:
+        errors.append("magnitude: backend must depend only on Magnitude")
+    binding = backend.get("environment", {})
+    if (
+        binding.get("LOCAL_INFERENCE_PROVIDER") != "magnitude"
+        or binding.get("INFERENCE_MODE") != "local_pilot"
+        or binding.get("MAX_CONCURRENT_MODEL_REQUESTS") != "1"
+        or binding.get("MAGNITUDE_AUTH_TOKEN") != environment.get("MAGNITUDE_NETWORK_KEY")
+    ):
+        errors.append("magnitude: explicit single-model pilot and matching key required")
     return errors
 
 

@@ -1,5 +1,23 @@
 # Threat model and trust boundaries
 
+## Optionaler Magnitude-Pilot: Ergänzung 29.11.2026
+
+Der optionale PUBLIC-Adapter übernimmt die vorhandenen Pilot-/ACL-/Human-First-
+Grenzen. Zusätzliche Angriffsflächen sind Cloudproxy-/Verwaltungsrouten neben der
+Inferenz-API, ein Schlüssel auch für die Browseranwendung, externe Provider in
+Seedkonfigurationen, Modell-ID ohne serverseitige Gewichtsattestierung und
+engineinterne Prefixcaches/Logs. Der Transport erlaubt nur drei lokale Pfade,
+pinnt DNS/IP und blockiert Redirects. Der Adapter prüft die lokale einzelne GGUF,
+deaktiviert Promptcaching, setzt neue Salts und verwendet einen residenten
+Modellaufruf gleichzeitig. Kein neuer Agenten- oder Toolausführungspfad.
+
+Der getrennte CPU-Stack veröffentlicht keinen Engineport und beschränkt Rechte,
+Netz, DNS und Ressourcen; State und Logs liegen in tmpfs. Geprüfte Imagedigests
+und Seeddateien liefert der Betreiber. Hostzugriff, Modellzuordnung, Cache-/Swap-
+Löschung und Egress bleiben vor realer Nutzung auf dem Zielhost nachzuweisen.
+Die Softwaretests verwenden kontrolliertes HTTP und bestätigen keine reale
+Modell-/Netzwerksicherheit. [Security Review](magnitude_security_review.md).
+
 ## Document Security: aktueller Stand 27.11.2026
 
 Assets: Originalarbeiten, extrahierte Texte, vertrauliche Ableitungen,

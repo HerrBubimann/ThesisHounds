@@ -3,10 +3,12 @@
 import hashlib
 from pathlib import Path
 
-from app.llm.model_registry import ServingArtifact
+from app.llm.model_registry import MagnitudeArtifact, ServingArtifact
 
 
-def verify_snapshot(root: Path, artifact: ServingArtifact) -> dict[str, tuple[int, int, int]]:
+def verify_snapshot(
+    root: Path, artifact: ServingArtifact | MagnitudeArtifact
+) -> dict[str, tuple[int, int, int]]:
     if root.is_symlink() or not root.is_dir():
         raise ValueError("ARTIFACT_DIRECTORY_REQUIRED")
     actual = set()

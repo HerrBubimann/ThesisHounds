@@ -14,20 +14,22 @@ durch die rekonstruierten OFF-/G-Zuordnungen ersetzt.
 | OFF-3/4 | Originalbelege, Zahlen-/Methodenhinweise, Dublettenvorschläge, Quelleninspektor und Notizen | fachliche Validierung, verlässliche visuelle Extraktion |
 | OFF-4 | Anlageassistent, unabhängige Erstbewertung, neutrales Vergleichs-UI, menschliche Kriterienentscheidung/Finale, lokaler TXT-/Markdown-Export | autorisierte RESTRICTED-KI-Diskussion, dauerhafte Akte/SSO, PDF-/DOCX-Gutachtenexport |
 | OFF-5 | A–E-CLI-Lab, Benchmark v4 mit Engine-Herkunft und Parallelitätsmatrix, Referenzschnittstellen; zuletzt 1095 Tests/86,52 % lokal (29.11.2026), App-Builds/Mock-E2E/Scanner aus früherer Iteration | echte Inferenz-/Experten-/Nutzenstudie, vollständiger Remote-CI-/Zielhostnachweis |
-| INF-2 | Engine-/Herstellertrennung in der Registry; optionaler vLLM-PUBLIC-Pilot; Magnitude-Machbarkeitsprüfung | freigegebene Artefakte, reale GPU-/Netzwerk-/Cacheabnahme, Hochschulfreigabe |
+| INF-2 | Engine-/Herstellertrennung; optionale vLLM-/Magnitude-PUBLIC-Piloten, Artefaktprüfung und getrennte Compose-Stacks | freigegebene Artefakte, reale GPU-/Netzwerk-/Cacheabnahme, Hochschulfreigabe |
 
 ## Inferenz-Engines 29.11.2026
 
 INF-2 und OFF-5: Die vorhandene Provider-/Gateway-Architektur wurde nicht ersetzt.
-Magnitude wurde geprüft und zurückgestellt ([ADR 008](../decisions/008-inference-engine-selection.md),
-[Machbarkeit](../infrastructure/magnitude.md)). vLLM 0.34.0 ist als optionaler
+Magnitude ist als optionaler PUBLIC-Pilot integriert ([ADR 010](../decisions/010-magnitude-public-pilot.md),
+[Betrieb](../infrastructure/magnitude.md)); reale Abnahme bleibt offen. vLLM 0.34.0 ist als optionaler
 PUBLIC-Pilot über denselben Gateway integriert: providergebundene Discovery,
 vollständiges Safetensors-Manifest, begrenzte Modellwarteschlange, Metrik-Embargo,
 eigener Compose-Stack und Benchmark v4 ([ADR 009](../decisions/009-optional-vllm-serving.md),
 [Betrieb](../infrastructure/vllm.md), [Security](../security/vllm_security_review.md)).
 Testreferenzen: `tests/unit/test_vllm_provider.py`, `tests/unit/test_vllm_configuration.py`,
 `tests/unit/test_engine_metadata.py`, `tests/security/test_vllm_boundaries.py`,
-`tests/security/test_magnitude_boundary.py`, `tests/integration/test_vllm_pilot.py`,
+`tests/security/test_magnitude_boundary.py`, `tests/security/test_magnitude_pilot.py`,
+`tests/unit/test_magnitude_provider.py`, `tests/integration/test_magnitude_pilot.py`,
+`tests/integration/test_vllm_pilot.py`,
 `tests/integration/test_engine_status.py`. Alle Nachweise verwenden Mocks; reale
 Inferenz, GPU-Betrieb und Modellqualität sind nicht belegt.
 

@@ -325,6 +325,9 @@ class AnalysisRuntime:
                 "digest": local[m.name].digest
                 if m.provider == self.provider_key and m.name in local
                 else None,
+                "digest_scope": "LOCAL_GGUF_ONLY_NOT_REMOTE_ATTESTATION"
+                if m.provider == "magnitude"
+                else "PROVIDER_MODEL_DIGEST",
             }
             for m in self.config.models.models.values()
         ]
@@ -341,7 +344,7 @@ class AnalysisRuntime:
             "inference_engine": "MOCK" if self.mocked else self.provider_key.upper(),
             "vram_scope": "Model memory when reported; not GPU total/utilization",
         }
-        if self.provider_key == "vllm" and any(
+        if self.provider_key in {"vllm", "magnitude"} and any(
             not record.ai_released for record in self.assessments.records.values()
         ):
             result.update(

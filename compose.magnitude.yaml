@@ -1,0 +1,92 @@
+# Standalone optional PUBLIC pilot; operator supplies an already reviewed image and GGUF.
+name: thesishounds-magnitude
+
+services:
+  frontend:
+    extends:
+      file: compose.yaml
+      service: frontend
+    ports: !override
+      - "127.0.0.1:${MAGNITUDE_FRONTEND_PORT:-8503}:8501"
+
+  backend:
+    extends:
+      file: compose.yaml
+      service: backend
+    environment:
+      INFERENCE_MODE: local_pilot
+      LOCAL_INFERENCE_PROVIDER: magnitude
+      MAGNITUDE_BASE_URL: http://magnitude:10100
+      MAGNITUDE_AUTH_TOKEN: ${MAGNITUDE_API_KEY:?Provide a reviewed local service key}
+      MAGNITUDE_ARTIFACT_DIR: /models
+      PILOT_MODEL_ID: ${MAGNITUDE_MODEL_ID:?Provide the approved registry model ID}
+      PILOT_PROFILE_ID: ${MAGNITUDE_PROFILE_ID:?Provide an approved PUBLIC experiment profile}
+      PILOT_ARCHITECTURE: A
+      PILOT_DOCUMENT_DIR: /pilot-documents
+      MAX_CONCURRENT_MODEL_REQUESTS: "1"
+    volumes: !override
+      - ${MAGNITUDE_CONFIG_DIR:?Provide reviewed runtime config}:/app/config:ro
+      - ${MAGNITUDE_MODEL_DIR:?Provide the reviewed single GGUF snapshot}:/models:ro
+      - ${MAGNITUDE_DOCUMENT_DIR:?Provide the registered PUBLIC pilot catalog}:/pilot-documents:ro
+    depends_on: !override
+      magnitude:
+        condition: service_healthy
+    networks: !override
+      frontend_api:
+        ipv4_address: 172.30.10.2
+      magnitude_inference:
+        ipv4_address: 172.30.50.2
+    extra_hosts: !override ["magnitude:172.30.50.3"]
+
+  magnitude:
+    image: ${MAGNITUDE_IMAGE:?Provide magnitudedev/magnitude with a reviewed sha256 digest}
+    pull_policy: never
+    user: "1000:1000"
+    entrypoint: [/bin/sh, /serving/start.sh]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 256
+    cpus: 4
+    mem_limit: 12g
+    restart: "on-failure:3"
+    stop_grace_period: 60s
+    logging:
+      driver: none
+    environment:
+      HOME: /data
+      MAGNITUDE_DESKTOP_STATE_DIR: /tmp/magnitude
+      MAGNITUDE_NETWORK_KEY: ${MAGNITUDE_API_KEY:?Provide a reviewed local service key}
+      MAGNITUDE_EXPECTED_VERSION: "0.3.8"
+      NVIDIA_VISIBLE_DEVICES: void
+    volumes:
+      - ${MAGNITUDE_MODEL_DIR:?Provide the reviewed single GGUF snapshot}:/models:ro
+      - ${MAGNITUDE_SEED_CONFIG:?Provide a clean pre-provisioned config.json}:/seed/config.json:ro
+      - ./infrastructure/magnitude/start.sh:/serving/start.sh:ro
+    tmpfs:
+      - /data:rw,exec,nosuid,size=1g,uid=1000,gid=1000,mode=0700
+      - /tmp:rw,exec,nosuid,size=1g,uid=1000,gid=1000,mode=1770
+    dns: [127.0.0.1]
+    networks:
+      magnitude_inference:
+        ipv4_address: 172.30.50.3
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, http://127.0.0.1:10100/health]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 300s
+
+networks:
+  frontend_api:
+    internal: true
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+  magnitude_inference:
+    internal: true
+    enable_ipv6: false
+    ipam:
+      config:
+        - subnet: 172.30.50.0/24

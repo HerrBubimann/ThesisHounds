@@ -1,4 +1,4 @@
-"""Read-only acceptance of a pre-provisioned safetensors snapshot; never downloads."""
+"""Read-only integrity check of a pre-provisioned serving snapshot; never downloads."""
 
 import argparse
 import json
@@ -16,14 +16,19 @@ def main(argv=None):
     args = parser.parse_args(argv)
     try:
         model = ModelRegistry.load(args.config_dir / "models.yaml").models[args.model_id]
-        if model.serving_artifact is None:
+        artifact = (
+            model.magnitude_artifact if model.provider == "magnitude" else model.serving_artifact
+        )
+        if artifact is None:
             raise ValueError("SERVING_MANIFEST_REQUIRED")
-        files = verify_snapshot(args.artifact_dir, model.serving_artifact)
+        files = verify_snapshot(args.artifact_dir, artifact)
         print(
             json.dumps(
                 {
                     "status": "LOCAL_FILES_VERIFIED_NOT_DEPLOYMENT_APPROVAL",
-                    "manifest_digest": model.serving_artifact.digest,
+                    "manifest_digest": artifact.sha256
+                    if model.provider == "magnitude"
+                    else artifact.digest,
                     "files": len(files),
                     "bytes": sum(v[0] for v in files.values()),
                 }

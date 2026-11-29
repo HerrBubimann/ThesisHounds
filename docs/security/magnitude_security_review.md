@@ -1,14 +1,14 @@
 # Magnitude Security Review
 
-Datum: **29.11.2026**. Status: **UNAPPROVED / Laufzeitintegration zurückgestellt**.
-Dies ist eine technische Vorprüfung, keine Hochschul-, Datenschutz- oder
+Datum: **29.11.2026**. Status: **optionaler PUBLIC-Pilot implementiert, reale Abnahme offen**.
+Dies ist eine technische Prüfung der Integration, keine Hochschul-, Datenschutz- oder
 Produktionsfreigabe. Die [bestehenden Produktionssperren](production_readiness.md)
 und die Defaultklassifizierung RESTRICTED bleiben bestehen. Vertrauliche Arbeiten
 dürfen mit dieser Änderung weiterhin nicht verarbeitet werden.
 
 ## Prüfumfang und Befunde
 
-Primärquellen und Commitstand stehen in der [Machbarkeitsanalyse](../infrastructure/magnitude.md).
+Primärquellen, Commitstand und Aktivierung stehen in der [Integrationsanleitung](../infrastructure/magnitude.md).
 API-/Konfigurationsdokumentation und ausgewählte Quellcodepfade wurden gelesen.
 Die tatsächlich installierte Engine, Binärdateien, Container-Layer und laufender
 Netzwerkverkehr konnten nicht untersucht werden: kein auffindbares Magnitude,
@@ -51,8 +51,8 @@ wird kein Prefixcache verwendet. Der
 nennt die Salt-Erweiterung ausdrücklich. Das ist Quellcode-/Releaseevidenz, kein
 hier ausgeführter Isolationstest.
 
-Ein späterer Adapter muss Cacheverwendung explizit festlegen. Erste Sicherheits-
-Baseline: `cache_prompt=false`. Geteiltes Caching erst nach Abnahme mit vom Server
+Der Adapter setzt `cache_prompt=false` und einen neuen zufälligen Salt je Aufruf.
+Geteiltes Caching erst nach Abnahme mit vom Server
 erzeugtem, nicht inhaltsbasiertem Salt pro autorisiertem Review-/Dokumentscope;
 Clients und Dokumenttexte dürfen ihn nicht bestimmen. Parallel zwei Sessions mit
 gleichem langem Prefix, unterschiedlichen Canaries und verschiedenen Scopes
@@ -73,7 +73,8 @@ und Tests, die unerlaubte Ziele vor dem Socketdispatch abweisen. Ein Paketmitsch
 einer laufenden Magnitude-Instanz fehlt. Diese Tests dürfen nicht als beobachteter
 Engine-Egress ausgegeben werden. Die bestehende
 `infrastructure/security/scripts/network_acceptance.py` prüft den Ollama-Mockstack;
-sie ist unverändert und attestiert Magnitude nicht.
+sie ist unverändert und attestiert Magnitude nicht. Der neue Standalone-Stack ist
+statisch geprüft; sein tatsächlicher Start und Egress bleiben separat offen.
 
 Auf einem freigegebenen isolierten Zielhost ist folgender Versuch erforderlich:
 
@@ -104,14 +105,25 @@ ersetzt keine Prüfung von DNS-, Host- und anderen erreichbaren Netzen.
 eine erweiterte Providerliste keine Dispatchberechtigung erteilen. PUBLIC,
 INTERNAL, CONFIDENTIAL, RESTRICTED und fehlende Klassifizierung bleiben gesperrt;
 kein Ersatzprovider erhält Inhalte. Die Transporttests blockieren Magnitude-,
-Cloud- und Proxy-Pfade vor dem Netzwerksink. Es gibt keinen neuen Inferenzmodus.
+Cloud- und Proxy-Pfade vor dem Netzwerksink. Die Auswahl erfolgt ausschließlich
+innerhalb des bestehenden `local_pilot` mit `LOCAL_INFERENCE_PROVIDER=magnitude`,
+GGUF-Prüfung, exakter Modell-/Profilbindung und ausdrücklicher Providerpolicy.
 Die bestehende Ollama-Testsuite deckt Schemafehler, Timeouts, gescheiterte Inferenz,
 Digestwechsel, DNS/Redirects und fehlende externe Fallbacks weiterhin ab.
 
-CI verwendet weiterhin synthetische Daten und Mockendpunkte. Ein echter
-Magnitude-Vertragstest wird erst mit einem Adapter implementiert und darf nicht
-durch eine erfundene Mock-API als erfolgreich ausgegeben werden. GPU-, Modell-,
-Cache- und Egresstests gehören separat auf abgenommene Infrastruktur.
+`tests/security/test_magnitude_pilot.py` prüft zusätzlich den vollständig
+konfigurierten Piloten: weiterhin kein nichtöffentliches Dispatch, keine fremden
+Ziele, DNS-Rebinding oder geänderten Artefakte. Provider-Vertragstests prüfen
+Schemafehler, JSON/SSE, Usage, Größenlimits, Timeout und Cancel. Integrationstests
+führen den vollständigen PDF-Begutachtungsablauf über den tatsächlichen Adapter
+mit Mock-HTTP aus und prüfen serielle Aufrufe mit verschiedenen Salts/Request-IDs.
+
+Der Standalone-Stack begrenzt Rechte, Netz, DNS und Ressourcen, verlangt einen
+geprüften Imagedigest, mountet nur GGUF/Seed/Startskript schreibgeschützt und hält
+State/Logs in tmpfs. Containerlogs sind aus. Dies ersetzt keinen Laufzeitnachweis.
+CI verwendet synthetische Daten und Mockendpunkte; die Antworten orientieren sich
+am geprüften Upstream-Protokoll. GPU-, Modell-, Cache- und Egresstests gehören
+weiterhin separat auf abgenommene Infrastruktur.
 
 Offen bleiben institutionelle Betreiberverantwortung, Identitäten, geprüfte
 Artefakte/Lizenzen, Speicher/Backups/Löschung, Datenschutzbewertung, Netzwerkabnahme,

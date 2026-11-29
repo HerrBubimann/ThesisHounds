@@ -1,4 +1,4 @@
-"""Actual PDF worker and API; Ollama HTTP responses remain explicit CI mocks."""
+"""Actual PDF worker and API; engine HTTP responses remain explicit CI mocks."""
 
 import hashlib
 import json
@@ -15,6 +15,9 @@ from streamlit.testing.v1 import AppTest
 
 from tests.fixtures.assessments import AssessmentProvider, human_submission
 from tests.fixtures.frontend import create_case_ui
+from tests.fixtures.magnitude import inventory as magnitude_inventory
+from tests.fixtures.magnitude import response as magnitude_response
+from tests.fixtures.magnitude import setup_magnitude
 from tests.fixtures.pilot import pilot_setup
 from tests.fixtures.vllm import discovery as vllm_discovery
 from tests.fixtures.vllm import response as vllm_response
@@ -38,10 +41,13 @@ def test_local_pilot_needs_actual_artifact_and_catalog_evidence(tmp_path):
         create_provider(config, async_client)
 
 
-@pytest.mark.parametrize("engine", ["ollama", "vllm"])
+@pytest.mark.parametrize("engine", ["ollama", "vllm", "magnitude"])
 def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path, engine):
     if engine == "vllm":
         config, vllm_model, key = setup_vllm(tmp_path)
+        catalog = config.pilot_document_dir
+    elif engine == "magnitude":
+        config, magnitude_model, key = setup_magnitude(tmp_path)
         catalog = config.pilot_document_dir
     else:
         directory, catalog, key = pilot_setup(tmp_path)
@@ -58,13 +64,22 @@ def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path,
     prompts = []
 
     async def controlled_http(_self, request):
+        if engine == "magnitude" and request.url.path == "/inference/v1/models":
+            return httpx.Response(200, json=magnitude_inventory(magnitude_model))
         if engine == "vllm" and request.url.path in {"/version", "/v1/models"}:
             return httpx.Response(200, json=vllm_discovery(vllm_model, request.url.path))
         if request.url.path == "/api/tags":
             return httpx.Response(
                 200, json={"models": [{"name": "qwen3:8b", "size": 1, "digest": "a" * 64}]}
             )
-        assert request.url.path == ("/v1/chat/completions" if engine == "vllm" else "/api/chat")
+        assert (
+            request.url.path
+            == {
+                "vllm": "/v1/chat/completions",
+                "magnitude": "/inference/v1/chat/completions",
+                "ollama": "/api/chat",
+            }[engine]
+        )
         payload = json.loads(request.content)
         prompts.append(payload)
         data = json.loads(payload["messages"][-1]["content"])
@@ -87,6 +102,8 @@ def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path,
         }
         if engine == "vllm":
             return httpx.Response(200, json=vllm_response(vllm_model, json.dumps(result)))
+        if engine == "magnitude":
+            return httpx.Response(200, json=magnitude_response(magnitude_model, json.dumps(result)))
         return httpx.Response(
             200,
             json={

@@ -40,9 +40,13 @@ class PolicyEngine:
             and model.approved_endpoint.rstrip("/") == self.pilot_endpoint
         )
         provider_approved = (
-            model.provider == "ollama"
-            and (model.approved_endpoint == "http://ollama:11434" or pilot_approved)
-        ) or (model.provider == "vllm" and pilot_approved and model.vllm_approved())
+            (
+                model.provider == "ollama"
+                and (model.approved_endpoint == "http://ollama:11434" or pilot_approved)
+            )
+            or (model.provider == "vllm" and pilot_approved and model.vllm_approved())
+            or (model.provider == "magnitude" and pilot_approved and model.magnitude_approved())
+        )
         approved = (
             model.local
             and provider_approved

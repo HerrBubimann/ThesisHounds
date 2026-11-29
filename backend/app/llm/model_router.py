@@ -35,7 +35,7 @@ class CapabilityRecord(BaseModel):
     reviewed_by: str = Field(min_length=1)
     measured_at: str = Field(min_length=1)
     mocked: bool = True
-    inference_engine: Literal["OLLAMA", "VLLM"] | None = None
+    inference_engine: Literal["OLLAMA", "VLLM", "MAGNITUDE"] | None = None
     engine_version: str | None = Field(default=None, min_length=1, max_length=100)
     scores: dict[TaskType, float] = Field(default_factory=dict)
     infrastructure: dict[str, Annotated[float, Field(ge=0, allow_inf_nan=False)] | None] = Field(
@@ -125,9 +125,9 @@ class ModelRouter:
                     record.model_id == model.id
                     and record.model_digest == digest(model)
                     and (
-                        model.provider != "vllm"
+                        model.provider not in {"vllm", "magnitude"}
                         or (
-                            record.inference_engine == "VLLM"
+                            record.inference_engine == model.inference_engine
                             and record.engine_version == model.engine_version
                         )
                     )

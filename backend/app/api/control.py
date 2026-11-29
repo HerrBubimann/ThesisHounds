@@ -34,10 +34,12 @@ async def model_status(runtime: RuntimeDependency) -> dict:
             },
             "magnitude": {
                 "experimental": True,
-                "integration_status": "DEFERRED_PENDING_RUNTIME_SECURITY_EVIDENCE",
-                "local_status": "NOT_PROBED",
+                "integration_status": "OPTIONAL_PUBLIC_LOCAL_PILOT",
+                "local_status": "SELECTED"
+                if runtime.provider_key == "magnitude"
+                else "NOT_CONFIGURED",
                 "engine_version_observed": None,
-                "approval_status": "UNAPPROVED",
+                "approval_status": "NO_UNIVERSITY_OR_CONFIDENTIAL_APPROVAL",
                 "performance": None,
                 "quality": None,
             },

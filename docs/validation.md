@@ -1,5 +1,49 @@
 # Tatsächlich ausgeführte Validierung
 
+## Optionaler Magnitude-PUBLIC-Pilot vom 29.11.2026
+
+Magnitude 0.3.8 ist als optionaler Provider im bestehenden Gateway integriert.
+Explizite PUBLIC-/Profil-/Modellbindung, geprüfte einzelne GGUF-Datei, begrenzte
+lokale Pfade mit DNS-Pinning, JSON-Schema/SSE, konservative Usagebudgets und ein
+residenter Modellaufruf gleichzeitig gelten auch für diesen Adapter. Der
+eigenständige CPU-Stack benötigt einen geprüften offiziellen Imagedigest und eine
+saubere vorab erzeugte Seedkonfiguration. Model Center und Benchmark unterscheiden
+konfigurierte Engine, unbekannte beobachtete Version und ausschließlich lokal
+geprüften GGUF-Digest. Ohne passende Engineversion wird alte Routerevidenz nicht
+übernommen; eine neue Enginepräferenz wird nicht erzeugt.
+
+Vollständiger Lauf mit `-W error`: **1297 Tests bestanden**, keine Fehlschläge,
+keine Skips und keine Warnungen, **201,14 s**. Kombinierte Zeilen-/Branch-Coverage:
+**87,39 %**, Mindestgrenze weiterhin 80 %.
+Beleg: `reports/magnitude-coverage.json`.
+Die 83 zusätzlichen Fälle prüfen HTTP-/SSE-Vertrag, fragmentierte Streams,
+Trunkierung und Tools, ungültige Schemas/Usage, HTTP-Fehler und Redirects,
+Timeout/Verbindungsabbruch/Cancel mit freigegebenen Gatewayplätzen, Artefaktänderung,
+Policy-/Modusgrenzen, Loopback und DNS-Rebinding, parallele Aufrufisolation bei
+serieller Inferenz, API-Status, Benchmarkmetadaten und enginegebundene Routerevidenz.
+Der vollständige PDF-/Human-First-/Beleg-/Freigabe-/Finalisierungsablauf läuft über
+den tatsächlichen Magnitude-Adapter mit ausdrücklich kontrolliertem HTTP.
+
+Ruff, Formatprüfung (411 Python-Dateien), Syntaxprüfung, `pip check`, Bandit mit
+Medium-/Medium-Grenze und Artefakt-Datenschutzscan bestanden. Alle **neun** Compose-
+Varianten wurden statisch gerendert und geprüft; die Magnitude-Mutationsfälle
+verwerfen unter anderem ungepinnte Images, veröffentlichte Ports, zusätzliche
+Rechte, beschreibbare Mounts, offene Netze und persistente Scratchkonfiguration.
+Bandits Treffer auf den rein statischen Vergleich des Container-Mountziels wurde
+gezielt begründet markiert; vorhandene Scanner-Kommentarwarnungen bleiben bestehen.
+Tests und Bandit liefen wegen Windows-Temp-/Plugin-Cache-Rechten außerhalb der Sandbox.
+Markdownstruktur und 156 lokale Dateilinks in 14 betroffenen Dokumenten geprüft;
+Mermaid-Diagramme wurden nicht grafisch gerendert.
+
+Keine neuen Abhängigkeiten, Modellgewichte oder Container heruntergeladen.
+`docker version` erreicht die Docker-Desktop-Linux-Engine-Pipe nicht. Ein tatsächlicher
+Magnitude-Containerstart, Anwendungsschemas gegen echte Gewichte, GPU-/Ressourcen-,
+Cache-/Lösch- und Engine-Egressabnahmen bleiben offen. Dieser Softwaretest ist keine
+Performance-, Fachqualitäts-, Hochschul- oder Produktionsfreigabe.
+[Betriebsanleitung](infrastructure/magnitude.md) ·
+[Security Review](security/magnitude_security_review.md) ·
+[ADR 010](decisions/010-magnitude-public-pilot.md).
+
 ## Versionskonflikte, getrennte UI-Aktualisierung und Ablaufanzeige vom 29.11.2026
 
 Entscheidungs- und Notizänderungen prüfen die vom Formular gelesene Revision je

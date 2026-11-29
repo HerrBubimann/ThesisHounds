@@ -17,6 +17,7 @@ from app.core.runtime import AnalysisRuntime
 from app.llm.model_registry import ModelRegistry
 from app.llm.providers.base import LLMProvider
 from app.llm.providers.demo import DemoProvider
+from app.llm.providers.magnitude import MagnitudeProvider
 from app.llm.providers.ollama import OllamaProvider
 from app.llm.providers.vllm import VLLMProvider
 from app.models.schemas import ErrorResponse, HealthResponse
@@ -46,6 +47,8 @@ def create_provider(config: Settings, client: httpx.AsyncClient) -> LLMProvider:
         raise ValueError("CONFIRMED_PA1_EXPERIMENT_CATALOG_REQUIRED")
     if config.local_inference_provider == "vllm":
         return VLLMProvider(config, client, registry)
+    if config.local_inference_provider == "magnitude":
+        return MagnitudeProvider(config, client, registry)
     return OllamaProvider(config, client)
 
 

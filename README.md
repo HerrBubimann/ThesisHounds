@@ -20,7 +20,7 @@ Beispielkriterien sind keine offiziellen DHBW-Kataloge.
 | Oberfläche | Streamlit mit Dokumentansicht, Befundvergleich und Gutachterwerkzeugen |
 | Backend | FastAPI mit serverseitigen Zugriffs-, Datenschutz- und Freigabeprüfungen |
 | Begutachtung | unabhängige menschliche und KI-Erstbewertung oder `MANUAL_ONLY` |
-| Inferenz | In-Process-Mock; lokale Ollama-/vLLM-Piloten benötigen eigene Freigaben |
+| Inferenz | In-Process-Mock; lokale Ollama-/vLLM-/Magnitude-Piloten benötigen eigene Freigaben |
 | Speicherung | flüchtige Fälle im RAM, begrenzte Aufbewahrung, kein Wiederanlauf nach Neustart |
 | Export | deterministischer Gutachtenentwurf als TXT oder Markdown |
 
@@ -96,6 +96,7 @@ flowchart TB
     Gateway --> Mock["Standard: In-Process-Mock"]
     Gateway --> Pilot["Optional: freigegebener<br/>Ollama-Pilot"]
     Gateway --> VLLM["Optional: experimenteller<br/>vLLM-PUBLIC-Pilot"]
+    Gateway --> Magnitude["Optional: experimenteller<br/>Magnitude-PUBLIC-Pilot"]
     Checks --> Local["Originaltext, Richtlinien und<br/>öffentliche Metadaten-Snapshots"]
     Assessment --> Human["Menschliche Entscheidungen<br/>und Schlussfreigabe"]
 ```
@@ -243,7 +244,11 @@ Auch dort bleibt `INFERENCE_MODE=mock` der Standard.
 Modellbereitstellung, GPU, Offline-/Hochschulbetrieb und native Entwicklung:
 [Setup](docs/setup.md). Der optionale vLLM-Pilot ist ein eigener Stack
 (`compose.vllm.yaml`) mit separater, geprüfter Konfiguration:
-[vLLM](docs/infrastructure/vllm.md). Verfügbare Hardware und tatsächliche Modellanforderungen
+[vLLM](docs/infrastructure/vllm.md). Der optionale Magnitude-Pilot verwendet
+`compose.magnitude.yaml`, eine geprüfte einzelne GGUF-Datei und ein eigenes internes
+Netz; zunächst als CPU-Profil. Anleitung mit Architekturdiagramm:
+[Magnitude](docs/infrastructure/magnitude.md). Reale Engine-/GPU-/Netzwerkabnahmen
+stehen aus. Verfügbare Hardware und tatsächliche Modellanforderungen
 müssen separat geprüft werden; Registry-Ressourcenwerte sind Schätzungen.
 
 ## Konfiguration und Sicherheitsgrenzen
@@ -348,16 +353,17 @@ Privacy-Benchmarks, npm-Audit, Trivy und Runtime-Smoke werden dort getrennt ausg
 Die kombinierte Coverage-Grenze bleibt **80 %**. Required Check:
 **`thesishounds-ci-gate`**, acht Pflichtjobs plus Gate.
 
-Der zuletzt dokumentierte Gesamtlauf vom **29.11.2026** umfasst den Schutz vor
-Versionskonflikten, getrennte UI-Aktualisierungen und die Ablaufanzeige:
+Der zuletzt dokumentierte Gesamtlauf vom **29.11.2026** umfasst zusätzlich den
+optionalen Magnitude-Piloten mit HTTP-/SSE-, Sicherheits- und Workflowtests:
 
 | Lokale Prüfung | Dokumentiertes Ergebnis |
 |---|---|
-| Gesamte Testsuite mit `-W error` | **1214 bestanden**, keine Skips und keine Warnungen |
-| Kombinierte Zeilen-/Branch-Coverage | **87,56 %**, Mindestgrenze 80 % |
-| Laufzeit der Gesamtsuite | 171,36 Sekunden |
+| Gesamte Testsuite mit `-W error` | **1297 bestanden**, keine Skips und keine Warnungen |
+| Kombinierte Zeilen-/Branch-Coverage | **87,39 %**, Mindestgrenze 80 % |
+| Laufzeit der Gesamtsuite | 201,14 Sekunden |
 | Ruff, Format und Syntax | bestanden |
 | `pip check`, Bandit und Artefakt-Datenschutzscan | bestanden |
+| Statische Dockerprüfung | alle neun Compose-Varianten bestanden |
 
 Die Werte sind lokale Nachweise mit synthetischen Daten; sie belegen keinen neuen
 Remote-CI-Lauf und keine reale Modell-/GPU-/Containerabnahme.
@@ -387,7 +393,7 @@ und Hochschulfreigaben fehlen; der Docker-Daemon war nicht erreichbar.
 Vorheriger Magnitude-Testnachweis vom 29.11.2026: **1026 Tests bestanden,
 86,89 % kombinierte Coverage**. Die Magnitude-Machbarkeitsprüfung ergänzt
 Engine-Metadaten, den Model-Center-Status, Prefillmetriken und Sicherheitsregressionen.
-Magnitude bleibt bis zur Laufzeit-/Sicherheitsabnahme zurückgestellt; Ollama bleibt
+Die technische Magnitude-Integration war damals zurückgestellt; Ollama bleibt
 vorgesehener Standard. Ruff, Syntaxprüfung, Dependency-Konsistenz, Artifact-Privacy
 und sieben statische Composevarianten bestanden. Echte Magnitude-/GPU-/Egress-
 oder Qualitätsmessungen liegen nicht vor; der Docker-Daemon war nicht erreichbar.
@@ -410,9 +416,9 @@ Freigaben bleiben offen; ein erfolgreicher Remote-CI-Lauf ist damit nicht belegt
 
 - [vLLM: optionaler PUBLIC-Pilot, API, Konfiguration und Reproduktion](docs/infrastructure/vllm.md)
 - [GPU-Anforderungen](docs/infrastructure/gpu_requirements.md) · [vLLM Security Review](docs/security/vllm_security_review.md) · [ADR 009](docs/decisions/009-optional-vllm-serving.md)
-- [Magnitude: Machbarkeit und zurückgestellte Integration](docs/infrastructure/magnitude.md)
+- [Magnitude: optionaler PUBLIC-Pilot, Containerstart und offene Abnahme](docs/infrastructure/magnitude.md)
 - [Ollama/Magnitude: Vergleichsprotokoll ohne erfundene Messwerte](docs/evaluation/inference_engine_comparison.md)
-- [Magnitude Security Review](docs/security/magnitude_security_review.md) · [ADR 008](docs/decisions/008-inference-engine-selection.md)
+- [Magnitude Security Review](docs/security/magnitude_security_review.md) · [ADR 010](docs/decisions/010-magnitude-public-pilot.md) · [historischer ADR 008](docs/decisions/008-inference-engine-selection.md)
 - [Requirements und Umsetzungsstand](docs/requirements/traceability.md)
 - [Human-First-Audit, Umsetzung und Testnachweise](docs/architecture/human_first_assessment.md)
 - [Automation Bias: Forschungsgrundlage](docs/research/automation_bias.md)

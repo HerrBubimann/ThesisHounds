@@ -1,7 +1,7 @@
 # Risk register
 
-Ergänzung 29.11.2026: Für den optionalen vLLM-PUBLIC-Pilot und die zurückgestellte
-Magnitude-Integration wurden keine neuen Risikoeinstufungen vergeben. Kontrollen und
+Ergänzung 29.11.2026: Für die optionalen vLLM-/Magnitude-PUBLIC-Piloten wurden
+keine neuen Risikoeinstufungen vergeben. Kontrollen und
 offene Abnahmen stehen im [vLLM Security Review](vllm_security_review.md), im
 [Magnitude Security Review](magnitude_security_review.md) und im
 [Bedrohungsmodell](threat_model.md#optionaler-vllm-pilot-ergänzung-29112026).

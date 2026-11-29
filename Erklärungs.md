@@ -156,7 +156,7 @@ eingebaut, eine vierte wurde nur untersucht:
 | **Mock** | Standard | immer, solange nichts anderes eingerichtet ist; keine echte KI |
 | **Ollama** | vorgesehene Standard-Engine für echte lokale Modelle | nur im kontrollierten **Pilotbetrieb** (einem Test mit echten Modellen und Freigaben) mit geprüften Modellen |
 | **vLLM** | optional, experimentell | nur in einem eigenen Pilot mit einer NVIDIA-Grafikkarte und einem geprüften Modell; noch nicht auf echter Hardware getestet |
-| Magnitude | nur untersucht, **nicht eingebaut** | – |
+| Magnitude | optionaler PUBLIC-Pilot eingebaut, reale Abnahme offen | `compose.magnitude.yaml` |
 
 Details für Technikinteressierte: [Architektur](docs/architecture.md),
 [vLLM](docs/infrastructure/vllm.md), [Magnitude](docs/infrastructure/magnitude.md).
@@ -792,7 +792,7 @@ Tests**. Nachweis: [Validierung](docs/validation.md).
 - Anzeige der Evaluationsberichte in der Oberfläche
 - offizielle, freigegebene DHBW-Bewertungskataloge
 - Recherche im Internet auf Basis des Dokuments
-- Magnitude als Engine (untersucht, aber zurückgestellt)
+- reale Magnitude-Engine-/GPU-/Netzwerkabnahme (optionaler PUBLIC-Adapter ist eingebaut)
 
 Eine Übersicht aller Sperren steht unter
 [Produktionsblocker](docs/security/production_readiness.md).

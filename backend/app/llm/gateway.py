@@ -138,6 +138,7 @@ class LLMGateway:
             self.outstanding -= 1
 
     def is_mocked(self, model_id: str | None = None) -> bool:
+        from app.llm.providers.magnitude import MagnitudeProvider
         from app.llm.providers.ollama import OllamaProvider
         from app.llm.providers.vllm import VLLMProvider
 
@@ -147,7 +148,7 @@ class LLMGateway:
             else list(self.providers.values())
         )
         return not providers or any(
-            not isinstance(p, OllamaProvider | VLLMProvider) for p in providers
+            not isinstance(p, OllamaProvider | VLLMProvider | MagnitudeProvider) for p in providers
         )
 
     async def available_models(self, classification, role):

@@ -1,5 +1,6 @@
 import hashlib
 import json
+import re
 from pathlib import Path, PurePosixPath
 from typing import Literal
 
@@ -11,6 +12,33 @@ Role = Literal[
 ]
 
 VLLM_VERSION = "0.34.0"
+MAGNITUDE_VERSION = "0.3.8"
+MAGNITUDE_SOURCE_REVISION = "38c49115ba8d628113010d0032cbb4d1e1cdfddc"
+
+
+class MagnitudeArtifact(BaseModel):
+    """One pre-provisioned GGUF with embedded tokenizer/template; never downloaded here."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+    repository: str = Field(pattern=r"^[\w.-]+/[\w.-]+$")
+    revision: str = Field(pattern=r"^[0-9a-f]{40}$")
+    filename: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,180}\.gguf$")
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    chat_template_version: str = Field(min_length=1, max_length=100)
+    license: str = Field(min_length=1, max_length=200)
+    quantization: str = Field(min_length=1, max_length=100)
+    reviewed_by: str = Field(min_length=1, max_length=100)
+    reviewed_at: str = Field(min_length=1, max_length=40)
+    license_reviewed: bool = False
+    provenance_reviewed: bool = False
+    security_reviewed: bool = False
+
+    @property
+    def files(self) -> dict[str, str]:
+        return {self.filename: self.sha256}
+
+    def deployable(self) -> bool:
+        return self.license_reviewed and self.provenance_reviewed and self.security_reviewed
 
 
 class HardwareRequirements(BaseModel):
@@ -125,7 +153,7 @@ class HuggingFaceArtifact(BaseModel):
 class ModelDefinition(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
     id: str = Field(pattern=r"^[a-z][a-z0-9_-]{0,39}$")
-    name: str = Field(pattern=r"^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,199}$")
+    name: str = Field(min_length=1, max_length=300)
     manufacturer: str = Field(min_length=1, max_length=100)
     model_family: str | None = Field(default=None, min_length=1, max_length=100)
     version: str | None = Field(default=None, min_length=1, max_length=100)
@@ -153,6 +181,7 @@ class ModelDefinition(BaseModel):
     approval_status: Literal["UNAPPROVED", "DEVELOPMENT_ONLY", "APPROVED"] = "UNAPPROVED"
     huggingface: HuggingFaceArtifact | None = None
     serving_artifact: ServingArtifact | None = None
+    magnitude_artifact: MagnitudeArtifact | None = None
     streaming_support: bool = False
     hardware_requirements: HardwareRequirements | None = None
 
@@ -169,6 +198,13 @@ class ModelDefinition(BaseModel):
 
     @model_validator(mode="after")
     def local_tag(self) -> "ModelDefinition":
+        pattern = (
+            r"[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,299}"
+            if self.provider == "magnitude"
+            else r"[a-zA-Z0-9][a-zA-Z0-9._:-]{0,199}"
+        )
+        if not re.fullmatch(pattern, self.name) or ".." in self.name.split("/"):
+            raise ValueError("INVALID_MODEL_NAME")
         if self.local and (":cloud" in self.name or self.name.endswith("-cloud")):
             raise ValueError("Cloud model tags are not local models")
         if self.enabled and self.huggingface and not self.huggingface.deployable():
@@ -176,6 +212,21 @@ class ModelDefinition(BaseModel):
         if self.provider == "vllm" and self.enabled and not self.vllm_approved():
             raise ValueError("VLLM_REQUIRES_APPROVED_VERSION_AND_COMPLETE_ARTIFACT")
         return self
+
+    def magnitude_approved(self) -> bool:
+        artifact = self.magnitude_artifact
+        return bool(
+            artifact
+            and artifact.deployable()
+            and self.engine_version == MAGNITUDE_VERSION
+            and self.version == artifact.revision
+            and self.expected_digest == artifact.sha256
+            and self.approval_status
+            == self.security_review_status
+            == self.license_status
+            == "APPROVED"
+            and self.streaming_support
+        )
 
     def vllm_approved(self) -> bool:
         artifact = self.serving_artifact
@@ -226,7 +277,7 @@ class ModelRegistry:
     def require_pilot_artifacts(
         self, model_ids: list[str], endpoint: str, provider: str = "ollama"
     ) -> "ModelRegistry":
-        if provider not in {"ollama", "vllm"}:
+        if provider not in {"ollama", "vllm", "magnitude"}:
             raise ValueError("PILOT_PROVIDER_NOT_SUPPORTED")
         models = [self.get(key) for key in model_ids]
         for model in models:
@@ -250,6 +301,8 @@ class ModelRegistry:
                 raise ValueError("PILOT_MODEL_ARTIFACT_APPROVAL_REQUIRED")
             if provider == "vllm" and not model.vllm_approved():
                 raise ValueError("VLLM_ARTIFACT_APPROVAL_REQUIRED")
+            if provider == "magnitude" and not model.magnitude_approved():
+                raise ValueError("MAGNITUDE_ARTIFACT_APPROVAL_REQUIRED")
         if len(models) > 1 and len({m.manufacturer for m in models}) != len(models):
             raise ValueError("PILOT_VERIFIER_MANUFACTURER_MUST_DIFFER")
         return ModelRegistry(models)

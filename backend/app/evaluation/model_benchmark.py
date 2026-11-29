@@ -21,6 +21,7 @@ from app.core.configuration import RuntimeConfig
 from app.llm.errors import LLMError
 from app.llm.gateway import CallBudget, LLMGateway
 from app.llm.providers.demo import DemoProvider
+from app.llm.providers.magnitude import MagnitudeProvider
 from app.llm.providers.ollama import OllamaProvider
 from app.llm.providers.vllm import VLLMProvider
 from app.monitoring.resources import completion_metrics, loaded_vram_bytes, sample_resources
@@ -102,7 +103,7 @@ async def benchmark(
     provider_key = keys.pop()
     provider = gateway.providers[provider_key]
     available = {m.name: m.digest for m in await provider.discover()}
-    mocked = not isinstance(provider, OllamaProvider | VLLMProvider)
+    mocked = not isinstance(provider, OllamaProvider | VLLMProvider | MagnitudeProvider)
     slots = asyncio.Semaphore(parallelism)
     active, peak = 0, 0
 
@@ -126,7 +127,9 @@ async def benchmark(
                 "configured_inference_engine": model.inference_engine,
                 "engine_version_configured": model.engine_version,
                 "engine_version_observed": getattr(provider, "observed_version", None),
-                "artifact_sha256": model.serving_artifact.digest
+                "artifact_sha256": model.magnitude_artifact.sha256
+                if model.magnitude_artifact
+                else model.serving_artifact.digest
                 if model.serving_artifact
                 else model.huggingface.sha256
                 if model.huggingface
@@ -135,6 +138,8 @@ async def benchmark(
                 if mocked
                 else "SERVING_ARTIFACT_MANIFEST"
                 if model.provider == "vllm"
+                else "LOCAL_GGUF_ONLY_NOT_REMOTE_ATTESTATION"
+                if model.provider == "magnitude"
                 else "OLLAMA_MANIFEST_NOT_GGUF_SHA256",
                 "case_id": case["id"],
                 "repeat": repeat,
@@ -144,7 +149,9 @@ async def benchmark(
                 "capability": case["capability"],
                 "model_digest": available.get(model.name),
                 "context_length": model.context_length,
-                "quantization": model.serving_artifact.quantization
+                "quantization": model.magnitude_artifact.quantization
+                if model.magnitude_artifact
+                else model.serving_artifact.quantization
                 if model.serving_artifact
                 else model.huggingface.quantization
                 if model.huggingface
@@ -308,7 +315,9 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--models", nargs="+", required=True)
     parser.add_argument("--repeats", type=int, default=1)
-    parser.add_argument("--provider", choices=["mock", "ollama", "vllm"], default="mock")
+    parser.add_argument(
+        "--provider", choices=["mock", "ollama", "vllm", "magnitude"], default="mock"
+    )
     parser.add_argument("--output", type=Path)
     parser.add_argument("--parallelism", type=int, default=1)
     parser.add_argument("--parallelism-grid", nargs="+", type=int)

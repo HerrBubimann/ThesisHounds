@@ -27,12 +27,29 @@ VLLM_ENDPOINTS = {
     ("http", "::1", 8001): frozenset({"::1"}),
 }
 VLLM_PATHS = frozenset({"/v1/models", "/v1/chat/completions", "/health", "/version", "/metrics"})
+MAGNITUDE_ENDPOINTS = {
+    ("http", "magnitude", 10100): frozenset({"172.30.50.3"}),
+    ("http", "localhost", 10100): frozenset({"127.0.0.1", "::1"}),
+    ("http", "127.0.0.1", 10100): frozenset({"127.0.0.1"}),
+    ("http", "::1", 10100): frozenset({"::1"}),
+}
+MAGNITUDE_PATHS = frozenset({"/inference/v1/models", "/inference/v1/chat/completions", "/health"})
 inference_dispatch: ContextVar[str | None] = ContextVar("inference_dispatch", default=None)
 
 
 def approved_target(url: httpx.URL, settings: "Settings | None" = None) -> frozenset[str]:
     addresses = ENDPOINTS.get((url.scheme, url.host, url.port or 80))
     paths = PATHS
+    if settings and settings.local_inference_provider == "magnitude":
+        configured = httpx.URL(str(settings.inference_base_url))
+        addresses = MAGNITUDE_ENDPOINTS.get((url.scheme, url.host, url.port or 80))
+        if (url.scheme, url.host, url.port) != (
+            configured.scheme,
+            configured.host,
+            configured.port,
+        ):
+            addresses = None
+        paths = MAGNITUDE_PATHS
     if settings and settings.local_inference_provider == "vllm":
         configured = httpx.URL(str(settings.inference_base_url))
         addresses = VLLM_ENDPOINTS.get((url.scheme, url.host, url.port or 80))

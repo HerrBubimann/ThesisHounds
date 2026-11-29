@@ -6,7 +6,7 @@ Einsteigerfreundliche Gesamterklärung: [Erklärungs.md](../Erklärungs.md).
 Optionaler experimenteller vLLM-PUBLIC-Pilot als eigener Stack (`compose.vllm.yaml`,
 eigene geprüfte Konfigurationskopie, eine NVIDIA-GPU, Architektur A):
 [Betrieb und Grenzen](infrastructure/vllm.md), [GPU](infrastructure/gpu_requirements.md).
-Magnitude ist untersucht, aber nicht integriert: [Machbarkeit](infrastructure/magnitude.md).
+Magnitude ist als optionaler PUBLIC-Pilot integriert: [Konfiguration und offene Abnahme](infrastructure/magnitude.md).
 
 Neue Begutachtungsoberfläche:
 [Navigation, Anlageassistent und Reviewablauf](frontend/review_workflow.md),
@@ -284,6 +284,14 @@ Konfigurationskopie muss vLLM in `policies.yaml` erlauben,
 nicht. Nativ sind nur `http://localhost:8001` bzw. `127.0.0.1`/`::1` auf Port 8001
 zulässig; der Schlüssel `VLLM_AUTH_TOKEN` muss mindestens 16 Zeichen haben.
 Anleitung und offene Abnahmen: [vLLM](infrastructure/vllm.md).
+
+Der optionale Magnitude-Pilot (`LOCAL_INFERENCE_PROVIDER=magnitude`) wird separat
+mit `compose.magnitude.yaml` gestartet. Er benötigt dieselben PUBLIC-/Profilgrenzen,
+ein geprüftes einzelnes GGUF, exakte Modell-ID, gepinntes offizielles Image und
+saubere vorab erzeugte Seedkonfiguration. Residentes Modell, Architektur A und
+höchstens ein Modellaufruf gleichzeitig; zunächst CPU ohne GPU-Geräte. In der
+externen Konfiguration `magnitude` ausdrücklich erlauben und sequenzielles Entladen
+deaktivieren. Anleitung: [Magnitude](infrastructure/magnitude.md).
 
 ## Vorbereitung eines DHBW-Servers
 
