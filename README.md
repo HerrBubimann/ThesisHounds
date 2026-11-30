@@ -417,6 +417,7 @@ Freigaben bleiben offen; ein erfolgreicher Remote-CI-Lauf ist damit nicht belegt
 - [vLLM: optionaler PUBLIC-Pilot, API, Konfiguration und Reproduktion](docs/infrastructure/vllm.md)
 - [GPU-Anforderungen](docs/infrastructure/gpu_requirements.md) · [vLLM Security Review](docs/security/vllm_security_review.md) · [ADR 009](docs/decisions/009-optional-vllm-serving.md)
 - [Magnitude: optionaler PUBLIC-Pilot, Containerstart und offene Abnahme](docs/infrastructure/magnitude.md)
+- [HPC-Cluster DHBW Mosbach: Batch-Jobs per `hpc_run.py` starten und Ergebnisse holen](docs/infrastructure/hpc.md)
 - [Ollama/Magnitude: Vergleichsprotokoll ohne erfundene Messwerte](docs/evaluation/inference_engine_comparison.md)
 - [Magnitude Security Review](docs/security/magnitude_security_review.md) · [ADR 010](docs/decisions/010-magnitude-public-pilot.md) · [historischer ADR 008](docs/decisions/008-inference-engine-selection.md)
 - [Requirements und Umsetzungsstand](docs/requirements/traceability.md)

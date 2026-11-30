@@ -11,10 +11,10 @@ RUN_CI := $(PYTHON) infrastructure/scripts/run_ci.py
 TARGETS := lint format-check test test-unit test-integration test-security coverage \
            security docker-check docker-smoke ci
 
-.PHONY: help install format $(TARGETS)
+.PHONY: help install format hpc-setup hpc-run $(TARGETS)
 
 help:
-	@echo "Targets: install format $(TARGETS)"
+	@echo "Targets: install format hpc-setup hpc-run $(TARGETS)"
 
 install:
 	$(PYTHON) -m pip install --require-hashes -r requirements-dev.lock
@@ -22,6 +22,16 @@ install:
 format:
 	$(PYTHON) -m ruff check --fix .
 	$(PYTHON) -m ruff format .
+
+# DHBW HPC cluster (docs/infrastructure/hpc.md). Example:
+#   make hpc-run GPU=a100 TIME=02:00:00 CMD="python my_benchmark.py"
+GPU ?= none
+TIME ?= 01:00:00
+hpc-setup:
+	$(PYTHON) infrastructure/scripts/hpc_run.py setup
+
+hpc-run:
+	$(PYTHON) infrastructure/scripts/hpc_run.py run --gpu $(GPU) --time $(TIME) -- "$(CMD)"
 
 $(TARGETS):
 	$(RUN_CI) $@
