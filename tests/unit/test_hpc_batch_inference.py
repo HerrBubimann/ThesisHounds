@@ -152,3 +152,143 @@ def test_main_fails_when_every_call_fails(tmp_path, monkeypatch):
          "--output", str(tmp_path / "o")]
     )  # fmt: skip
     assert code == 1
+
+
+@pytest.mark.parametrize(
+    "engine,path",
+    [
+        ("vllm", "/v1/chat/completions"),
+        ("magnitude", "/inference/v1/chat/completions"),
+    ],
+)
+def test_native_chat_contract_and_unavailable_measurements(engine, path):
+    sent = {}
+
+    def send(base_url, endpoint, payload, timeout):
+        sent.update(endpoint=endpoint, payload=payload)
+        return {
+            "model": "qwen3-hpc",
+            "choices": [
+                {
+                    "message": {"role": "assistant", "content": '{"ok": true}'},
+                    "finish_reason": "stop",
+                }
+            ],
+            "usage": {"prompt_tokens": 20, "completion_tokens": 4},
+        }
+
+    row = batch.run_case(
+        "http://127.0.0.1:1",
+        "qwen3-hpc",
+        CASE,
+        0,
+        schema={"type": "object"},
+        validate=json.loads,
+        options=batch.DEFAULT_OPTIONS,
+        timeout=1,
+        send=send,
+        engine=engine,
+    )
+    assert sent["endpoint"] == path
+    assert sent["payload"]["response_format"]["json_schema"]["strict"] is True
+    assert sent["payload"]["max_tokens"] == 768
+    assert "options" not in sent["payload"] and "think" not in sent["payload"]
+    if engine == "magnitude":
+        assert sent["payload"]["cache_prompt"] is False and sent["payload"]["store"] is False
+    else:
+        assert sent["payload"]["chat_template_kwargs"] == {"enable_thinking": False}
+    assert row["engine"] == engine and row["schema_valid"] is True
+    assert row["prompt_tokens"] == 20 and row["output_tokens"] == 4
+    assert row["tokens_per_second"] is None and row["load_seconds"] is None
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        {},
+        {"model": "wrong", "choices": []},
+        {"model": "m", "choices": [{"message": {"content": ""}, "finish_reason": "stop"}]},
+        {
+            "model": "m",
+            "choices": [{"message": {"content": "ok", "tool_calls": [1]}, "finish_reason": "stop"}],
+        },
+        {
+            "model": "m",
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}],
+            "usage": {"completion_tokens": -1},
+        },
+    ],
+)
+def test_native_invalid_responses_are_recorded_as_errors(response):
+    row = batch.run_case(
+        "http://127.0.0.1:1",
+        "m",
+        CASE,
+        0,
+        schema=None,
+        validate=None,
+        options={},
+        timeout=1,
+        send=lambda *_: response,
+        engine="vllm",
+    )
+    assert row["error"]
+
+
+def test_magnitude_timings_are_normalized_without_inventing_load_time():
+    content, truncated, metrics = batch.native_response(
+        {
+            "model": "m",
+            "choices": [{"message": {"content": "ok"}, "finish_reason": "length"}],
+            "usage": {"prompt_tokens": 10, "completion_tokens": 4},
+            "timings": {"prompt_ms": 200, "predicted_ms": 500},
+        },
+        "m",
+    )
+    assert content == "ok" and truncated
+    assert metrics["tokens_per_second"] == 8 and metrics["prefill_tokens_per_second"] == 50
+    assert metrics["load_seconds"] is None
+
+
+@pytest.mark.parametrize("failure", ["http", "schema", "truncated"])
+def test_partial_batch_failure_sets_exit_code_but_keeps_all_results(tmp_path, monkeypatch, failure):
+    prompts = write_lines(
+        tmp_path / "p.jsonl", {"id": "a", "prompt": "x"}, {"id": "b", "prompt": "y"}
+    )
+    counter = []
+
+    def send(*_args):
+        counter.append(1)
+        if len(counter) == 1 and failure == "http":
+            raise urllib.error.URLError("unavailable")
+        return {
+            "model": "m",
+            "choices": [
+                {
+                    "message": {
+                        "content": "invalid"
+                        if (len(counter) == 1 and failure == "schema")
+                        else '{"ok":true}'
+                    },
+                    "finish_reason": "length"
+                    if len(counter) == 1 and failure == "truncated"
+                    else "stop",
+                }
+            ],
+        }
+
+    monkeypatch.setattr(batch, "post_json", send)
+    monkeypatch.setattr(
+        batch,
+        "synthetic_suite",
+        lambda: (batch.load_prompts(prompts), {"type": "object"}, json.loads),
+    )
+    out = tmp_path / "out"
+    code = batch.main(
+        ["--host", "http://127.0.0.1:1", "--engine", "vllm", "--models", "m", "--output", str(out)]
+    )
+    assert code == 1
+    rows = [json.loads(line) for line in (out / "results.jsonl").read_text().splitlines()]
+    assert len(rows) == 2 and rows[1]["schema_valid"]
+    summary = json.loads((out / "summary.json").read_text())
+    assert summary["engine"] == "vllm" and summary["loaded_models_after_run"]["m"] is None

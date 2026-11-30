@@ -3,7 +3,7 @@
 [![CI](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml)
 
 Lokale Entwicklungsbasis zur unabhängigen Zweitbegutachtung von PA1, PA2 und
-Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 29.11.2026.**
+Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 30.11.2026.**
 FastAPI bleibt Sicherheitsinstanz; Streamlit stellt den Gutachterarbeitsbereich
 bereit. Ein separater LangGraph-Ablauf dient den gekennzeichneten Legacy-Experimenten.
 
@@ -21,6 +21,7 @@ Beispielkriterien sind keine offiziellen DHBW-Kataloge.
 | Backend | FastAPI mit serverseitigen Zugriffs-, Datenschutz- und Freigabeprüfungen |
 | Begutachtung | unabhängige menschliche und KI-Erstbewertung oder `MANUAL_ONLY` |
 | Inferenz | In-Process-Mock; lokale Ollama-/vLLM-/Magnitude-Piloten benötigen eigene Freigaben |
+| HPC | Separate SLURM-Inferenz-Batches mit Ollama, vLLM oder Magnitude für öffentliche/synthetische Texte; Clusterabnahme offen |
 | Speicherung | flüchtige Fälle im RAM, begrenzte Aufbewahrung, kein Wiederanlauf nach Neustart |
 | Export | deterministischer Gutachtenentwurf als TXT oder Markdown |
 
@@ -99,7 +100,29 @@ flowchart TB
     Gateway --> Magnitude["Optional: experimenteller<br/>Magnitude-PUBLIC-Pilot"]
     Checks --> Local["Originaltext, Richtlinien und<br/>öffentliche Metadaten-Snapshots"]
     Assessment --> Human["Menschliche Entscheidungen<br/>und Schlussfreigabe"]
+
+    subgraph HPC["Separater HPC-Batchbetrieb: öffentliche / synthetische Testfälle"]
+        CLI["hpc_run.py infer<br/>--engine ollama / vllm / magnitude"]
+        CLI --> SSH["Lehre-VPN + SSH<br/>Code hochladen"]
+        SSH --> SLURM["SLURM: Ressourcen zuweisen<br/>und begrenzten Job starten"]
+        SLURM --> Batch["Gemeinsamer Batch-Client<br/>Prompts, Schema und Messungen"]
+        Batch --> HO["Ollama<br/>temporär auf 127.0.0.1"]
+        Batch --> HV["vLLM 0.34.0<br/>vorinstalliert, lokaler Snapshot"]
+        Batch --> HM["Magnitude 0.3.8<br/>vorinstalliert, geprüfte Modellkonfiguration"]
+        HO --> Results["results.jsonl + summary.json<br/>Engine beenden, Ergebnisse abholen"]
+        HV --> Results
+        HM --> Results
+    end
+    Results --> Reports["Lokal: reports/hpc/Lauf-ID/"]
 ```
+
+Der HPC-Batchbetrieb wird ausdrücklich per CLI gestartet. Er verwendet die synthetischen
+Benchmarkfälle und das Antwortschema der App, ist aber kein HPC-Provider des `LLMGateway`:
+Bewertungen im Browser und lokale Embeddings werden nicht automatisch ausgelagert.
+vLLM und Magnitude benötigen vorab installierte Engines und geprüfte Modellartefakte auf
+dem Cluster. Alle drei Dienste laufen nur während des Jobs auf dem Rechenknoten;
+die Zulässigkeit dieser temporären Server ist mit dem Clusteradministrator zu klären.
+[HPC-Einrichtung, Befehle und Grenzen](docs/infrastructure/hpc.md).
 
 - Pflichtkriterien, kontrollierte semantische Spezialistenplanung, begrenzte
   unabhängige Modellgegenprüfung und dokument-/profilgebundene Provenance.

@@ -33,10 +33,12 @@ hpc-setup:
 hpc-run:
 	$(PYTHON) infrastructure/scripts/hpc_run.py run --gpu $(GPU) --time $(TIME) -- "$(CMD)"
 
-# Batch inference with a job-local Ollama, e.g. make hpc-infer MODELS="qwen3:8b mistral:7b"
-MODELS ?= qwen3:8b
+# Job-local inference. Native engines need MODELS and cluster paths via EXTRA.
+ENGINE ?= ollama
+MODELS ?=
+EXTRA ?=
 hpc-infer:
-	$(PYTHON) infrastructure/scripts/hpc_run.py infer --models $(MODELS)
+	$(PYTHON) infrastructure/scripts/hpc_run.py infer --engine $(ENGINE) $(if $(strip $(MODELS)),--models $(MODELS)) $(EXTRA)
 
 $(TARGETS):
 	$(RUN_CI) $@

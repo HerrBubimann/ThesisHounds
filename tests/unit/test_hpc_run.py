@@ -1,5 +1,6 @@
 """HPC runner: secrets never leave the machine and every failure is reported, never silent."""
 
+import shlex
 import subprocess
 import tarfile
 
@@ -198,8 +199,7 @@ def test_infer_command_quotes_models_and_checks_prompt_upload():
         ["qwen3:8b", "library/mistral:7b"], 2, "./eval/p.jsonl", ["eval/p.jsonl"]
     )
     assert command == (
-        "bash infrastructure/scripts/hpc_ollama_batch.sh qwen3:8b,library/mistral:7b 2 "
-        "eval/p.jsonl"
+        "bash infrastructure/scripts/hpc_ollama_batch.sh qwen3:8b,library/mistral:7b 2 eval/p.jsonl"
     )
     with pytest.raises(hpc_run.HpcError, match="nicht hochgeladen"):
         hpc_run.build_infer_command(["qwen3:8b"], 1, "data/secret.jsonl", [])
@@ -216,7 +216,7 @@ def test_invalid_infer_options_are_rejected(models, repeats):
 
 
 def test_infer_script_failures_have_messages():
-    for code in range(30, 35):
+    for code in range(30, 36):
         message, hint = hpc_run.describe_failure(hpc_run.PollResult(True, "FAILED", code))
         assert "Exit-Code" not in message and hint
 
@@ -233,3 +233,74 @@ def test_tail_reads_last_lines(tmp_path):
     log.write_text("\n".join(str(i) for i in range(50)), encoding="utf-8")
     assert hpc_run.tail(log, 2) == "48\n49"
     assert hpc_run.tail(tmp_path / "missing") == ""
+
+
+@pytest.mark.parametrize("engine", ["vllm", "magnitude"])
+def test_native_command_preserves_cluster_paths_and_explicit_model(engine):
+    options = (
+        {"model_path": "/shared/reviewed models"}
+        if engine == "vllm"
+        else {"seed_config": "~/reviewed config.json"}
+    )
+    command = hpc_run.build_infer_command(
+        ["Qwen/Qwen3-8B"],
+        2,
+        "eval/p.jsonl",
+        ["eval/p.jsonl"],
+        engine=engine,
+        engine_bin=f"~/engines/{engine}/bin/{engine}",
+        **options,
+    )
+    parts = shlex.split(command)
+    assert parts[:2] == ["python", hpc_run.NATIVE_INFER_SCRIPT]
+    assert parts[parts.index("--engine") + 1] == engine
+    assert parts[parts.index("--model") + 1] == "Qwen/Qwen3-8B"
+    assert parts[-2:] == ["--prompts", "eval/p.jsonl"]
+    for value in options.values():
+        assert value in parts
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        {"engine": "other"},
+        {"engine": "vllm"},
+        {"engine": "vllm", "engine_bin": "/bin/vllm"},
+        {"engine": "vllm", "engine_bin": "relative/vllm", "model_path": "/models"},
+        {"engine": "vllm", "engine_bin": "/bin/vllm", "model_path": "/models\nmalicious"},
+        {"engine": "magnitude", "engine_bin": "/bin/magnitude", "model_path": "/models"},
+        {"engine": "ollama", "engine_bin": "/bin/ollama"},
+        {"startup_timeout": 0},
+    ],
+)
+def test_bad_engine_options_fail_before_ssh(options):
+    with pytest.raises(hpc_run.HpcError):
+        hpc_run.build_infer_command(["qwen3:8b"], 1, None, [], **options)
+
+
+def test_native_engine_requires_one_model():
+    with pytest.raises(hpc_run.HpcError, match="genau ein Modell"):
+        hpc_run.build_infer_command(
+            ["a", "b"], 1, None, [], engine="vllm", engine_bin="/bin/vllm", model_path="/models"
+        )
+
+
+def test_native_cli_does_not_inherit_ollama_model_or_accept_wrong_gpu(monkeypatch):
+    monkeypatch.setattr(hpc_run, "notify", lambda *a, **k: None)
+    assert hpc_run.main(["infer", "--engine", "vllm"]) == hpc_run.EXIT_SETUP_FAILED
+    assert (
+        hpc_run.main(["infer", "--engine", "vllm", "--models", "qwen", "--gpu", "v100"])
+        == hpc_run.EXIT_SETUP_FAILED
+    )
+
+
+def test_default_ollama_infer_remains_compatible(monkeypatch):
+    commands = []
+
+    def execute(args, make_command):
+        commands.append(make_command([]))
+        return 0
+
+    monkeypatch.setattr(hpc_run, "execute_job", execute)
+    assert hpc_run.main(["infer"]) == 0
+    assert commands == ["bash infrastructure/scripts/hpc_ollama_batch.sh qwen3:8b 1"]

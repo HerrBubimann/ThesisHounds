@@ -67,7 +67,9 @@ _USER = re.compile(r"^[A-Za-z0-9._-]+$")
 _SLURM_TIME = re.compile(r"^(\d+-)?\d{1,2}(:\d{2}){1,2}$")
 _MEMORY = re.compile(r"^\d+[KMGT]?$")
 _OLLAMA_MODEL = re.compile(r"^[a-z0-9][a-z0-9._-]*(/[a-z0-9._-]+)?(:[A-Za-z0-9._-]+)?$")
+_NATIVE_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}")
 INFER_SCRIPT = "infrastructure/scripts/hpc_ollama_batch.sh"
+NATIVE_INFER_SCRIPT = "infrastructure/scripts/hpc_native_batch.py"
 DEFAULT_INFER_MODELS = ["qwen3:8b"]
 
 
@@ -167,17 +169,69 @@ def validate_job_options(gpu: str, time_limit: str, cpus: int, mem: str) -> None
 
 
 def build_infer_command(
-    models: list[str], repeats: int, prompts: str | None, uploaded: list[str]
+    models: list[str],
+    repeats: int,
+    prompts: str | None,
+    uploaded: list[str],
+    *,
+    engine: str = "ollama",
+    engine_bin: str | None = None,
+    model_path: str | None = None,
+    seed_config: str | None = None,
+    startup_timeout: int = 600,
 ) -> str:
-    """Job command for a batch inference run with a job-local Ollama server."""
+    """Validate locally before connecting; remote paths refer to provisioned cluster files."""
+    if engine not in {"ollama", "vllm", "magnitude"}:
+        raise HpcError(f"Unbekannte Inferenz-Engine '{engine}'.")
     if not models or len(models) > 10 or len(set(models)) != len(models):
         raise HpcError("1 bis 10 verschiedene Modelle angeben.", "Beispiel: --models qwen3:8b")
     for model in models:
-        if not _OLLAMA_MODEL.match(model):
-            raise HpcError(f"'{model}' ist kein gültiger Ollama-Modellname.", "z. B. qwen3:8b")
+        pattern = _OLLAMA_MODEL if engine == "ollama" else _NATIVE_MODEL
+        if not pattern.fullmatch(model):
+            raise HpcError(f"'{model}' ist kein gültiger Modellname.", "z. B. qwen3:8b")
     if not 1 <= repeats <= 20:
         raise HpcError("--repeats muss zwischen 1 und 20 liegen.")
-    parts = ["bash", INFER_SCRIPT, ",".join(models), str(repeats)]
+    if not 1 <= startup_timeout <= 3600:
+        raise HpcError("--startup-timeout muss zwischen 1 und 3600 Sekunden liegen.")
+    if engine == "ollama":
+        if engine_bin or model_path or seed_config:
+            raise HpcError(
+                "--engine-bin, --model-path und --seed-config gelten nur für native Engines."
+            )
+        if startup_timeout != 600:
+            raise HpcError("--startup-timeout gilt nur für vLLM und Magnitude.")
+        parts = ["bash", INFER_SCRIPT, ",".join(models), str(repeats)]
+    else:
+        if len(models) != 1 or not engine_bin:
+            raise HpcError("vLLM/Magnitude benötigen genau ein Modell und --engine-bin.")
+        if engine == "vllm" and (not model_path or seed_config):
+            raise HpcError("vLLM benötigt --model-path und unterstützt kein --seed-config.")
+        if engine == "magnitude" and (not seed_config or model_path):
+            raise HpcError("Magnitude benötigt --seed-config und unterstützt kein --model-path.")
+        for remote_path in (engine_bin, model_path, seed_config):
+            if remote_path is not None and (
+                not remote_path.startswith(("/", "~/"))
+                or any(c in remote_path for c in ("\n", "\r", "\0"))
+            ):
+                raise HpcError("Clusterpfade müssen absolut sein oder mit ~/ beginnen.")
+        parts = [
+            "python",
+            NATIVE_INFER_SCRIPT,
+            "--engine",
+            engine,
+            "--engine-bin",
+            engine_bin,
+            "--model",
+            models[0],
+            "--repeats",
+            str(repeats),
+            "--startup-timeout",
+            str(startup_timeout),
+        ]
+        if model_path:
+            parts += ["--model-path", model_path]
+        if seed_config:
+            parts += ["--seed-config", seed_config]
     if prompts:
         relative = Path(prompts).as_posix().removeprefix("./")
         if relative not in uploaded:
@@ -186,7 +240,7 @@ def build_infer_command(
                 "Sie muss im Projektordner liegen und darf nicht von .gitignore erfasst sein. "
                 "Nur synthetische oder öffentliche Texte verwenden.",
             )
-        parts.append(relative)
+        parts += [relative] if engine == "ollama" else ["--prompts", relative]
     return " ".join(shlex.quote(p) for p in parts)
 
 
@@ -614,6 +668,10 @@ INFER_FAILURES = {
     32: ("Ollama-Archiv konnte nicht entpackt werden.", "Speicherplatz im Home prüfen."),
     33: ("Ollama ist im Job nicht gestartet.", "output/ollama.log in den Ergebnissen prüfen."),
     34: ("Modell konnte nicht geladen werden.", "Modellname prüfen; output/ollama-pull.log."),
+    35: (
+        "Native Inferenz-Engine konnte nicht vorbereitet oder gestartet werden.",
+        "Clusterinstallation, Version, Modellpfade und output/<engine>.log prüfen.",
+    ),
 }
 
 
@@ -736,8 +794,24 @@ def command_run(args: argparse.Namespace) -> int:
 
 
 def command_infer(args: argparse.Namespace) -> int:
+    models = args.models or (DEFAULT_INFER_MODELS if args.engine == "ollama" else [])
+    if not models:
+        raise HpcError("Für vLLM/Magnitude --models mit der exakten Modell-ID angeben.")
+    if args.engine == "vllm" and args.gpu != "a100":
+        raise HpcError("Das vLLM-HPC-Profil benötigt --gpu a100 (eine GPU).")
     return execute_job(
-        args, lambda files: build_infer_command(args.models, args.repeats, args.prompts, files)
+        args,
+        lambda files: build_infer_command(
+            models,
+            args.repeats,
+            args.prompts,
+            files,
+            engine=args.engine,
+            engine_bin=args.engine_bin,
+            model_path=args.model_path,
+            seed_config=args.seed_config,
+            startup_timeout=args.startup_timeout,
+        ),
     )
 
 
@@ -794,15 +868,26 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("command", nargs=argparse.REMAINDER, help="Befehl im Projektordner.")
     infer = sub.add_parser(
         "infer",
-        help="KI-Batch: Ollama nur für die Dauer des Jobs starten, Prompts abarbeiten, "
+        help="KI-Batch: Ollama, vLLM oder Magnitude für die Dauer des Jobs starten, "
         "Antworten und Zeiten holen.",
     )
-    infer.add_argument("--models", nargs="+", default=DEFAULT_INFER_MODELS)
+    infer.add_argument("--engine", choices=["ollama", "vllm", "magnitude"], default="ollama")
+    infer.add_argument("--models", nargs="+", help="Ollama-Tags oder exakte native Modell-ID.")
+    infer.add_argument("--engine-bin", help="Absoluter Clusterpfad zur vorinstallierten Engine.")
+    infer.add_argument(
+        "--model-path", help="vLLM: vollständiger lokaler Modellsnapshot auf dem Cluster."
+    )
+    infer.add_argument(
+        "--seed-config", help="Magnitude: geprüfte Cluster-config.json mit Modellbindung."
+    )
+    infer.add_argument(
+        "--startup-timeout", type=int, default=600, help="Native Startfrist in Sekunden."
+    )
     infer.add_argument("--repeats", type=int, default=1)
     infer.add_argument(
         "--prompts", help="JSONL im Projektordner (nur synthetisch/öffentlich); Standard: synthetic"
     )
-    infer.add_argument("--gpu", default="a100", choices=sorted(set(GPU_PRESETS) - {"none"}))
+    infer.add_argument("--gpu", default="a100", choices=sorted(GPU_PRESETS))
     infer.add_argument("--time", default="01:00:00")
     infer.add_argument("--cpus", type=int, default=8)
     infer.add_argument("--mem", default="32G")
