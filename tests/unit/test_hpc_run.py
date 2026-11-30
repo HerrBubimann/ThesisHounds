@@ -193,6 +193,41 @@ def test_ssh_is_always_non_interactive_by_default():
     assert "BatchMode=yes" not in hpc_run.ssh_options(config(), batch=False)
 
 
+def test_infer_command_quotes_models_and_checks_prompt_upload():
+    command = hpc_run.build_infer_command(
+        ["qwen3:8b", "library/mistral:7b"], 2, "./eval/p.jsonl", ["eval/p.jsonl"]
+    )
+    assert command == (
+        "bash infrastructure/scripts/hpc_ollama_batch.sh qwen3:8b,library/mistral:7b 2 "
+        "eval/p.jsonl"
+    )
+    with pytest.raises(hpc_run.HpcError, match="nicht hochgeladen"):
+        hpc_run.build_infer_command(["qwen3:8b"], 1, "data/secret.jsonl", [])
+
+
+@pytest.mark.parametrize(
+    "models,repeats",
+    [([], 1), (["qwen3:8b", "qwen3:8b"], 1), (["x;rm -rf ~"], 1), (["$(id)"], 1),
+     (["qwen3:8b"], 0), (["qwen3:8b"], 21)],
+)  # fmt: skip
+def test_invalid_infer_options_are_rejected(models, repeats):
+    with pytest.raises(hpc_run.HpcError):
+        hpc_run.build_infer_command(models, repeats, None, [])
+
+
+def test_infer_script_failures_have_messages():
+    for code in range(30, 35):
+        message, hint = hpc_run.describe_failure(hpc_run.PollResult(True, "FAILED", code))
+        assert "Exit-Code" not in message and hint
+
+
+def test_infer_script_is_uploaded_with_lf_and_loopback_only():
+    script = (hpc_run.ROOT / hpc_run.INFER_SCRIPT).read_bytes()
+    assert b"\r\n" not in script
+    assert b'OLLAMA_HOST="127.0.0.1:' in script and b"trap " in script
+    assert b"sha256sum -c" in script
+
+
 def test_tail_reads_last_lines(tmp_path):
     log = tmp_path / "log"
     log.write_text("\n".join(str(i) for i in range(50)), encoding="utf-8")

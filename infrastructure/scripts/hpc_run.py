@@ -66,6 +66,9 @@ _REMOTE_DIR = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
 _USER = re.compile(r"^[A-Za-z0-9._-]+$")
 _SLURM_TIME = re.compile(r"^(\d+-)?\d{1,2}(:\d{2}){1,2}$")
 _MEMORY = re.compile(r"^\d+[KMGT]?$")
+_OLLAMA_MODEL = re.compile(r"^[a-z0-9][a-z0-9._-]*(/[a-z0-9._-]+)?(:[A-Za-z0-9._-]+)?$")
+INFER_SCRIPT = "infrastructure/scripts/hpc_ollama_batch.sh"
+DEFAULT_INFER_MODELS = ["qwen3:8b"]
 
 
 class HpcError(Exception):
@@ -163,6 +166,30 @@ def validate_job_options(gpu: str, time_limit: str, cpus: int, mem: str) -> None
         raise HpcError(f"Speicherangabe '{mem}' ist ungültig.", "Beispiele: 16G, 32000M.")
 
 
+def build_infer_command(
+    models: list[str], repeats: int, prompts: str | None, uploaded: list[str]
+) -> str:
+    """Job command for a batch inference run with a job-local Ollama server."""
+    if not models or len(models) > 10 or len(set(models)) != len(models):
+        raise HpcError("1 bis 10 verschiedene Modelle angeben.", "Beispiel: --models qwen3:8b")
+    for model in models:
+        if not _OLLAMA_MODEL.match(model):
+            raise HpcError(f"'{model}' ist kein gültiger Ollama-Modellname.", "z. B. qwen3:8b")
+    if not 1 <= repeats <= 20:
+        raise HpcError("--repeats muss zwischen 1 und 20 liegen.")
+    parts = ["bash", INFER_SCRIPT, ",".join(models), str(repeats)]
+    if prompts:
+        relative = Path(prompts).as_posix().removeprefix("./")
+        if relative not in uploaded:
+            raise HpcError(
+                f"Prompt-Datei '{prompts}' wird nicht hochgeladen.",
+                "Sie muss im Projektordner liegen und darf nicht von .gitignore erfasst sein. "
+                "Nur synthetische oder öffentliche Texte verwenden.",
+            )
+        parts.append(relative)
+    return " ".join(shlex.quote(p) for p in parts)
+
+
 def build_sbatch_script(
     run_id: str, cfg: Config, command: str, gpu: str, time_limit: str, cpus: int, mem: str
 ) -> str:
@@ -183,6 +210,7 @@ set -uo pipefail
 cd "$SLURM_SUBMIT_DIR/code" || exit 90
 source {venv}/bin/activate || exit 91
 export TH_OUTPUT_DIR="$SLURM_SUBMIT_DIR/output"
+export TH_REMOTE_DIR={shlex.quote(cfg.remote_dir)}
 export PYTHONPATH="$SLURM_SUBMIT_DIR/code/backend:$SLURM_SUBMIT_DIR/code"
 mkdir -p "$TH_OUTPUT_DIR"
 echo "[thesishounds] start $(date -Is) on $(hostname), job $SLURM_JOB_ID"
@@ -579,6 +607,16 @@ def tail(path: Path, lines: int = 30) -> str:
     return "\n".join(path.read_text(encoding="utf-8", errors="replace").splitlines()[-lines:])
 
 
+# Exit codes of infrastructure/scripts/hpc_ollama_batch.sh
+INFER_FAILURES = {
+    30: ("Ollama konnte nicht heruntergeladen werden.", "Internetzugang des Rechenknotens prüfen."),
+    31: ("Prüfsumme des Ollama-Downloads stimmt nicht.", "Erneut starten; bleibt es, melden."),
+    32: ("Ollama-Archiv konnte nicht entpackt werden.", "Speicherplatz im Home prüfen."),
+    33: ("Ollama ist im Job nicht gestartet.", "output/ollama.log in den Ergebnissen prüfen."),
+    34: ("Modell konnte nicht geladen werden.", "Modellname prüfen; output/ollama-pull.log."),
+}
+
+
 def describe_failure(poll: PollResult) -> tuple[str, str]:
     state = poll.state.upper()
     if state.startswith("TIMEOUT"):
@@ -591,6 +629,8 @@ def describe_failure(poll: PollResult) -> tuple[str, str]:
         return "Code-Verzeichnis fehlt auf dem Rechenknoten.", "NFS-Home auf dem Knoten prüfen."
     if poll.exit_code == 91:
         return "Python-Umgebung fehlt auf dem Rechenknoten.", "Erneut starten (baut sie neu)."
+    if poll.exit_code in INFER_FAILURES:
+        return INFER_FAILURES[poll.exit_code]
     if poll.exit_code is not None:
         return f"Job-Befehl ist mit Exit-Code {poll.exit_code} fehlgeschlagen.", ""
     return f"Job endete im Zustand {poll.state} ohne Exit-Code.", "Logs unten prüfen."
@@ -692,15 +732,25 @@ def command_setup(_args: argparse.Namespace) -> int:
 
 
 def command_run(args: argparse.Namespace) -> int:
+    return execute_job(args, lambda _files: " ".join(args.command or []).strip() or DEFAULT_COMMAND)
+
+
+def command_infer(args: argparse.Namespace) -> int:
+    return execute_job(
+        args, lambda files: build_infer_command(args.models, args.repeats, args.prompts, files)
+    )
+
+
+def execute_job(args: argparse.Namespace, make_command) -> int:
     validate_job_options(args.gpu, args.time, args.cpus, args.mem)
-    command = " ".join(args.command or []).strip() or DEFAULT_COMMAND
+    files = collect_files()
+    command = make_command(files)
     cfg = connect(interactive=sys.stdin.isatty())
     run_id = datetime.now().strftime("%Y%m%d-%H%M%S")
     run_dir = remote_run_dir(cfg, run_id)
     print(f"Lauf {run_id}: {command}")
     print(f"  GPU={args.gpu} Zeit={args.time} CPUs={args.cpus} RAM={args.mem}")
     script = build_sbatch_script(run_id, cfg, command, args.gpu, args.time, args.cpus, args.mem)
-    files = collect_files()
     with tempfile.TemporaryDirectory() as tmp:
         archive = Path(tmp) / "upload.tar.gz"
         size = build_archive(archive, files, script)
@@ -742,6 +792,21 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("--mem", default="16G")
     run.add_argument("--keep-remote", action="store_true", help="Code auf dem Cluster behalten.")
     run.add_argument("command", nargs=argparse.REMAINDER, help="Befehl im Projektordner.")
+    infer = sub.add_parser(
+        "infer",
+        help="KI-Batch: Ollama nur für die Dauer des Jobs starten, Prompts abarbeiten, "
+        "Antworten und Zeiten holen.",
+    )
+    infer.add_argument("--models", nargs="+", default=DEFAULT_INFER_MODELS)
+    infer.add_argument("--repeats", type=int, default=1)
+    infer.add_argument(
+        "--prompts", help="JSONL im Projektordner (nur synthetisch/öffentlich); Standard: synthetic"
+    )
+    infer.add_argument("--gpu", default="a100", choices=sorted(set(GPU_PRESETS) - {"none"}))
+    infer.add_argument("--time", default="01:00:00")
+    infer.add_argument("--cpus", type=int, default=8)
+    infer.add_argument("--mem", default="32G")
+    infer.add_argument("--keep-remote", action="store_true")
     fetch = sub.add_parser("fetch", help="Auf einen laufenden Job warten und Ergebnisse holen.")
     fetch.add_argument("run_id")
     fetch.add_argument("--keep-remote", action="store_true")
@@ -755,7 +820,12 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     if getattr(args, "command", None) and args.command[0] == "--":
         args.command = args.command[1:]
-    handlers = {"setup": command_setup, "run": command_run, "fetch": command_fetch}
+    handlers = {
+        "setup": command_setup,
+        "run": command_run,
+        "infer": command_infer,
+        "fetch": command_fetch,
+    }
     try:
         return handlers[args.action](args)
     except HpcError as exc:

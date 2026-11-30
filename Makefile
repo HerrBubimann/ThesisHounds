@@ -11,10 +11,10 @@ RUN_CI := $(PYTHON) infrastructure/scripts/run_ci.py
 TARGETS := lint format-check test test-unit test-integration test-security coverage \
            security docker-check docker-smoke ci
 
-.PHONY: help install format hpc-setup hpc-run $(TARGETS)
+.PHONY: help install format hpc-setup hpc-run hpc-infer $(TARGETS)
 
 help:
-	@echo "Targets: install format hpc-setup hpc-run $(TARGETS)"
+	@echo "Targets: install format hpc-setup hpc-run hpc-infer $(TARGETS)"
 
 install:
 	$(PYTHON) -m pip install --require-hashes -r requirements-dev.lock
@@ -32,6 +32,11 @@ hpc-setup:
 
 hpc-run:
 	$(PYTHON) infrastructure/scripts/hpc_run.py run --gpu $(GPU) --time $(TIME) -- "$(CMD)"
+
+# Batch inference with a job-local Ollama, e.g. make hpc-infer MODELS="qwen3:8b mistral:7b"
+MODELS ?= qwen3:8b
+hpc-infer:
+	$(PYTHON) infrastructure/scripts/hpc_run.py infer --models $(MODELS)
 
 $(TARGETS):
 	$(RUN_CI) $@

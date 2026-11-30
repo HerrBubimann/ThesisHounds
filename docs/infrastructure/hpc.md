@@ -42,6 +42,36 @@ make hpc-run GPU=v100 CMD="python mein_skript.py"
 Weitere Optionen: `--cpus` (Standard 4), `--mem` (16G), `--time` (01:00:00),
 `--keep-remote` (Code-Kopie auf dem Cluster behalten).
 
+## KI-Batch-Inferenz (`infer`)
+
+```powershell
+# Standard: qwen3:8b auf der A100, synthetische Fälle aus dem Modellbenchmark
+python infrastructure/scripts/hpc_run.py infer
+
+# Mehrere Modelle, 3 Wiederholungen, V100
+python infrastructure/scripts/hpc_run.py infer --models qwen3:8b mistral:7b --repeats 3 --gpu v100
+
+# Eigene Prompts (JSONL, nur synthetische oder öffentliche Texte)
+python infrastructure/scripts/hpc_run.py infer --prompts evaluation/prompts.jsonl
+```
+
+Der Job (`infrastructure/scripts/hpc_ollama_batch.sh`) startet Ollama **nur für seine
+Laufzeit** und nur auf `127.0.0.1` des Rechenknotens, arbeitet alle Prompts ab und beendet
+Ollama danach. Es entsteht kein dauerhafter oder von außen erreichbarer Server.
+
+- Ollama 0.40.18 (dieselbe Version wie im Docker-Stack) wird beim ersten Lauf nach
+  `~/thesishounds/ollama/` geladen und per SHA-256 geprüft; Modelle landen in
+  `~/thesishounds/ollama/models/`. Folgeläufe nutzen den Cache.
+- Standard-Prompts sind die synthetischen Fälle aus `app.evaluation.model_benchmark`
+  mit dem Systemprompt der App; Antworten werden gegen das `AIObservation`-Schema geprüft.
+- Eigene Prompt-Datei: eine JSON-Zeile pro Prompt mit `id` und `prompt` (optional
+  `system`) oder `messages`. Sie muss im Projekt liegen und darf nicht ignoriert sein.
+- Ergebnisse in `reports/hpc/<lauf-id>/output/`: `results.jsonl` (jede Antwort mit
+  Zeiten), `summary.json` (Fehler, Schema-Quote, Latenz, Tokens/s, VRAM je Modell) und
+  `ollama.log` (zeigt, ob die GPU genutzt wurde).
+
+Standard: `--gpu a100 --time 01:00:00 --cpus 8 --mem 32G`.
+
 ## Ablauf
 
 1. Erreichbarkeit von `slurmfront` prüfen (sonst Hinweis auf das VPN).
@@ -69,6 +99,9 @@ Desktop-Benachrichtigung und einem Exit-Code ungleich 0:
 | 0 | Job erfolgreich |
 | 1 | Job fehlgeschlagen (Exit-Code, Zeitlimit, Speicher, Abbruch); letzte Log-Zeilen werden angezeigt |
 | 2 | Einrichtung/Verbindung fehlgeschlagen (VPN, Login, Upload, Python-Umgebung, sbatch) |
+
+Bei `infer` meldet der Job zusätzlich 30–34 (Ollama-Download, Prüfsumme, Entpacken,
+Serverstart, Modell-Download); `hpc_run.py` übersetzt sie in eine Meldung mit Hinweis.
 
 Bricht die Verbindung während des Wartens ab, läuft der Job weiter. Ergebnisse holen:
 `hpc_run.py fetch <lauf-id>`. `Strg+C` während des Wartens stoppt den Job per `scancel`.
