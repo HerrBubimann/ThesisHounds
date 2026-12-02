@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 
 from app.api.assessments import router as assessment_router
 from app.api.control import router as control_router
+from app.api.hpc import router as hpc_router
 from app.api.routes import router
 from app.assessments.profile_registry import ProfileRegistry
 from app.config import Settings
@@ -176,6 +177,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(router)
     application.include_router(control_router)
     application.include_router(assessment_router)
+    application.include_router(hpc_router)
     application.add_middleware(RequestBodyLimitMiddleware)
     return application
 

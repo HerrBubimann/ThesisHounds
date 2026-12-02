@@ -1,5 +1,13 @@
 """ThesisHounds shell. FastAPI owns workflow and disclosure policy."""
 
+import sys
+from pathlib import Path
+
+# Ensure the project root is in sys.path when running locally without Docker.
+_project_root = str(Path(__file__).resolve().parents[1])
+if _project_root not in sys.path:
+    sys.path.insert(0, _project_root)
+
 import streamlit as st
 
 from frontend import api_client, pages
@@ -7,6 +15,7 @@ from frontend.api_client import BackendError
 from frontend.assessment_review import render_assessment_review
 from frontend.control_center import render_control_center
 from frontend.design import install_design, page_header
+from frontend.hpc import render_hpc_batch
 from frontend.navigation import sidebar
 
 st.set_page_config(page_title="ThesisHounds · Begutachtung", page_icon="TH", layout="wide")
@@ -70,6 +79,8 @@ else:
             pages.models()
         elif page == "Evaluation Lab":
             pages.evaluation()
+        elif page == "HPC Batch":
+            render_hpc_batch()
         elif page == "Security Center":
             pages.security_center(security)
         elif page == "Systemstatus":

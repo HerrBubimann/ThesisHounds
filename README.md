@@ -21,7 +21,7 @@ Beispielkriterien sind keine offiziellen DHBW-Kataloge.
 | Backend | FastAPI mit serverseitigen Zugriffs-, Datenschutz- und Freigabeprüfungen |
 | Begutachtung | unabhängige menschliche und KI-Erstbewertung oder `MANUAL_ONLY` |
 | Inferenz | In-Process-Mock; lokale Ollama-/vLLM-/Magnitude-Piloten benötigen eigene Freigaben |
-| HPC | Separate SLURM-Inferenz-Batches mit Ollama, vLLM oder Magnitude für öffentliche/synthetische Texte; Clusterabnahme offen |
+| HPC | SLURM-Inferenz-Batches über die App-Oberfläche oder CLI; Jobverfolgung, Log-Tail und Ergebnisanzeige im Browser; Clusterabnahme offen |
 | Speicherung | flüchtige Fälle im RAM, begrenzte Aufbewahrung, kein Wiederanlauf nach Neustart |
 | Export | deterministischer Gutachtenentwurf als TXT oder Markdown |
 
@@ -101,9 +101,9 @@ flowchart TB
     Checks --> Local["Originaltext, Richtlinien und<br/>öffentliche Metadaten-Snapshots"]
     Assessment --> Human["Menschliche Entscheidungen<br/>und Schlussfreigabe"]
 
-    subgraph HPC["Separater HPC-Batchbetrieb: öffentliche / synthetische Testfälle"]
-        CLI["hpc_run.py infer<br/>--engine ollama / vllm / magnitude"]
-        CLI --> SSH["Lehre-VPN + SSH<br/>Code hochladen"]
+    subgraph HPC["HPC-Batchbetrieb: öffentliche / synthetische Testfälle"]
+        HPCUI["Oberfläche: HPC-Batch-Seite<br/>oder CLI hpc_run.py infer"]
+        HPCUI --> SSH["Lehre-VPN + SSH<br/>Code hochladen"]
         SSH --> SLURM["SLURM: Ressourcen zuweisen<br/>und begrenzten Job starten"]
         SLURM --> Batch["Gemeinsamer Batch-Client<br/>Prompts, Schema und Messungen"]
         Batch --> HO["Ollama<br/>temporär auf 127.0.0.1"]
@@ -116,9 +116,13 @@ flowchart TB
     Results --> Reports["Lokal: reports/hpc/Lauf-ID/"]
 ```
 
-Der HPC-Batchbetrieb wird ausdrücklich per CLI gestartet. Er verwendet die synthetischen
-Benchmarkfälle und das Antwortschema der App, ist aber kein HPC-Provider des `LLMGateway`:
+Der HPC-Batchbetrieb ist über **Technik & Verwaltung → HPC Batch** in der Oberfläche
+erreichbar oder direkt per CLI (`hpc_run.py infer`). Jobs werden als asynchrone Tasks im
+Backend verwaltet; Status, Log-Tail und geparste Ergebnisse (`results.jsonl`,
+`summary.json`) sind live im Browser abrufbar. Er ist kein Provider des `LLMGateway`:
 Bewertungen im Browser und lokale Embeddings werden nicht automatisch ausgelagert.
+Einmalig `hpc_run.py setup` ausführen, um SSH-Key und Benutzername zu hinterlegen;
+danach erscheint das Einreichungsformular automatisch.
 vLLM und Magnitude benötigen vorab installierte Engines und geprüfte Modellartefakte auf
 dem Cluster. Alle drei Dienste laufen nur während des Jobs auf dem Rechenknoten;
 die Zulässigkeit dieser temporären Server ist mit dem Clusteradministrator zu klären.
@@ -172,13 +176,18 @@ Erfolgreiche Ausführung und Modellübereinstimmung belegen keine fachliche Rich
 ThesisHounds/
 ├── backend/app/
 │   ├── api/           FastAPI-Endpunkte und geschützte Antwortverträge
+│   │   └── hpc.py     HPC-Job-API (Submit, Status, Ergebnisse, Cancel, Delete)
 │   ├── assessments/   Falldaten, Zustände, Revisionen und Gutachtenansichten
 │   ├── workflows/     Koordination der unabhängigen Begutachtung
 │   ├── agents/        wissenschaftliche Bewertung und lokale Prüfwerkzeuge
 │   ├── llm/           Gateway, Modellrouting und Provider
 │   ├── security/      Zugriffs-, Datenschutz- und Sicherheitsprüfungen
+│   ├── services/
+│   │   └── hpc_job_service.py  Async-Subprocess-Wrapper um hpc_run.py
 │   └── research/      lokale Quellenprüfung und öffentliche Metadaten
-├── frontend/          Streamlit-Seiten, API-Client und getrennte Ansichtsfragmente
+├── frontend/
+│   ├── hpc.py         HPC-Batch-Seite (Formular, Jobkarten, Ergebnisanzeige)
+│   └── …              übrige Streamlit-Seiten, API-Client und Ansichtsfragmente
 ├── config/            Modelle, Kataloge, Ausführungsgrenzen und Policies
 ├── infrastructure/    Container, lokale Dienste und Prüfskripte
 ├── tests/             Unit-, Integrations- und Sicherheitsprüfungen
@@ -440,7 +449,7 @@ Freigaben bleiben offen; ein erfolgreicher Remote-CI-Lauf ist damit nicht belegt
 - [vLLM: optionaler PUBLIC-Pilot, API, Konfiguration und Reproduktion](docs/infrastructure/vllm.md)
 - [GPU-Anforderungen](docs/infrastructure/gpu_requirements.md) · [vLLM Security Review](docs/security/vllm_security_review.md) · [ADR 009](docs/decisions/009-optional-vllm-serving.md)
 - [Magnitude: optionaler PUBLIC-Pilot, Containerstart und offene Abnahme](docs/infrastructure/magnitude.md)
-- [HPC-Cluster DHBW Mosbach: Batch-Jobs per `hpc_run.py` starten und Ergebnisse holen](docs/infrastructure/hpc.md)
+- [HPC-Cluster DHBW Mosbach: Jobs über die App-Oberfläche oder `hpc_run.py` starten, verfolgen und Ergebnisse abrufen](docs/infrastructure/hpc.md)
 - [Ollama/Magnitude: Vergleichsprotokoll ohne erfundene Messwerte](docs/evaluation/inference_engine_comparison.md)
 - [Magnitude Security Review](docs/security/magnitude_security_review.md) · [ADR 010](docs/decisions/010-magnitude-public-pilot.md) · [historischer ADR 008](docs/decisions/008-inference-engine-selection.md)
 - [Requirements und Umsetzungsstand](docs/requirements/traceability.md)

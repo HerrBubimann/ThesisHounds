@@ -1,12 +1,29 @@
 # HPC-Cluster der DHBW Mosbach (Batch-Jobs)
 
-Stand **30.11.2026**. `infrastructure/scripts/hpc_run.py` führt Batch-Jobs auf dem
+Stand **02.12.2026**. `infrastructure/scripts/hpc_run.py` führt Batch-Jobs auf dem
 SLURM-Cluster aus. Grundlage ist die HPC-Doku (GitLab-Wiki `auch/hpc-doku`).
 Der Cluster verbietet dauerhaft laufende Server-Prozesse. Das Werkzeug startet nur
 Jobs, die sich selbst beenden (Benchmarks, Auswertungen, Inferenz-Batches). Bei
 `infer` läuft eine Engine ausschließlich während des Jobs auf Loopback. Auch diese
 temporären Server benötigen eine Absprache mit dem Clusteradministrator; ein
 App-Server oder dauerhaft erreichbarer Inferenzdienst wird nicht eingerichtet.
+
+## App-Oberfläche (empfohlen)
+
+Jobs können direkt im Browser eingereicht und verfolgt werden:
+**Technik & Verwaltung → HPC Batch**.
+
+Das Backend verwaltet jeden Job als asynchronen Task (`HPCJobService`). Status,
+Log-Tail und geparste Ergebnisse (`results.jsonl`, `summary.json`) sind live
+abrufbar. Die REST-API unter `/api/v1/hpc/jobs` ist über die Swagger-UI
+(`/docs`) dokumentiert.
+
+**Voraussetzung:** Einmalig `hpc_run.py setup` ausführen (siehe unten), damit
+`.env.hpc` mit Benutzername und SSH-Key angelegt ist. Ohne diese Datei zeigt
+die Seite eine Einrichtungswarnung statt des Formulars.
+
+**Jobzustände:** `PENDING → CONNECTING → UPLOADING → SUBMITTED → RUNNING → COMPLETED`
+(bei Fehler: `FAILED`, bei Abbruch: `CANCELLED`).
 
 ## Einmalig von Hand
 
@@ -21,7 +38,7 @@ App-Server oder dauerhaft erreichbarer Inferenzdienst wird nicht eingerichtet.
 
 Schritt 3 erledigt `run` bei Bedarf auch selbst, wenn es in einem Terminal läuft.
 
-## Job starten
+## Job per CLI starten
 
 ```powershell
 # Standard: Hardware-Inventur des Rechenknotens (Smoke-Test)
