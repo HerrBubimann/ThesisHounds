@@ -16,6 +16,7 @@ from app.security.audit_service import AuditEvent, AuditService
 from app.security.classification import Classification, combine
 from app.security.retention_service import purge_orphan_documents
 from app.services.document_store import DocumentStore
+from app.services.hpc_job_service import HPCJobService
 from app.workflows.assessment_workflow import AssessmentWorkflow
 
 
@@ -56,6 +57,7 @@ class AnalysisRuntime:
         self.maintenance: asyncio.Task | None = None
         self.assessments = AssessmentWorkflow(settings, self.gateway, self.config)
         self.assessments.legacy_active = lambda: sum(not t.done() for t in self.tasks.values())
+        self.hpc = HPCJobService()
 
     def maintain(self) -> None:
         self.maintenance = asyncio.create_task(self._maintain())
@@ -224,6 +226,7 @@ class AnalysisRuntime:
         return run
 
     async def close(self) -> None:
+        await self.hpc.close()
         await self.assessments.close()
         if self.maintenance:
             self.maintenance.cancel()
