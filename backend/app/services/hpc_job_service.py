@@ -90,7 +90,8 @@ class HPCJobService:
         if not HPC_CONFIG.exists():
             return False
         return any(
-            line.strip().startswith("HPC_USER=") and len(line.split("=", 1)) == 2
+            line.strip().startswith("HPC_USER=")
+            and len(line.split("=", 1)) == 2
             and line.split("=", 1)[1].strip()
             for line in HPC_CONFIG.read_text(encoding="utf-8").splitlines()
         )
@@ -202,13 +203,21 @@ class HPCJobService:
         record = self.records[job_id]
         record.status = "CONNECTING"
         cmd = [
-            sys.executable, str(HPC_SCRIPT), "infer",
-            "--engine", record.engine,
-            "--gpu", record.gpu,
-            "--time", record.time_limit,
-            "--cpus", str(record.cpus),
-            "--mem", record.mem,
-            "--repeats", str(record.repeats),
+            sys.executable,
+            str(HPC_SCRIPT),
+            "infer",
+            "--engine",
+            record.engine,
+            "--gpu",
+            record.gpu,
+            "--time",
+            record.time_limit,
+            "--cpus",
+            str(record.cpus),
+            "--mem",
+            record.mem,
+            "--repeats",
+            str(record.repeats),
         ]
         if record.models:
             cmd += ["--models", *record.models]

@@ -92,8 +92,7 @@ def _job_card(job: dict) -> None:
         head, action = st.columns([5, 1])
         with head:
             st.write(
-                f"**{job['engine'].upper()} · {', '.join(job['models'])} · "
-                f"`{job['job_id'][:8]}`**"
+                f"**{job['engine'].upper()} · {', '.join(job['models'])} · `{job['job_id'][:8]}`**"
             )
             st.write(
                 f"{_badge(status)}  "
