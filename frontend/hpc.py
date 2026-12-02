@@ -102,7 +102,8 @@ def _job_card(job: dict) -> None:
                 f"CPUs: {job['cpus']}  RAM: {job['mem']}"
             )
             if job.get("slurm_job_id"):
-                st.caption(f"SLURM-Job: {job['slurm_job_id']}  ·  HPC-Lauf: {job.get('run_id', '–')}")
+                run_id = job.get("run_id", "–")
+                st.caption(f"SLURM-Job: {job['slurm_job_id']}  ·  HPC-Lauf: {run_id}")
             if job.get("error"):
                 st.error(job["error"])
             if job.get("log_tail"):

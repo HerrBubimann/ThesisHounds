@@ -8,15 +8,15 @@ _project_root = str(Path(__file__).resolve().parents[1])
 if _project_root not in sys.path:
     sys.path.insert(0, _project_root)
 
-import streamlit as st
+import streamlit as st  # noqa: E402
 
-from frontend import api_client, pages
-from frontend.api_client import BackendError
-from frontend.assessment_review import render_assessment_review
-from frontend.control_center import render_control_center
-from frontend.design import install_design, page_header
-from frontend.hpc import render_hpc_batch
-from frontend.navigation import sidebar
+from frontend import api_client, pages  # noqa: E402
+from frontend.api_client import BackendError  # noqa: E402
+from frontend.assessment_review import render_assessment_review  # noqa: E402
+from frontend.control_center import render_control_center  # noqa: E402
+from frontend.design import install_design, page_header  # noqa: E402
+from frontend.hpc import render_hpc_batch  # noqa: E402
+from frontend.navigation import sidebar  # noqa: E402
 
 st.set_page_config(page_title="ThesisHounds · Begutachtung", page_icon="TH", layout="wide")
 install_design()
