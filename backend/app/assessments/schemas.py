@@ -1,6 +1,7 @@
 from typing import Literal
 from uuid import uuid4
 
+from app.assessments.error_taxonomy import ScientificErrorClass
 from app.schemas.domain import CompactSchemaModel, StrictModel
 from pydantic import ConfigDict, Field, model_validator
 
@@ -236,6 +237,14 @@ class AssessmentFinding(AIObservation):
     provenance: dict = Field(default_factory=dict)
     claim_checks: list[dict] = Field(default_factory=list)
     debate_summary: dict = Field(default_factory=dict)
+    # Scientific quality gate (technical validation, not a truth guarantee).
+    document_hash: str = ""
+    security_status: str = "NOT_EVALUATED"
+    quality_gate: dict = Field(default_factory=dict)
+    independent_verification: dict = Field(default_factory=dict)
+    nli: dict = Field(default_factory=dict)
+    counter_evidence: dict = Field(default_factory=dict)
+    error_candidates: list[str] = Field(default_factory=list)
 
 
 class FindingFeedback(HumanInput):
@@ -264,6 +273,8 @@ class FindingFeedback(HumanInput):
     ) = None
     rationale: str = Field(min_length=1, max_length=1000)
     correction: str = Field(default="", max_length=1600)
+    # Optional structured scientific error class assigned by the human reviewer.
+    error_class: ScientificErrorClass | None = None
 
 
 class DiscussionRequest(HumanInput):

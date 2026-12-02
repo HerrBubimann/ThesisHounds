@@ -282,6 +282,7 @@ class DocumentSecurityResponse(StrictModel):
     state: SecurityState
     findings: list[SecurityFindingResponse]
     capabilities: list[str]
+    coverage: dict = {}
     decisions: list[SecurityDecisionResponse]
     automatic_grade_change: Literal[False]
 

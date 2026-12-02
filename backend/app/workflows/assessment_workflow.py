@@ -23,6 +23,7 @@ from app.assessments.feedback import feedback_state
 from app.assessments.profile_registry import AssessmentProfile, ProfileRegistry
 from app.assessments.provenance import content_digest, review_snapshot, snapshot
 from app.assessments.provenance_view import build_provenance
+from app.assessments.quality_gate import gate_findings
 from app.assessments.record import Assessment
 from app.assessments.report import build_report, combined_view
 from app.assessments.reviewer_activity import add_note, close_session, update_time
@@ -77,6 +78,9 @@ from app.services.local_embeddings import LocalEmbeddingRunner
 
 
 class AssessmentWorkflow:
+    # Local NLI backend; stays None until an approved, digest-verified artifact is installed.
+    nli_backend = None
+
     def __init__(self, settings: Settings, gateway: LLMGateway, config: RuntimeConfig):
         self.settings, self.gateway, self.config = settings, gateway, config
         self.profiles = ProfileRegistry(settings.config_dir / "assessment_profiles")
@@ -426,6 +430,13 @@ class AssessmentWorkflow:
             for primary in result:
                 for finding in [primary, *primary.supplemental]:
                     update_evidence(finding, record.document, citation_report=citations)
+            gate_findings(
+                result,
+                record.document,
+                record.profile,
+                record.document_security,
+                self.nli_backend,
+            )
             record.research_manifest = [
                 {**check, "checked_at": now().isoformat(), "entry_id": row["entry"]["id"]}
                 for row in citations["references"]
@@ -631,7 +642,7 @@ class AssessmentWorkflow:
             raise LLMError(422, "Korrektur oder Ergänzung erforderlich.")
         entry = {
             **feedback.model_dump(),
-            **feedback_codes(feedback.action, feedback.reason),
+            **feedback_codes(feedback.action, feedback.reason, feedback.error_class),
             "revision": len(record.finding_feedback) + 1,
             "at": now().isoformat(),
             "analysis_id": record.id,
@@ -768,6 +779,13 @@ class AssessmentWorkflow:
             raise LLMError(403, "MANUAL_ONLY_AI_DISABLED")
         if decision.include_ai_finding:
             selected.add(primary.finding_id)
+        gates = {
+            f.finding_id: f.quality_gate.get("status")
+            for f in ([primary, *primary.supplemental] if primary else [])
+        }
+        # Unevaluated or deterministically failed findings never enter the report.
+        if any(gates.get(key) in {None, "BLOCKED"} for key in selected):
+            raise LLMError(409, "FINDING_QUALITY_GATE_BLOCKED")
         latest_feedback = {e["finding_id"]: e for e in record.finding_feedback}
         if any(
             latest_feedback.get(key, {}).get("action")
