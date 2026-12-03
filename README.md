@@ -3,9 +3,11 @@
 [![CI](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml)
 
 Lokale Entwicklungsbasis zur unabhängigen Zweitbegutachtung von PA1, PA2 und
-Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 30.11.2026.**
+Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 02.12.2026.**
 FastAPI bleibt Sicherheitsinstanz; Streamlit stellt den Gutachterarbeitsbereich
 bereit. Ein separater LangGraph-Ablauf dient den gekennzeichneten Legacy-Experimenten.
+Das Konzept mit Diagrammen zu allen Teilsystemen steht in
+[docs/architecture/concept_and_diagrams.md](docs/architecture/concept_and_diagrams.md).
 
 **Standard ist Mock-Inferenz mit synthetischen Daten.** Ein kontrollierter Pilot
 kann unabhängig geprüfte öffentliche PDFs und freigegebene lokale Modellartefakte
@@ -24,9 +26,12 @@ Beispielkriterien sind keine offiziellen DHBW-Kataloge.
 | HPC | SLURM-Inferenz-Batches über die App-Oberfläche oder CLI; Jobverfolgung, Log-Tail und Ergebnisanzeige im Browser; Clusterabnahme offen |
 | Speicherung | flüchtige Fälle im RAM, begrenzte Aufbewahrung, kein Wiederanlauf nach Neustart |
 | Export | deterministischer Gutachtenentwurf als TXT oder Markdown |
+| Befundqualität | Quality Gate je Befund, Gegenbelegsuche, blinde Zweitprüfung, optionales lokales NLI (kein Modell installiert) |
+| Sicherheit | mehrschichtige Erkennung mit Scan-Abdeckung; Verhinderung durch serverseitige Policy, unabhängig von Classifiern |
 
 **Navigation:** [Ablauf](#unterstützter-begutachtungsablauf) ·
 [Architektur](#architektur-und-funktionen) ·
+[Befundqualität und Sicherheit](#wissenschaftliche-befundqualität-und-mehrschicht-sicherheit) ·
 [Versionskonflikte](#versionen-und-bearbeitung) ·
 [Schnellstart](#voraussetzungen-und-schnellstart) ·
 [Konfiguration](#konfiguration-und-sicherheitsgrenzen) ·
@@ -170,6 +175,42 @@ Fehler dort verhindern den erfolgreichen Abschluss der KI-Prüfung. Fehlende ode
 fehlgeschlagene optionale Werkzeuge bleiben als Einschränkungen sichtbar.
 Erfolgreiche Ausführung und Modellübereinstimmung belegen keine fachliche Richtigkeit.
 
+## Wissenschaftliche Befundqualität und Mehrschicht-Sicherheit
+
+Jeder KI-Befund durchläuft ein **Quality Gate** mit zehn Schritten. Blockierend sind nur
+deterministische Fehler: Kriterium nicht im Profil, geänderter Dokumenthash oder ein nicht auffindbares
+Originalzitat. Alles andere ist ein Hinweis für die menschliche Entscheidung. Ein bestandenes Gate ist
+keine Wahrheitsgarantie, und es gibt keinen Status "freigegeben".
+
+```mermaid
+flowchart LR
+    Finding["KI-Befund"] --> Det["Zitat, Hash,<br/>Kriterium prüfen"]
+    Det --> Ev["Gegenbelegsuche,<br/>optional NLI"]
+    Ev --> Blind["Blinde Zweitprüfung<br/>und Gegenprüfer"]
+    Blind --> Gate["Quality Gate"]
+    Gate -->|BLOCKED| Stop["Nicht übernehmbar"]
+    Gate -->|Hinweise| Human["Menschliche Entscheidung"]
+```
+
+| Baustein | Wirkung | Stand |
+|---|---|---|
+| Gegenbelegsuche | sucht Limitationen, Methoden, Tabellen, Anhänge; weist den Suchumfang aus | aktiv |
+| Fehlende Evidenz | sechs Zustände; nur ein belegter Widerspruch darf als Fehler formuliert werden | aktiv |
+| Blinde Zweitprüfung | zweites Modell sieht nur Kriterium und neutral gesuchte Passagen | aktiv, ein Zusatzaufruf je Hauptbefund |
+| NLI (Premise Originaltext, Hypothese KI-Aussage) | zusätzliche Evidenz, unkalibriert, ohne stilles Kürzen | Code vorhanden, **kein Modell installiert** |
+| Zahlenprüfung | `Decimal`-Abgleich von Prozentangaben und Kennzahlen | aktiv |
+| Fehlerkatalog | 13 Klassen, menschlich zuordenbar, nur lokale Auswertung | aktiv |
+| Scan mit Abdeckung | Fensterscan ohne Trunkierung, `NOT_SCANNED` und `PARTIALLY_SCANNED` | aktiv (Regeln); lokale Classifier **nicht installiert** |
+| Agentengrenze | Agentenausgaben sind Daten; Injection-Hinweise markieren den Befund | aktiv |
+| Server-Policy | Privacy Policy Engine, Tool-Firewall, Information Flow | unabhängig von jeder Erkennung |
+
+Nicht vorhanden: Modellartefakte für NLI und Classifier, OCR, bestätigte Methodenregeln,
+gemessene Qualitätsmetriken, BIPIA- und AgentDojo-Läufe. Prompt Injection, Halluzinationen und
+fachliche Fehler sind damit nicht ausgeschlossen.
+[Konzept mit Diagrammen](docs/architecture/concept_and_diagrams.md) ·
+[Quality Gate im Detail](docs/architecture/scientific_quality_gate.md) ·
+[Modellkandidaten](docs/evaluation/security_classifier_and_nli_evaluation.md)
+
 ### Orientierung im Repository
 
 ```text
@@ -181,7 +222,9 @@ ThesisHounds/
 │   ├── workflows/     Koordination der unabhängigen Begutachtung
 │   ├── agents/        wissenschaftliche Bewertung und lokale Prüfwerkzeuge
 │   ├── llm/           Gateway, Modellrouting und Provider
-│   ├── security/      Zugriffs-, Datenschutz- und Sicherheitsprüfungen
+│   ├── security/      Zugriffs-, Datenschutz- und Sicherheitsprüfungen, Scan, Agentengrenze
+│   ├── validation/    Zitat-, NLI- und Zahlenprüfungen
+│   ├── evaluation/    Metriken, Benchmarks, kontrafaktische Paare, Ablation
 │   ├── services/
 │   │   └── hpc_job_service.py  Async-Subprocess-Wrapper um hpc_run.py
 │   └── research/      lokale Quellenprüfung und öffentliche Metadaten
@@ -385,7 +428,13 @@ Privacy-Benchmarks, npm-Audit, Trivy und Runtime-Smoke werden dort getrennt ausg
 Die kombinierte Coverage-Grenze bleibt **80 %**. Required Check:
 **`thesishounds-ci-gate`**, acht Pflichtjobs plus Gate.
 
-Der zuletzt dokumentierte Gesamtlauf vom **29.11.2026** umfasst zusätzlich den
+Letzter lokaler Lauf vom **02.12.2026** nach Einführung von Quality Gate, blinder Prüfung und
+Scan-Abdeckung: **1429 bestanden, 11 fehlgeschlagen, 8 übersprungen**, kombinierte Coverage
+**84,86 %**. Alle elf Fehlschläge liegen in `test_provisioning_boundary.py` und scheitern an
+`DOCKER_COMPOSE_REQUIRED`, weil auf dem Entwicklungsrechner kein Docker installiert war. Sie wurden
+nicht ohne die Änderungen gegengeprüft. Ein Remote-CI-Lauf liegt nicht vor.
+
+Der davor dokumentierte Gesamtlauf vom **29.11.2026** umfasst zusätzlich den
 optionalen Magnitude-Piloten mit HTTP-/SSE-, Sicherheits- und Workflowtests:
 
 | Lokale Prüfung | Dokumentiertes Ergebnis |
@@ -452,6 +501,9 @@ Freigaben bleiben offen; ein erfolgreicher Remote-CI-Lauf ist damit nicht belegt
 - [HPC-Cluster DHBW Mosbach: Jobs über die App-Oberfläche oder `hpc_run.py` starten, verfolgen und Ergebnisse abrufen](docs/infrastructure/hpc.md)
 - [Ollama/Magnitude: Vergleichsprotokoll ohne erfundene Messwerte](docs/evaluation/inference_engine_comparison.md)
 - [Magnitude Security Review](docs/security/magnitude_security_review.md) · [ADR 010](docs/decisions/010-magnitude-public-pilot.md) · [historischer ADR 008](docs/decisions/008-inference-engine-selection.md)
+- [Konzept und Diagramme aller Teilsysteme](docs/architecture/concept_and_diagrams.md)
+- [Scientific Quality Gate, Gegenbelege, NLI, Mehrschicht-Schutz und Restrisiken](docs/architecture/scientific_quality_gate.md)
+- [Lokale NLI- und Security-Classifier-Kandidaten](docs/evaluation/security_classifier_and_nli_evaluation.md)
 - [Requirements und Umsetzungsstand](docs/requirements/traceability.md)
 - [Human-First-Audit, Umsetzung und Testnachweise](docs/architecture/human_first_assessment.md)
 - [Automation Bias: Forschungsgrundlage](docs/research/automation_bias.md)

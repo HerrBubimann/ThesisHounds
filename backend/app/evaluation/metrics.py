@@ -91,7 +91,7 @@ def reliance_metrics(trials, *, approved_protocol, dataset_kind, validated_refer
     }
 
 
-def feedback_codes(action, reason):
+def feedback_codes(action, reason, error_class=None):
     outcome = {
         "ACCEPT": "ACCEPTED",
         "REJECT": "REJECTED",
@@ -106,7 +106,7 @@ def feedback_codes(action, reason):
         "WRONG_CRITERION": "INCORRECT_CRITERION",
         "DUPLICATE": "DUPLICATE_FINDING",
     }.get(reason, reason)
-    return {"outcome": outcome, "error_category": error}
+    return {"outcome": outcome, "error_category": error_class or error}
 
 
 def feedback_metrics(entries, findings):
@@ -123,7 +123,7 @@ def feedback_metrics(entries, findings):
         if key not in catalog:
             raise ValueError("Feedback refers to an unknown finding")
         f = catalog[key]
-        codes = feedback_codes(e["action"], e["reason"])
+        codes = feedback_codes(e["action"], e["reason"], e.get("error_class"))
         group = (f.model_id, f.agent_id, f.criterion_id, codes["error_category"])
         groups.setdefault(group, Counter())[codes["outcome"]] += 1
     return {

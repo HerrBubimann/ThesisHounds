@@ -11,6 +11,7 @@ from app.agents.agent_registry import AgentRegistry
 from app.assessments.adversarial_verification import ground_finding, verify_finding
 from app.assessments.coverage import check_coverage
 from app.assessments.escalation import plan_escalation
+from app.assessments.independent_verification import blind_review
 from app.assessments.profile_registry import AssessmentProfile
 from app.assessments.schemas import AIObservation, AssessmentFinding
 from app.assessments.scientific_consistency import ASPECTS, update_evidence
@@ -608,6 +609,18 @@ class AISecondReviewer:
                         value.context_trace["absence_proven"] = False
                     if not value.escalation["independent_verification_required"]:
                         continue
+                    if value is finding:  # blind pass: criterion only, never the first finding
+                        await blind_review(
+                            self.gateway,
+                            self.config,
+                            value,
+                            next(c for c in profile.criteria if c.id == value.criterion_id),
+                            document,
+                            index,
+                            budget,
+                            available,
+                            retrieval=retrieval,
+                        )
                     await verify_finding(
                         self.gateway,
                         self.config,
@@ -638,6 +651,7 @@ class AISecondReviewer:
             finding.performance["criterion_model_calls"] = (
                 sum(f.performance.get("model_calls", 0) for f in values)
                 + sum(r.get("model_calls", 0) for r in rounds)
+                + sum(f.independent_verification.get("model_calls", 0) for f in values)
                 + finding.performance.get("failed_supplement_calls", 0)
                 + finding.performance.get("planning_model_calls", 0)
             )

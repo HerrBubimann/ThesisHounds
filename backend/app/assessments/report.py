@@ -68,6 +68,9 @@ def build_report(record: Assessment, combined_result: dict, *, finalized: bool =
                     f"Kapitel {value.chapter}): {value.quote}"
                     f"\nEvidenz: {value.evidence_status}; Unsicherheit: {value.uncertainty}"
                     f"\nGegenprüfung: {value.verification_status}; Konflikt: {value.conflict}"
+                    f"\nTechnische Qualitätsprüfung: "
+                    f"{value.quality_gate.get('status', 'NICHT_GEPRUEFT')}; "
+                    "keine Garantie wissenschaftlicher Richtigkeit."
                 )
                 if feedback["correction"]:
                     text += "\nMenschliche Korrektur; keine automatische Evidenzbestätigung."

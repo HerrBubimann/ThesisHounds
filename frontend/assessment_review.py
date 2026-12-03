@@ -741,6 +741,17 @@ def render_document_security(path):
         if not report:
             return
         st.text("Verarbeitungsstatus: " + report["state"])
+        coverage = report.get("coverage") or {}
+        if coverage:
+            st.text(
+                f"Geprüfte Bereiche: {coverage.get('pages_scanned')} von "
+                f"{coverage.get('pages_total')} Seiten · Scanner: {coverage.get('scanner')} · "
+                f"Extraktion vollständig: {coverage.get('extraction_complete')}"
+            )
+        st.caption(
+            "Einschränkungen: Regelbasierter Textscan, kein OCR- oder Render-Vergleich, kein "
+            "lokaler Modell-Classifier aktiv. Kein Fund beweist Angriffsfreiheit."
+        )
         for finding in report["findings"]:
             st.text(f"Seite {finding['page']}: {finding['suspicion_type']} · {finding['method']}")
             st.text(finding["quote"])

@@ -12,6 +12,9 @@ from app.security.classification import Classification
 from app.security.injection_detection import academic_example, detect_injection, requires_quarantine
 
 SecurityState = Literal[
+    "NOT_SCANNED",
+    "PARTIALLY_SCANNED",
+    "POLICY_VIOLATION_BLOCKED",
     "NO_INDICATOR_FOUND",
     "SUSPICIOUS",
     "MANUAL_REVIEW_REQUIRED",
@@ -49,6 +52,8 @@ class SecurityReport(BaseModel):
     state: SecurityState
     findings: tuple[SecurityFinding, ...] = ()
     capabilities: tuple[str, ...] = ("LOCAL_TEXT_RULES", "NO_SAFETY_GUARANTEE")
+    # Which document areas were really examined; empty for legacy/limit-abort reports.
+    coverage: dict = Field(default_factory=dict)
 
 
 def inspect_document(document) -> SecurityReport:
@@ -127,6 +132,22 @@ def inspect_document(document) -> SecurityReport:
                     else "Rule indicators: " + ",".join(signals)
                 ),
             )
+    from app.security.pdf_consistency import unicode_anomalies
+
+    for page, text in sorted(document.pages.items()):
+        for item in unicode_anomalies(text)[:5]:
+            if len(findings) >= 199:
+                break
+            add(
+                "UNICODE_ANOMALY",
+                "EXTRACTED_TEXT",
+                text[item["start"] : item["end"]],
+                page,
+                item["start"],
+                risk="LOW",
+                method="UNICODE_ANALYSIS",
+                context=item["kind"] + ". " + item["alternative"],
+            )
     inspection = document.security_inspection
     for item in inspection.get("indicators", []):
         if len(findings) >= 199:
@@ -146,9 +167,28 @@ def inspect_document(document) -> SecurityReport:
         )
         if requires_quarantine(item.get("quote", "")):
             quarantine = True
+    # Extraction gaps mean "nothing found" only covers the extracted text.
+    extraction_complete = bool(document.pages) and bool(document.complete)
+    clean_state = (
+        "NO_INDICATOR_FOUND"
+        if extraction_complete
+        else "PARTIALLY_SCANNED"
+        if document.pages
+        else "NOT_SCANNED"
+    )
     return SecurityReport(
-        state="QUARANTINED" if quarantine else "SUSPICIOUS" if findings else "NO_INDICATOR_FOUND",
+        state="QUARANTINED" if quarantine else "SUSPICIOUS" if findings else clean_state,
         findings=tuple(findings),
+        coverage={
+            "document_sha256": digest,
+            "scanner": "LOCAL_TEXT_RULES",
+            "pages_total": len(document.pages),
+            "pages_scanned": len(document.pages),
+            "chars_scanned": sum(len(t) for t in document.pages.values()),
+            "truncated": False,
+            "extraction_complete": extraction_complete,
+            "extraction_warnings": list(document.extraction_warnings),
+        },
         capabilities=(
             "LOCAL_TEXT_RULES",
             "PDF_LAYOUT_HEURISTICS" if inspection else "TEXT_ONLY",
