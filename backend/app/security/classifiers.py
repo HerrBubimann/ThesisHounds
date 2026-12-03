@@ -226,10 +226,12 @@ class LocalTransformersModel:  # pragma: no cover - requires approved local weig
             raise RuntimeError("LOCAL_CLASSIFIER_DEPENDENCIES_MISSING") from exc
         self._torch = torch
         self.model_id, self.revision, self.max_tokens = model_id, revision, max_tokens
-        self.tokenizer = AutoTokenizer.from_pretrained(
+        # Local snapshot only (local_files_only=True), pinned by the SHA-256 manifest verified
+        # above, so Hub revision pinning does not apply.
+        self.tokenizer = AutoTokenizer.from_pretrained(  # nosec B615
             root, local_files_only=True, trust_remote_code=False
         )
-        self.model = AutoModelForSequenceClassification.from_pretrained(
+        self.model = AutoModelForSequenceClassification.from_pretrained(  # nosec B615
             root, local_files_only=True, trust_remote_code=False
         ).eval()
         self.labels = {int(i): str(v).lower() for i, v in self.model.config.id2label.items()}
