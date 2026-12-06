@@ -4,6 +4,11 @@ Stand: 02.12.2026. Dieses Dokument erklärt, wie die Teile von ThesisHounds zusa
 beschreibt den implementierten Code. Wo etwas nur vorbereitet oder nicht ausgeführt ist, steht das
 ausdrücklich dabei. Die Diagramme verwenden Mermaid und werden auf GitHub direkt dargestellt.
 
+Für die lokale Ansicht im Browser (komplett offline, ohne externe Skripte) gibt es zusätzlich zwei
+interaktive HTML-Ansichten:
+[Architektur-Übersicht](overview_interactive.html) ·
+[Interaktives Flowchart](flowchart_interactive.html).
+
 ## 1. Leitidee
 
 ThesisHounds ist ein lokales **KI-Zweitgutachtersystem**. Es unterstützt eine menschliche

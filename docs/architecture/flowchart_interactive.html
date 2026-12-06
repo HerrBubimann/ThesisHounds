@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ThesisHounds – Interaktives Architektur-Flowchart</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7f9;
+      --card: #ffffff;
+      --content: #f1f4f8;
+      --border: #d8dee6;
+      --fg: #18202c;
+      --muted: #536071;
+      --code: #0f4c81;
+      --primary: #2563eb;
+      --primary-fg: #ffffff;
+      --human: #2563eb;
+      --ai: #7c3aed;
+      --success: #15803d;
+      --warning: #b45309;
+      --error: #b91c1c;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0f141c;
+        --card: #161d27;
+        --content: #1d2633;
+        --border: #2b3647;
+        --fg: #e8edf4;
+        --muted: #9aa7b8;
+        --code: #7cc4fa;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --human: #60a5fa;
+        --ai: #a78bfa;
+        --success: #4ade80;
+        --warning: #fbbf24;
+        --error: #f87171;
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+      }
+    }
+    :root[data-theme="dark"] {
+      --bg: #0f141c;
+      --card: #161d27;
+      --content: #1d2633;
+      --border: #2b3647;
+      --fg: #e8edf4;
+      --muted: #9aa7b8;
+      --code: #7cc4fa;
+      --primary: #3b82f6;
+      --primary-fg: #ffffff;
+      --human: #60a5fa;
+      --ai: #a78bfa;
+      --success: #4ade80;
+      --warning: #fbbf24;
+      --error: #f87171;
+      --shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--fg);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--primary); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .container { max-width: 1160px; margin: 0 auto; padding: 20px 16px 36px; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+    }
+    .subcard {
+      background: var(--content);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .row-between { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    h1 { margin: 0 0 4px; font-size: 20px; line-height: 1.25; }
+    h2 { margin: 0 0 4px; font-size: 16px; line-height: 1.3; }
+    p { margin: 0; }
+    .muted { color: var(--muted); }
+    .small { font-size: 12.5px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 12px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--content); color: var(--fg);
+      font-size: 12.5px; font-weight: 500; cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { border-color: var(--primary); text-decoration: none; }
+    .btn-primary { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .view-btn[aria-selected="true"] { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    .pill {
+      display: inline-flex; align-items: center; padding: 2px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 500;
+      border: 1px solid var(--border); background: var(--content);
+    }
+    .soft-primary { background: color-mix(in srgb, var(--primary) 13%, transparent); border-color: color-mix(in srgb, var(--primary) 38%, transparent); }
+    .soft-success { background: color-mix(in srgb, var(--success) 13%, transparent); border-color: color-mix(in srgb, var(--success) 38%, transparent); }
+    .soft-warning { background: color-mix(in srgb, var(--warning) 14%, transparent); border-color: color-mix(in srgb, var(--warning) 38%, transparent); }
+    .soft-error   { background: color-mix(in srgb, var(--error) 13%, transparent);   border-color: color-mix(in srgb, var(--error) 38%, transparent); }
+    .divider-top { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); }
+    .legend-dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-right: 5px; vertical-align: middle; }
+    .split { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); gap: 16px; align-items: start; }
+    @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
+    .svg-wrap { overflow-x: auto; }
+    .svg-inner { min-width: 640px; }
+    .inspector { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; }
+    .flow-node { cursor: pointer; transition: opacity 0.15s ease; }
+    .flow-node:hover rect.node-box { stroke-width: 2.6; }
+    .flow-node.is-active rect.node-box { stroke: var(--primary); stroke-width: 3; }
+    .flow-node.is-dim { opacity: 0.4; }
+    .link-btn { background: none; border: none; padding: 0; color: var(--muted); font-size: 12px; text-decoration: underline; cursor: pointer; }
+    .link-btn:hover { color: var(--fg); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="card">
+      <div class="row-between" style="align-items: flex-start;">
+        <div>
+          <h1>ThesisHounds – Wie alles zusammenspielt (Flowchart)</h1>
+          <p class="small muted">
+            Klicke auf einen Baustein im Diagramm oder nutze <strong>Weiter / Zurück</strong> für die Schritt-für-Schritt-Tour.
+          </p>
+        </div>
+        <div class="row-wrap">
+          <a class="btn" href="overview_interactive.html">← Zur Gesamtübersicht</a>
+          <button id="theme-toggle" class="btn" type="button">Theme</button>
+          <button id="btn-prev" class="btn" type="button">← Zurück</button>
+          <span id="step-counter" class="mono small muted" style="min-width: 48px; text-align: center;">1 / 10</span>
+          <button id="btn-next" class="btn btn-primary" type="button">Weiter →</button>
+        </div>
+      </div>
+
+      <div class="row-between divider-top">
+        <div class="row-wrap">
+          <button class="btn view-btn" data-view="e2e" aria-selected="true" type="button">1. Gesamtablauf (End-to-End)</button>
+          <button class="btn view-btn" data-view="finding" aria-selected="false" type="button">2. Ein Befund &amp; Quality Gate</button>
+          <button class="btn view-btn" data-view="security" aria-selected="false" type="button">3. Sicherheit (6 Schichten)</button>
+        </div>
+        <div class="legend">
+          <span><span class="legend-dot" style="background: var(--human);"></span>Mensch / UI</span>
+          <span><span class="legend-dot" style="background: var(--ai);"></span>KI / Prüfung</span>
+          <span><span class="legend-dot" style="background: var(--success);"></span>Deterministisch / Policy</span>
+          <span><span class="legend-dot" style="background: var(--error);"></span>Sperre / Blockiert</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="split">
+      <div class="card svg-wrap">
+        <div id="svg-host" class="svg-inner"></div>
+      </div>
+
+      <aside class="card inspector">
+        <div class="row-between">
+          <span id="detail-badge" class="pill soft-primary">Schritt</span>
+          <span id="detail-status" class="pill soft-success">Aktiv</span>
+        </div>
+        <div>
+          <h2 id="detail-title"></h2>
+          <p id="detail-sub" class="small muted"></p>
+        </div>
+        <div class="subcard">
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:4px;">Was passiert hier?</div>
+          <p id="detail-what" class="small muted"></p>
+        </div>
+        <div class="subcard">
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:4px;">Warum ist das wichtig?</div>
+          <p id="detail-why" class="small muted"></p>
+        </div>
+        <div class="subcard">
+          <div style="font-size:12.5px;font-weight:600;margin-bottom:4px;">Wo im Code?</div>
+          <p id="detail-files" class="mono small" style="color:var(--code);word-break:break-word;"></p>
+        </div>
+        <div class="row-between divider-top" style="margin-top:0;">
+          <label class="small muted" style="display:flex;align-items:center;gap:6px;cursor:pointer;">
+            <input id="toggle-focus" type="checkbox" style="accent-color: var(--primary);" />
+            Nur aktiven Schritt hervorheben
+          </label>
+          <button id="btn-reset" class="link-btn" type="button">Auf Anfang</button>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const VIEWS = {
+      e2e: {
+        width: 760,
+        height: 760,
+        order: ["upload", "security_scan", "human_first", "ai_review", "blind_adv", "quality_gate", "embargo", "human_decide", "report", "policy_bar"],
+        nodes: {
+          upload: {
+            x: 245, y: 18, w: 270, h: 58, tone: "human",
+            label: "1. PDF-Upload & Profilwahl", sub: "Streamlit UI → FastAPI",
+            badge: "Einstieg", status: "Aktiv", statusTone: "success",
+            what: "Die Gutachterin bzw. der Gutachter lädt eine Arbeit (PA1/PA2/BA) hoch und wählt das passende Kriterienprofil. Daten bleiben flüchtig im RAM.",
+            why: "FastAPI erzwingt von Sekunde eins an Zugriffskontrolle, Datenschutz und feste Antwortverträge. Ein Dokumenthash bindet alle späteren Schritte an genau diese Version.",
+            files: "frontend/assessment_review.py · backend/app/workflows/assessment_workflow.py"
+          },
+          security_scan: {
+            x: 245, y: 102, w: 270, h: 64, tone: "policy",
+            label: "2. Dokumentsicherheit & Scan", sub: "Preflight, Unicode, Fensterscan, Coverage",
+            badge: "Sicherheit", status: "Aktiv (Regeln)", statusTone: "success",
+            what: "Prüft PDF auf aktive Inhalte, versteckten Text, Unicode-Anomalien und Prompt-Injection-Muster in überlappenden Fenstern ohne stilles Kürzen. Dokumentiert die genaue Scan-Abdeckung.",
+            why: "Bei QUARANTINED / MANUAL_REVIEW_REQUIRED pausiert die KI-Verarbeitung bis zur menschlichen Prüfung. Wichtig: Ein Verdacht wertet die Arbeit nie automatisch ab.",
+            files: "security/document_security.py · security/classifiers.py · security/pdf_consistency.py"
+          },
+          human_first: {
+            x: 30, y: 204, w: 295, h: 72, tone: "human",
+            label: "3. Menschliche Erstbewertung", sub: "Unabhängig VOR jeder KI-Sicht + Hash-Snapshot",
+            badge: "Human First", status: "Aktiv (Pflicht)", statusTone: "success",
+            what: "Der Mensch bewertet jedes Kriterium komplett eigenständig. Beim Einreichen friert das System den Stand mit kryptografischem Hash-Snapshot ein.",
+            why: "Verhindert Bestätigungsfehler (Anchoring) durch KI-Vorschläge. Die Erstbewertung bleibt nachweisbar unverfälscht.",
+            files: "workflows/assessment_workflow.py · assessments/provenance.py"
+          },
+          ai_review: {
+            x: 435, y: 204, w: 295, h: 72, tone: "ai",
+            label: "4. KI-Zweitprüfung (ai_review)", sub: "Sieht nur Dokument – nie Mensch-Wertung",
+            badge: "KI-Analyse", status: "Aktiv (Mock-Standard)", statusTone: "success",
+            what: "AISecondReviewer prüft jedes Pflichtkriterium mit lokalem Kontextindex (FTS5 + gehashtes Hybrid-Retrieval) über das LLMGateway. Alle Zitate werden deterministisch geprüft.",
+            why: "Echte Unabhängigkeit: Die KI kennt das menschliche Urteil nicht und kann sich nicht daran anpassen.",
+            files: "assessments/ai_review.py · services/context_management.py"
+          },
+          blind_adv: {
+            x: 435, y: 306, w: 295, h: 68, tone: "ai",
+            label: "5. Blinde Zweitprüfung & Gegenprüfer", sub: "Reviewer 2 (blind) + Adversarial Challenge",
+            badge: "Gegenprüfung", status: "Aktiv", statusTone: "success",
+            what: "Bei eskalierten Hauptbefunden prüft ein zweites Modell (anderer Hersteller) blind nur mit Kriterium + neutralen Passagen. Danach sucht ein Gegenprüfer aktiv nach Gegenargumenten.",
+            why: "Deckt Widersprüche und Modell-Bias auf. Ausgaben beider Stufen werden an der Agentengrenze auf Injection-Indikatoren gescannt.",
+            files: "assessments/independent_verification.py · assessments/adversarial_verification.py · security/agent_trust.py"
+          },
+          quality_gate: {
+            x: 435, y: 404, w: 295, h: 72, tone: "policy",
+            label: "6. Gegenbelege, NLI & Quality Gate", sub: "10 Schritte · BLOCKED vs. Hinweise",
+            badge: "Quality Gate", status: "Aktiv (NLI = NOT_RUN)", statusTone: "warning",
+            what: "Sucht Gegenbelege (Limitationen, Methoden, Tabellen, Fazit), prüft optional lokales NLI und bewertet alle 10 Gate-Schritte inklusive Decimal-Zahlenprüfung.",
+            why: "Nur deterministisch fehlerhafte Befunde (Kriterium/Hash/Zitat) werden hart BLOCKED. Alles andere wird als transparenter Hinweis für den Menschen aufbereitet.",
+            files: "assessments/quality_gate.py · assessments/counter_evidence.py · validation/nli.py · validation/numeric_checks.py"
+          },
+          embargo: {
+            x: 200, y: 506, w: 360, h: 64, tone: "block",
+            label: "7. Freigabesperre (Human-First-Embargo)", sub: "KI-Ergebnisse bleiben verborgen, bis Mensch freigibt",
+            badge: "Sperre", status: "Aktiv (erzwungen)", statusTone: "success",
+            what: "AssessmentWorkflow.released() hält sämtliche KI-Befunde zurück, bis Erstbewertung und KI-Prüfung vollständig sind und der Mensch den Vergleich ausdrücklich freigibt.",
+            why: "Garantiert technisch, dass kein KI-Befund die unabhängige menschliche Erstbewertung beeinflussen kann.",
+            files: "workflows/assessment_workflow.py (released) · docs/architecture/review_embargo.md"
+          },
+          human_decide: {
+            x: 30, y: 600, w: 325, h: 68, tone: "human",
+            label: "8. Vergleich & Einzelentscheidung", sub: "BLOCKED-Befunde werden mit HTTP 409 abgelehnt",
+            badge: "Mensch entscheidet", status: "Aktiv", statusTone: "success",
+            what: "Neutraler Vergleich mit Originalbelegen, Gate-Hinweisen, Gegenbelegen und Fehlerkatalog (13 Klassen). Der Mensch entscheidet je Kriterium über die Übernahme.",
+            why: "Technische Prüfung ist keine Wahrheit. Ein Befund mit Gate-Status BLOCKED darf technisch nicht in den Bericht übernommen werden.",
+            files: "workflows/assessment_workflow.py (decide) · frontend/evidence.py"
+          },
+          report: {
+            x: 405, y: 600, w: 325, h: 68, tone: "policy",
+            label: "9. Deterministischer Gutachtenentwurf", sub: "Nur menschlich gewählte Befunde · keine KI-Note",
+            badge: "Export", status: "Aktiv", statusTone: "success",
+            what: "Erstellt einen deterministischen Entwurf (TXT/Markdown) ausschließlich aus den vom Menschen gewählten Befunden – inkl. Gate-Status ohne Wahrheitsanspruch.",
+            why: "Vollständige Nachvollziehbarkeit (Provenance, Decision Ledger) und rechtssichere menschliche Letztverantwortung.",
+            files: "assessments/report.py · docs/architecture/human_decision_ledger.md"
+          },
+          policy_bar: {
+            x: 30, y: 694, w: 700, h: 52, tone: "policy",
+            label: "Querschnitt (Schicht 6): Privacy Policy Engine · Tool-Firewall · Information Flow · Budgets",
+            sub: "Gilt dauerhaft für Workflow & LLMGateway – komplett unabhängig von Classifiern",
+            badge: "Verhinderung", status: "Immer erzwungen", statusTone: "success",
+            what: "Erzwingt serverseitig Datenschutzklassifizierung, Egress-Sperren, Tool-Freigaben, Token-/Aufruf-Budgets und InformationLabel-Vererbung über die gesamte Kette.",
+            why: "Selbst wenn eine raffinierte Prompt Injection alle Erkennungsschichten passiert, kann kein Agent unautorisierte Tools, Netzaufrufe oder Rechte erlangen.",
+            files: "security/information_flow.py · llm/gateway.py · security/agent_trust.py"
+          }
+        },
+        edges: [
+          ["upload", "security_scan", ""],
+          ["security_scan", "human_first", "Text extrahiert"],
+          ["security_scan", "ai_review", "freigegeben"],
+          ["ai_review", "blind_adv", "wenn eskaliert"],
+          ["blind_adv", "quality_gate", ""],
+          ["human_first", "embargo", "Snapshot + Hash"],
+          ["quality_gate", "embargo", "Befunde + Gate"],
+          ["embargo", "human_decide", "Mensch gibt frei"],
+          ["human_decide", "report", "Auswahl + Abschluss"]
+        ]
+      },
+
+      finding: {
+        width: 760,
+        height: 610,
+        order: ["f_gen", "f_det", "f_blind", "f_adv", "f_counter", "f_nli", "f_gate_hard", "f_gate_soft", "f_blocked", "f_human"],
+        nodes: {
+          f_gen: {
+            x: 220, y: 18, w: 320, h: 58, tone: "ai",
+            label: "1. Reviewer 1 erzeugt Befundvorschlag", sub: "kind, claim_type, Quote, Seite, rationale",
+            badge: "Entstehung", status: "Aktiv", statusTone: "success",
+            what: "Erzeugt strukturiertes JSON für genau ein Kriterium. Trennt Tatsachenbehauptung, Interpretation, Empfehlung und offene Fragen.",
+            why: "Strukturierte Typen verhindern schwammige Freitext-Urteile und erlauben nachgelagerte deterministische Prüfungen.",
+            files: "assessments/ai_review.py · assessments/schemas.py"
+          },
+          f_det: {
+            x: 220, y: 100, w: 320, h: 60, tone: "policy",
+            label: "2. Deterministische Evidenz & Claims", sub: "Originalzitat, Claims, Relationen, Herkunft",
+            badge: "Deterministisch", status: "Aktiv", statusTone: "success",
+            what: "Prüft Originalzitat gegen den exakten Seitentext, bewertet Claim-Struktur und versieht Felder mit Herkunftsmarkern (information_origins).",
+            why: "Halluzinierte oder verdrehte Zitate werden sofort ohne LLM-Beteiligung sichtbar.",
+            files: "validation/evidence_validator.py · assessments/scientific_consistency.py"
+          },
+          f_blind: {
+            x: 40, y: 196, w: 310, h: 64, tone: "ai",
+            label: "3a. Blinde Prüfung (Reviewer 2)", sub: "Sieht NUR Kriterium + neutrale Passagen",
+            badge: "Unabhängig", status: "Aktiv", statusTone: "success",
+            what: "Läuft vor der Gegenprüfung für eskalierte Hauptbefunde. Ein anderer Modellhersteller bewertet das Kriterium ohne Kenntnis von Reviewer 1.",
+            why: "Deterministischer Vergleich deckt Abweichungen (DIFFERENT_JUDGMENT) auf; Abweichung setzt conflict & BLIND_REVIEW_NOT_CONFIRMED.",
+            files: "assessments/independent_verification.py"
+          },
+          f_adv: {
+            x: 410, y: 196, w: 310, h: 64, tone: "ai",
+            label: "3b. Gegenprüfer-Runde", sub: "Sucht Gegenargumente & Gegenzitat",
+            badge: "Adversarial", status: "Aktiv", statusTone: "success",
+            what: "Prüft den Befund gezielt auf Gegenargumente, überprüft gefundene Gegenzitate gegen das Dokument und scannt die Ausgabe auf Prompt-Injection-Signale.",
+            why: "Einseitige Kritik wird aktiv herausgefordert; Konflikte werden bewahrt statt weggemittelt.",
+            files: "assessments/adversarial_verification.py · security/agent_trust.py"
+          },
+          f_counter: {
+            x: 40, y: 294, w: 310, h: 66, tone: "policy",
+            label: "4a. Gegenbelegsuche & Abwesenheit", sub: "Kontrast, Limitationen, Methoden, Tabellen, Fazit",
+            badge: "Retrieval", status: "Aktiv", statusTone: "success",
+            what: "Sucht lokal (FTS5 BM25 + gehashtes Hybrid) nach Gegenbeleg-Kandidaten (CANDIDATE_UNVERIFIED) und dokumentiert Suchumfang + Extraktionsstatus.",
+            why: "Verhindert vorschnelle 'Fehlt!'-Behauptungen: Nur SCIENTIFICALLY_CONTRADICTED erlaubt eine Fehlerformulierung.",
+            files: "assessments/counter_evidence.py"
+          },
+          f_nli: {
+            x: 410, y: 294, w: 310, h: 66, tone: "ai",
+            label: "4b. Optionales lokales NLI", sub: "Premise=Original, Hypothese=KI · nie gekürzt",
+            badge: "Zusatz-Evidenz", status: "Code da, kein Modell", statusTone: "warning",
+            what: "Prüft ENTAILMENT / NEUTRAL / CONTRADICTION in überlappenden Fenstern (sonst INPUT_TOO_LONG) plus 4 deterministische Flags (Zahl, Negation, Einschränkung, Jahr).",
+            why: "Solange kein Modell lokal freigegeben ist, bleibt nli_backend=None und Schritt 4 ehrlich auf NOT_RUN.",
+            files: "validation/nli.py"
+          },
+          f_gate_hard: {
+            x: 40, y: 398, w: 310, h: 72, tone: "block",
+            label: "5a. Quality Gate – Schritte 1–3 (HART)", sub: "1 Kriterium · 2 Dokumenthash · 3 Originalzitat",
+            badge: "Blockierend", status: "Aktiv", statusTone: "success",
+            what: "Prüft Kriterium im Profil, unveränderten Dokumenthash und berechnet das Originalzitat komplett neu (bei ABSENCE-Claims nur WARN).",
+            why: "Nur diese drei deterministischen Kriterien können einen Befund technisch sperren (BLOCKED).",
+            files: "assessments/quality_gate.py"
+          },
+          f_gate_soft: {
+            x: 410, y: 398, w: 310, h: 72, tone: "policy",
+            label: "5b. Quality Gate – Schritte 4–10 (HINWEIS)", sub: "NLI, Gegenbelege, Zahlen, Security, Blind, Mensch",
+            badge: "Hinweise", status: "Aktiv", statusTone: "success",
+            what: "Sammelt alle fachlichen, numerischen (Decimal) und sicherheitsbezogenen Hinweise und markiert immer human_review_status = PENDING.",
+            why: "Macht Unsicherheiten sichtbar, statt trügerische Prozent-Konfidenzen zu erfinden. scientific_truth_verified ist immer False.",
+            files: "assessments/quality_gate.py · validation/numeric_checks.py"
+          },
+          f_blocked: {
+            x: 40, y: 516, w: 310, h: 68, tone: "block",
+            label: "Status: BLOCKED", sub: "Nicht in den Gutachtenentwurf übernehmbar",
+            badge: "Gesperrt", status: "HTTP 409", statusTone: "error",
+            what: "Mindestens einer der Schritte 1–3 ist deterministisch fehlgeschlagen. decide() lehnt die Übernahme mit FINDING_QUALITY_GATE_BLOCKED ab.",
+            why: "Verhindert, dass Befunde mit erfundenem Zitat, falschem Profilkriterium oder veraltetem Dokumenthash im Gutachten landen.",
+            files: "workflows/assessment_workflow.py (decide)"
+          },
+          f_human: {
+            x: 410, y: 516, w: 310, h: 68, tone: "human",
+            label: "HUMAN_ATTENTION / TECH_CHECKS_PASSED", sub: "Anzeige mit Hinweisen → Mensch entscheidet",
+            badge: "Menschliche Prüfung", status: "Aktiv", statusTone: "success",
+            what: "Der Befund wird im Streamlit-UI samt Gate-Schritten, Gegenbelegen, Fehlerkandidaten (13 Klassen) und Blind-Review-Ergebnis angezeigt.",
+            why: "Auch TECHNICAL_CHECKS_PASSED bedeutet nicht 'wahr' oder 'freigegeben' – nur der Mensch übernimmt Befunde in den Entwurf.",
+            files: "frontend/evidence.py · assessments/error_taxonomy.py"
+          }
+        },
+        edges: [
+          ["f_gen", "f_det", ""],
+          ["f_det", "f_blind", "Eskalation"],
+          ["f_blind", "f_adv", "danach"],
+          ["f_det", "f_counter", "alle Befunde"],
+          ["f_adv", "f_counter", ""],
+          ["f_adv", "f_nli", "optional"],
+          ["f_counter", "f_gate_hard", ""],
+          ["f_nli", "f_gate_soft", ""],
+          ["f_gate_hard", "f_gate_soft", "weiter"],
+          ["f_gate_hard", "f_blocked", "FAIL"],
+          ["f_gate_soft", "f_human", "kein FAIL"]
+        ]
+      },
+
+      security: {
+        width: 760,
+        height: 610,
+        order: ["s_pdf", "s_l1", "s_l2", "s_l3", "s_l4", "s_state", "s_l5", "s_l6", "s_human"],
+        nodes: {
+          s_pdf: {
+            x: 240, y: 16, w: 280, h: 52, tone: "human",
+            label: "PDF-Eingang (unvertrauenswürdig)", sub: "Dokumenttext ist immer Daten, nie Anweisung",
+            badge: "Eingang", status: "Aktiv", statusTone: "success",
+            what: "Jede eingereichte Datei wird grundsätzlich als potenziell manipuliert behandelt – einschließlich versteckter Texte oder eingebetteter Instruktionen.",
+            why: "Verhindert implizites Vertrauen in studentische oder externe PDF-Dateien.",
+            files: "security/document_security.py"
+          },
+          s_l1: {
+            x: 40, y: 98, w: 310, h: 62, tone: "ai",
+            label: "Schicht 1: PDF-Preflight", sub: "Aktive Inhalte, versteckter Text, Struktur",
+            badge: "Erkennung", status: "Aktiv", statusTone: "success",
+            what: "Prüft die PDF-Struktur vor der Verarbeitung auf Skripte, aktive Elemente und potenziell unsichtbare Textschichten.",
+            why: "Fängt klassische PDF-Tricks ab, bevor ein LLM den Text überhaupt sieht.",
+            files: "security/pdf_security.py"
+          },
+          s_l2: {
+            x: 410, y: 98, w: 310, h: 62, tone: "ai",
+            label: "Schicht 2: Extraktion & Unicode", sub: "Bidi-Zeichen, Tags, gemischte Schriften",
+            badge: "Erkennung", status: "Aktiv (ohne OCR)", statusTone: "warning",
+            what: "Markiert unvollständige Extraktion als PARTIALLY_SCANNED und erkennt Unicode-Anomalien. OCR-Vergleich ist vorbereitet, meldet aber OCR_NOT_AVAILABLE.",
+            why: "Macht blinde Flecken sichtbar: Was nicht sauber extrahiert wurde, gilt nie als 'sauber geprüft'.",
+            files: "security/pdf_consistency.py"
+          },
+          s_l3: {
+            x: 40, y: 194, w: 310, h: 66, tone: "ai",
+            label: "Schicht 3: Fensterscan (ohne Kürzen)", sub: "Überlappende Fenster · Regeln + opt. Classifier",
+            badge: "Erkennung", status: "Regeln aktiv", statusTone: "warning",
+            what: "Teilt lange Seiten in überlappende Fenster mit Seite/Offset (truncated=false). RuleClassifier ist aktiv; lokaler Transformers-Adapter (SHA-256) ist vorbereitet, aber ohne Modell.",
+            why: "Angriffe am Seitenende werden nie durch stilles Abschneiden übersehen; nicht passende Seiten werden explizit als skipped gemeldet.",
+            files: "security/classifiers.py"
+          },
+          s_l4: {
+            x: 410, y: 194, w: 310, h: 66, tone: "ai",
+            label: "Schicht 4: Wissenschaftlicher Kontext", sub: "Legitime Arbeit ÜBER Prompt Injection?",
+            badge: "Kontext", status: "Aktiv", statusTone: "success",
+            what: "Prüft, ob ein Treffer eine akademische Beschreibung von Prompt Injection sein könnte. Senkt dann die Stufe auf SUSPICIOUS statt harter Eskalation.",
+            why: "Reduziert Fehlalarme bei IT-Sicherheitsarbeiten, ohne jemals Rechte zu erweitern oder den Text als vertrauenswürdig einzustufen.",
+            files: "security/injection_detection.py · security/classifiers.py"
+          },
+          s_state: {
+            x: 135, y: 294, w: 490, h: 62, tone: "policy",
+            label: "Sicherheitsstatus + ScanCoverage", sub: "NOT_SCANNED · PARTIALLY · NO_INDICATOR · SUSPICIOUS · QUARANTINED",
+            badge: "Transparenz", status: "Aktiv", statusTone: "success",
+            what: "Hält exakt fest, welche Seiten, Zeichen und Fenster geprüft wurden. NO_INDICATOR_FOUND gilt ausschließlich für den tatsächlich geprüften Teil.",
+            why: "Kein falsches Sicherheitsgefühl: Die UI zeigt Coverage und Einschränkungen direkt neben dem Status an.",
+            files: "security/document_security.py · frontend/assessment_review.py"
+          },
+          s_l5: {
+            x: 40, y: 394, w: 310, h: 72, tone: "ai",
+            label: "Schicht 5: Agentengrenze", sub: "Ausgaben sind Daten · Scan auf Injection-Signale",
+            badge: "Erkennung", status: "Aktiv", statusTone: "success",
+            what: "Scannt Ausgaben von blindem Reviewer und Gegenprüfer. Bei Treffern wird der Befund mit conflict, hoher Unsicherheit und PROMPT_INJECTION_INFLUENCE markiert.",
+            why: "Verhindert, dass ein manipulierter erster Agent den nächsten Agenten unbemerkt mit Anweisungen infiziert.",
+            files: "security/agent_trust.py"
+          },
+          s_l6: {
+            x: 410, y: 394, w: 310, h: 72, tone: "policy",
+            label: "Schicht 6: Server-Policy (VERHINDERUNG)", sub: "Policy Engine · Tool-Firewall · Egress · Info Flow",
+            badge: "Verhinderung", status: "Immer erzwungen", statusTone: "success",
+            what: "Setzt serverseitig Rechte, Budgets, Datenklassifizierung (InformationLabel) und Netz-/Tool-Grenzen durch. Planende Agenten liefern nur AgentSpecs, keinen Code.",
+            why: "Der entscheidende Sicherheitsanker: Funktioniert auch dann, wenn Schichten 1–5 einen neuartigen Angriff komplett übersehen.",
+            files: "security/information_flow.py · llm/gateway.py"
+          },
+          s_human: {
+            x: 185, y: 516, w: 390, h: 68, tone: "human",
+            label: "Menschliche Sicherheitsprüfung", sub: "Freigabe (HUMAN_REVIEWED) oder POLICY_VIOLATION_BLOCKED",
+            badge: "Letzte Instanz", status: "Aktiv", statusTone: "success",
+            what: "Bei QUARANTINED oder MANUAL_REVIEW_REQUIRED prüft der Mensch die gemeldeten Stellen im Originaltext und entscheidet über das weitere Vorgehen.",
+            why: "Keine automatische Benachteiligung der Studierenden, aber voller Schutz vor unkontrollierter KI-Verarbeitung.",
+            files: "workflows/assessment_workflow.py · frontend/assessment_review.py"
+          }
+        },
+        edges: [
+          ["s_pdf", "s_l1", ""],
+          ["s_l1", "s_l2", ""],
+          ["s_l2", "s_l3", ""],
+          ["s_l3", "s_l4", ""],
+          ["s_l4", "s_state", ""],
+          ["s_state", "s_l5", "bei KI-Lauf"],
+          ["s_l5", "s_l6", ""],
+          ["s_state", "s_human", "bei Verdacht"],
+          ["s_l6", "s_human", "Ergebnis + Hinweise"]
+        ]
+      }
+    };
+
+    const TONE_STYLE = {
+      human:  { stroke: "var(--human)",   fill: "color-mix(in srgb, var(--human) 12%, var(--content))" },
+      ai:     { stroke: "var(--ai)",      fill: "color-mix(in srgb, var(--ai) 12%, var(--content))" },
+      policy: { stroke: "var(--success)", fill: "color-mix(in srgb, var(--success) 12%, var(--content))" },
+      block:  { stroke: "var(--error)",   fill: "color-mix(in srgb, var(--error) 12%, var(--content))" }
+    };
+
+    let currentView = "e2e";
+    let activeIdx = 0;
+    let focusOnly = false;
+
+    const svgHost = document.getElementById("svg-host");
+    const stepCounter = document.getElementById("step-counter");
+    const viewBtns = document.querySelectorAll(".view-btn");
+
+    function anchorPoints(a, b) {
+      const acx = a.x + a.w / 2, acy = a.y + a.h / 2;
+      const bcx = b.x + b.w / 2, bcy = b.y + b.h / 2;
+      const dx = bcx - acx, dy = bcy - acy;
+      if (Math.abs(dy) < 40) {
+        return dx > 0
+          ? { x1: a.x + a.w, y1: acy, x2: b.x, y2: bcy }
+          : { x1: a.x, y1: acy, x2: b.x + b.w, y2: bcy };
+      }
+      return { x1: acx, y1: a.y + a.h, x2: bcx, y2: b.y };
+    }
+
+    function buildPath(p) {
+      if (Math.abs(p.y1 - p.y2) < 4) return `M ${p.x1} ${p.y1} L ${p.x2} ${p.y2}`;
+      const midY = (p.y1 + p.y2) / 2;
+      return `M ${p.x1} ${p.y1} C ${p.x1} ${midY}, ${p.x2} ${midY}, ${p.x2} ${p.y2}`;
+    }
+
+    function render() {
+      const v = VIEWS[currentView];
+      const activeId = v.order[activeIdx];
+
+      const edgeSvg = v.edges.map(([fromId, toId, label]) => {
+        const a = v.nodes[fromId], b = v.nodes[toId];
+        const pts = anchorPoints(a, b);
+        const d = buildPath(pts);
+        const related = fromId === activeId || toId === activeId;
+        const stroke = related ? "var(--primary)" : "var(--muted)";
+        const opacity = focusOnly && !related ? "0.22" : (related ? "0.95" : "0.55");
+        const sw = related ? "2.2" : "1.5";
+        const mx = (pts.x1 + pts.x2) / 2;
+        const my = (pts.y1 + pts.y2) / 2 - 4;
+        const lbl = label
+          ? `<text x="${mx}" y="${my}" text-anchor="middle" font-size="12" fill="var(--muted)" opacity="${focusOnly && !related ? 0.25 : 0.9}">${label}</text>`
+          : "";
+        return `<path d="${d}" fill="none" stroke="${stroke}" stroke-width="${sw}" opacity="${opacity}" marker-end="url(#${related ? "arrow-active" : "arrow"})" />${lbl}`;
+      }).join("");
+
+      const nodeSvg = v.order.map(id => {
+        const n = v.nodes[id];
+        const st = TONE_STYLE[n.tone];
+        const isActive = id === activeId;
+        const cls = `flow-node ${isActive ? "is-active" : ""} ${focusOnly && !isActive ? "is-dim" : ""}`;
+        return `
+          <g class="${cls}" data-id="${id}" tabindex="0" role="button" aria-label="${n.label}">
+            <rect class="node-box" x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="10"
+              fill="${st.fill}" stroke="${isActive ? "var(--primary)" : st.stroke}" stroke-width="${isActive ? 3 : 1.7}" />
+            <text x="${n.x + n.w / 2}" y="${n.y + 24}" text-anchor="middle" font-size="13" font-weight="600" fill="var(--fg)">${n.label}</text>
+            <text x="${n.x + n.w / 2}" y="${n.y + 44}" text-anchor="middle" font-size="12" fill="var(--muted)">${n.sub}</text>
+          </g>
+        `;
+      }).join("");
+
+      const extraDecor = currentView === "e2e"
+        ? `<line x1="30" y1="680" x2="730" y2="680" stroke="var(--border)" stroke-dasharray="5 5" stroke-width="1.2" />`
+        : currentView === "security"
+        ? `<rect x="26" y="84" width="708" height="190" rx="12" fill="none" stroke="var(--border)" stroke-dasharray="5 5" />
+           <text x="40" y="79" font-size="12" fill="var(--muted)">Erkennungsschichten 1–4 (Dokumentebene)</text>`
+        : "";
+
+      svgHost.innerHTML = `
+        <svg viewBox="0 0 ${v.width} ${v.height}" style="width:100%;height:auto;display:block;" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" />
+            </marker>
+            <marker id="arrow-active" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+            </marker>
+          </defs>
+          ${extraDecor}
+          ${edgeSvg}
+          ${nodeSvg}
+        </svg>
+      `;
+
+      svgHost.querySelectorAll(".flow-node").forEach(el => {
+        const activate = () => {
+          activeIdx = v.order.indexOf(el.dataset.id);
+          render();
+        };
+        el.addEventListener("click", activate);
+        el.addEventListener("keydown", e => {
+          if (e.key === "Enter" || e.key === " ") { e.preventDefault(); activate(); }
+        });
+      });
+
+      const cur = v.nodes[activeId];
+      stepCounter.textContent = `${activeIdx + 1} / ${v.order.length}`;
+      document.getElementById("detail-badge").textContent = cur.badge;
+      const stEl = document.getElementById("detail-status");
+      stEl.textContent = cur.status;
+      stEl.className = `pill ${
+        cur.statusTone === "success" ? "soft-success" : cur.statusTone === "warning" ? "soft-warning" : "soft-error"
+      }`;
+      document.getElementById("detail-title").textContent = cur.label;
+      document.getElementById("detail-sub").textContent = cur.sub;
+      document.getElementById("detail-what").textContent = cur.what;
+      document.getElementById("detail-why").textContent = cur.why;
+      document.getElementById("detail-files").textContent = cur.files;
+    }
+
+    document.getElementById("btn-prev").addEventListener("click", () => {
+      const len = VIEWS[currentView].order.length;
+      activeIdx = (activeIdx - 1 + len) % len;
+      render();
+    });
+    document.getElementById("btn-next").addEventListener("click", () => {
+      const len = VIEWS[currentView].order.length;
+      activeIdx = (activeIdx + 1) % len;
+      render();
+    });
+    document.getElementById("btn-reset").addEventListener("click", () => { activeIdx = 0; render(); });
+    document.getElementById("toggle-focus").addEventListener("change", e => { focusOnly = e.target.checked; render(); });
+    viewBtns.forEach(btn => {
+      btn.addEventListener("click", () => {
+        currentView = btn.dataset.view;
+        activeIdx = 0;
+        viewBtns.forEach(b => b.setAttribute("aria-selected", b === btn ? "true" : "false"));
+        render();
+      });
+    });
+    document.getElementById("theme-toggle").addEventListener("click", () => {
+      const root = document.documentElement;
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      const cur = root.getAttribute("data-theme") || (prefersDark ? "dark" : "light");
+      root.setAttribute("data-theme", cur === "dark" ? "light" : "dark");
+    });
+
+    render();
+  </script>
+</body>
+</html>
