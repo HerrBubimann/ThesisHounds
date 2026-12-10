@@ -34,6 +34,13 @@ from app.assessments.review_responses import (
     ReviewerNoteResponse,
     ReviewTimeResponse,
 )
+from app.assessments.rubric_understanding import (
+    AcademicContext,
+    AssessmentContextResponse,
+    ContextApproval,
+    assessment_context_view,
+    prepare_context,
+)
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentRequest,
@@ -135,9 +142,35 @@ async def create(payload: AssessmentRequest, service: Dependency):
     return await service.create_async(payload)
 
 
+@router.post("/academic-context/template", response_model=AcademicContext)
+async def academic_context_template(payload: AssessmentRequest, service: Dependency):
+    profile = service._creation_profile(payload)
+    return prepare_context(profile, payload.program, payload.cohort)
+
+
+@router.post("/academic-context/approve", response_model=ContextApproval)
+async def academic_context_approve(payload: AcademicContext, service: Dependency):
+    # Permission is checked before looking up any operator configuration.
+    from app.security.access_control import principal
+
+    if "approve_rubric" not in principal().permissions:
+        raise LLMError(403, "RUBRIC_APPROVAL_NOT_AUTHORIZED")
+    try:
+        profile = service.profiles.get(payload.profile_id, payload.work_type)
+        return await asyncio.to_thread(service.academic_contexts.approve, payload, profile)
+    except (OSError, ValueError, KeyError, TypeError):
+        raise LLMError(409, "ACADEMIC_CONTEXT_NOT_APPROVED_OR_CHANGED") from None
+
+
 @router.get("/{assessment_id}", response_model=AssessmentStatusResponse)
 async def status(assessment_id: UUID, service: Dependency):
     return service.status(str(assessment_id))
+
+
+@router.get("/{assessment_id}/academic-context", response_model=AssessmentContextResponse)
+async def academic_context(assessment_id: UUID, service: Dependency):
+    record = service.get(str(assessment_id))
+    return assessment_context_view(record.academic_context, record.profile)
 
 
 @router.get("/{assessment_id}/document", response_model=Document, response_model_exclude_unset=True)

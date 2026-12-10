@@ -1,5 +1,10 @@
 # Independent reviews
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Menschen können die gebundenen Standards ohne KI-Offenlegung lesen. Nicht anwendbare Kriterien sind keine negativen Urteile; die ursprünglichen unabhängigen Bewertungen bleiben unverändert.
+<!-- /documentation-review -->
+
 ThesisHounds supports the original PA1/PA2/BA second-review task through the existing
 `AssessmentWorkflow`, `AISecondReviewer`, adaptive planner and policy-controlled gateway.
 

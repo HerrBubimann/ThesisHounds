@@ -1,5 +1,10 @@
 # State of the art: scoped engineering review
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Dieser frühere Überblick wird durch den Professorenabgleich und die detaillierte Literaturprüfung ergänzt. Die Entscheidung bleibt lokale Integration ausgewählter Methoden statt zusätzlicher Orchestratoren.
+<!-- /documentation-review -->
+
 ## Scientific engineering update (2026-11-26)
 
 The new implementation hypotheses are documented in ADRs 003–006. Public primary

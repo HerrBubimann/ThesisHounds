@@ -1,5 +1,10 @@
 # Barrierefreiheit
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die zusätzlichen Formularoptionen verwenden beschriftete Standardkomponenten. AppTests ersetzen weder Screenreader- noch umfassende Tastatur-/Zoomabnahme; eine neue Konformitätszusage gibt es nicht.
+<!-- /documentation-review -->
+
 Ziel: WCAG 2.2 AA. Dies ist keine Konformitätsbescheinigung.
 
 Implementiert: beschriftete native Eingaben/Buttons, sichtbare 3-px-Fokuskontur,

@@ -1,10 +1,19 @@
 # Verified source register
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Der Quellenregisterstand wird durch das verlinkte Professoren-Literaturreview ergänzt. Frühere Abrufdaten bleiben sichtbar; daraus werden keine aktuellen Anbieter- oder Rechtszusagen abgeleitet.
+<!-- /documentation-review -->
+
 Research date for **every entry: 2026-11-26**. This is a targeted engineering review,
 not a systematic literature review. Abstract-only inspection is explicitly limited;
 reported results are authors' findings, not ThesisHounds measurements. Documentation
 has corporate authors and no publication date unless stated; access date is not
 publication date. No unverified DOI, benchmark score or stakeholder approval is used.
+
+Later, separately dated source reviews: [professor literature review](literature_review.md),
+[RubiSCoT adaptation](rubiscot_analysis.md) and [framework comparison](framework_comparison.md).
+Their dates do not retroactively change the inspection scope of entries below.
 
 | ID | Title; authors; publication date; DOI/URL | Key finding / relevance | Inspection and limitation |
 |---|---|---|---|

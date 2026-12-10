@@ -1,10 +1,23 @@
 # ThesisHounds einfach erklärt
 
-Stand: **29.11.2026** · Version **0.2.0**
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](docs/project_status.md) · [Aktuelle Prüfnachweise](docs/validation.md).
+> Verständliche Einführung: menschliche Erstbewertung, Kriterien-/Erwartungsansicht und Enthaltung sind Teil desselben Ablaufs. Sitzungsspeicherung ist weiterhin keine dauerhafte Akte.
+<!-- /documentation-review -->
+
+Stand: **10.12.2026** · Version **0.2.0**
 
 Diese Datei erklärt das ganze Projekt so, dass du **keine Programmierkenntnisse**
 brauchst. Fachbegriffe werden beim ersten Auftreten erklärt. Am Ende findest du
 ein [Glossar](#16-kleines-glossar) zum Nachschlagen.
+
+Neu im Begutachtungsformular: Du kannst die Bedeutung der Kriterien und bestätigte
+Erwartungen ansehen, bevor du dein eigenes Urteil schreibst. Dabei erscheinen keine
+KI-Befunde. Passt ein Kriterium nicht zur Arbeit oder reichen die Informationen nicht,
+wählst du das ausdrücklich aus und begründest es; das ist keine negative Bewertung.
+Beim Speichern des Entwurfs bleiben auch deine Seiten-/Kapitelangaben erhalten.
+Die [aktuelle Projektübersicht](docs/project_status.md) erklärt weitere Verbesserungen
+und die weiterhin fehlenden Freigaben.
 
 **Inhalt**
 

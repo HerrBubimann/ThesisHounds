@@ -1,5 +1,10 @@
 # Designsystem
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Beurteilbarkeit, Kriterienquelle und unverbindliche Empfehlung werden in der vorhandenen Oberfläche ausdrücklich beschriftet. Technische Provenienz bleibt von fachlichen Urteilen getrennt.
+<!-- /documentation-review -->
+
 Stand: 28.11.2026. Implementierung: `frontend/design.py` und
 `frontend/.streamlit/config.toml`. Alle Schriften kommen aus dem lokalen System:
 Arial / sans-serif und monospace. Keine CDN-Fonts, Tracking-Skripte oder fremden Logos.

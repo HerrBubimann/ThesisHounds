@@ -1,5 +1,10 @@
 # ADR 002: Explicit university inference, closed public research and scoring
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Entscheidungshistorie: Datum, Annahmescope und damalige Alternativen bleiben erhalten. Die aktuellen Änderungen integrieren Kriterien, Oberfläche und Evaluation in dieselben bestehenden Vertrauensgrenzen.
+<!-- /documentation-review -->
+
 Date: 2026-11-26. Status: accepted for MVP; university deployment requires IT approval.
 
 Decision: retain local HTTP defaults. University HTTPS endpoints need an exact

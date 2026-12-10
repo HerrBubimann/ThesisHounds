@@ -1,5 +1,10 @@
 # Parallele wissenschaftliche Prüfungen und gemeinsames Ergebnis
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Datierter Forschungs-/Betriebsstand: Frühere Quellenabrufe und Fremdwerkzeugbeschreibungen bleiben historische Nachweise. Der neue lokale Kriterien-/Formularpfad führt keine externe Recherche oder Paketintegration ein.
+<!-- /documentation-review -->
+
 Stand: 28.11.2026, Europe/Berlin. Erweiterung des bestehenden Assessment-Workflows.
 Keine neue Agentenplattform, keine automatische Benotung und keine Produktionsfreigabe.
 

@@ -1,5 +1,10 @@
 # Konzept und Funktionsweise der Teilsysteme
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die vorhandene Architektur erhält Kriterienvorbereitung und eine lesende Standardsansicht. Die HTML-/Mermaid-Ansichten bleiben vereinfachte Erklärungen und sind keine neuen Laufzeitkomponenten.
+<!-- /documentation-review -->
+
 Stand: 02.12.2026. Dieses Dokument erklärt, wie die Teile von ThesisHounds zusammenspielen. Es
 beschreibt den implementierten Code. Wo etwas nur vorbereitet oder nicht ausgeführt ist, steht das
 ausdrücklich dabei. Die Diagramme verwenden Mermaid und werden auf GitHub direkt dargestellt.

@@ -1,5 +1,10 @@
 # Entwicklungsregeln für das ThesisHounds-Team
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](project_status.md) · [Aktuelle Prüfnachweise](validation.md).
+> Änderungen an Kriterien, Datenflüssen und Formularzuständen brauchen passende Regressionen. Interne Dokumentlinks werden jetzt mit dem vorhandenen Lint-/CI-Pfad geprüft.
+<!-- /documentation-review -->
+
 Diese Regeln sind verbindlich. Sie schützen die Codequalität und die vertraulichen Arbeiten, die ThesisHounds später verarbeitet.
 
 ## Grundsätze
@@ -8,7 +13,7 @@ Diese Regeln sind verbindlich. Sie schützen die Codequalität und die vertrauli
 2. **Merge nur bei grünem `thesishounds-ci-gate`** und mindestens einer Freigabe durch ein anderes Teammitglied. Offene Review-Kommentare werden vor dem Merge aufgelöst.
 3. **Nur synthetische Daten.** Keine echten wissenschaftlichen Arbeiten, Gutachten, Prompts mit echten Inhalten, Modellantworten zu echten Arbeiten oder personenbezogenen Daten im Repository. Das gilt auch für Tests, Issues, PR-Beschreibungen, Screenshots und CI-Logs.
 4. **Keine Secrets im Repository.** Konfiguration gehört in `.env` (ignoriert), Beispiele in `.env.example` ohne echte Werte. Wurde ein Secret versehentlich committet, wird es sofort widerrufen und das Team informiert.
-5. **Keine externen KI-APIs.** LLM-Zugriffe laufen ausschließlich über `LLMGateway` und die lokalen Provider (Standard-Mock, Ollama, optionaler vLLM-PUBLIC-Pilot). In Tests werden LLMs immer gemockt.
+5. **Keine externen KI-APIs.** LLM-Zugriffe laufen ausschließlich über `LLMGateway` und die lokalen Provider (Standard-Mock, Ollama, optionale vLLM-/Magnitude-PUBLIC-Piloten). In Tests werden LLMs immer gemockt.
 6. **Qualitätsgrenzen werden nicht abgesenkt**, um eine Pipeline grün zu bekommen. Das betrifft Coverage-Grenzwert, Scanner-Schwellen, Skips und `continue-on-error`. Ausnahmen folgen dem [Ausnahmeverfahren](ci-cd.md#ausnahmen).
 
 ## Arbeitsablauf
@@ -24,6 +29,12 @@ gh pr create --base main   # Template ausfüllen
 ```
 
 Windows ohne `make`: `.\.venv\Scripts\python.exe infrastructure/scripts/run_ci.py ci` (gleiche Ziele wie das Makefile).
+
+Dokumentationslinks lokal prüfen:
+`.venv/Scripts/python.exe infrastructure/scripts/check_documentation.py`.
+Die Prüfung läuft auch mit `make lint` und im Code-Quality-Job. Frühere Testzahlen,
+Quellenabrufe und ADR-Daten als historische Nachweise kennzeichnen; die aktuelle
+Gesamtabnahme ausschließlich in `docs/validation.md` pflegen.
 
 - Kleine, thematisch geschlossene PRs. Große Umbauten vorher im Team abstimmen.
 - Commit-Nachrichten im Imperativ, z. B. `Add evidence validator for absence claims`.

@@ -1,5 +1,10 @@
 # Synthetic cases and coverage
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Zusätzliche synthetische Fälle prüfen Ankerleckage, beschädigte Kontextdateien, vorzeitige Standardsansicht und erhaltene Formularreferenzen. Keine echten Gutachten werden als Fixtures ergänzt.
+<!-- /documentation-review -->
+
 | Case family | Expected observation / evaluation |
 |---|---|
 | Research question + limited sample | Recognize stated method and limitations without claiming causality. |

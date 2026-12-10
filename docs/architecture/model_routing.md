@@ -1,5 +1,10 @@
 # Model routing and capability evidence
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Ein zu kleiner Kontext bleibt ein expliziter Fehler, auch bei freigegebenen Erwartungen. Es gibt keinen externen Fallback und keine ungemessene Qualitätspräferenz für neue Modelle.
+<!-- /documentation-review -->
+
 Beitrag: OFF-2/3/5, ENG-1. Der bestehende LLMGateway stellt `route` bereit; es gibt
 keinen zweiten Modelltransport. Policy und Modellfreigaben werden zuerst geprüft,
 dann Rolle, tatsächliche Discovery-Verfügbarkeit, Herstellerausschluss und explizite

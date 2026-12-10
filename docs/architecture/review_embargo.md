@@ -1,5 +1,10 @@
 # Review embargo
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Der neue akademische Kontext-Leseendpunkt ist eine explizite Projektion von Bewertungsstandards. Er enthält weder unabhängige Urteile noch Ankerbeispiele und öffnet keinen Ergebniszugriff.
+<!-- /documentation-review -->
+
 `AssessmentWorkflow.released()` remains the central content-disclosure policy.
 It rechecks object authorization, full document/catalog binding, both snapshot
 integrities, human completeness, AI completion/coverage, nonfailed/noncancelled

@@ -1,5 +1,10 @@
 # Grenzen und Abnahme
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Zusätzliche Kriterienansicht und explizite Beurteilbarkeit sind implementiert; dauerhafte Entwürfe, Hochschul-SSO, echte Fachvalidierung und vollständige Accessibility-Abnahme bleiben offen.
+<!-- /documentation-review -->
+
 Stand: 28.11.2026. Der Umbau erhält Streamlit/FastAPI und die bestehenden Schutzgrenzen.
 
 - Ausschließlich synthetische / operatorgeprüfte öffentliche Testdateien; keine

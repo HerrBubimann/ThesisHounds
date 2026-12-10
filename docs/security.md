@@ -1,5 +1,10 @@
 # Datenschutz und Sicherheitsgrenzen
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](project_status.md) · [Aktuelle Prüfnachweise](validation.md).
+> Kriterienkontext und Gutachterdaten sind getrennte Informationsflüsse. Die neue Kriterienansicht enthält weder KI-Ergebnisse noch Kalibrierungsbeispiele; alle bisherigen Produktionssperren gelten weiter.
+<!-- /documentation-review -->
+
 Ergänzung 29.11.2026: Der optionale vLLM-PUBLIC-Pilot ändert keine dieser Grenzen.
 Er benötigt eine eigene geprüfte Konfiguration und ein eigenes internes Netz; seine
 Laufzeit-, Netzwerk- und Cacheabnahme fehlt: [vLLM Security Review](security/vllm_security_review.md),

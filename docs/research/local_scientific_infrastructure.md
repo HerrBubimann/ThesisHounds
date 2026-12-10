@@ -1,5 +1,10 @@
 # Lokale wissenschaftliche Daten und Werkzeuge
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Datierter Forschungs-/Betriebsstand: Frühere Quellenabrufe und Fremdwerkzeugbeschreibungen bleiben historische Nachweise. Der neue lokale Kriterien-/Formularpfad führt keine externe Recherche oder Paketintegration ein.
+<!-- /documentation-review -->
+
 Implementierungsabgleich 28.11.2026; datierte externe Recherche vom 27.11.2026. Bestehender AssessmentWorkflow, Citation Engine, Snapshot Store,
 LocalResearchCache, Evidence Validator und Model Gateway bleiben die Integrationspunkte.
 Keine zweite Providerhierarchie, kein zweiter Orchestrator und kein neuer

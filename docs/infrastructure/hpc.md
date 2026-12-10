@@ -1,5 +1,10 @@
 # HPC-Cluster der DHBW Mosbach (Batch-Jobs)
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Betriebshinweis: Die aktuellen Kriterien-/Formularverbesserungen ändern keine Engine-, GPU- oder Clusterfreigabe. Die unten dokumentierte Konfiguration bleibt von echter Zielhost- und Modellabnahme getrennt.
+<!-- /documentation-review -->
+
 Stand **02.12.2026**. `infrastructure/scripts/hpc_run.py` führt Batch-Jobs auf dem
 SLURM-Cluster aus. Grundlage ist die HPC-Doku (GitLab-Wiki `auch/hpc-doku`).
 Der Cluster verbietet dauerhaft laufende Server-Prozesse. Das Werkzeug startet nur

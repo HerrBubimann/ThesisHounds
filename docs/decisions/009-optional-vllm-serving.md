@@ -1,5 +1,10 @@
 # ADR 009: Optionaler vLLM-PUBLIC-Pilot im vorhandenen Gateway
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Entscheidungshistorie: Datum, Annahmescope und damalige Alternativen bleiben erhalten. Die aktuellen Änderungen integrieren Kriterien, Oberfläche und Evaluation in dieselben bestehenden Vertrauensgrenzen.
+<!-- /documentation-review -->
+
 Status: angenommen für die experimentelle Softwareintegration, 29.11.2026.
 Reale GPU-/Netzwerkabnahme und Hochschulfreigabe: offen.
 

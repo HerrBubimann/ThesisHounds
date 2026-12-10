@@ -1,5 +1,10 @@
 # Questions for Herrn Sturm and other reviewers
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Für den nächsten fachlichen Termin priorisieren: Originalkataloge, freizugebende Interpretationen und unabhängige deutschsprachige Referenzfälle; technische Mocktests beantworten diese Fragen nicht.
+<!-- /documentation-review -->
+
 Documentation reviewed 2026-11-28; the questions originally recorded on 2026-11-26 remain open in the available evidence. No answer or approval has been inferred. Suggested
 decision owners are roles to confirm during the meeting.
 

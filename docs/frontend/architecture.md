@@ -1,5 +1,10 @@
 # Frontend-Architektur und Gap Analysis
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die Kriterienansicht erweitert den vorhandenen Streamlit-/FastAPI-Pfad. Keine neue Frontendplattform, kein KI-Prefetch und keine clientseitige Freigabeentscheidung.
+<!-- /documentation-review -->
+
 Stand: 28.11.2026, Beginn der vollständigen UX-Neugestaltung nach dem
 [geprüften Ausbau der Gutachterwerkzeuge](../evaluation/reviewer_productivity_results.md).
 Diese erste Tabelle dokumentiert die Ausgangslage, keine bereits erfolgte Abnahme.

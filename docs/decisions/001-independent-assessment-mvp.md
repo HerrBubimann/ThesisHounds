@@ -1,5 +1,10 @@
 # ADR 001: Independent assessment as a separate bounded workflow
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Entscheidungshistorie: Datum, Annahmescope und damalige Alternativen bleiben erhalten. Die aktuellen Änderungen integrieren Kriterien, Oberfläche und Evaluation in dieselben bestehenden Vertrauensgrenzen.
+<!-- /documentation-review -->
+
 Date: 2026-11-26. Status: accepted for synthetic MVP; production authorization pending.
 
 The baseline LangGraph implements AI-only experiments A–D and exposes their results

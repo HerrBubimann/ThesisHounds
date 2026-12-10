@@ -1,5 +1,20 @@
 # Human-first review workspace
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Neu im Formular: Beurteilbarkeit je Kriterium und zuschaltbares Kriterienverständnis. Gespeicherte Seiten-/Kapitelreferenzen werden beim Wiederöffnen wiederhergestellt.
+<!-- /documentation-review -->
+
+Vor der Erstbewertung öffnet **Kriterienverständnis und Erwartungen anzeigen** eine
+lesende Ansicht des eingefrorenen Katalogkontexts. Ohne zusätzliche Fachfreigabe
+steht dort ausdrücklich Katalogwiedergabe. Die Ansicht zeigt keine Kalibrierungsbeispiele
+oder KI-Befunde und verändert keine Bewertung.
+
+**Beurteilbarkeit** wird je Kriterium erfasst. Nicht anwendbar oder nicht ausreichend
+beurteilbar wird als NOT_ASSESSABLE mit eigener Begründung übermittelt; widersprüchliche
+positive/negative Urteile werden auch serverseitig abgelehnt. Sitzungsspeicherung erhält
+diese Auswahl und die eingegebenen Seiten-/Kapitelreferenzen beim Wiederöffnen.
+
 The existing Streamlit workspace implements the original professor-feedback workflow:
 
 1. Select a server-authorized document.

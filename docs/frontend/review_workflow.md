@@ -1,5 +1,10 @@
 # Begutachtungsworkflow
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Vor dem unabhängigen Urteil lassen sich Standards lesen; KI-Befunde bleiben gesperrt. Nicht anwendbar und nicht ausreichend beurteilbar führen ausdrücklich zur Enthaltung.
+<!-- /documentation-review -->
+
 1. Arbeitstyp PA1 / PA2 / BA, Studiengang und Jahrgang auswählen.
 2. Synthetisches Dokument oder vom Operator registrierte PUBLIC-Pilotdatei wählen.
    Keine freie PDF-Einlieferung. Local-Pilot benötigt den passenden Dokument-/Katalogpfad.

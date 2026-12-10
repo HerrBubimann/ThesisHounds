@@ -10,7 +10,7 @@ HEADINGS = re.compile(
     r"Einleitung|Forschungsfrage|Methodik|Methode|Ergebnisse|Diskussion|Fazit|"
     r"Zusammenfassung|Zielsetzung|Theoretische Grundlagen|Theorie|Forschungsstand|"
     r"Datenerhebung|Analyse|Limitationen|Literaturverzeichnis|Literatur|References|"
-    r"Conclusion|Introduction)\b[:.]?",
+    r"Conclusion|Introduction|Problemstellung|Durchführung|Hypothesen|Datengrundlage)\b[:.]?",
     re.I,
 )
 

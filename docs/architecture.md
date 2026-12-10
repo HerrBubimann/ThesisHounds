@@ -1,5 +1,10 @@
 # Architektur und Entscheidungen
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](project_status.md) · [Aktuelle Prüfnachweise](validation.md).
+> Der Assessment-Workflow bleibt der Hauptpfad. Die Kriterienvorbereitung nutzt dieselbe Katalogbindung und kein weiteres Gateway oder Orchestrierungssystem.
+<!-- /documentation-review -->
+
 Stand: 29.11.2026. Der primäre Bedienpfad ist der unabhängige Assessment-Workflow.
 Der LangGraph-Orchestrator unter `/api/v1/runs` bleibt ein getrennter Legacy-
 Experimentpfad. Beide nutzen dasselbe Gateway und dieselben Datenschutzgrenzen.

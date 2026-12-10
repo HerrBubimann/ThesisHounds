@@ -1,5 +1,10 @@
 # Kostenlose Rechercheprovider und tatsächlich freigegebener Umfang
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Datierter Forschungs-/Betriebsstand: Frühere Quellenabrufe und Fremdwerkzeugbeschreibungen bleiben historische Nachweise. Der neue lokale Kriterien-/Formularpfad führt keine externe Recherche oder Paketintegration ein.
+<!-- /documentation-review -->
+
 Datierter Recherchebericht vom **27.11.2026**: [erneute Prüfung aller fünfzehn Datenquellen](scientific_sources_2026-11-27.md)
 und [lokale Import-/Betriebsgrenzen](local_scientific_infrastructure.md).
 Die folgende Tabelle dokumentiert den historischen Stand vom 26.11.2026; ihre

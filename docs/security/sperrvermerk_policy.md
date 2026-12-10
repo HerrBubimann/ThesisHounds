@@ -1,5 +1,10 @@
 # Sperrvermerk policy
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Sperrvermerke und unbekannte Schutzklassen bleiben fail-closed. Neue Kriterien- und Formularfunktionen erweitern den Kreis zulässiger Dokumente nicht.
+<!-- /documentation-review -->
+
 Vertrauliche und unbekannte Arbeiten bleiben standardmäßig RESTRICTED und derzeit
 unzulässig. Unabhängig geprüfte öffentliche Testdateien benötigen eine separate
 Registrierung; bloße Clientbehauptungen oder entfernte Namen genügen nicht.

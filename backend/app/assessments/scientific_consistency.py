@@ -10,6 +10,8 @@ from app.security.classification import combine
 from app.validation.evidence_validator import check_evidence
 
 ASPECTS = {
+    "PROBLEM": r"problemstellung|problem statement|ausgangssituation",
+    "PROCEDURE": r"durchf.hrung|implementation|procedure",
     "QUESTION": r"forschungsfrage|research question",
     "OBJECTIVE": r"zielsetz|objective",
     "THEORY": r"theori|grundlagen",

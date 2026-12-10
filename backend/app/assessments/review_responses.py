@@ -315,6 +315,7 @@ class ProvenanceResponse(StrictModel):
     catalog_status: str
     catalog_sha256: str
     dhbw_guideline_snapshot: dict
+    academic_context: dict
     application_version: str
     git_commit_sha: str | None
     git_evidence: str

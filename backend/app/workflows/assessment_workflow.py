@@ -28,6 +28,7 @@ from app.assessments.record import Assessment
 from app.assessments.report import build_report, combined_view
 from app.assessments.reviewer_activity import add_note, close_session, update_time
 from app.assessments.revisions import require_revision
+from app.assessments.rubric_understanding import AcademicContextRegistry
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentRequest,
@@ -85,6 +86,9 @@ class AssessmentWorkflow:
         self.settings, self.gateway, self.config = settings, gateway, config
         self.profiles = ProfileRegistry(settings.config_dir / "assessment_profiles")
         self.reviewer = AISecondReviewer(gateway, config)
+        self.academic_contexts = AcademicContextRegistry(
+            settings.config_dir / "institutions" / "dhbw" / "mosbach" / "academic_context"
+        )
         self.records: dict[str, Assessment] = {}
         self.tasks: dict[str, asyncio.Task] = {}
         self.legacy_active = lambda: 0
@@ -230,6 +234,12 @@ class AssessmentWorkflow:
             budget=CallBudget(self.config.limits.max_model_calls, self.config.limits.max_tokens),
             document=document,
         )
+        try:
+            record.academic_context = self.academic_contexts.resolve(
+                profile, request.program, request.cohort
+            )
+        except (OSError, ValueError, KeyError, TypeError):
+            raise LLMError(409, "ACADEMIC_CONTEXT_NOT_APPROVED_OR_CHANGED") from None
         self.access.create(record.id)
         record.provenance_snapshot = snapshot(record, self.config)
         record.provenance_snapshot["bibliographic_snapshot"] = self.academic.cache.snapshot_info()
@@ -419,6 +429,7 @@ class AssessmentWorkflow:
                         profile,
                         record.budget,
                         architecture=record.architecture,
+                        academic_context=deepcopy(record.academic_context),
                     ),
                     slots=self.check_slots,
                     runtime_limit=limits.agent_timeout_seconds,

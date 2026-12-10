@@ -1,5 +1,10 @@
 # Evidence validation and adversarial review
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Nichtanwendbarkeit wird getrennt von Befundrichtigkeit erfasst. Exakte Originalstellen bleiben notwendig; fehlende Suchtreffer beweisen keine inhaltliche Lücke.
+<!-- /documentation-review -->
+
 Beitrag: OFF-3/4/5, ENG-4/5/6. Die zentrale deterministische Funktion
 `check_evidence` wird von Legacy- und kriteriumsweisem Bewertungsablauf verwendet.
 Sie prüft Originaltext, Seite und genaue Zeichenspanne. Ein Treffer bedeutet

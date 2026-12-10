@@ -1,5 +1,10 @@
 # Navigation und Sitzungszustand
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Beim Verlassen und Wiederöffnen eines gespeicherten Erstbewertungsentwurfs bleiben Seiten-/Kapitelreferenzen und Beurteilbarkeit erhalten. Fallwechsel und Ablaufgrenzen werden nicht aufgeweicht.
+<!-- /documentation-review -->
+
 Der Einstieg ist das Dashboard. Der Arbeitsbereich enthält **Neue Begutachtung**,
 **Meine Begutachtungen**, **Quellenprüfung** und **DHBW-Richtlinien**. Technik bleibt
 unter einem eigenen aufklappbaren Bereich: Agent Control Center, Model Center,

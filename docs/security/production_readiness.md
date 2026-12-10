@@ -1,6 +1,11 @@
 # Production readiness: BLOCKED
 
-**Inferenz-Engines, 29.11.2026:** Der optionale vLLM-PUBLIC-Pilot und die
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Keine Produktionsfreigabe: Die aktuellen Verbesserungen betreffen synthetisch geprüfte Softwareverträge. SSO, dauerhafte Akte, private Datenverarbeitung und Zielhostabnahme bleiben gesperrt.
+<!-- /documentation-review -->
+
+**Inferenz-Engines, 29.11.2026:** Der optionale vLLM-PUBLIC-Pilot und
 der optionale Magnitude-PUBLIC-Pilot heben keine Sperre auf. Beide sind nur mit Mocks
 getestet; GPU-, Netzwerk-, Cache-, Log- und Modellqualitätsabnahme fehlen, und
 kein Modellartefakt ist durch diese Implementierungen freigegeben.

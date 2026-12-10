@@ -1,5 +1,10 @@
 # Quellenstände und SHA-256
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Originalquellstände bleiben datiert und getrennt von Kontextfreigaben. Der Dokumentationsabgleich erteilt keine neue Quellen- oder Hochschulfreigabe.
+<!-- /documentation-review -->
+
 Öffentliche Abrufe am 26.11.2026 UTC. Die Archive und extrahierten Originaltexte liegen nur im ignorierten lokalen Arbeitsverzeichnis; sie werden nicht als Repository-Dokumente ausgeliefert. Freigabe/Gültigkeit bleiben unbestätigt.
 
 | Quelle | Original-URL | SHA-256 / Befund |

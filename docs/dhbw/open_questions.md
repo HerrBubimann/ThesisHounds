@@ -1,5 +1,10 @@
 # Offene Hochschulentscheidungen
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Fachlich bestätigen lassen: Originalkatalog, akademisches Niveau, Erwartungsdokumente und berechtigte Freigabepersonen. Die Bedienoberfläche kann diese externen Entscheidungen nicht ersetzen.
+<!-- /documentation-review -->
+
 Technische Arbeitsliste, keine eingeholte Zustimmung (27.11.2026).
 
 | Frage | Vorgeschlagene zuständige Rolle | Technische Folge bis Klärung |

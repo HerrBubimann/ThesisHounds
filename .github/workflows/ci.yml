@@ -48,6 +48,8 @@ jobs:
         run: ruff format --check --diff .
       - name: Syntax check (compile all sources)
         run: python -m compileall -q backend frontend infrastructure tests
+      - name: Local documentation links and section anchors
+        run: python infrastructure/scripts/check_documentation.py
 
   unit-tests:
     name: Unit Tests

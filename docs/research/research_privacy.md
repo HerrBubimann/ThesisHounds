@@ -1,5 +1,10 @@
 # Recherchegrenze
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Auch Kriterienvorbereitung und Kalibrierung benötigen getrennte Datenflüsse. Die Vorabansicht liest ausschließlich den gebundenen Standard; keine studentischen Inhalte gelangen in externe Recherche.
+<!-- /documentation-review -->
+
 Öffentliche Quelle ≠ öffentliche Fragestellung. DOI-Listen, Zitationsmuster,
 Forschungsfragen und Suchbegriffe aus einer vertraulichen Arbeit behalten deren
 Schutzklasse, auch nach Kürzung/Anonymisierung. Eine UI-Bestätigung erlaubt keinen

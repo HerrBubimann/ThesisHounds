@@ -1,5 +1,10 @@
 # ADR 005: Source spans and offline verification before enabling richer parsers
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Entscheidungshistorie: Datum, Annahmescope und damalige Alternativen bleiben erhalten. Die aktuellen Änderungen integrieren Kriterien, Oberfläche und Evaluation in dieselben bestehenden Vertrauensgrenzen.
+<!-- /documentation-review -->
+
 Status: accepted for synthetic engineering MVP, 2026-11-26. OFF-3/4/5.
 
 Problem: page numbers/quotes can be invented, absence claims require context,

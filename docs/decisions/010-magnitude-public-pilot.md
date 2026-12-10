@@ -1,5 +1,10 @@
 # ADR 010: Magnitude als optionalen PUBLIC-Pilot anbinden
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Entscheidungshistorie: Datum, Annahmescope und damalige Alternativen bleiben erhalten. Die aktuellen Änderungen integrieren Kriterien, Oberfläche und Evaluation in dieselben bestehenden Vertrauensgrenzen.
+<!-- /documentation-review -->
+
 Status: **angenommen für die technische Integration**, 29.11.2026.
 Ersetzt die Zurückstellung der Adapter-/Composeimplementierung aus
 [ADR 008](008-inference-engine-selection.md), keine Produktionsfreigabe.

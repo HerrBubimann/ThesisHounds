@@ -1,5 +1,10 @@
 # Empirical model selection
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Geprüfte Kontextkapazität und fachlicher Nutzen sind wichtiger als zusätzliche Modellnamen. Neue Formular-/Kontexttests erzeugen keine empirischen Modellfähigkeitswerte.
+<!-- /documentation-review -->
+
 Code review date: 2026-11-29. The assignments in `config/agents.yaml` remain manual
 development defaults. `config/model_capabilities.yaml` is empty; no measured model
 ranking or automatic approval is supplied. Publisher diversity is not statistical

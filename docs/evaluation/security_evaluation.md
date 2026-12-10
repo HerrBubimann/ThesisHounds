@@ -1,5 +1,10 @@
 # Scientific workflow security evaluation
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Versuchs-/Messgrenze: Die unten genannten Studienbedingungen und Zahlen behalten ihren jeweiligen Erhebungszeitpunkt. Neue Kriterien-/Formularregressionen sind Softwaretests und keine reale Inferenz- oder Expertenstudie.
+<!-- /documentation-review -->
+
 Ergänzung 27.11.2026: `app.evaluation.privacy_lab` bietet eine reproduzierbare
 12×4-Control-Ablation mit Memory-Sinks: A ungeschützt, B ignorierter Promptmock,
 C Policy, D Policy/IFC/Zielprüfung. Unsichere Adapter sind keine Runtimeprovider.

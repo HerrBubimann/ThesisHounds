@@ -1,5 +1,10 @@
 # Kontrollierte Review-Eskalation
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Enthaltung ist eine zulässige Klärung, keine Schwäche der Arbeit. Kriterienverständnis und Eskalation erweitern weder Katalog noch Agentenrechte.
+<!-- /documentation-review -->
+
 OFF-2/3/4/5: vorhandene Factory, Registry, Gateway, Budgets und menschlicher
 Begutachtungsprozess werden erweitert. Kein Agent erhält neue Tools oder Netzrechte.
 

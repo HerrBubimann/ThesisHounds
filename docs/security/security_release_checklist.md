@@ -1,5 +1,10 @@
 # Sicherheitsfreigabe-Checkliste – nicht erteilt
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die Kriterienvorabansicht ist in die technische Prüfung einzubeziehen; unabhängige Befunde müssen dennoch verborgen bleiben. Keine dieser Checklistenpositionen wird durch die Dokumentaktualisierung als freigegeben markiert.
+<!-- /documentation-review -->
+
 Vor echten Arbeiten schriftlich durch zuständige Hochschulstellen nachweisen:
 
 - Zweck/Rechtsgrundlage, Prüfungsrecht, KI-VO-Rollen/Einstufung und DSFA-Prüfung.

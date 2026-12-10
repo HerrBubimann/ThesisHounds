@@ -1,5 +1,10 @@
 # Modellsicherheit und reale Betriebsgrenze
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Eine lesbare Kriterienbasis oder bestandene Formularregression ist keine Modellfreigabe. Der Default bleibt der Mock, ohne Cloudfallback oder neue Modellrechte.
+<!-- /documentation-review -->
+
 DEVELOPMENT verwendet ausschließlich den In-Process-Mock. Modellhersteller und
 Betriebsort sind getrennte Registryfelder. Qwen/Meta/Mistral im Modellkatalog sind
 keine Cloudfreigabe und keine gemessenen Qualitätszusagen. Weitere HF-Artefakte

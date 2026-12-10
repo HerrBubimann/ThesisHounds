@@ -1,5 +1,10 @@
 # Risk register
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Ergänzende konkrete Kontrollen: Ankerreferenzen gegen Kalibrierungsleckage, sichere Vorabprojektion und validierte Enthaltung. Bestehende qualitative Risikoeinstufungen und Abnahmen werden nicht pauschal herabgesetzt.
+<!-- /documentation-review -->
+
 Ergänzung 29.11.2026: Für die optionalen vLLM-/Magnitude-PUBLIC-Piloten wurden
 keine neuen Risikoeinstufungen vergeben. Kontrollen und
 offene Abnahmen stehen im [vLLM Security Review](vllm_security_review.md), im

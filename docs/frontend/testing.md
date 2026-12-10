@@ -1,5 +1,10 @@
 # Frontendtests und Sichtprüfung
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Neue synthetische AppTests prüfen Formularwechsel mit erhaltenen Referenzen, explizite Enthaltung und ausschließlich lesende Kontextabfragen. Ein neuer visueller Browser-/Barrierefreiheitsnachweis wird daraus nicht abgeleitet.
+<!-- /documentation-review -->
+
 Die neuen Tests laufen in den bestehenden pytest-Suiten und damit im unveränderten
 `thesishounds-ci-gate`. Die kombinierte Coverage-Grenze bleibt 80 %. Kein neuer Code
 wird zur Umgehung dieser Grenze ausgenommen.

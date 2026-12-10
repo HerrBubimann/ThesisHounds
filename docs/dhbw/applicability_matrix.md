@@ -1,5 +1,10 @@
 # Anwendbarkeit und Mosbach-First
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Studiengang, Jahrgang, Arbeitstyp und Kontextversion müssen zusammenpassen. Unbekannte oder nicht anwendbare Kriterien führen zu menschlicher Klärung statt zu erfundenen PA1-/PA2-/BA-Unterschieden.
+<!-- /documentation-review -->
+
 Die anwendbare Studien- und Prüfungsordnung bildet den Rahmen. Darunter gilt die
 Reihenfolge: DS/KI Mosbach für konkreten Jahrgang → Mosbacher Bewertungsbogen →
 ausdrücklich delegierte WI-Mosbach-Vorgaben → Fakultät Wirtschaft Mosbach →

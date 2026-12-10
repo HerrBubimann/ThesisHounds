@@ -1,5 +1,10 @@
 # Mandatory and adaptive assessment agents
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Pflichtkriterien und begrenzte Ergänzungen verwenden denselben freigegebenen Kontext. Vorbereitete Projektionen sparen Wiederholungsarbeit innerhalb eines Reviews, ohne Rechteentscheidungen zwischen Requests zu cachen.
+<!-- /documentation-review -->
+
 Beitrag: OFF-2/3, ENG-2/3. `AISecondReviewer` bearbeitet jedes Katalogkriterium
 verbindlich. `check_coverage` prüft fehlende Pflichtkriterien, Duplikate und fremde
 IDs. NOT_ASSESSABLE zählt als bearbeitet, wird jedoch separat ausgewiesen und ist

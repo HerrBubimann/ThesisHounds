@@ -46,6 +46,12 @@ class CriterionReview(HumanInput):
         "APPLICABLE"
     )
 
+    @model_validator(mode="after")
+    def unassessable_is_not_an_adverse_judgment(self):
+        if self.assessability != "APPLICABLE" and self.judgment != "NOT_ASSESSABLE":
+            raise ValueError("NON_APPLICABLE_CRITERIA_REQUIRE_NOT_ASSESSABLE")
+        return self
+
 
 class HumanReviewSubmission(StrictModel):
     criteria: list[CriterionReview] = Field(min_length=1, max_length=6)
@@ -134,6 +140,8 @@ class ScientificClaim(StrictModel):
 
 class ScientificRelationship(StrictModel):
     source: Literal[
+        "PROBLEM",
+        "PROCEDURE",
         "QUESTION",
         "HYPOTHESIS",
         "SOURCE",
@@ -151,6 +159,8 @@ class ScientificRelationship(StrictModel):
         "CONCLUSION",
     ]
     target: Literal[
+        "PROBLEM",
+        "PROCEDURE",
         "QUESTION",
         "HYPOTHESIS",
         "SOURCE",

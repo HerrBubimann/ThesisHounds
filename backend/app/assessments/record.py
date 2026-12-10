@@ -65,3 +65,4 @@ class Assessment:
     ai_snapshot: str = ""
     human_import: dict = field(default_factory=dict)
     decision_ledger: list[dict] = field(default_factory=list)
+    academic_context: dict = field(default_factory=dict)

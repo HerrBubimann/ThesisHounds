@@ -1,9 +1,14 @@
 # ThesisHounds
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](docs/project_status.md) · [Aktuelle Prüfnachweise](docs/validation.md).
+> Einstieg für den unabhängigen Zweitreview: Kriterienkontext vorab lesbar, Beurteilbarkeit explizit, KI-Inhalte erst nach Freigabe. Prüfzahlen werden im zentralen Validierungsnachweis geführt.
+<!-- /documentation-review -->
+
 [![CI](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml)
 
 Lokale Entwicklungsbasis zur unabhängigen Zweitbegutachtung von PA1, PA2 und
-Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 02.12.2026.**
+Bachelorarbeiten. **Version 0.2.0, Dokumentationsstand 10.12.2026.**
 FastAPI bleibt Sicherheitsinstanz; Streamlit stellt den Gutachterarbeitsbereich
 bereit. Ein separater LangGraph-Ablauf dient den gekennzeichneten Legacy-Experimenten.
 Das Konzept mit Diagrammen zu allen Teilsystemen steht in
@@ -14,6 +19,11 @@ kann unabhängig geprüfte öffentliche PDFs und freigegebene lokale Modellartef
 verwenden. Vertrauliche Arbeiten, Hochschul-SSO, produktiver Mehrbenutzerbetrieb,
 externe KI, dokumentbezogene öffentliche Recherche und KI-Punktevergabe sind gesperrt.
 Beispielkriterien sind keine offiziellen DHBW-Kataloge.
+
+Einstieg und nächste sinnvolle Ausbauschritte: [aktueller Projektstand](docs/project_status.md).
+Alle Fach-, Betriebs- und historischen Nachweisdokumente sind im
+[Dokumentationswegweiser](docs/README.md) geordnet. Die dort verlinkten aktuellen
+Prüfzahlen ersetzen keine echten Modell-/Expertenmessungen.
 
 ## Überblick
 
@@ -28,6 +38,9 @@ Beispielkriterien sind keine offiziellen DHBW-Kataloge.
 | Export | deterministischer Gutachtenentwurf als TXT oder Markdown |
 | Befundqualität | Quality Gate je Befund, Gegenbelegsuche, blinde Zweitprüfung, optionales lokales NLI (kein Modell installiert) |
 | Sicherheit | mehrschichtige Erkennung mit Scan-Abdeckung; Verhinderung durch serverseitige Policy, unabhängig von Classifiern |
+| Bewertungsmaßstab | arbeitsunabhängiges Kriterienverständnis, versionierte freigegebene Erwartungen, lesende Ansicht vor der Erstbewertung |
+| Faire Enthaltung | ausdrückliche Beurteilbarkeit je Kriterium; nicht anwendbar / nicht ausreichend beurteilbar erzeugt keine negative Bewertung |
+| Kalibrierung | getrennte Katalog-/RubiSCoT-/Ankerbedingungen; eingefrorene disjunkte Daten und keine Anker in Kontrollbedingungen |
 
 **Navigation:** [Ablauf](#unterstützter-begutachtungsablauf) ·
 [Architektur](#architektur-und-funktionen) ·
@@ -45,10 +58,14 @@ Die Diagramme verwenden Mermaid und werden auf GitHub direkt dargestellt.
 
 1. Über **Neue Begutachtung** Arbeitstyp, Studiengang, Jahrgang, zugelassenes Dokument
    und Bewertungskatalog wählen; Testdatengrenze und Anlage ausdrücklich bestätigen.
-2. Dokument lesen und menschliche Erstbewertung je Pflichtkriterium verfassen oder eine
+2. Dokument und bei Bedarf **Kriterienverständnis und Erwartungen** lesen; dieselbe
+   eingefrorene Grundlage wird für die KI verwendet. Fachliche Empfehlungen bleiben
+   unverbindlich, Kalibrierungsbeispiele werden hier nicht angezeigt.
+   Menschliche Erstbewertung je Pflichtkriterium verfassen oder eine
    lokale JSON-/YAML-/PDF-/DOCX-Importvorschau prüfen und ergänzen. Entwürfe können
    ausdrücklich in der Streamlit-Sitzung gespeichert werden; die Erstfreigabe wird als
-   eigener integritätsgeprüfter, flüchtiger Bewertungsstand erhalten.
+   eigener integritätsgeprüfter, flüchtiger Bewertungsstand erhalten. Beurteilbarkeit
+   ausdrücklich angeben; gespeicherte Seiten-/Kapitelreferenzen werden wiederhergestellt.
 3. Unabhängige KI-Prüfung starten. Sie erhält keine menschliche Erstbewertung; Ergebnisse
    bleiben bis zum Abschluss beider Bewertungen und ausdrücklicher Vergleichsfreigabe verborgen.
 4. Mensch-/KI-Einschätzungen neutral vergleichen, Befunde und Originalzitate prüfen,
