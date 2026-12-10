@@ -1,5 +1,17 @@
 # CI/CD-Pipeline und Merge-Schutz
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](project_status.md) · [Aktuelle Prüfnachweise](validation.md).
+> Der bestehende Code-Quality-Job prüft zusätzlich sämtliche internen Markdown-Dateiziele und Abschnittsanker. Der Name thesishounds-ci-gate und die 80-Prozent-Coveragegrenze bleiben erhalten.
+<!-- /documentation-review -->
+
+Aktualisierung 10.12.2026: Der vorhandene Job `code-quality` führt zusätzlich
+`python infrastructure/scripts/check_documentation.py` aus. Die Prüfung verwendet
+ausschließlich das Git-Inventar projektverwalteter Markdown-Dateien und lokale Dateiziele/
+Abschnittsanker; keine externen Webseiten oder Pakete werden dafür abgerufen.
+Ein fehlendes Inventar oder ein kaputter Verweis führt zum Fehler. Über `run_ci.py lint`
+gilt derselbe Check lokal. Kein zusätzlicher optionaler Job und keine abgeschwächte Gatebedingung.
+
 Ergänzung 27.11.2026: Mosbach-/Import-/Quellen-/Snapshot-/Parsertests laufen in den
 bestehenden Suiten. `privacy-security` führt zusätzlich die Offlinebenchmarks
 `app.evaluation.privacy_lab` und `app.evaluation.academic_benchmark` aus. Der Job

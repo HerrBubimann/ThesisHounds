@@ -1,12 +1,19 @@
 # Scientific evaluation plan
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die historische Planung wird durch die implementierten A–E- und getrennten Methodikbedingungen konkretisiert. Eine Humanstudie mit unabhängigen Referenzen ist weiterhin nicht ausgeführt.
+<!-- /documentation-review -->
+
 Status: protocol proposal, 2026-11-26; no participants, reference labels or outcomes yet.
 
-Compare: single prompt (A), homogeneous agents (B), heterogeneous agents (C), guarded
-dynamic/cross-review system (D), a future approved research variant, and the complete
-independent-human-review/discussion workflow. Existing modes are not interchangeable
-with the new criterion workflow; document and control their differences before
-attributing effects to model diversity or safeguards.
+Current comparison axes are explicit: architecture A is the simple batch prompt, B
+criterion-wise single-model review, C fixed model assignments, D bounded adaptive
+specialists and E the existing escalation/independent-verification workflow. Separately,
+compare catalog/rubiscot/anchors on the same D core; anchors require frozen calibration
+and evaluation partitions. The old proposal's future research variant does not rename E.
+Evaluate the complete independent-human-review workflow separately before attributing
+effects to model diversity, calibration or safeguards.
 
 Use identical documents, versioned criteria and frozen model artifacts. Start with
 synthetic documents. Real approved test works require consent/data authority,

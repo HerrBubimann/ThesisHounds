@@ -111,6 +111,50 @@ def evidence_card(path, finding_id):
     )
 
 
+def render_quality_gate(finding):
+    """Show deterministic checks and open questions; no confidence percentages are invented."""
+    gate = finding.get("quality_gate") or {}
+    with st.expander("Technische Qualitätsprüfung, NLI und Gegenprüfung"):
+        st.caption(
+            "Technische Validierung ist kein Nachweis wissenschaftlicher Richtigkeit. "
+            "Die menschliche Entscheidung bleibt maßgeblich."
+        )
+        st.text("Gate-Status: " + gate.get("status", "NICHT_GEPRUEFT"))
+        for step in gate.get("steps", []):
+            st.text(f"{step['step']}. {step['name']}: {step['status']} · {step['detail']}")
+        nli = finding.get("nli") or {}
+        st.text(
+            "NLI (zusätzliche Evidenz, unkalibriert): "
+            + (f"{nli.get('label')} ({nli.get('status')})" if nli else "nicht ausgeführt")
+        )
+        counter = finding.get("counter_evidence") or {}
+        if counter:
+            scope = counter.get("scope", {})
+            st.text(
+                f"Gegenbelegsuche: {len(counter.get('candidates', []))} unverifizierte "
+                f"Kandidaten · Seiten untersucht: {scope.get('pages_examined')} von "
+                f"{scope.get('pages_total')} · Extraktion vollständig: "
+                f"{scope.get('document_extraction_complete')}"
+            )
+            for candidate in counter.get("candidates", []):
+                st.text(f"Seite {candidate['page']}: {candidate['text'][:200]}")
+            st.caption("Kein Treffer beweist nicht, dass Information fehlt.")
+        blind = finding.get("independent_verification") or {}
+        if blind:
+            st.text(
+                "Blinde unabhängige Gegenprüfung: "
+                f"{blind.get('relation')} · Modell {blind.get('model_id', 'n/a')} · "
+                "Übereinstimmung ist kein Beweis"
+            )
+        st.text("Sicherheitsstatus: " + finding.get("security_status", "NOT_EVALUATED"))
+        if finding.get("open_questions"):
+            st.text("Offene fachliche Fragen: " + ", ".join(finding["open_questions"]))
+        if finding.get("error_candidates"):
+            st.text(
+                "Mögliche Fehlerklassen (Kandidaten): " + ", ".join(finding["error_candidates"])
+            )
+
+
 def finding_card(path, finding, feedback):
     with st.container(border=True):
         status_badges(finding.get("kind"), finding.get("evidence_status"))
@@ -133,6 +177,7 @@ def finding_card(path, finding, feedback):
         )
         if st.button("Textbeleg öffnen", key="evidence_" + finding["finding_id"]):
             st.session_state.evidence_finding = finding["finding_id"]
+        render_quality_gate(finding)
         with st.expander("Gegenbelege, Modellherkunft und Verifikation"):
             for key in (
                 "strengths",

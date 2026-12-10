@@ -1,5 +1,10 @@
 # Frontendsicherheit und Datenschutz
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die vorzeitige Anzeige betrifft ausschließlich freigegebene Bewertungsstandards. Unabhängige Bewertungen, Kalibrierungsbeispiele und Ergebnisprovenienz bleiben getrennt geschützt.
+<!-- /documentation-review -->
+
 FastAPI ist die Autorität für Zugriff, Embargo, Klassifikation, Sperrvermerke,
 Werkzeugnutzung und Produktionssperren. Eine versteckte oder deaktivierte UI-Aktion
 ersetzt keine Backendprüfung. Der neue Listenpfad liefert nur erlaubte Metadaten;

@@ -1,5 +1,10 @@
 # Lokales, dokumentbezogenes Kontextmanagement
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Freigegebene Kriterieninterpretation zählt zum fixen Promptbudget. Sie wird pro Review einmal validiert; Dokumentretrieval und jeder Modellaufruf behalten ihre eigenen Scope-/Budgetprüfungen.
+<!-- /documentation-review -->
+
 Beitrag zu OFF-2/3/5: sichere Architektur, evidenzbasierte Analyse und überprüfbarer
 Ressourceneinsatz. Integration in den vorhandenen `AISecondReviewer` und Challenge-
 Pfad; keine zweite RAG-Plattform, Datenbank oder Modellverbindung.

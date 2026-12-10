@@ -1,5 +1,10 @@
 # Experiment design
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Für den nächsten realen Versuch zwei bis drei Kernbedingungen mit eingefrorenem Katalog, Erwartungen und Splitmanifest auswählen. Modell-, Prompt- und Methodikänderungen nicht gleichzeitig als Einzeleffekt deuten.
+<!-- /documentation-review -->
+
 Ergänzung 27.11.2026: Das bestehende Lab unterstützt einen getrennten
 **Planungsvergleich A/B/C** auf demselben D-Kriterienkern: keine Zusatzplanung,
 Regexbaseline, semantischer LLM-Plan. Diese Varianten heißen `planning_variant`

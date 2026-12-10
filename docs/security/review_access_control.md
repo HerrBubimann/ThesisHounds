@@ -1,5 +1,10 @@
 # Review access control and residual risk
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Der neue Kriterienkontext-Endpunkt prüft dieselbe Fallzuweisung und Integrität. Das zusätzliche Leserecht öffnet weder Vergleich noch Provenienz oder Fachfreigaberechte.
+<!-- /documentation-review -->
+
 ThesisHounds' original role is an independent second reviewer under human authority.
 Privacy classification and review disclosure are separate controls: a PUBLIC test
 document does not authorize exposing its AI assessment before human release.

@@ -1,0 +1,411 @@
+{
+  "kind": "PUBLIC_METADATA_ONLY_NO_THIRD_PARTY_CODE_VENDORED",
+  "repositories": [
+    {
+      "repository": "ngstcf/agentic-paper-review",
+      "url": "https://github.com/ngstcf/agentic-paper-review",
+      "reviewed_on": "2026-12-10",
+      "default_branch": "main",
+      "pushed_at": "2026-10-29T04:33:39Z",
+      "archived": false,
+      "github_license_detection": "MIT",
+      "root_file_manifest": [
+        {
+          "path": ".coverage",
+          "git_blob_sha": "839f462a0c33d0c2d9785608ea397f70148eafc5"
+        },
+        {
+          "path": ".env_example",
+          "git_blob_sha": "573b66772f0cbf3a44f4ff38f3861b595ded251e"
+        },
+        {
+          "path": ".gitignore",
+          "git_blob_sha": "ef13e2a28c92e69688e7ae341ced465a5db286b9"
+        },
+        {
+          "path": "CITATION.cff",
+          "git_blob_sha": "ca653bbec5635f00956b1647a3a2e348c868fbc2"
+        },
+        {
+          "path": "LICENSE",
+          "git_blob_sha": "bc94588bcc7f8e6e75b9463fff5a9e1927a6822e"
+        },
+        {
+          "path": "README.md",
+          "git_blob_sha": "da4ed7aaa0b7e84ea2912e0f631ea0c60fe9cc3d"
+        },
+        {
+          "path": "compare_reports.py",
+          "git_blob_sha": "7eea122f51c3493b22fc78992d9df3cb09282cd3"
+        },
+        {
+          "path": "judge_conflicts.py",
+          "git_blob_sha": "82b9c1b84049f537ccfea96a8e2db8a655068617"
+        },
+        {
+          "path": "package.json",
+          "git_blob_sha": "36abcd2c637549d8cc63e77c23494041400e5149"
+        },
+        {
+          "path": "pytest.ini",
+          "git_blob_sha": "36ac0a07d5931e2f3ba92b3a0a24149e180c8f0e"
+        },
+        {
+          "path": "requirements.txt",
+          "git_blob_sha": "24041def9d8364e22f0d941f03d6e3e4e2684b39"
+        },
+        {
+          "path": "run_batch.py",
+          "git_blob_sha": "aac2feef453174245e61c244fba13c70a1031245"
+        },
+        {
+          "path": "run_review.py",
+          "git_blob_sha": "d645e2f3fefa6e8638ddbb9d8b536437339be892"
+        },
+        {
+          "path": "run_review_literature.py",
+          "git_blob_sha": "8a1f7540895e3c6dc9253699c402b864a5a6b1ee"
+        },
+        {
+          "path": "run_review_nocache.py",
+          "git_blob_sha": "16e424217de47fbae89a8b8e3ee5db0bbc05687e"
+        },
+        {
+          "path": "run_review_with_dir.py",
+          "git_blob_sha": "640cb39a010e9c9159b144e3f743e68bcd7ad4ca"
+        },
+        {
+          "path": "run_review_with_dir_literature.py",
+          "git_blob_sha": "6b4e5cc94eaa77f8fead7f07d081755cb36cf474"
+        },
+        {
+          "path": "run_with_custom_params.py",
+          "git_blob_sha": "ab258d666e0dd8d0612946ab54932f5e4e4f5a5c"
+        },
+        {
+          "path": "setup_batch_literature_review.py",
+          "git_blob_sha": "da02bb46b6ab19297592a2be55388a3da34ca818"
+        },
+        {
+          "path": "setup_batch_runs_literature.py",
+          "git_blob_sha": "ac2bd7be8a7d616c5e46cc78644103633d8e9536"
+        },
+        {
+          "path": "setup_batch_runs_literature_backup.py",
+          "git_blob_sha": "a2f9efd9fc439d179d7b9c80d66793f2b5a5fe16"
+        },
+        {
+          "path": "setup_literature_review.py",
+          "git_blob_sha": "c32f17e4f7eb7f2ccf239af17726d1fbccb5e5ed"
+        },
+        {
+          "path": "setup_run.py",
+          "git_blob_sha": "2d40895b296b205f37036c5e11f43d33a7f0c605"
+        },
+        {
+          "path": "setup_run_literature.py",
+          "git_blob_sha": "6885ff5237b809e34d8bad922a1209171eb01d34"
+        },
+        {
+          "path": "web_app.py",
+          "git_blob_sha": "f80725f506e2ddc4b71dc50240c4cbe9c7c76324"
+        }
+      ],
+      "installation_tested": false,
+      "full_egress_audit": false
+    },
+    {
+      "repository": "EigenTom/ReviewGrounder",
+      "url": "https://github.com/EigenTom/ReviewGrounder",
+      "reviewed_on": "2026-12-10",
+      "default_branch": "main",
+      "pushed_at": "2026-05-10T01:57:11Z",
+      "archived": false,
+      "github_license_detection": null,
+      "root_file_manifest": [
+        {
+          "path": ".gitignore",
+          "git_blob_sha": "b7faf403d915ca307532bb0eb9cceaf0214e8e5b"
+        },
+        {
+          "path": "README.md",
+          "git_blob_sha": "6077c2455c521011c5420c9e2b5bfc4479b45706"
+        },
+        {
+          "path": "app.py",
+          "git_blob_sha": "3eeca3813d408d63f2204c1320dc89ba3342f03b"
+        },
+        {
+          "path": "requirements.txt",
+          "git_blob_sha": "e8606f726e15df84de4cabbed086b4b5e896143a"
+        }
+      ],
+      "installation_tested": false,
+      "full_egress_audit": false
+    },
+    {
+      "repository": "delip/autorubric",
+      "url": "https://github.com/delip/autorubric",
+      "reviewed_on": "2026-12-10",
+      "default_branch": "main",
+      "pushed_at": "2026-12-06T01:44:22Z",
+      "archived": false,
+      "github_license_detection": "NOASSERTION",
+      "root_file_manifest": [
+        {
+          "path": ".env.example",
+          "git_blob_sha": "c198e548e7cd260884f64c27b62fbe7e52917ec1"
+        },
+        {
+          "path": ".gitignore",
+          "git_blob_sha": "09f0f96981b6200c2eabc9985a2433ee182c14b7"
+        },
+        {
+          "path": "CNAME",
+          "git_blob_sha": "ea7f38e691965de49a37a03db4a3adc1d34a52a8"
+        },
+        {
+          "path": "HARD_FORK.md",
+          "git_blob_sha": "b3c91e6e74a6911380c4ec66f651274513ae159f"
+        },
+        {
+          "path": "LICENSE",
+          "git_blob_sha": "59764f542b05268cd8c9ef851a6ff9fea497550c"
+        },
+        {
+          "path": "README.md",
+          "git_blob_sha": "110767dbcb2b808250d9f12bbef45b1a71b69966"
+        },
+        {
+          "path": "VERSION",
+          "git_blob_sha": "27f9cd322bb9121054664da0e44ac2996f726886"
+        },
+        {
+          "path": "WEBSITE-DESIGN-STYLE-NOTES.md",
+          "git_blob_sha": "9230f1daef9aa221951509acc224aa1b7a05a816"
+        },
+        {
+          "path": "grading_rubrics_best_practices.md",
+          "git_blob_sha": "414855059795e713ce27e3e7158a890fa2f9e24c"
+        },
+        {
+          "path": "laj_vs_llm_rubrics.md",
+          "git_blob_sha": "a64142d5b898437fec714659f7f61011572a93cd"
+        },
+        {
+          "path": "llm_config.example.yaml",
+          "git_blob_sha": "76e633e8867d587026b1cb0df7bd41d6c2fc968c"
+        },
+        {
+          "path": "llm_judge_rubrics_best_practices_report.md",
+          "git_blob_sha": "23381a293c2c1bc96b51ea74408cec976e6da969"
+        },
+        {
+          "path": "meta_rubric_notes.md",
+          "git_blob_sha": "4b5a28552c2e32a2c6e4d3356b270f0aa9cfa332"
+        },
+        {
+          "path": "mkdocs.yml",
+          "git_blob_sha": "9cfcb86862d4c67e5752eac0330d183fef580e5f"
+        },
+        {
+          "path": "pyproject.toml",
+          "git_blob_sha": "e8ad15be950bd053f2930429bac01f8685bbc1c5"
+        },
+        {
+          "path": "pytest.ini",
+          "git_blob_sha": "1dce2e097241e4c9888a56b463f602ccec10de14"
+        },
+        {
+          "path": "uv.lock",
+          "git_blob_sha": "7d5b2e5b84ea659432d8b2fb783c01d667793ddc"
+        }
+      ],
+      "installation_tested": false,
+      "full_egress_audit": false
+    },
+    {
+      "repository": "allenai/marg-reviewer",
+      "url": "https://github.com/allenai/marg-reviewer",
+      "reviewed_on": "2026-12-10",
+      "default_branch": "master",
+      "pushed_at": "2026-03-05T21:06:05Z",
+      "archived": false,
+      "github_license_detection": "Apache-2.0",
+      "root_file_manifest": [],
+      "installation_tested": false,
+      "full_egress_audit": false
+    },
+    {
+      "repository": "maxidl/openreviewer",
+      "url": "https://github.com/maxidl/openreviewer",
+      "reviewed_on": "2026-12-10",
+      "default_branch": "main",
+      "pushed_at": "2025-06-21T10:38:18Z",
+      "archived": false,
+      "github_license_detection": null,
+      "root_file_manifest": [
+        {
+          "path": ".gitignore",
+          "git_blob_sha": "fb94855c0fddaeaf47166dac2ef8c60c2b972291"
+        },
+        {
+          "path": "README.md",
+          "git_blob_sha": "bd69697fdcc5bd7c23033272036ee3c1c3a302e1"
+        },
+        {
+          "path": "paper.pdf",
+          "git_blob_sha": "3d670f5e4b2a83d0aa790729c87af5b888a201e6"
+        },
+        {
+          "path": "poster.pdf",
+          "git_blob_sha": "2359788b9e18ad341e27c762afa4ab4a2402b253"
+        },
+        {
+          "path": "pyproject.toml",
+          "git_blob_sha": "e34796ec5fa2c37e813322393a39d0802d2ddc99"
+        },
+        {
+          "path": "results.png",
+          "git_blob_sha": "85adf33e745f6a88e54b7b06e6ede4e2641b705e"
+        }
+      ],
+      "installation_tested": false,
+      "full_egress_audit": false
+    },
+    {
+      "repository": "ITMO-NSS-team/OSA.Edu",
+      "url": "https://github.com/ITMO-NSS-team/OSA.Edu",
+      "reviewed_on": "2026-12-10",
+      "default_branch": "main",
+      "pushed_at": "2026-12-08T01:43:28Z",
+      "archived": false,
+      "github_license_detection": "BSD-3-Clause",
+      "root_file_manifest": [
+        {
+          "path": ".dockerignore",
+          "git_blob_sha": "82289fd847df5070020566cdb4583f3a8e934d96"
+        },
+        {
+          "path": ".env.example",
+          "git_blob_sha": "7a37f9671b5ae148c782660802e2e877567af111"
+        },
+        {
+          "path": ".gitignore",
+          "git_blob_sha": "6f1f17968d40c2561c32d7aa6ddd3e0ae7d3d576"
+        },
+        {
+          "path": "LICENSE",
+          "git_blob_sha": "16a94abe4901c3339015c78851e5b63852d45fce"
+        },
+        {
+          "path": "README.md",
+          "git_blob_sha": "dee94283f0d76b897b9a5c581204e96d603a48f7"
+        },
+        {
+          "path": "docker-compose.dev.yml",
+          "git_blob_sha": "6ee4335550fbfae51d5eba4f6a71b518d86ddbf6"
+        },
+        {
+          "path": "index.html",
+          "git_blob_sha": "ed3b1c7decc19772d0eeefefe77ccf874bc8f3a5"
+        },
+        {
+          "path": "package-lock.json",
+          "git_blob_sha": "c59c232cab520215c12c2da1c8316e36f70b4ff8"
+        },
+        {
+          "path": "package.json",
+          "git_blob_sha": "8e2dabaf5bbe1af619c166fd2b6ae7c64200eebc"
+        },
+        {
+          "path": "requirements.txt",
+          "git_blob_sha": "81d4c79131eedf05b1209b90d2fcb1b780369731"
+        },
+        {
+          "path": "tsconfig.json",
+          "git_blob_sha": "6e94af8b2319399b346ac09dc70778fe9517c419"
+        },
+        {
+          "path": "vite.config.ts",
+          "git_blob_sha": "79b490a409d65403c1f7edce4c9c4e323e3dba6a"
+        }
+      ],
+      "installation_tested": false,
+      "full_egress_audit": false
+    },
+    {
+      "repository": "legout/veritascribe",
+      "url": "https://github.com/legout/veritascribe",
+      "reviewed_on": "2026-12-10",
+      "default_branch": "main",
+      "pushed_at": "2025-08-08T14:08:00Z",
+      "archived": false,
+      "github_license_detection": "MIT",
+      "root_file_manifest": [
+        {
+          "path": ".env.example",
+          "git_blob_sha": "dd41af4d08f7fd56393431c75bfdc8191feb3a3d"
+        },
+        {
+          "path": ".gitignore",
+          "git_blob_sha": "88f5b1c066fff5344fb8d5aaac8b012ba50c5f1a"
+        },
+        {
+          "path": ".nojekyll",
+          "git_blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+        },
+        {
+          "path": "CLAUDE.md",
+          "git_blob_sha": "064fcb6638525fea0ad45e58b63eebb7780d9d3d"
+        },
+        {
+          "path": "ENHANCEMENTS.md",
+          "git_blob_sha": "35a50ed30f5944610d70c83ce1f0c9fa7ff963b1"
+        },
+        {
+          "path": "LICENSE",
+          "git_blob_sha": "96588ed308d815bb9d3d39c79200c0322699f189"
+        },
+        {
+          "path": "ProjectPlan.md",
+          "git_blob_sha": "cb55323a92385692a8e6b07fb58f60ec70576b25"
+        },
+        {
+          "path": "README.md",
+          "git_blob_sha": "a58c32418dc074a7f8a0585a78b132797a1f5a17"
+        },
+        {
+          "path": "dashboard_rewrite_plan.md",
+          "git_blob_sha": "acb5cb720ad7eb601647b49f0d4eea18a28a2f24"
+        },
+        {
+          "path": "demo_thesis.pdf",
+          "git_blob_sha": "8320d0c6e53968789268bc61af5d0f2f9e4fb03f"
+        },
+        {
+          "path": "pyproject.toml",
+          "git_blob_sha": "654571874f214967731ae67a81943c58f7e44c36"
+        },
+        {
+          "path": "uv.lock",
+          "git_blob_sha": "b0c73cf0f1472ec356ce01cf6b30194e880595bd"
+        }
+      ],
+      "installation_tested": false,
+      "full_egress_audit": false
+    },
+    {
+      "repository": "izzulnorzamani-m4ch/thesis-review",
+      "url": "https://github.com/izzulnorzamani-m4ch/thesis-review",
+      "reviewed_on": "2026-12-10",
+      "default_branch": "main",
+      "pushed_at": "2026-10-18T05:58:38Z",
+      "archived": false,
+      "github_license_detection": "NOASSERTION",
+      "root_file_manifest": [],
+      "installation_tested": false,
+      "full_egress_audit": false
+    }
+  ]
+}

@@ -1,5 +1,10 @@
 # API-Anbindung
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> GET /api/v1/assessments/{id}/academic-context liefert zugewiesene eingefrorene Standards ohne KI-Ergebnisse oder Kalibrierungsbeispiele. Der Abruf erfolgt erst nach Betätigung der Anzeigeoption.
+<!-- /documentation-review -->
+
 `frontend/api_client.py` bleibt der einzige produktive HTTP-Client. `egress.py` pinnt
 das Backendziel. HTTP nur für freigegebene interne/Loopbackhosts auf Port 8000;
 kein Proxy aus Umgebungsvariablen, keine Redirects, URL-Querys, Fremdhosts oder

@@ -1,9 +1,15 @@
 # Wissenschaftliche Konsistenz und Evidenzqualität
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die aktuelle Aspektmenge umfasst zusätzlich Problemstellung und Durchführung. Originalspannen und Kandidatenstatus bleiben maßgeblich; ein Retrievaltreffer bestätigt keine semantische Wahrheit.
+<!-- /documentation-review -->
+
 OFF-3/4/5: strukturierte Beziehungen ergänzen den bestehenden kriteriumsweisen
 Zweitreview. Die Analyse erfindet weder Hochschulkriterien noch eine Graphdatenbank.
 
-Fünfzehn Aspekte: Forschungsfrage, Ziel, Theorie, Forschungsstand, Methode, Datenerhebung,
+Siebzehn Aspekte: Problemstellung, Durchführung, Forschungsfrage, Ziel, Theorie,
+Forschungsstand, Methode, Datenerhebung,
 Analyse, Ergebnisse, Diskussion, Limitationen, Fazit, Hypothese, Quelle, Datensatz
 und Experiment. Der lokale Strukturindex
 liefert referenzierte Kandidaten, keine zuverlässige semantische Inhaltsklassifikation.

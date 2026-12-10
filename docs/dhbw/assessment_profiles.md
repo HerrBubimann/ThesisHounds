@@ -1,5 +1,10 @@
 # Versionierte Bewertungsprofile und Freigabe
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Profile bleiben die maßgebliche Kriterienquelle. Interpretationen und Erwartungen binden deren vollständigen Hash; die neue Ansicht erklärt sie, ohne neue amtliche Anforderungen zu erzeugen.
+<!-- /documentation-review -->
+
 Die drei Kandidaten liegen unter
 `config/institutions/dhbw/mosbach/data_science_ai/profiles/{pa1,pa2,ba}.yaml`.
 Sie enthalten die jeweilige Kohorte, Version, Regel-ID, Kategorie, Verpflichtungsgrad,

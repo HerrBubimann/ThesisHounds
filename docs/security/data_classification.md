@@ -1,5 +1,10 @@
 # Data classification and information flow
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Eine PUBLIC-Kriterienkonfiguration erlaubt keine vorzeitige Offenlegung unabhängiger Bewertungen. Die lesende Standardsansicht entfernt Kalibrierungsbeispiele ausdrücklich.
+<!-- /documentation-review -->
+
 | Klasse | Beispiele | Grenze |
 |---|---|---|
 | PUBLIC | ausdrücklich freigegebene Paper, bibliografische Metadaten, serverseitige synthetische Fixtures | nur ausdrücklich zugelassene Dienste; externe Verarbeitung hier deaktiviert |

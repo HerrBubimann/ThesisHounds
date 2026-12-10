@@ -1,5 +1,10 @@
 # ADR 007: quellengebundene Mosbach-Regeln und lokale Bibliografie
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Entscheidungshistorie: Datum, Annahmescope und damalige Alternativen bleiben erhalten. Die aktuellen Änderungen integrieren Kriterien, Oberfläche und Evaluation in dieselben bestehenden Vertrauensgrenzen.
+<!-- /documentation-review -->
+
 Status: synthetische Entwicklungsbasis implementiert, 27.11.2026; keine Produktionsfreigabe.
 
 Die öffentlichen DS/KI-Unterlagen sind kohortenspezifisch und widersprechen teilweise

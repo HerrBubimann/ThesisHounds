@@ -1,5 +1,10 @@
 # Datenverarbeitungsübersicht – Entwurf
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die technische Verarbeitungsübersicht umfasst zusätzlich freigegebene Kriterien-/Erwartungskonfigurationen. Sie enthalten keine studentischen Arbeiten; Rechtsgrundlage und institutionelle Freigabe werden nicht neu festgestellt.
+<!-- /documentation-review -->
+
 Arbeitsgrundlage zur VVT-/DSFA-Prüfung; keine bestätigte Rechtsgrundlage oder
 vollständiges Verzeichnis nach Art. 30 DSGVO. Implementierungsabgleich 28.11.2026; institutionelle Prüfung weiterhin offen.
 

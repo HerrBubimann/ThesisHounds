@@ -1,5 +1,10 @@
 # Komponenten und Zuständigkeiten
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> render_academic_context ergänzt das Erstbewertungsformular. Es verwendet den bestehenden Backendclient; Entwürfe behalten Referenzen und Beurteilbarkeit bei Widget-Neuaufbau.
+<!-- /documentation-review -->
+
 | Modul | Komponenten / Zweck |
 |---|---|
 | `app.py` | Seitenkonfiguration, Verbindung, gemeinsame Fehlergrenze, Seitenauswahl |

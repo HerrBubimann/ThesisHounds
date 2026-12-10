@@ -1,5 +1,10 @@
 # Limitations and outstanding prerequisites
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Kriterienvorbereitung und faire Enthaltung verbessern die Softwareverträge, belegen aber noch keinen fachlichen Nutzen. Reale Modelle, Expertenreferenzen, Host- und Hochschulfreigaben fehlen weiterhin.
+<!-- /documentation-review -->
+
 Implementierungsabgleich 28.11.2026: Die Grundgrenzen bleiben bestehen. Ergänzt sind
 optionale freigabegebundene lokale Encoder, SQLite-/FTS5-Snapshots, CSL-/Sprachadapter,
 methoden-/kontextgebundene Gutachterwerkzeuge und die neue Streamlit-Oberfläche.

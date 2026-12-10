@@ -1,5 +1,10 @@
 # Wissenschaftliche Datenquellen Zugang und Auswahl
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Datierter Forschungs-/Betriebsstand: Frühere Quellenabrufe und Fremdwerkzeugbeschreibungen bleiben historische Nachweise. Der neue lokale Kriterien-/Formularpfad führt keine externe Recherche oder Paketintegration ein.
+<!-- /documentation-review -->
+
 Offizielle Dokumentation am **27.11.2026** geprüft. Die Angaben beschreiben
 Anbieterangebote, keine erteilte Betriebsfreigabe. Im privaten Assessment bleiben
 alle Provider `LOCAL_IMPORT_ONLY`, ohne API-Key oder Onlinefallback, Kostenlimit

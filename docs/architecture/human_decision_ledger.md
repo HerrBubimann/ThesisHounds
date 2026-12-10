@@ -1,5 +1,10 @@
 # Human decision ledger
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die Kriterienvorabansicht verändert keine Erstbewertung oder Entscheidungshistorie. Auch explizite Enthaltung bleibt menschlich begründet und im gebundenen Reviewstand nachvollziehbar.
+<!-- /documentation-review -->
+
 The ledger is part of the existing assessment record, with the same ACL, retention
 and authorized deletion lifecycle. It is never an application log, telemetry stream,
 training dataset, cross-professor comparison or automatically exported study record.

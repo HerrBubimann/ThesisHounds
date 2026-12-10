@@ -1,5 +1,10 @@
 # Consistency and controlled variation
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Wiederholungen bleiben nach Dokument, Katalog, Planung und Methodik getrennt. Das einmalige Vorbereiten eines Kontexts pro Review verändert keine Bedingung und keine Referenzlabels.
+<!-- /documentation-review -->
+
 Beitrag: OFF-5, ENG-9. Das Lab wiederholt gleiche Dokument-/Katalogbedingungen und
 speichert Modellzuordnung, Prompts, Konfiguration und Fehler. Verglichen werden
 kanonische Befund-Fingerprints, Kriterienurteile und wörtliche Belege. Zufällige

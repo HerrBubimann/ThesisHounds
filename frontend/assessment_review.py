@@ -14,6 +14,11 @@ from frontend.revision_editor import revision_editor, submit_change
 from frontend.viewmodels import review_failure_message
 
 BASE = "/api/v1/assessments"
+ASSESSABILITY_LABELS = {
+    "APPLICABLE": "Anwendbar",
+    "NOT_APPLICABLE": "Nicht anwendbar",
+    "INSUFFICIENT_INFORMATION": "Nicht ausreichend beurteilbar",
+}
 
 
 def render_assessment_review():
@@ -178,6 +183,46 @@ def render_assessment_review():
         st.error(str(exc))
 
 
+def render_academic_context(path):
+    # Read only on request, never prefetch AI results while the human review is open.
+    if st.toggle("Kriterienverständnis und Erwartungen anzeigen", key=path + "_show_context"):
+        context = request_backend("GET", path + "/academic-context")
+        st.caption(
+            "Fachlich freigegebenes Kriterienverständnis"
+            if context["status"] == "HUMAN_APPROVED"
+            else "Strukturierte Wiedergabe des gewählten Katalogs; keine zusätzliche Fachfreigabe."
+        )
+        if context["academic_level"] == "UNSPECIFIED_REQUIRES_HUMAN":
+            st.caption("Akademisches Anspruchsniveau noch nicht fachlich bestätigt.")
+        else:
+            st.caption("Anspruchsniveau: " + context["academic_level"])
+        st.caption("Kontextversion: " + context["version"])
+        for row in context["criteria"]:
+            interpretation = row["interpretation"]
+            with st.expander(interpretation["criterion_description"]):
+                st.text("Kriteriumsquelle: " + interpretation["official_source"])
+                for field, title in (
+                    ("expected_observations", "Erwartete Beobachtungen"),
+                    ("required_evidence", "Erforderliche Belege"),
+                    ("interpretation_boundaries", "Interpretationsgrenzen"),
+                    ("non_applicable_conditions", "Bedingungen für Nichtanwendbarkeit"),
+                    ("common_misinterpretations", "Typische Fehlinterpretationen"),
+                ):
+                    if interpretation[field]:
+                        st.write(title)
+                        for item in interpretation[field]:
+                            st.text(item)
+                for expectation in row["expectations"]:
+                    label = (
+                        "Methodische Empfehlung (unverbindlich)"
+                        if expectation["kind"] == "METHODOLOGICAL_RECOMMENDATION"
+                        else "Erwartung zum bestätigten Kriterium"
+                    )
+                    st.write(label)
+                    st.text(expectation["description"])
+                    st.caption("Quelle: " + expectation["source"])
+
+
 def render_human(path, criteria):
     st.write("Menschliche Erstbewertung")
     if st.button("Eigene Erstbewertung beginnen"):
@@ -190,6 +235,7 @@ def render_human(path, criteria):
         "beurteilbare Aspekte mit eigener Begründung kennzeichnen. Formale Vollständigkeit "
         "beweist weder das Lesen noch das Verständnis der Arbeit."
     )
+    render_academic_context(path)
     preview = render_human_import(path)
     saved = st.session_state.get(path + "_human_draft", {})
     st.caption(
@@ -213,9 +259,17 @@ def render_human(path, criteria):
                 ("weaknesses", "weaknesses"),
                 ("rationale", "rationale"),
                 ("open_questions", "questions"),
+                ("references", "references"),
+                ("assessability", "assessability"),
             ):
                 if key + suffix not in st.session_state and previous.get(field) is not None:
                     st.session_state[key + suffix] = previous[field]
+            assessability = st.selectbox(
+                "Beurteilbarkeit",
+                list(ASSESSABILITY_LABELS),
+                format_func=ASSESSABILITY_LABELS.get,
+                key=key + "assessability",
+            )
             judgment = st.selectbox(
                 "Einschätzung",
                 ["POSITIVE", "MIXED", "NEGATIVE", "NOT_ASSESSABLE"],
@@ -224,7 +278,8 @@ def render_human(path, criteria):
             )
             row = {
                 "criterion_id": criterion["id"],
-                "judgment": judgment,
+                "judgment": judgment if assessability == "APPLICABLE" else "NOT_ASSESSABLE",
+                "assessability": assessability,
                 "observations": st.text_area("Beobachtungen", key=key + "observations"),
                 "strengths": st.text_area("Stärken", key=key + "strengths"),
                 "weaknesses": st.text_area("Kritikpunkte", key=key + "weaknesses"),
@@ -302,6 +357,7 @@ def render_human_import(path):
                 ("weaknesses", "weaknesses"),
                 ("open_questions", "questions"),
                 ("references", "references"),
+                ("assessability", "assessability"),
             ):
                 if field in row:
                     st.session_state[f"{path}_{entry['criterion_id']}{suffix}"] = row[field]
@@ -741,6 +797,17 @@ def render_document_security(path):
         if not report:
             return
         st.text("Verarbeitungsstatus: " + report["state"])
+        coverage = report.get("coverage") or {}
+        if coverage:
+            st.text(
+                f"Geprüfte Bereiche: {coverage.get('pages_scanned')} von "
+                f"{coverage.get('pages_total')} Seiten · Scanner: {coverage.get('scanner')} · "
+                f"Extraktion vollständig: {coverage.get('extraction_complete')}"
+            )
+        st.caption(
+            "Einschränkungen: Regelbasierter Textscan, kein OCR- oder Render-Vergleich, kein "
+            "lokaler Modell-Classifier aktiv. Kein Fund beweist Angriffsfreiheit."
+        )
         for finding in report["findings"]:
             st.text(f"Seite {finding['page']}: {finding['suspicion_type']} · {finding['method']}")
             st.text(finding["quote"])

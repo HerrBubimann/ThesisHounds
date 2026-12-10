@@ -1,5 +1,10 @@
 # Herkunft und Konfiguration jeder Begutachtung
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Der vollständige Kriterien-/Erwartungskontext ist Teil der Fallbindung. Die lesende Vorabansicht zeigt Standards; die vollständige Ergebnisprovenienz bleibt dem Review-Gate unterworfen.
+<!-- /documentation-review -->
+
 OFF-2/3/4/5: provenancegebundene Analyse und nachvollziehbare menschliche Entscheidungen.
 `GET /api/v1/assessments/{id}/provenance` verlangt dieselbe Zuweisung und gemeinsame
 Freigabe wie Vergleich und Evidence Explorer. Statuslisten zeigen keine Modell-

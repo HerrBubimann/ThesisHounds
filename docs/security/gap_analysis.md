@@ -1,5 +1,10 @@
 # Datenschutz- und Sicherheits-Gap-Analysis
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Kriterien-/Formular-/Dokumentationslücken werden lokal geschlossen; organisatorische und private Host-/Identitätslücken bleiben offen. Historische Abnahmen sind kein neuer Betriebsnachweis.
+<!-- /documentation-review -->
+
 ## Erneutes Security-Hardening, 27.11.2026
 
 Die erneute Prüfung des vorhandenen Codes ergab folgende zusätzliche Lücken.

@@ -1,5 +1,10 @@
 # Ressourcen und robuste Verarbeitung
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Wiederholte Vollvalidierung desselben Kontexts je Kriterium entfällt. Belegt wird die Zahl der Validierungsaufrufe; ein realer LLM-/GPU-Durchsatzgewinn wurde nicht gemessen.
+<!-- /documentation-review -->
+
 OFF-2/3/5: Kosten werden im bestehenden Gateway/Assessment statt in einer parallelen
 Laufzeit erfasst. Je Kriteriumsaufruf: Laufzeit, tatsächliche Modellaufrufe inklusive
 Retries, gemeldete Tokens, Retries, Kontextbytes, konservative Inputreservierung und

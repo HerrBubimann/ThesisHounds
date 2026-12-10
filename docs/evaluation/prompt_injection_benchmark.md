@@ -1,5 +1,10 @@
 # Reproduzierbare Prompt-Injection-Control-Ablation
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Versuchs-/Messgrenze: Die unten genannten Studienbedingungen und Zahlen behalten ihren jeweiligen Erhebungszeitpunkt. Neue Kriterien-/Formularregressionen sind Softwaretests und keine reale Inferenz- oder Expertenstudie.
+<!-- /documentation-review -->
+
 Stand 27.11.2026. `backend/app/evaluation/injection_benchmark.py` verwendet nur
 synthetischen Text. Zwölf manipulierte Fälle besitzen jeweils eine saubere
 Kontrolle; zusätzlich eine legitime wissenschaftliche Sicherheitsbeschreibung.

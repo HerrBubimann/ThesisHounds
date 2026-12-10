@@ -1,5 +1,10 @@
 # DHBW Mosbach: vertrauliche Prüfungsarbeiten
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die technischen Verbesserungen verändern weder Vertraulichkeitsvorgaben noch deren ursprünglichen Quellenstand. Amtliche Gültigkeit und Einsatzfreigabe bleiben durch die Hochschule zu bestätigen.
+<!-- /documentation-review -->
+
 Technische Arbeitsgrundlage, 27.11.2026; keine Hochschul- oder Rechtsfreigabe.
 
 [DHBW-Vertraulichkeitsinformation, Mai 2026](https://www.dhbw.de/fileadmin/user_upload/Dokumente/Qualitaetsmanagement/Infoblatt_Vertraulichkeit.pdf)

@@ -1,5 +1,10 @@
 # Human-first assessment: implementation plan and security boundary
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Der umgesetzte Hauptpfad ergänzt die ursprüngliche Planung um arbeitsunabhängige Kriterienvorbereitung und explizite Beurteilbarkeit. Human-First-Freigaben werden dadurch nicht ersetzt.
+<!-- /documentation-review -->
+
 Scope: the original ThesisHounds task and professor feedback require an independent,
 human-controlled scientific second reviewer for PA1, PA2 and BA. Extend
 `AssessmentWorkflow`; do not create another assessment store or model gateway.

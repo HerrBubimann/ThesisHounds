@@ -1,5 +1,10 @@
 # Wissenschaftliche Gutachterwerkzeuge: Betrieb, Quellen und Grenzen
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Datierter Forschungs-/Betriebsstand: Frühere Quellenabrufe und Fremdwerkzeugbeschreibungen bleiben historische Nachweise. Der neue lokale Kriterien-/Formularpfad führt keine externe Recherche oder Paketintegration ein.
+<!-- /documentation-review -->
+
 Stand: 28.11.2026, Europe/Berlin. Alle Funktionen erweitern den vorhandenen
 Assessment-/Evaluationpfad. Die ursprüngliche Projekt-PowerPoint und primäres
 Professorenfeedback wurden im Repository nicht gefunden; maßgeblich bleiben die

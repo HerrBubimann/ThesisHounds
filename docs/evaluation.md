@@ -1,5 +1,10 @@
 # Wissenschaftliche Evaluation: Verfahren und Grenzen
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](project_status.md) · [Aktuelle Prüfnachweise](validation.md).
+> Architektur A–E, Planungsvarianten und Kalibrierungsbedingungen getrennt vergleichen. Gleiche freigegebene Eingaben und unabhängige Referenzen sind Voraussetzung für fachliche Schlussfolgerungen.
+<!-- /documentation-review -->
+
 Stand: 29.11.2026. Es gibt zwei getrennte Vergleichswege:
 Legacy-Runs A–D und das kriteriumsbezogene CLI-Labor A–E. Sie dürfen nicht als
 identische Experimente zusammengefasst werden. Vorhandene Resultate sind

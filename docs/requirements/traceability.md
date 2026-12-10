@@ -1,19 +1,29 @@
 # Requirements traceability and engineering gap analysis
 
-Stand des Codeabgleichs: 29.11.2026. Die historischen Tabellen bleiben mit ihren
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Der Professorenabgleich umfasst jetzt den Kriterien-Vorabzugriff, faire Enthaltung und Kalibrierungsisolation. Historische OFF-/G-IDs bleiben rekonstruierte Zuordnungen statt neu bestätigter Hochschulanforderungen.
+<!-- /documentation-review -->
+
+Aktueller ergänzender Abgleich vom 10.12.2026:
+[Professoren-Brainstorming, alle sechs Kapitel und Workflow Seite 9](professor_brainstorming_traceability.md).
+62 Vorschläge mit initialem Gap, endgültiger Einordnung, Originalquellen, Änderungen,
+ausgeführten Tests und externen Freigabegrenzen. Die historischen Tabellen unten bleiben erhalten.
+
+Konsolidierter Codeabgleich: 10.12.2026. Die historischen Tabellen bleiben mit ihren
 damaligen Testzahlen erhalten. Aktuelle Gesamtvalidierung: [validation.md](../validation.md).
 Keine primäre Aufgabenfolie, amtliche Katalogfreigabe oder Expertenstudie wird
 durch die rekonstruierten OFF-/G-Zuordnungen ersetzt.
 
-## Aktuelle Implementierung und Nachweisgrenzen
+## Implementierung und Nachweisgrenzen
 
 | Bereich | Implementierter Stand | Noch offen |
 |---|---|---|
-| OFF-1 | Beispiel-/Kandidatenkataloge, Quellen-/Kohortenbindung und dokumentierter Prozess | genehmigter Detailkatalog und primäres Professorenfeedback |
+| OFF-1 | Beispiel-/Kandidatenkataloge, Quellen-/Kohortenbindung, versioniertes Kriterienverständnis und Erwartungen; Brainstorming vom Dezember geprüft | genehmigter Detailkatalog, ursprüngliche Aufgabenfolie und fachliche Freigaben |
 | OFF-2/3 | gemeinsames Gateway, Pflichtcoverage, semantische Spezialisten, sechs begrenzte parallele Prüfpfade | echte Modellfreigaben/-qualität und private Host-/Parserabnahme |
 | OFF-3/4 | Originalbelege, Zahlen-/Methodenhinweise, Dublettenvorschläge, Quelleninspektor und Notizen | fachliche Validierung, verlässliche visuelle Extraktion |
 | OFF-4 | Anlageassistent, unabhängige Erstbewertung, neutrales Vergleichs-UI, menschliche Kriterienentscheidung/Finale, lokaler TXT-/Markdown-Export | autorisierte RESTRICTED-KI-Diskussion, dauerhafte Akte/SSO, PDF-/DOCX-Gutachtenexport |
-| OFF-5 | A–E-CLI-Lab, Benchmark v4 mit Engine-Herkunft und Parallelitätsmatrix, Referenzschnittstellen; zuletzt 1095 Tests/86,52 % lokal (29.11.2026), App-Builds/Mock-E2E/Scanner aus früherer Iteration | echte Inferenz-/Experten-/Nutzenstudie, vollständiger Remote-CI-/Zielhostnachweis |
+| OFF-5 | A–E-CLI-Lab, getrennte Methodikbedingungen und Kalibrierungssplits, Mehrgutachter-/Komplementaritätsverträge; aktuelle Gesamttests in validation.md, App-Builds/Mock-E2E aus früherer Iteration | echte Inferenz-/Experten-/Nutzenstudie, vollständiger Remote-CI-/Zielhostnachweis |
 | INF-2 | Engine-/Herstellertrennung; optionale vLLM-/Magnitude-PUBLIC-Piloten, Artefaktprüfung und getrennte Compose-Stacks | freigegebene Artefakte, reale GPU-/Netzwerk-/Cacheabnahme, Hochschulfreigabe |
 
 ## Inferenz-Engines 29.11.2026

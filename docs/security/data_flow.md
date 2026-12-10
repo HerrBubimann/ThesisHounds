@@ -1,5 +1,10 @@
 # Data flow and lifecycle
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Zusätzlich fließt ein eingefrorener PUBLIC-Kriterienkontext zur lesenden Gutachteransicht. Ankerbeispiele und versteckte KI-/Humanurteile gehören nicht in diese Antwort.
+<!-- /documentation-review -->
+
 Stand 28.11.2026. Ergänzende Grundlage: [Recherche-/Knowledge-Base-Datenfluss](../research/research_privacy.md).
 Geprüfte öffentliche Dateien/Metadaten können offline in getrennte lokale Bibliotheken
 importiert werden. Kein vertraulicher Rückfluss zur öffentlichen Beschaffung.

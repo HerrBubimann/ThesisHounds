@@ -1,5 +1,10 @@
 # Einzelkomponentenablation und Architekturvergleich
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Methodikbedingungen catalog/rubiscot/anchors werden zusätzlich zu A–E getrennt geführt. Anker- und Testdaten dürfen weder direkt noch über Interpretationsfelder vermischt werden.
+<!-- /documentation-review -->
+
 OFF-2/3/5. Vorhandenes `evaluation.lab` führt A–E mit identischen synthetischen
 Dokumenten und Kriterien aus: einfacher Single-LLM-Batch, spezialisierter Single-
 LLM-Workflow, feste Multi-LLM-Zuordnung, dynamische Zusatzagenten und adaptive

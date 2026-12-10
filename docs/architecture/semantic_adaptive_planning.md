@@ -1,5 +1,10 @@
 # Semantische adaptive Prüfplanung vom 27. November 2026
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Architekturgeltung: Die aktuelle Kriterien-/Formular-/Evaluationsintegration erweitert den vorhandenen Assessmentpfad. Frühere Auditfeststellungen bleiben datiert; Rechte, Originalbelege und Human-First-Gate behalten Vorrang.
+<!-- /documentation-review -->
+
 Die Zusatzplanung im bestehenden AssessmentWorkflow verwendet jetzt strukturierte
 LLM-Vorschläge statt thematischer Regex-Treffer als Standardentscheidung. Das ist
 eine implementierte technische Integration mit kontrollierten Mocknachweisen.

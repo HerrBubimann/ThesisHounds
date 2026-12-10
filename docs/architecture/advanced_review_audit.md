@@ -1,5 +1,10 @@
 # Advanced Review: Audit und priorisierter Verbesserungsdurchlauf
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Architekturgeltung: Die aktuelle Kriterien-/Formular-/Evaluationsintegration erweitert den vorhandenen Assessmentpfad. Frühere Auditfeststellungen bleiben datiert; Rechte, Originalbelege und Human-First-Gate behalten Vorrang.
+<!-- /documentation-review -->
+
 Stand 27.11.2026, vor dieser Erweiterung. Grundlage: vorhandene App-/Agenten-/
 Assessment-/LLM-/Knowledge-/Research-/Security-/Evaluation-/UI-/Infrastrukturmodule,
 Professorenfeedback und Traceability. Die ursprüngliche Projekt-PowerPoint liegt

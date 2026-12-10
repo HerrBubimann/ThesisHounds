@@ -1,5 +1,10 @@
 # Modellidentität und Serving
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Betriebshinweis: Die aktuellen Kriterien-/Formularverbesserungen ändern keine Engine-, GPU- oder Clusterfreigabe. Die unten dokumentierte Konfiguration bleibt von echter Zielhost- und Modellabnahme getrennt.
+<!-- /documentation-review -->
+
 Stand 29.11.2026. Hersteller/Familie und Engine sind getrennt: Alibaba/Qwen,
 Mistral AI/Mistral und Meta/Llama beschreiben Herkunft; Ollama/vLLM führen Gewichte
 aus. `provider` bestimmt den Adapter, `inference_engine` wird abgeleitet.

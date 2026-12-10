@@ -282,6 +282,7 @@ class DocumentSecurityResponse(StrictModel):
     state: SecurityState
     findings: list[SecurityFindingResponse]
     capabilities: list[str]
+    coverage: dict = {}
     decisions: list[SecurityDecisionResponse]
     automatic_grade_change: Literal[False]
 
@@ -314,6 +315,7 @@ class ProvenanceResponse(StrictModel):
     catalog_status: str
     catalog_sha256: str
     dhbw_guideline_snapshot: dict
+    academic_context: dict
     application_version: str
     git_commit_sha: str | None
     git_evidence: str

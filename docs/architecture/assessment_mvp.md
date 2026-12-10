@@ -1,6 +1,11 @@
 # Run the independent reviewer workflow
 
-Current supported workflow, 2026-11-28. Start the
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Vor der Erstbewertung kann derselbe eingefrorene Kriterienkontext wie im KI-Pfad gelesen werden. Nichtanwendbarkeit und fehlende Beurteilbarkeit werden ausdrücklich erfasst.
+<!-- /documentation-review -->
+
+Current supported workflow, reconciled 2026-12-10. Start the
 [local mock setup](../setup.md); installed model weights are unnecessary for the
 default in-process mock. Select **Neue Begutachtung** in Streamlit and complete
 the document/catalog/privacy wizard. The PA1/PA2/BA EXAMPLE profiles are deliberately
@@ -10,9 +15,11 @@ similar and are not official DHBW rubrics.
    A registered public pilot requires separate operator evidence; arbitrary upload is unavailable.
 2. Read extracted document text. Registered originals without security indicators may
    be displayed in the local PDF viewer. The three-page text fixture has no original PDF.
-3. Enter observations, strengths, weaknesses, rationale and questions for each criterion.
-   Select NOT_ASSESSABLE where needed. Explicit session draft saving is temporary and
-   is not a released backend review. Structured JSON import is optional.
+3. Optionally read the frozen criteria/expectations without opening AI results.
+   Enter observations, strengths, weaknesses, rationale and questions per criterion.
+   Select applicability explicitly: NOT_APPLICABLE or INSUFFICIENT_INFORMATION requires
+   NOT_ASSESSABLE with a human rationale. Session draft saving retains references and
+   applicability, but remains temporary and is not a released backend review.
 4. Explicitly freeze the complete human first review. Independently start AI review;
    it may run while the human branch is open and receives no human review data.
 5. Once both branches finish and any required document-security review is resolved,

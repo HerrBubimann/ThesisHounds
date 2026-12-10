@@ -1,7 +1,18 @@
 # Einrichtung, API und Serverbetrieb
 
-Stand: 29.11.2026. Standard: `SECURITY_MODE=DEVELOPMENT`, `INFERENCE_MODE=mock`.
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](project_status.md) · [Aktuelle Prüfnachweise](validation.md).
+> Für den Einstieg genügt die Mock-Demo ohne Modelldownload. Die Kriterienansicht ist lesend; zusätzliche Erwartungen benötigen eine autorisierte Fachfreigabe.
+<!-- /documentation-review -->
+
+Technischer Stand: 10.12.2026. Standard: `SECURITY_MODE=DEVELOPMENT`, `INFERENCE_MODE=mock`.
 Einsteigerfreundliche Gesamterklärung: [Erklärungs.md](../Erklärungs.md).
+
+Die Mock-Demo benötigt keine freigegebenen Erwartungsdokumente: sie verwendet ausschließlich
+die strukturierte Katalogwiedergabe. Fachlich erweiterte Interpretationen bleiben bis zur
+autorisierten Freigabe inaktiv. Im Erstbewertungsformular können die eingefrorenen Standards
+auf Wunsch gelesen werden; Nichtanwendbarkeit und fehlende Beurteilbarkeit sind ausdrücklich
+auswählbar. Details und nächste Schritte: [Projektstand](project_status.md).
 
 Optionaler experimenteller vLLM-PUBLIC-Pilot als eigener Stack (`compose.vllm.yaml`,
 eigene geprüfte Konfigurationskopie, eine NVIDIA-GPU, Architektur A):

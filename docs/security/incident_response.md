@@ -1,5 +1,10 @@
 # Incident response
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Auch versehentlich veröffentlichte Kalibrierungsbeispiele oder vorzeitig sichtbare Bewertungen sind nach dem bestehenden Prozess zu behandeln. Die Anwendung versendet weiterhin keine automatischen externen Meldungen.
+<!-- /documentation-review -->
+
 Status: Prozessentwurf, keine erfolgte Hochschulabnahme. Keine automatische externe
 Meldung und keine Übermittlung von Dokumentinhalten an Tickets, Chat oder Monitoring.
 

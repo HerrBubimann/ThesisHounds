@@ -1,5 +1,10 @@
 # Prompt Injection und Bewertungsintegrität
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Dokumenttexte dürfen Kriterien und Erwartungen weiterhin nicht verändern. Fachlich freigegebene Anker werden nur im vorgesehenen Kalibrierungspfad eingeblendet; die Vorabansicht führt keine Dokumentanweisungen aus.
+<!-- /documentation-review -->
+
 ## Aktueller Stand, 27.11.2026
 
 Der bestehende PDF-/Assessmentpfad, die Agent Factory, die ExecutionEngine und das

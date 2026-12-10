@@ -1,5 +1,10 @@
 # Entwurf technischer und organisatorischer Maßnahmen
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Technische Geltung: Kriterienkontext, unabhängige Bewertungen und Kalibrierungsbeispiele bleiben getrennte Datenflüsse. Der Dokumentationsabgleich erteilt keine neue Rechts-, Hochschul- oder Produktionsfreigabe.
+<!-- /documentation-review -->
+
 Status: technischer Entwurf, keine unterzeichneten TOMs oder Datenschutzfreigabe.
 Verantwortliche Rollen sind Vorschläge, keine erfolgten Benennungen.
 

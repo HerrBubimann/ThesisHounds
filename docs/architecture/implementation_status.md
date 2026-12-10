@@ -1,6 +1,11 @@
 # Professor feedback delivery status
 
-Verified against the repository on 2026-11-29. This table describes implemented
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Konsolidierter Lieferstand: Kriterienvorbereitung, freigegebene Erwartungen, sichere Vorabansicht sowie Kalibrierungs-/Mehrgutachterverträge sind technisch integriert. Reale Modell- und Fachvalidierung fehlen weiterhin.
+<!-- /documentation-review -->
+
+Reconciled against the repository on 2026-12-10. This table describes implemented
 software and remaining evidence, not stakeholder approval. The initial
 [gap analysis](professor_feedback_gap.md) remains a historical baseline.
 The original project slides, primary meeting record and approved detailed rubric
@@ -11,6 +16,7 @@ are not available; OFF/G identifiers are inherited mappings, not newly confirmed
 | INF-1 | Pinned local transport, exact university HTTPS host/IP/TLS controls and standalone university Compose configuration | University identity/network/storage acceptance; UNIVERSITY_SECURE deliberately refuses startup |
 | INF-2 | Registry provenance, artifact and license/security gates; separate provisioning; optional vLLM 0.34.0 and Magnitude 0.3.8 PUBLIC adapters with reviewed snapshots, standalone Compose stacks and bounded model queue | Actual model approvals, successful real-model runs, real GPU/network/cache acceptance for both optional engines |
 | RUB-1 | Versioned PA1/PA2/BA examples, bounded candidate importer, cohort-specific Mosbach candidates and conflict handling | Authoritative catalog, Palleduhn original, validity and independent institutional promotion |
+| RUB-2 | Structured understanding, approved versioned expectations, profile/scope hashes and a safe pre-review standards view; explicit applicability with abstention | Authorized interpretations, level-specific original sources and real expert anchors |
 | MVP-1 | Separate volatile assessment store, ACL checks, immutable human first release, safe list/status projections and server embargo | Real university identities, tenant isolation, durable audit/storage and recovery |
 | MVP-2 | Mandatory coverage, scoped context retrieval, semantic specialist proposals, bounded adversarial review, neutral comparison, feedback, human decisions and deterministic final draft | Measured academic value, private-document acceptance, authorized RESTRICTED discussion |
 | SEC-1 | PDF preflight/worker limits, injection indicators, owner/tool/model scope, IFC, request/response bounds, quarantine and human security decisions | Complete OS parser sandbox, OCR/image attack coverage, target-host/SSO/organizational release |
@@ -28,11 +34,13 @@ Ollama artifacts or, optionally, one approved vLLM snapshot (architecture A only
 That exception does not admit confidential student work.
 Source parsing and proposal existence never establish academic truth.
 
-Latest software evidence: **1095 tests, 86.52% combined coverage** after the frontend
+Historical software evidence: **1095 tests, 86.52% combined coverage** after the frontend
 engine-label fix on 2026-11-29; the preceding vLLM integration run had 1090 tests and
 86.51% (mock and HTTP-mock tests only; no GPU inference). Earlier runs: 1026 tests (Magnitude feasibility, 2026-11-29), 1005 tests
 (human-first, 2026-11-28), 956 tests (reviewer-tool refinement, 2026-11-28).
 Local image builds, mock container E2E and browser checks refer to the earlier
 frontend iteration; they were not rerun for these changes.
+Current complete-suite results are maintained in the linked validation record instead
+of copied into every status table. Markdown navigation is now checked in Code Quality.
 [Validation](../validation.md) · [Frontend limitations](../frontend/limitations.md) ·
 [Production blockers](../security/production_readiness.md)

@@ -1,5 +1,10 @@
 # Capability benchmark protocol and matrix
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Versuchs-/Messgrenze: Die unten genannten Studienbedingungen und Zahlen behalten ihren jeweiligen Erhebungszeitpunkt. Neue Kriterien-/Formularregressionen sind Softwaretests und keine reale Inferenz- oder Expertenstudie.
+<!-- /documentation-review -->
+
 Stand: 29.11.2026. Ausgabevertrag `synthetic-capabilities.v4`; elf Dimensionen.
 v4 ergänzt Engine, konfigurierte/beobachtete Engineversion, Artefaktdigest mit
 Gültigkeitsbereich, Quantisierung, Median/P95/P99 und Clientwallzeit.

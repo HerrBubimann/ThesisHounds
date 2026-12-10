@@ -1,5 +1,91 @@
 # Tatsächlich ausgeführte Validierung
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](project_status.md) · [Aktuelle Prüfnachweise](validation.md).
+> Diese Seite führt datierte tatsächlich ausgeführte Prüfungen. Ein früherer grüner Lauf gilt nicht automatisch für neue Änderungen; Linux-Skips und fehlende reale Inferenz bleiben sichtbar.
+<!-- /documentation-review -->
+
+## Use-Case-Verbesserungen und vollständiger Dokumentationsabgleich, 10.12.2026
+
+Abschließender vollständiger Lauf mit Python 3.12.6 auf Windows und `-W error`:
+**1471 bestanden, 0 Fehler/Fehlschläge, 7 Linux-spezifische Skips**, 209,67 s.
+Kombinierte Zeilen-/Branch-Coverage **85,3628 %**; Mindestgrenze weiterhin 80 %.
+Die sieben Prozessgruppen-/Porttests benötigen Linux. Remote-CI und Zielhostabnahme
+wurden nicht ausgeführt. Der bestehende Code-Quality-Job führt zusätzlich die lokale
+Dokumentationsprüfung aus; das verpflichtende `thesishounds-ci-gate` bleibt erhalten.
+
+```powershell
+.venv/Scripts/python.exe -m pytest -q -p no:cacheprovider -W error --cov --cov-report=json:reports/use-case-improvements-2026-12-10/coverage-final.json --cov-report= --junitxml=reports/use-case-improvements-2026-12-10/junit-final.xml --tb=short
+.venv/Scripts/python.exe infrastructure/scripts/check_documentation.py
+```
+
+Der Prozess-PATH enthielt die vorhandene Git-Installation. Pytest lief wegen der
+Windows-Temprechte außerhalb der Sandbox. Ein erster Gesamtlauf hatte 1470 bestandene
+Tests und einen fehlerhaft dimensionierten Testfall: Der vermeintlich übergroße Kontext
+war noch unter der Grenze. Nach Korrektur der synthetischen Testdaten bestanden
+21 gezielte Tests und anschließend der oben genannte vollständige Wiederholungslauf.
+
+Die neuen Fälle prüfen die sichere Kriterienansicht vor KI-/Humanbewertung, unveränderte
+Freigabe-/Integritätsgrenzen, einmalige Kontextvalidierung pro Review, ankerfreie
+Projektionen, übergroße Freigaben, sichere Labfehler ohne Modellaufrufe und widersprüchliche
+Beurteilbarkeitsangaben. Streamlit-AppTests prüfen Entwurfswiederherstellung einschließlich
+Referenzen/Beurteilbarkeit sowie die zuschaltbare Ansicht ohne vorzeitige KI-Abfragen.
+Dokumentationsprüfertests umfassen Unicodepfade, Abschnittsanker, Wiederholungsüberschriften,
+Beispiele, Referenzlinks, Repositorygrenzen und fehlendes Inventar.
+
+Ruff/Lint und Formatprüfung (**311 Python-Dateien**), compileall, `pip check`, Bandit
+mit Medium-/Medium-Grenze, indizierter Repository-Datenschutzscan und Scan der neuen
+Prüfartefakte auf synthetische Leak-Canaries bestanden. Bandit: keine Scannerfehler
+oder Medium-/High-Funde; vorhandene Kommentarwarnungen bleiben sichtbar.
+Alle **152 vorhandenen projektverwalteten Markdown-Dateien** wurden aktualisiert,
+[Wegweiser](README.md) und [Projektstand](project_status.md) ergänzt. Die automatische
+Prüfung umfasst **154 Dateien und 995 lokale Links ohne Fehler**. Sie ersetzt keine
+neue externe Quellen-, Rechts- oder Diagrammprüfung. Historische Nachweise behalten
+ihre ursprünglichen Zahlen und Zeitpunkte.
+
+Eigenständiger Mockvergleich A/B/D mit jeweils zwei Wiederholungen: **6 vollständige
+Läufe, 16 Modellaufrufe**, Precision/Recall ohne Expertenreferenzen korrekt leer.
+Keine reale Inferenz, GPU-/Durchsatzmessung oder Experten-Nutzenstudie; aus eingesparten
+Kontextvalidierungen folgt kein belegter Modellgeschwindigkeitsgewinn. Keine neuen
+Modellgewichte, Frameworkabhängigkeiten oder externen Dienste.
+
+Lokale Belege: `reports/use-case-improvements-2026-12-10/` mit `junit-final.xml`,
+`coverage-final.json`, `bandit.json`, `documentation-final.json`,
+`markdown-review-manifest.json`, `mock-core-comparison/evaluation.json` und
+`final-summary.json`. Diese Metadaten und synthetischen Testberichte sind keine
+Produktions- oder Hochschulfreigabe.
+
+## Professoren-Brainstorming und akademische Kalibrierung, 10.12.2026
+
+Vollständiger Lauf mit `-W error`: **1462 bestanden, 0 fehlgeschlagen, 7 Linux-spezifische
+Skips auf Windows**, 167,87 s. Kombinierte Zeilen-/Branch-Coverage **85,2623 %**;
+die Mindestgrenze von 80 % und das verpflichtende CI-Gate bleiben unverändert.
+Belege: `reports/professor-brainstorming-2026-12-10/junit-final.xml`, `coverage-final.json`
+und `final-summary.json`. Die historischen Testzahlen darunter sind frühere Stände.
+
+Arbeitsunabhängige Kriterienvorbereitung, freigegebene versionierte PUBLIC-Erwartungen,
+Kontext-/Kataloghashbindung, ergänzte Content-/Flowaspekte und das eingebettete
+Human-First-E2E wurden synthetisch geprüft. Das Lab trennt Katalog-/RubiSCoT-/Ankerbedingungen
+und sperrt fehlende Freigaben sowie Kalibrierungs-/Testlecks. Mehrgutachter- und
+Komplementaritätsverträge erzeugen keine menschlichen Bewertungen aus Modellantworten.
+
+Ruff/Lint, Formatprüfung (308 Python-Dateien), compileall, pip check, Bandit mit
+Medium-/Medium-Grenze und Repository-Datenschutzscan bestanden. Neue Prüfartefakte auf
+synthetische Leak-Canaries geprüft. Bandit meldete vorhandene Kommentarwarnungen,
+keine Scannerfehler oder Medium-/High-Funde. Git musste dem Prozess-PATH hinzugefügt
+werden. Pytest lief wegen Windows-Temprechten außerhalb der Sandbox; ein vorangehender
+Vollversuch mit vier Fehlern wurde korrigiert und vollständig wiederholt.
+
+Eigenständiger Mock-Lab-Lauf: A/B/D, jeweils zwei Wiederholungen, sechs vollständige Läufe,
+16 Modellaufrufe. Fachliche Precision/Recall bleiben ohne Expertenreferenzen leer.
+**Keine reale Inferenz, keine unabhängigen Expertenanker, keine wissenschaftlichen
+Nutzen-/Stabilitätsresultate, kein Docling-Vergleich und keine Produktionsfreigabe.**
+Sieben Linux-Prozessgruppen-/Porttests benötigen eine Linux-Ausführung; Remote-CI und
+Zielhostabnahme wurden nicht durchgeführt. Keine Fremdframeworkpakete oder Modellgewichte
+installiert. Vollständiger [Abgleich und Grenzen](requirements/professor_brainstorming_traceability.md),
+[Literaturprüfung](research/literature_review.md), [Frameworkauswahl](research/framework_comparison.md)
+und [Security Review](security/external_framework_review.md).
+
 ## Optionaler Magnitude-PUBLIC-Pilot vom 29.11.2026
 
 Magnitude 0.3.8 ist als optionaler Provider im bestehenden Gateway integriert.

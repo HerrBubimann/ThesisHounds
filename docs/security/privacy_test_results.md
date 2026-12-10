@@ -1,10 +1,16 @@
 # Privacy test results
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Technische Geltung: Kriterienkontext, unabhängige Bewertungen und Kalibrierungsbeispiele bleiben getrennte Datenflüsse. Der Dokumentationsabgleich erteilt keine neue Rechts-, Hochschul- oder Produktionsfreigabe.
+<!-- /documentation-review -->
+
 > Historischer Nachweis dieser Iteration. Testzahlen, Werkzeugverfügbarkeit und
 > offene Infrastrukturprüfungen beziehen sich auf den unten genannten Prüfzeitpunkt.
 > Aktueller konsolidierter Stand: [Validierung](../validation.md).
 
-**Aktueller Nachweisstand:** [Advanced Review vom 27.11.2026](../evaluation/advanced_review_results.md).
+**Historischer Nachweisstand dieser Iteration:** [Advanced Review vom 27.11.2026](../evaluation/advanced_review_results.md).
+Aktuelle Suite und verbleibende Plattformgrenzen: [Validierung](../validation.md).
 Die folgenden Zahlen sind historisch und keine aktuelle Hochschulabnahme.
 
 Die nachstehenden Zähler dokumentieren die Privacy-Basis vor der wissenschaftlichen

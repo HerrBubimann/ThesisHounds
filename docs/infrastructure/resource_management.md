@@ -1,5 +1,10 @@
 # Ressourcenmanagement
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Betriebshinweis: Die aktuellen Kriterien-/Formularverbesserungen ändern keine Engine-, GPU- oder Clusterfreigabe. Die unten dokumentierte Konfiguration bleibt von echter Zielhost- und Modellabnahme getrennt.
+<!-- /documentation-review -->
+
 Stand 29.11.2026. Token-, Call-, Kontext-, Agenten-, Retry- und Laufzeitlimits
 bleiben erhalten. vLLM übernimmt das Scheduling paralleler Requests; eine zweite
 Batching-Engine wird nicht eingeführt. Ein tatsächlicher Vorteil ist nicht gemessen.

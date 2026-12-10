@@ -1,5 +1,10 @@
 # Data retention and deletion
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Kriterienkonfigurationen sind getrennte Operatorartefakte; Fallkopien und menschliche Entwürfe behalten ihren bisherigen RAM-/Sitzungslebenszyklus. Kein stilles dauerhaftes Speichern von Gutachten.
+<!-- /documentation-review -->
+
 Ergänzung 27.11.2026: Formalien-/Quellenbefunde und versionierte menschliche
 Prüfentscheidungen liegen im selben Assessment-Record und unterliegen dessen TTL,
 DELETE und Shutdown. Das Löschen eines Records entfernt nur seinen Task; andere

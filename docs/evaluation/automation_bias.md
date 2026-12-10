@@ -1,5 +1,10 @@
 # Automation and anchoring bias protocol
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Versuchs-/Messgrenze: Die unten genannten Studienbedingungen und Zahlen behalten ihren jeweiligen Erhebungszeitpunkt. Neue Kriterien-/Formularregressionen sind Softwaretests und keine reale Inferenz- oder Expertenstudie.
+<!-- /documentation-review -->
+
 Hypothesis: completing an independent human first review before seeing AI findings
 can reduce adoption of incorrect AI advice. This is an empirical hypothesis inspired
 by [Buçinca, Malaya and Gajos (2021)](https://doi.org/10.1145/3449287), not an established
