@@ -502,6 +502,7 @@ Freigaben bleiben offen; ein erfolgreicher Remote-CI-Lauf ist damit nicht belegt
 - [Ollama/Magnitude: Vergleichsprotokoll ohne erfundene Messwerte](docs/evaluation/inference_engine_comparison.md)
 - [Magnitude Security Review](docs/security/magnitude_security_review.md) · [ADR 010](docs/decisions/010-magnitude-public-pilot.md) · [historischer ADR 008](docs/decisions/008-inference-engine-selection.md)
 - [Konzept und Diagramme aller Teilsysteme](docs/architecture/concept_and_diagrams.md)
+- [Konzept KI-Agentenschicht: Pitch, Flowchart, Claim-Tracing (Entwurf)](docs/architecture/agent_concept/README.md)
 - [Scientific Quality Gate, Gegenbelege, NLI, Mehrschicht-Schutz und Restrisiken](docs/architecture/scientific_quality_gate.md)
 - [Lokale NLI- und Security-Classifier-Kandidaten](docs/evaluation/security_classifier_and_nli_evaluation.md)
 - [Requirements und Umsetzungsstand](docs/requirements/traceability.md)
