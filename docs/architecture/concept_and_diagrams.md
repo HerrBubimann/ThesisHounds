@@ -14,6 +14,9 @@ interaktive HTML-Ansichten:
 [Architektur-Übersicht](overview_interactive.html) ·
 [Interaktives Flowchart](flowchart_interactive.html).
 
+Das Konzept für die geplante qualitative Agentenschicht (zehn KI-Agenten, Entwurf, noch nicht
+implementiert) liegt in [agent_concept/](agent_concept/README.md).
+
 ## 1. Leitidee
 
 ThesisHounds ist ein lokales **KI-Zweitgutachtersystem**. Es unterstützt eine menschliche
