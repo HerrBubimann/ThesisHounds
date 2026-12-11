@@ -76,9 +76,70 @@ button{font:inherit;color:inherit}
   display:inline-flex;align-items:center;gap:6px;
   background:var(--surface);border:1px solid var(--line);border-radius:10px;
   padding:8px 12px;font-size:13px;font-weight:600;cursor:pointer;
-  transition:border-color .15s,background .15s;
+  transition:border-color .15s,background .15s,color .15s;
 }
 .icon-btn:hover{border-color:var(--pink)}
+.icon-btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.icon-btn.primary:hover{background:var(--pink);border-color:var(--pink);color:#fff}
+
+/* Presentation / Focus Fullscreen Mode */
+body.present-mode .wrap{max-width:none;padding:8px 14px 14px}
+body.present-mode .topbar,
+body.present-mode .legend-bar,
+body.present-mode .summary-details,
+body.present-mode .ctrl-label,
+body.present-mode .divider{display:none}
+body.present-mode .sticky-nav{top:6px;margin-bottom:8px;z-index:35}
+body.present-mode .controls{position:relative;z-index:2;padding:5px 10px;gap:5px 6px}
+body.present-mode .controls .seg button{padding:4px 7px;font-size:11.5px}
+body.present-mode .controls .toggle-pill,
+body.present-mode .controls .mini-btn{padding:4px 8px;font-size:11.5px}
+body.present-mode .subbar{position:relative;z-index:1;padding:4px 10px}
+body.present-mode .workspace{grid-template-columns:minmax(0,1fr);gap:0}
+body.present-mode .stage{
+  min-height:calc(100vh - 104px);
+  display:flex;flex-direction:column;justify-content:flex-start;
+  padding:10px 14px 14px;
+}
+body.present-mode .stage-head{padding:0 4px 8px;margin-bottom:8px}
+body.present-mode .stage-head h2{font-size:17px}
+body.present-mode .stage.fit-screen svg{
+  width:100%;max-height:calc(100vh - 155px);height:auto;margin:auto;
+}
+body.present-mode .inspector{
+  display:none;
+  position:fixed;top:108px;right:18px;bottom:18px;width:min(420px,calc(100vw - 36px));
+  max-height:none;z-index:45;
+  box-shadow:0 20px 50px rgba(0,0,0,.35);
+}
+body.present-mode.present-info .inspector{display:block}
+.present-only{display:none!important}
+body.present-mode .present-only{display:inline-flex!important}
+.stage-head-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mini-btn{
+  display:inline-flex;align-items:center;gap:5px;
+  border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+  padding:5px 10px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;
+  transition:border-color .15s,background .15s,color .15s;
+}
+.mini-btn:hover{border-color:var(--pink);background:var(--pink-bg)}
+.mini-btn.active{background:var(--pink);border-color:var(--pink);color:#fff}
+.present-bar-hint{
+  display:none;
+  position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:30;
+  align-items:center;gap:10px;
+  background:color-mix(in srgb,var(--surface) 94%,transparent);
+  backdrop-filter:blur(10px);
+  border:1px solid var(--line-strong);border-radius:99px;
+  padding:6px 14px;font-size:12.5px;box-shadow:var(--shadow);
+}
+body.present-mode .present-bar-hint{display:inline-flex}
+.present-bar-hint b{color:var(--ink)}
+.present-bar-hint button{
+  border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+  padding:3px 9px;border-radius:99px;font-size:12px;font-weight:600;cursor:pointer;
+}
+.present-bar-hint button:hover{border-color:var(--pink);background:var(--pink-bg)}
 
 /* Sticky control + navigation header */
 .sticky-nav{
@@ -351,6 +412,7 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
       <p class="lede">Alle drei Ansätze in einem sauberen System: <b>Repo-Workflow &amp; Embargo</b> als Fundament, <b>Bewertungsframework (Schicht 1)</b> als DHBW-Maßstab, <b>Qualitative KI-Agenten (Schicht 2)</b> inkl. Methodik-Motor als Tiefenprüfung und der <b>3-Stufen-Filter</b> als Qualitäts-Gate.</p>
     </div>
     <div class="top-actions">
+      <button type="button" class="icon-btn primary" id="presentTopBtn" title="Workflow groß im Präsentationsmodus öffnen (Taste P)">⛶ Workflow groß (Präsentation)</button>
       <button type="button" class="icon-btn" id="themeBtn" aria-label="Farbschema wechseln">Hell / Dunkel</button>
     </div>
   </header>
@@ -388,6 +450,15 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
         <button type="button" data-ex="wi">Wirtschaftsinformatik (WI)</button>
       </div>
     </div>
+
+    <div class="ctrl-group" id="presentActions" style="margin-left:auto">
+      <button type="button" class="toggle-pill present-only" id="presentInfoBtn" aria-pressed="false" title="Detail-Karte rechts ein-/ausblenden (Taste I)">
+        <span class="dot"></span>Details
+      </button>
+      <button type="button" class="mini-btn present-only" id="presentThemeBtn" title="Hell / Dunkel wechseln">Hell / Dunkel</button>
+      <button type="button" class="mini-btn present-only" id="presentFsBtn" title="Echtes Browser-Vollbild (wie F11)">⛶ Vollbild</button>
+      <button type="button" class="mini-btn active present-only" id="exitPresentBtn" title="Präsentationsmodus beenden (Esc)">✕ Beenden</button>
+    </div>
   </nav>
 
   <div class="subbar" aria-label="Navigation und Fokus-Bereiche">
@@ -417,6 +488,7 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
     <section class="stage" id="stage" aria-label="Interaktives Flussdiagramm"></section>
     <aside class="inspector" id="inspector" aria-live="polite"></aside>
   </main>
+  <div class="present-bar-hint" id="presentHint" aria-live="polite"></div>
 
   <details class="summary-details">
     <summary>
@@ -1249,6 +1321,8 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
     originMode: false,  // consensus origin coloring
     techMode: false,    // show repo files & tech captions
     example: "ds",      // ds | wi
+    presentMode: false, // clean fullscreen presentation focus mode
+    presentInfo: false, // optional slide-over inspector in presentation mode
     selected: "s2_pillar"
   };
 
@@ -1903,6 +1977,48 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
     });
   }
 
+  function renderPresentHint() {
+    const hint = document.getElementById("presentHint");
+    const n = NODES[state.selected];
+    if (!hint || !n) return;
+    hint.innerHTML = `
+      <span>Ausgewählt: <b>${esc(n.title)}</b></span>
+      <button type="button" id="hintInfoBtn">${state.presentInfo ? "Details schließen" : "Details öffnen (I)"}</button>
+      ${n.drill && state.view === "main" ? `<button type="button" id="hintDrillBtn">Reinzoomen ↗</button>` : ""}
+    `;
+    document.getElementById("hintInfoBtn")?.addEventListener("click", () => {
+      state.presentInfo = !state.presentInfo;
+      syncPresentClasses();
+      renderPresentHint();
+    });
+    document.getElementById("hintDrillBtn")?.addEventListener("click", () => {
+      state.view = n.drill;
+      renderAll();
+    });
+  }
+
+  function syncPresentClasses() {
+    document.body.classList.toggle("present-mode", state.presentMode);
+    document.body.classList.toggle("present-info", state.presentMode && state.presentInfo);
+    const pib = document.getElementById("presentInfoBtn");
+    if (pib) {
+      pib.classList.toggle("tech-on", state.presentInfo);
+      pib.setAttribute("aria-pressed", String(state.presentInfo));
+    }
+  }
+
+  function setPresentMode(on) {
+    state.presentMode = on;
+    if (!on) {
+      state.presentInfo = false;
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+    syncPresentClasses();
+    renderAll();
+  }
+
   function renderAll() {
     const viewData = getActiveViewData();
     currentOrder = viewData.order;
@@ -1911,13 +2027,22 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
     }
 
     const stage = document.getElementById("stage");
+    const fitToScreen = state.view !== "main" || state.level === 0 || state.level === 1;
+    stage.classList.toggle("fit-screen", fitToScreen);
     stage.innerHTML = `
       <div class="stage-head">
-        <h2>${esc(viewData.title)}</h2>
-        <p>${esc(viewData.desc)}</p>
+        <div>
+          <h2>${esc(viewData.title)}</h2>
+          <p>${esc(viewData.desc)}</p>
+        </div>
+        <div class="stage-head-right">
+          ${!state.presentMode ? `<button type="button" class="mini-btn" id="stagePresentBtn" title="Workflow groß im Präsentationsmodus (Taste P)">⛶ Groß anzeigen</button>` : ""}
+        </div>
       </div>
       ${viewData.svg}
     `;
+
+    document.getElementById("stagePresentBtn")?.addEventListener("click", () => setPresentMode(true));
 
     // Bind SVG clicks
     stage.querySelectorAll(".zoom-chip").forEach(chip => {
@@ -1935,6 +2060,7 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
         state.selected = node.dataset.id;
         highlightSelection();
         renderInspector();
+        renderPresentHint();
       };
       node.addEventListener("click", pick);
       node.addEventListener("dblclick", () => {
@@ -1965,9 +2091,11 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
       b.classList.toggle("active", b.dataset.ex === state.example);
     });
 
+    syncPresentClasses();
     renderCrumbs();
     highlightSelection();
     renderInspector();
+    renderPresentHint();
   }
 
   /* =========================================================================
@@ -2010,21 +2138,59 @@ svg text{font-family:Inter,system-ui,sans-serif;fill:var(--ink)}
     renderAll();
   });
 
-  document.getElementById("themeBtn").addEventListener("click", () => {
+  function toggleTheme() {
     const root = document.documentElement;
     const cur = root.getAttribute("data-theme");
     const darkPref = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const next = cur ? (cur === "dark" ? "light" : "dark") : (darkPref ? "light" : "dark");
     root.setAttribute("data-theme", next);
+  }
+
+  document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+  document.getElementById("presentTopBtn").addEventListener("click", () => setPresentMode(true));
+  document.getElementById("presentActions").addEventListener("click", e => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.id === "presentInfoBtn") {
+      state.presentInfo = !state.presentInfo;
+      syncPresentClasses();
+      renderPresentHint();
+    } else if (btn.id === "presentThemeBtn") {
+      toggleTheme();
+    } else if (btn.id === "presentFsBtn") {
+      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    } else if (btn.id === "exitPresentBtn") {
+      setPresentMode(false);
+    }
   });
 
   document.addEventListener("keydown", e => {
     if (e.target.closest("input,textarea,select")) return;
-    if (e.key === "ArrowRight") stepSelection(1);
-    if (e.key === "ArrowLeft") stepSelection(-1);
-    if (e.key === "Escape" && state.view !== "main") {
-      state.view = "main";
-      renderAll();
+    if (e.key === "ArrowRight") { stepSelection(1); renderPresentHint(); }
+    if (e.key === "ArrowLeft") { stepSelection(-1); renderPresentHint(); }
+    if ((e.key === "p" || e.key === "P") && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      setPresentMode(!state.presentMode);
+    }
+    if ((e.key === "i" || e.key === "I") && state.presentMode && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      state.presentInfo = !state.presentInfo;
+      syncPresentClasses();
+      renderPresentHint();
+    }
+    if (e.key === "Escape") {
+      if (state.presentMode && state.presentInfo) {
+        state.presentInfo = false;
+        syncPresentClasses();
+        renderPresentHint();
+      } else if (state.view !== "main") {
+        state.view = "main";
+        renderAll();
+      } else if (state.presentMode) {
+        setPresentMode(false);
+      }
     }
   });
 
