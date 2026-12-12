@@ -384,6 +384,9 @@ def render_active_status(path):
 
 def render_comparison(path, record):
     comparison = request_backend("GET", path + "/comparison")
+    scientific = comparison.get("scientific_evidence")
+    if scientific:
+        render_scientific_evidence(scientific)
     combined = comparison.get("combined_result", {})
     if combined:
         with st.expander("Gemeinsames Ergebnis aller Prüfungen"):
@@ -522,6 +525,46 @@ def render_comparison(path, record):
             st.rerun()
     if comparison.get("reviewer_workspace"):
         render_reviewer_workspace(path, comparison, writable=record["state"] != "FINALIZED")
+
+
+def render_scientific_evidence(payload):
+    """Evidence precedes optional coarse differences; no model judgment is preselected."""
+    st.subheader("Evidenz und offene wissenschaftliche Fragen")
+    graph, review = payload["graph"], payload["review"]
+    spans = {s["id"]: s for s in graph["spans"]}
+    st.caption(
+        "Originaltext und Gegenbelege zuerst. Relevanz und Belegsicherheit sind getrennt. "
+        "Modellübereinstimmung bestätigt keine wissenschaftliche Wahrheit."
+    )
+    for finding in review["findings"]:
+        with st.expander("Offene Prüfung · " + finding["description"]):
+            for role, key in (("Beleg", "evidence_ids"), ("Gegenbeleg", "counter_evidence_ids")):
+                for sid in finding[key]:
+                    span = spans[sid]
+                    st.caption(
+                        f"{role} · PDF-Seite {span['page_index'] + 1} · "
+                        f"Zeichen {span['start']}–{span['end']}"
+                    )
+                    st.text(span["exact_text"])
+            st.text(finding["rationale"])
+            st.caption(
+                f"Relevanz: {finding['relevance']} · Belegsicherheit: "
+                f"{finding['evidence_certainty']} · {finding['verification_status']}"
+            )
+            for uncertainty in finding["uncertainties"]:
+                st.text(uncertainty)
+    with st.expander("Katalogabdeckung und Extraktionslücken"):
+        st.caption(
+            "DHBW-Entwurf: 126 Fragen, davon 13 ausschließlich menschlich. "
+            "BLOCKED_APPROVAL bedeutet keine ausgeführte Prüfung."
+        )
+        st.dataframe(payload["question_coverage"], hide_index=True)
+        st.json(graph["quality_report"])
+        st.json(payload["job_coverage"])
+    with st.expander("Wissenschaftliche Beziehungsstruktur und Prüfprotokoll"):
+        st.caption("INFERRED bezeichnet Kandidaten; PRECEDES nur die Dokumentreihenfolge.")
+        st.json(graph["relations"])
+        st.json(review["verification_events"])
 
 
 def render_draft(path):

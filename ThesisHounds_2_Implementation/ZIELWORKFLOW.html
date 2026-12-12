@@ -1,0 +1,305 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ThesisHounds 2.0 | Architekturatlas</title><style>
+:root{color-scheme:light;--bg:#edf3f6;--surface:#fff;--ink:#172e3b;--muted:#526c79;--line:#c8d8df;--accent:#087b78;--soft:#e6f4f2}html.dark{color-scheme:dark;--bg:#0b1922;--surface:#142833;--ink:#e7f2f5;--muted:#a9c2ce;--line:#39515e;--accent:#72d7c6;--soft:#173c3c}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.6 system-ui,sans-serif}main{max-width:1500px;margin:auto;padding:24px}header{margin-bottom:20px}h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.05em;margin:4px 0}h2,h3{line-height:1.2}p{margin:8px 0}.eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);font-weight:800}.muted{color:var(--muted)}nav{position:sticky;top:0;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px;z-index:5;display:flex;flex-wrap:wrap;gap:7px;align-items:center}button,select{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);padding:7px 11px;border-radius:8px;cursor:pointer}button.active{background:var(--ink);color:var(--surface)}button:hover{border-color:var(--accent)}button:focus-visible{outline:3px solid var(--accent)}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;margin-top:16px}.panel{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}.diagram{overflow:auto}.flowrow{display:flex;gap:10px;justify-content:center;align-items:stretch}.node{flex:1;max-width:245px;min-height:75px;text-align:left;border-left:5px solid var(--accent);font-weight:650;line-height:1.3}.node small{display:block;color:var(--muted);font-size:11px;margin-bottom:5px}.node[data-status^="N"]{border-left-color:#8b66d2}.node[data-status^="B"]{border-left-color:#64748b}.node.sel{outline:2px solid var(--accent);background:var(--soft)}.blank{flex:1;max-width:245px}.arrow{text-align:center;color:var(--muted);font-size:21px;line-height:1.5}.lanes{display:flex;gap:10px;margin-bottom:14px}.lanes span{flex:1;text-align:center;padding:6px;border-bottom:2px solid var(--line);font-size:12px;font-weight:700}.detail{position:sticky;top:95px;align-self:start;max-height:80vh;overflow:auto}.detail h2{font-size:24px}.detail h3{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:18px 0 4px}.tech{display:none;overflow-wrap:anywhere}.technical .tech{display:block}.tag{display:inline-block;background:var(--soft);border-radius:6px;padding:4px 8px;font-size:12px;font-weight:700}.doc{margin-top:20px;max-width:1100px}.doc table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow:auto}.doc td,.doc th{border:1px solid var(--line);padding:9px;text-align:left;vertical-align:top}.doc th{background:var(--soft)}pre{overflow:auto;background:var(--bg);padding:15px;border-radius:8px}code{font-size:13px}.present header,.present .doc,.present .intro{display:none}.present main{max-width:none;padding:8px}.present .workspace{grid-template-columns:1fr}.present .detail{display:none}.present.showdetail .detail{display:block;position:fixed;right:12px;top:80px;width:min(380px,95vw);max-height:80vh;box-shadow:0 10px 50px #0005}.present .node{min-height:52px;max-width:300px;padding:5px 9px}.present .arrow{line-height:1}.present .panel{padding:10px}.present .lanes{margin:0}.present .flowrow{gap:6px}@media(max-width:850px){main{padding:12px}.workspace{grid-template-columns:1fr}.detail{position:static;max-height:none}.flowrow{min-width:540px}.diagram{overflow-x:auto}}@media print{nav,.workspace,header,.intro{display:none}.doc{border:0}.doc table{display:table}body{background:white;color:black}}</style><main><header><div class="eyebrow">Zielarchitektur · 12.12.2026 · Nicht freigegeben</div><h1>ThesisHounds 2.0</h1><p>Wissenschaftliche Evidenz vor KI-Konsens. Menschliche Entscheidungshoheit vor Automatisierung.</p></header><nav id="nav"><button data-view="overview">L0 Überblick</button><button data-view="architecture">L1 Gesamtarchitektur</button><button data-view="s1">L2 Framework</button><button data-view="s2">L2 Tiefenanalyse</button><button data-view="verify">L2 Verifikation</button><button data-view="human">L2 Human-First</button><button data-view="evaluation">Evaluation</button><select id="example" aria-label="Beispiel"><option value="ds">Data Science</option><option value="wi">Wirtschaftsinformatik</option></select><button id="tech">L3 Technik</button><button id="theme">Hell / Dunkel</button><button id="present">Präsentation</button><button id="full">Vollbild</button><button id="details">Details</button><button id="docjump">Konzept lesen</button></nav><p class="intro muted">B = bisher beschrieben, A = anzupassen, N = neu, O = optional, F = Freigabe nötig. Kein Codebestand geprüft. Beispiele sind synthetisch. Knoten anklicken für Eingabe, Ausgabe und Verantwortlichkeit.</p><div class="workspace"><section class="panel diagram" aria-label="Workflow"><div id="heading"></div><div id="flow"></div></section><aside class="panel detail" id="inspector" aria-live="polite"></aside></div><article id="document" class="panel doc"><h1>ThesisHounds 2.0 | Architektur- und Implementierungskonzept</h1>
+<p>Stand 12.12.2026 · Zielbild, nicht stakeholder-freigegeben</p>
+<h2>1. Ausgangslage und Entscheidungen</h2>
+<p>Basis: bereitgestelltes HTML-Gesamtkonzept vom 11.12.2026 und Anforderungstext 2.0. Repository, Original-Gutachtenbogen, YAML-Katalog, Tests und Laufzeitmessungen liegen nicht vor. Dateipfade sind ausschließlich Zuordnungskandidaten aus dem Alt-Konzept. Kein Implementierungsstatus ist verifiziert. Die dort genannten 0 Validierungsfehler, 1.512 Kombinationen und A100-Zeiten werden nicht als nachgewiesene Ergebnisse übernommen.</p>
+<p>Statuslegende: B = im bisherigen Konzept beschrieben (Codebestand ungeprüft); A = beschriebener Baustein anzupassen; N = neu zu entwickeln; O = optional; F = fachliche/organisatorische Freigabe erforderlich. F kann jeden technischen Status ergänzen. Ein Status „implementiert“ darf erst nach Codeinspektion und Testnachweis gesetzt werden.</p>
+<p>Human-First, Embargo, MANUAL_ONLY, lokale Verarbeitung, menschliche Notenhoheit, zwei Schichten und Ledger bleiben invariant. Der bisherige Textindex ist eine gute Grundlage, aber allein keine gemeinsame Semantik. Getrennte Claim-Extraktionen, starre Agentenketten und bloße Zitatvalidierung erzeugen Redundanz und Scheinsicherheit. Die fünf neuen Verifikationsstufen sind logische Verantwortlichkeiten, keine Pflicht zu fünf LLM-Aufrufen. Der bestehende Methodik-Planner wird erweitert statt durch einen zweiten Planner ersetzt. Panel nur bei begründetem Mehrwert. Keine standardmäßige Tendenz, keine KI-Note, kein automatisches K.o.-Urteil. Delta erst nach neutraler Evidenzansicht.</p>
+<h2>2. Zielarchitektur und End-to-End-Prozess</h2>
+<p>Modularer Monolith: vorhandene Streamlit/FastAPI/Python-Struktur als Kandidat, lokaler LLM-Gateway, vorhandene Persistenz prüfen; bei Bedarf relationale SQL-Datenbank. Keine Graphdatenbank, kein zusätzlicher Message Broker und kein Agentenframework ohne nachgewiesenen Bedarf. Worker mit persistierter Job-Tabelle, begrenzter Parallelität und fallisoliertem Storage. Wissenschaftliche Referenzen getrennt vom Dokumentbestand. Evaluation in gesonderter Umgebung ohne produktive personenbezogene Daten.</p>
+<table>
+<thead>
+<tr>
+  <th>Schritt</th>
+  <th>Status</th>
+  <th>Eingabe</th>
+  <th>Ausgabe / Verantwortung</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Intake</td>
+  <td>A/F</td>
+  <td>PDF, Profil, Modus, Freigabe</td>
+  <td>Fall-Snapshot, Hashes, Versionen</td>
+</tr>
+<tr>
+  <td>Mensch</td>
+  <td>B</td>
+  <td>Original, 18 Kriterien, 13 MENSCH-Fragen</td>
+  <td>eingefrorener HUMAN_INITIAL_REVIEW</td>
+</tr>
+<tr>
+  <td>Quarantäne</td>
+  <td>A</td>
+  <td>Original-PDF</td>
+  <td>sichere Repräsentation, Sicherheitsprotokoll</td>
+</tr>
+<tr>
+  <td>Extraktion</td>
+  <td>A</td>
+  <td>sichere Repräsentation</td>
+  <td>Seiten, Blöcke, Tabellen, Qualitätsreport</td>
+</tr>
+<tr>
+  <td>Evidenzgraph</td>
+  <td>N</td>
+  <td>Extraktion</td>
+  <td>typisierte Entitäten, Relationen, Belege</td>
+</tr>
+<tr>
+  <td>Profil/Plan</td>
+  <td>A</td>
+  <td>Graph, Katalog, Budget</td>
+  <td>Pflicht- und adaptive Jobs</td>
+</tr>
+<tr>
+  <td>Schicht 1</td>
+  <td>A/F</td>
+  <td>Katalog, Graph</td>
+  <td>126 dispositionierte Prüffragen, Befunde</td>
+</tr>
+<tr>
+  <td>Schicht 2</td>
+  <td>A</td>
+  <td>Graph, Methodenprofile</td>
+  <td>wissenschaftliche Tiefenbefunde</td>
+</tr>
+<tr>
+  <td>Verifikation V1–V5</td>
+  <td>A/N</td>
+  <td>Befunde</td>
+  <td>geprüfte Befunde, Konflikte, Synthese</td>
+</tr>
+<tr>
+  <td>Embargo</td>
+  <td>A</td>
+  <td>KI-Snapshot, menschlicher Snapshot, Freigabe</td>
+  <td>autorisierter Vergleich</td>
+</tr>
+<tr>
+  <td>Cockpit/Ledger</td>
+  <td>A</td>
+  <td>freigegebene Evidenz</td>
+  <td>menschliche Entscheidungen, Entwurf</td>
+</tr>
+<tr>
+  <td>Evaluation</td>
+  <td>N/F</td>
+  <td>freigegebene Testfälle, Runs</td>
+  <td>Metriken, Release-Entscheidung</td>
+</tr>
+</tbody>
+</table>
+<p>Ablauf: Intake → paralleler Mensch- und KI-Zweig; KI: Quarantäne → Extraktion → Graph → Plan → S1/S2 → V1–V5 → versiegelter Snapshot. Mensch: eigene Bewertung → Freeze → explizite Freigabe. Beide treffen am serverseitigen Gate zusammen. MANUAL_ONLY startet keine KI-Jobs und führt über Freeze direkt zum menschlichen Ledger. Kein KI-Feedback an den Menschen vor Gate, keine menschlichen Bewertungsdaten an KI. Sicherheitsadministrator kann separat Quarantäne behandeln, ohne Bewertungsinhalte offenzulegen.</p>
+<h2>3. Scientific Evidence Graph (N)</h2>
+<p>Relationaler Start: document_version, source_span, entity, relation, extraction_run, reference_version, finding, finding_evidence, verification_event, coverage, review_job, decision_event. Entitäten: Problem, Forschungsfrage, Hypothese, Methode, Datensatz, Untersuchungsschritt, Claim, Ergebnis, Tabelle, Abbildung, Formel, Quelle, Limitation, Diskussion, Fazit, Kriterium. Kanten z.B. ADDRESSES, USES, PRODUCES, SUPPORTS, CONTRADICTS, CITES, LIMITS, MAPS_TO. Jede Kante referenziert Fundstellen und Extraktionsversion; eine hypothetische Relation bleibt als INFERRED markiert, nicht als Tatsache. Kein Agent überschreibt Originaltext. Fundstelle: Dokument-Hash, PDF-Seite, gedruckte Seitenbezeichnung (optional), Zeichenoffset in versioniertem Text, Bounding Box, wörtlicher Text oder visueller Ausschnitt-Hash. Externe Quelle getrennt mit Lizenz, DOI/URL und Version. SQL-Fremdschlüssel plus Indizes auf Fall, Typ und Kantenenden genügen für zunächst begrenzte Traversierung. Graphdatenbank erst nach Benchmark realer Abfragen. Anonymisierte Ansichten sind fallisoliert; Redaktionsmapping nur für Berechtigte. Extraktionsqualität pro Seite und Objekt messen, OCR-Fallback lokal, unlesbare Seiten markieren. Korrekturen erzeugen neue Version, invalidieren abhängige Jobs, nie stille Mutation.</p>
+<h2>4. Schicht 1: DHBW-Kriterienframework (A/F)</h2>
+<p>Aus Alt-Konzept: Block 1 Problemstellung/Themenerfassung/Gliederung/Aktualität und Praxisrelevanz (4); Block 2 Begriffe/Methodik/Argumentation/Lösungsmuster/Eigenständigkeit/Reflexion (6); Block 3 wissenschaftliche Quellen/Praxisinfos/kritische Distanz (3); Block 4 äußere Form/Verzeichnisse/Sprache und Stil/Umfang/Zitiertechnik (5). Gewichte 20/40/30/10 und Typ-Niveau-Zuordnungen sind zu bestätigen. 20 REGEL + 18 KI+REGEL + 75 KI + 13 MENSCH = 126. Keine eigenmächtige Erweiterung oder Umnummerierung. Existenz/Qualität/Konsistenz als Subdimensionen je bestehender Frage, nicht neue offizielle Kriterien. Schema: question_id, profile_version, dimension, applicability, answer, search_scope, extraction_quality, absence_reason, evidence_ids, rule_version. Zustände: FULFILLED, PARTIAL, NOT_FULFILLED, CONTRADICTORY, UNCLEAR, NOT_APPLICABLE, NOT_VERIFIABLE. NOT_FULFILLED nur bei nachvollziehbar ausreichender Abdeckung und begründeter negativer Feststellung; fehlender Beleg allein → UNCLEAR; beschädigte Extraktion oder nicht verfügbare Quelle → NOT_VERIFIABLE; N/A mit dokumentierter Regel und Grund. MENSCH-Fragen bleiben außerhalb der KI-Ausführung, im Coverage-Plan HUMAN_REQUIRED. Eigenständigkeit nicht durch KI beurteilen. Regeln versioniert, Schwellenwerte erst nach Freigabe, sonst Messwert ohne normative Einstufung. Alte Ja/Nein/Unklar-Werte migrationsfähig, alte Aggregation nicht still weiterverwenden; neue 7-Zustands-Logik explizit testen. S2 kann ergänzen, nicht S1 überschreiben.</p>
+<h2>5. Adaptive Review Orchestrator (A/N)</h2>
+<p>Deterministischer Planer zuerst: Pflichtfragen nach Profil, Methodenmodule nach belegter Anwendbarkeit, Abhängigkeiten als DAG; keine autonome Bewertung. Methodenstatus MENTIONED, PLANNED, APPLIED, PARTIAL, COMBINED, IMPLICIT; unsichere Erkennung löst begrenzte Nachprüfung aus. Pflichtmodule nicht wegen Budget als bestanden behandeln. Job-Zustände QUEUED/RUNNING/SUCCEEDED/FAILED/SKIPPED/NOT_APPLICABLE; begründeter Skip, Coverage-Matrix. Idempotenzschlüssel = Fall + Dokument/Katalog/Modell/Prompt/Profilversion + Modul + Eingabehash. Retry nur bei transienten Fehlern, begrenzte Versuche, Deadline, persistierte Checkpoints; Budgetgrenzen pro Fall und Modul. Bei Konflikt gezielt Kontext erweitern, höchstens konfiguriertes Nachprüfbudget, anschließend UNRESOLVED. Bei Pflichtausfall Snapshot als PARTIAL versiegeln; keine automatische Vollständigkeitsbehauptung. Gate für Teilfreigabe gesondert bestätigen lassen.</p>
+<h2>6. Schicht 2: vier Spuren, gemeinsame Fähigkeiten (A/N)</h2>
+<table>
+<thead>
+<tr>
+  <th>Spur</th>
+  <th>Bestehende Rollen laut Konzept</th>
+  <th>Zielmodule / Ergebnis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>Argumentation</td>
+  <td>Claim-Tracing, roter Faden, sachliche Analyse</td>
+  <td>gemeinsames Claim-Netz, Research Alignment, Beitrag und Reflexion; Belegketten und Gegenbelege</td>
+</tr>
+<tr>
+  <td>Methodik</td>
+  <td>Planner, Advocatus Diaboli</td>
+  <td>Profilaktivierung, Auswahl/Anwendung/Interpretation, Reproduzierbarkeit, interne/externe Validität, Bias und Alternativen</td>
+</tr>
+<tr>
+  <td>Literatur</td>
+  <td>Pflichtliteratur, Aktualität, Gegenpositionen</td>
+  <td>Referenzabgleich, Citation Integrity, Relevanz, tatsächliche Verwendung und Gegenpositionen; Originalquelle nur wenn verfügbar</td>
+</tr>
+<tr>
+  <td>Qualität/Balance</td>
+  <td>Zahlenkonsistenz, Stärken-Agent</td>
+  <td>Python-Nachrechnung, Stärken/Schwächen, multimodale Kandidaten, Cross-Finding-Checks</td>
+</tr>
+</tbody>
+</table>
+<p>Alle lesen denselben Graph und liefern Unified Findings. Multimodal (O): lokale visuelle Modelle nur bei relevanten Tabellen/Diagrammen/Formeln, Ausschnittbelege und Einheitenprüfung; bei Unsicherheit menschliche Prüfung. Keine Interpretation nicht sichtbarer Daten. Cross-Finding-Konsistenz zentral in V4, nicht in jedem Agenten. Stärken ebenso verifizieren wie Kritik. Wissenschaftlicher Beitrag wird relativ zu Ziel und dokumentiertem Forschungsstand diskutiert, keine globale Neuheitsbehauptung ohne Recherche.</p>
+<h2>7. Methodenprofile (A/N/F)</h2>
+<p>Schema pro Profil: id/version, Erkennungsmerkmale und Ausschlüsse, Voraussetzungen, Qualitätsmerkmale, typische Fehler, benötigte Belege, Ausnahmen, anwendbare Arbeitstypen, Kriterien-Mapping, Referenz-IDs, Testfälle. Fachliche Referenzen sind Kandidaten zur Kuratierung, keine nachgewiesene Freigabe oder allgemeingültige Pflicht.</p>
+<table>
+<thead>
+<tr>
+  <th>Profil</th>
+  <th>Prüfmerkmale / typische Fehler</th>
+  <th>Belege und Ausnahmen</th>
+  <th>Referenzkandidat</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>ML/DS</td>
+  <td>Leakage, Split, Baseline, Metriken, Generalisierung</td>
+  <td>Pipeline, Split, Ergebnisse; explorative Ziele beachten</td>
+  <td>Hastie/Tibshirani/Friedman</td>
+</tr>
+<tr>
+  <td>Experteninterviews</td>
+  <td>Auswahl, Leitfaden, Auswertung, Reflexivität</td>
+  <td>Sampling, Leitfaden, Kodierung; Datenschutz beachten</td>
+  <td>Bogner/Littig/Menz</td>
+</tr>
+<tr>
+  <td>Quantitative Umfrage</td>
+  <td>Operationalisierung, Stichprobe, Nonresponse, Statistik</td>
+  <td>Instrument, Rekrutierung, Analyse; keine Repräsentativität unterstellen</td>
+  <td>Dillman et al.</td>
+</tr>
+<tr>
+  <td>Qualitative Inhaltsanalyse</td>
+  <td>Kategorien, Codierregeln, Audit Trail</td>
+  <td>Codebuch, Textbeispiele; Gütekriterien ans Verfahren anpassen</td>
+  <td>Mayring; Kuckartz</td>
+</tr>
+<tr>
+  <td>Systematischer Review</td>
+  <td>Suchstrategie, Screening, Bias</td>
+  <td>Suchstrings, Datenbanken, Ausschlüsse; Scoping getrennt</td>
+  <td>PRISMA 2020 als Reporting-Kandidat</td>
+</tr>
+<tr>
+  <td>Design Science</td>
+  <td>Problem, Artefakt, Evaluation, Beitrag</td>
+  <td>Anforderungen, Designzyklen, Evaluation; Artefakttyp beachten</td>
+  <td>Hevner et al.; Peffers et al.</td>
+</tr>
+<tr>
+  <td>Fallstudie</td>
+  <td>Fallauswahl, Kontext, Triangulation</td>
+  <td>Fallprotokoll, Datenquellen; analytische statt statistische Generalisierung</td>
+  <td>Yin</td>
+</tr>
+<tr>
+  <td>Experiment</td>
+  <td>Kontrolle, Zuteilung, Störvariablen, Effekt</td>
+  <td>Protokoll, Messung, Analyse; Quasi-Experiment unterscheiden</td>
+  <td>Shadish/Cook/Campbell</td>
+</tr>
+<tr>
+  <td>Nutzwertanalyse</td>
+  <td>Kriterien, Gewichtung, Sensitivität</td>
+  <td>Matrix, Gewichtungsbegründung; subjektive Präferenzen offenlegen</td>
+  <td>Keeney/Raiffa</td>
+</tr>
+<tr>
+  <td>Software/Prototyp</td>
+  <td>Anforderungen, Architektur, Tests, Evaluation</td>
+  <td>Traceability, Testfälle, Nutzungsgrenzen; Prototyp ≠ Produktreife</td>
+  <td>ISO/IEC 25010 als Kandidat</td>
+</tr>
+<tr>
+  <td>Mixed Methods</td>
+  <td>Design, Integration, widersprüchliche Ergebnisse</td>
+  <td>Integrationstabelle, Sequenz, Begründung; keine erzwungene Übereinstimmung</td>
+  <td>Creswell/Plano Clark</td>
+</tr>
+</tbody>
+</table>
+<p>Bei mehreren Methoden gemeinsame Checks deduplizieren, methodenspezifische Anforderungen getrennt anwenden. Profile erst nach Fachreview aktivieren; keine pauschalen Mindeststichproben.</p>
+<h2>8. Unified Finding Contract (N)</h2>
+<pre><code class="language-json">{
+  &quot;finding_id&quot;:&quot;F-001&quot;, &quot;case_id&quot;:&quot;synthetic-ds&quot;, &quot;criterion_ids&quot;:[&quot;2.2&quot;],
+  &quot;layer&quot;:&quot;S2&quot;, &quot;module&quot;:&quot;method.ml.leakage&quot;, &quot;description&quot;:&quot;Vorverarbeitung möglicherweise vor Datensplit&quot;,
+  &quot;evidence_ids&quot;:[&quot;E21&quot;], &quot;counter_evidence_ids&quot;:[&quot;E23&quot;],
+  &quot;rationale&quot;:&quot;Fit-Reihenfolge könnte Testinformationen in Training einbringen&quot;,
+  &quot;potential_impact&quot;:&quot;Optimistische Leistungsabschätzung&quot;, &quot;relevance&quot;:&quot;HIGH&quot;,
+  &quot;evidence_certainty&quot;:&quot;LOW&quot;, &quot;uncertainties&quot;:[&quot;Reihenfolge im Code nicht verfügbar&quot;],
+  &quot;applicability&quot;:&quot;APPLICABLE&quot;, &quot;verification_status&quot;:&quot;UNRESOLVED&quot;,
+  &quot;related_findings&quot;:[], &quot;versions&quot;:{&quot;document&quot;:&quot;sha256:example&quot;,&quot;catalog&quot;:&quot;draft&quot;,&quot;model&quot;:&quot;example&quot;,&quot;prompt&quot;:&quot;v1&quot;,&quot;method_profile&quot;:&quot;draft&quot;,&quot;reference_library&quot;:&quot;draft&quot;,&quot;extractor&quot;:&quot;v1&quot;},
+  &quot;colloquium_question&quot;:&quot;Wann wurden die Transformationsparameter gelernt?&quot;
+}
+</code></pre>
+<p>Beispiel synthetisch, keine realen Hashes. Validierung: nichtleere IDs, referenzielle Integrität, Beleg/Counter-Beleg gleiche Fallversion, externe Referenz separat; Belegsicherheit ordinal mit Begründung, keine unkalibrierte Prozentzahl. Relevanz unabhängig; HIGH+LOW = wichtige offene Frage, nicht gesicherter Fehler. Befundtyp Stärke/Kritik/Frage/Beobachtung ergänzen. VerificationEvents append-only mit Prüfer, Version, Inputhash, Ergebnis und Grund. Beziehungen DUPLICATES/CONTRADICTS/REFINES/SUPPORTS. Dedup erhält alle Provenienzen.</p>
+<h2>9. Fünfstufige Verifikation (A/N)</h2>
+<p>V1 deterministisch: Zitat, Seitenanker, Identität, Rechnung, Einheit; falsch → INVALID, fehlende Extraktion → NOT_VERIFIABLE; keine Semantikbehauptung. V2 semantisch: stützt die Passage genau diese Interpretation, inkl. Kontext und Einschränkungen? SUPPORTED/CHALLENGED/UNRESOLVED; neue Belege zurück zu V1. V3 adversarial: kritische, unsichere oder konfliktbehaftete Befunde gezielt prüfen, unabhängiger Kontext, möglichst anderes geeignetes Modell; bei fehlendem Modell Einschränkung dokumentieren. Nicht gefundener Gegenbeleg ist kein Wahrheitsnachweis. V4 Relevanz/Konflikt/Redundanz: gleiche Ursachen gruppieren, Gegenbelege erhalten, keine Mehrheitsentscheidung; Relevanz getrennt von Sicherheit. V5 Synthese: geprüfte Befunde und offene Fragen nach Kriterien zusammenstellen, Panel optional bei echter Perspektivendifferenz, faire Kolloquiumsfragen (5–10 als Richtwert, nicht Pflicht). Keine neuen unvalidierten Tatsachen aus Synthese; neue Claims zurück zu V1/V2 oder als Frage. INVALID nur im geschützten Prüfprotokoll, nicht als wissenschaftlicher Befund; UNRESOLVED sichtbar und neutral. Alle Stufen protokollieren auch NOT_APPLICABLE/SKIPPED samt Grund. Keine automatische Notenberechnung.</p>
+<h2>10. Scientific Reference Library (N/F; externe Recherche O/F)</h2>
+<p>Lokale kuratierte Metadaten/Volltexte nur mit Nutzungsrecht, Fachfreigabe, Version, Geltungsbereich, Lizenz, Prüftermin und Referenz-ID. Trennung von Hochschulnorm, Methodenstandard und fachlicher Hintergrundliteratur; keine externe Aussage als Textbefund ausgeben. Citation Integrity prüft Originalpassage und Kontext, wenn zugänglich; DOI-Existenz allein genügt nicht. Externe Anfragen default deny, explizite Freigabe und Allowlist, nur minimale bibliografische Metadaten, keine PDF-Inhalte, Namen oder Forschungsfragen. Strikt offline bleibt funktionsfähig; nicht verfügbare Quellen als nicht prüfbar dokumentieren. Aktualität abhängig von Forschungsfeld und Quellenfunktion, keine pauschale Altersquote.</p>
+<h2>11. Cockpit und Human Decision Ledger (A)</h2>
+<p>Nach Gate zuerst neutrale Übersicht: Abdeckung, Extraktionslücken, Belege/Gegenbelege, offene Fragen; Filter nach 4 Blöcken, Methode, Relevanz und Sicherheit. PDF-Viewer mit Originalmarkierung, Seitenwechsel, barrierearme Textalternative; Graph-/Argumentationskarten optional. Danach Delta-Ansicht als bewusste Auswahl, nicht automatisch dominante KI-Warnungen. Spezialtabs Literatur, Methoden, Kolloquium, Stärken/Schwächen, Protokoll. Entscheidungen ADOPT_AI/MERGE/CORRECT_AI/REJECT_AI plus rein menschliche Einträge; expected_revision, Akteur, Zeitpunkt, Begründung, Vorgängerhash, referenzierte Befundversion. Freeze unveränderlich; Korrektur neuer menschlicher Revision, Freigabe neu prüfen. Entwurf nur aus autorisierten menschlichen Entscheidungen, keine neue KI beim Export. Finalisierung und Note ausschließlich menschlich; MANUAL_ONLY gleichwertig.</p>
+<h2>12. Schnittstellen und Sicherheit (A/N/F)</h2>
+<p>API-Kandidaten, nicht geprüfte Endpunkte: POST /api/v1/assessments (Profil, Modus, Dokumentreferenz) → case_id; POST /human-review → immutable snapshot; POST /release → Prüfung Rollen, Freeze, Hashes, explizite Zustimmung; GET /comparison, /findings/{id}/evidence, /coverage, /provenance → ausschließlich nach Freigabe; POST /decisions mit expected_revision → Revision oder 409; GET /draft; POST /finalize. Interne Interfaces extract(document_version)→ExtractionBundle; build_graph(bundle)→GraphVersion; plan(graph,profile,budget)→JobPlan; run(module,context)→FindingBundle; verify(bundle)→VerificationEvents; seal(run)→Snapshot. Versionierte Pydantic/JSON-Schemas, keine direkten LLM-Ausgaben in DB ohne Validierung.</p>
+<p>Zustände: CREATED → QUARANTINED/READY → RUNNING → COMPLETED_EMBARGOED oder PARTIAL_EMBARGOED; Mensch DRAFT→FROZEN; RELEASE nur wenn beide zulässigen Snapshots, Hashmatch, Rolle, explizite Zustimmung und keine Sicherheitssperre; COMPARISON_UNLOCKED→FINALIZED. Neustart lädt persistierte autorisierte Zustände, niemals implicit release. Neue Dokument-/Katalogversion erfordert neuen Fall oder neue gebundene Revision und erneute Freigabe. MANUAL_ONLY ohne KI-Run. Zugriff pro Fall und Rolle: Gutachter, Admin ohne fachliche Inhalte soweit möglich, Worker-Service, Evaluator getrennt. Serverseitige ACL auch auf Logs, Zähler, Cache, Websocket, Exporte, Fehlertexte, Download-URLs, Backups; neutraler Status vor Gate. TLS, verschlüsselte Speicherung, Schlüsselverwaltung, minimale personenbezogene Daten, Löschfristen inkl. Backups nach freigegebenem Konzept. Untrusted PDF in Sandbox, kein aktiver Inhalt, Ressourcenlimits, Injection als Daten behandeln, keine Toolausführung aus Dokumenttext. Gateway ohne unautorisierte Egress-Route; Audit Logs ohne Rohtext, Modell-/Prompt-Hashes. Monitoring technisch getrennt, Recovery/Retry/Idempotenz testen. Datenschutz- und Rechtsfreigabe durch zuständige Hochschule erforderlich.</p>
+<h2>13. Repository-Mapping (alle Pfade aus Alt-Konzept, nicht verifiziert)</h2>
+<table>
+<thead>
+<tr>
+  <th>Bereich</th>
+  <th>Kandidat für Anpassung</th>
+  <th>Neu vorgeschlagen (Pfad erst nach Audit)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+  <td>API/Workflow</td>
+  <td>backend/app/api/assessments.py; workflows/assessment_workflow.py; assessments/state.py</td>
+  <td>Coverage- und Job-Schnittstellen</td>
+</tr>
+<tr>
+  <td>Extraktion/Sicherheit</td>
+  <td>services/document_intelligence.py; context_management.py; security/injection_detection.py; document_security.py; egress_policy.py</td>
+  <td>Evidence Store, Extraktionsqualität</td>
+</tr>
+<tr>
+  <td>Katalog</td>
+  <td>Prüffragen/thesishounds_kriterienkatalog.yaml; validate_katalog.py; config/institutions/dhbw/…; assessments/routine_checks.py</td>
+  <td>Migration der Antwortzustände</td>
+</tr>
+<tr>
+  <td>Agenten</td>
+  <td>assessments/ai_review.py; agents/adaptive_assessment.py; assessments/scientific_consistency.py; llm/gateway.py</td>
+  <td>Orchestrator, Methodenregistry, Finding Contract</td>
+</tr>
+<tr>
+  <td>Verifikation</td>
+  <td>validation/evidence_validator.py; assessments/adversarial_verification.py; escalation.py</td>
+  <td>semantische Prüfung, Konfliktregistry</td>
+</tr>
+<tr>
+  <td>Literatur</td>
+  <td>research/citations.py; security/egress_policy.py</td>
+  <td>Reference Library</td>
+</tr>
+<tr>
+  <td>Cockpit</td>
+  <td>assessments/comparison_view.py; evidence_view.py; provenance_view.py; revisions.py; report.py; human_import.py; integrity.py</td>
+  <td>PDF-Anker, Abdeckungsansicht</td>
+</tr>
+<tr>
+  <td>Evaluation</td>
+  <td>kein Nachweis</td>
+  <td>separate Tests/Evaluationspipeline und Datensatzmanifest</td>
+</tr>
+</tbody>
+</table>
+<p>Pfade ab backend/app/ abgekürzt. Zuerst Repository-Audit: tatsächliche Modelle, API-Verträge, State Machine, Datenbankmigrationen, Tests und Commit-ID inventarisieren; Build und Tests in isolierter Umgebung; anschließend Mapping bestätigen. Kein paralleler Neubau vorhandener Funktionen.</p>
+<h2>14. Wissenschaftliche Evaluation (N/F)</h2>
+<p>Referenzdatensatz: freigegebene PA1/PA2/BA aus DS/KI und WI, verschiedene Methoden, Qualitätsstufen, Dokumentlayouts und Sprachen soweit vorgesehen. Startvorschlag 30–60 Arbeiten für Pilot, keine statistische Angemessenheit behauptet; Stichprobengröße nach Pilotvarianz/Power und Subgruppenbedarf bestimmen. Zwei unabhängige Fachgutachter annotieren Fragen, Belegspannen, Befunde, Gegenbelege und Relevanz; Dissens erhalten, dritte Person adjudiziert bei Bedarf. Autor-/Projektgruppen getrennt in Entwicklung, Kalibrierung, eingefrorenen Test; keine Testdaten im Prompt-Tuning. Synthetische minimal pairs: Leakage vs korrektes Split, Zahlenwiderspruch vs Rundung, Zitat falsch vs korrekt, fehlende Limitation vs OCR-Ausfall, Injection, irrelevante Methoden-Erwähnung, Interview ohne/transparente Kodierung. Reale und synthetische Ergebnisse getrennt berichten.</p>
+<p>Metriken: Precision=TP/(TP+FP), Recall=TP/(TP+FN), F1; adjudiziertes Matching nach Kriterium, Aussage und Fundstelle; FP/FN nach Schwere; Beleggenauigkeit (exakter Anker), semantische Genauigkeit (Expertenurteil), Abdeckung=terminal dispositionierte Pflichtjobs / Pflichtjobs (erfolgreiche Prüfabdeckung separat), Tiefe anhand vorab definierter fachlicher Fehlerklassen, Stabilität über Wiederholungen (Jaccard und Statuswechsel), Interrater-Agreement (z.B. Krippendorff Alpha für geeignete Skalen), Fairness nach Methode/Arbeitstyp und synthetischen Namensvarianten, Zeit inkl. Nachprüfung, Token/GPU-Zeit/p95-Latenz und Fehlerrate. Unsicherheitsintervalle auf Dokumentebene und nach Subgruppe berichten; keine Gleichsetzung von Gutachterkonsens und Wahrheit.</p>
+<p>Vergleich: Alt-Workflow vs 2.0 auf gleichem Testset, Ablation Graph/Orchestrator/V2/V3/Panel; manuelle Gutachterstudie randomisiert und balanciert, alle mit unabhängiger Erstbewertung, Intervention erst danach; absichtlich fehlerhafte KI-Hinweise in freigegebenem Studiensetting zur Messung unangemessener Übernahmen, Nachbesprechung. Zeitersparnis und Qualität gemeinsam auswerten. Kein Echtbetrieb bei ungeklärtem Bias.</p>
+<p>Vorgeschlagene, noch zu kalibrierende Release-Gates: 0 beobachtete Embargo-Leaks und unautorisierte Egress-Fälle in definiertem Security-Testset; 100% Pflichtjobs dispositioniert, keine stillen Skips; ≥99% korrekte Fundstellen bei angezeigten Textzitaten; ≥90% Precision schwerwiegender als gestützt angezeigter Befunde; ≥80% Recall definierter schwerwiegender Fehler; ≥90% semantische Belegstützung; keine KI-Note; mindestens 20% mediane Zeitersparnis ohne relevante Qualitätsverschlechterung (Nichtunterlegenheitsgrenze vor Studienbeginn festlegen). Zielwerte sind Vorschläge, keine Messwerte. Kleine Stichproben erlauben keine robusten Freigaben; Konfidenzintervalle, Subgruppen und Sicherheitsbefunde berücksichtigen. Regression bei Modell-, Prompt-, Katalog-, Profil-, Parser- und Regeländerung; Testmanifest und Versionshash speichern.</p>
+<h2>15. Priorisierte Roadmap und Entscheidungen</h2>
+<p>P0 Audit &amp; Freigaben: Codeinventar, Katalogabgleich, Bedrohungsmodell, Testdatenrechte. Exit: nachgewiesene Bestandsmatrix und freigegebener Pilotumfang. P1 Sicherheits- und Datenfundament: Embargo-Tests, Extraktionsqualität, Finding Contract, relationale Evidenzbasis, Migration ohne Verlust. Exit: End-to-End synthetischer Fall inkl. MANUAL_ONLY und Retry. P2 Framework/Orchestrator: 7 Zustände, Coverage, ML und Interviews als zwei Pilotprofile, V1/V2 und gezielte V3/V4; Exit: evaluierbarer vollständiger Run. P3 Cockpit/Referenzen/V5: PDF-Anker, menschliches Ledger, lokale Referenzen, Synthese; Exit: kontrollierter Gutachterpilot. P4 Evaluation und Ausbau: weitere Profile nur bei Bedarf, Ablationen, Bias-Studie, Release-Gates. O: multimodal, Online-Literatur, Graph-DB, zusätzliche Modelle erst nach messbarem Mehrwert und Freigabe. Keine Laufzeit- oder Aufwandsschätzungen ohne Repository-Audit.</p>
+<p>Offene Entscheidungen: gültiger DHBW-Bogen 2020/2023, PA1/PA2/BA-Niveaus, Gewichtung und K.o.-Definition, Textteil und Formatgrenzen, Quellenregeln, MENSCH-Fragen (insbesondere 2.5), optionaler Tendenzmodus (Empfehlung aus), erlaubte externe Abfragen und Lizenzen, Datenschutz/Löschung, Teilfreigabe, Methodikprofile und Expertenzuständigkeit, Evaluationsschwellen und Pilotdesign. OF- und CT-IDs aus Alt-Konzept im Audit vollständig auflösen, nicht als abgeschlossen behandeln.</p>
+<p>Risiken/Trade-offs: Graph-Fehler propagieren → spanbasierte Provenienz und Korrekturversionen; adaptive Ausführung übersieht Fehler → Pflichtcoverage und Tests; mehr Verifikation erhöht Kosten → risikobasiertes Routing und Ablation; Panel erzeugt Autoritätseffekt → optional, Dissens sichtbar; Referenzwissen veraltet → Kuratierung; lokale Modelle schwächer → Benchmark statt Hardwareversprechen; PDF/OCR-Verlust → NOT_VERIFIABLE; Bias durch UI → Evidenz zuerst; Datenschutz vs Zitierintegrität → offline und minimale freigegebene Metadaten. Architekturentscheidung immer mit Alternativen, Begründung, Messkriterium und Revisionsauslöser im ADR dokumentieren.</p>
+<p>Leitsatz: Wissenschaftliche Qualität vor Agentenanzahl. Evidenz vor KI-Konsens. Nachvollziehbarkeit vor Automatisierung. Menschliche Entscheidungshoheit vor algorithmischer Bewertung.</p>
+</article></main><script>
+const nodes=[{"id": "intake", "title": "Fall anlegen", "status": "A/F", "input": "PDF, Typ PA1/PA2/BA, Profil, Modus", "output": "Fall-Snapshot und Versionshashes", "detail": "Freigaben prüfen, Dokument und Katalog verbindlich koppeln. MANUAL_ONLY startet keine KI.", "tech": "api/assessments.py · workflows/assessment_workflow.py", "ds": "PA2: Random Forest zur Kundenabwanderung", "wi": "BA: Chatbot im Kundenservice"}, {"id": "human", "title": "Unabhängige Erstbewertung", "status": "B", "input": "Originalarbeit, 18 Kriterien, 13 MENSCH-Fragen", "output": "HUMAN_INITIAL_REVIEW", "detail": "Keine KI-Inhalte oder KI-Zähler. Mensch bewertet selbst; Eigenständigkeit bleibt menschlich.", "tech": "assessments/human_import.py · integrity.py", "ds": "Methodik zunächst plausibel", "wi": "Interviewauswahl selbst prüfen"}, {"id": "freeze", "title": "Erstbewertung einfrieren", "status": "B", "input": "Menschlicher Entwurf", "output": "Unveränderlicher menschlicher Snapshot", "detail": "Hash, Revision, explizite Bestätigung; Korrekturen als neue Revision.", "tech": "assessments/integrity.py", "ds": "Erstbewertung abgeschlossen", "wi": "Import bestätigter Erstbewertung"}, {"id": "prep", "title": "Quarantäne & Extraktion", "status": "A", "input": "PDF", "output": "Sichere Extraktion mit Qualitätsreport", "detail": "Lokal, Sandbox, Injection-Erkennung, Text/Seiten/Tabellen, Maskierung, OCR bei Bedarf. Unlesbare Bereiche kennzeichnen.", "tech": "services/document_intelligence.py · security/injection_detection.py", "ds": "Versteckter Prompt isoliert", "wi": "Interviewanhang teilweise unlesbar"}, {"id": "graph", "title": "Scientific Evidence Graph", "status": "N", "input": "Extraktionsbundle", "output": "Versionierte Entitäten, Kanten, Fundstellen", "detail": "Relationaler Start: Forschungsfrage, Methode, Claim, Ergebnis, Quelle, Limitation, Kriterium. Jede Relation belegt; Inferenz markiert. Keine Graph-DB ohne Benchmark.", "tech": "Neu: Evidence Store; source_span, entity, relation", "ds": "F1-Ergebnis mit Split und Fazit verknüpft", "wi": "Interviewbefunde mit Rollout-Fazit verknüpft"}, {"id": "plan", "title": "Adaptive Review Orchestrator", "status": "A/N", "input": "Graph, Profil, Budget", "output": "Job-DAG und Coverage", "detail": "Pflichtjobs + adaptive Methodenmodule, begrenzte Retries, Idempotenz, Konfliktnachprüfung. Keine Bewertung.", "tech": "agents/adaptive_assessment.py · assessments/ai_review.py", "ds": "ML-Modul aktiv; Interviews nicht anwendbar", "wi": "Interviewprofil aktiv; ML nicht anwendbar"}, {"id": "s1", "title": "Schicht 1 · DHBW-Framework", "status": "A/F", "input": "Graph, versionierter Katalog", "output": "Antworten und Abdeckung", "detail": "4 Blöcke, 18 Kriterien, 126 Fragen. Existenz/Qualität/Konsistenz. 7 Zustände statt binärer Vereinfachung.", "tech": "Prüffragen/thesishounds_kriterienkatalog.yaml", "ds": "Umfang messen, Schwelle nur nach Freigabe", "wi": "Forschungsstand und Belege prüfen"}, {"id": "s2", "title": "Schicht 2 · Tiefenanalyse", "status": "A", "input": "Graph und Methodenprofile", "output": "Unified Findings", "detail": "Vier Spuren erhalten; keine neuen Agenten ohne Nutzen. Keine Punkte oder Tendenz.", "tech": "assessments/ai_review.py · scientific_consistency.py", "ds": "Leakage-Verdacht und Baseline", "wi": "Überdehnung der Interviewergebnisse"}, {"id": "ref", "title": "Scientific Reference Library", "status": "N/F", "input": "Kuratierte Quellen", "output": "Versionierte Referenzbasis", "detail": "Offline zuerst, Lizenz und Geltung, externe Metadaten nur freigegeben. Quelle und Arbeit strikt getrennt.", "tech": "research/citations.py · security/egress_policy.py", "ds": "ML-Methodenreferenz", "wi": "Interview-Methodenliteratur"}, {"id": "contract", "title": "Unified Finding Contract", "status": "N", "input": "S1/S2-Ausgaben", "output": "Validierte Befundobjekte", "detail": "Kriterium, Modul, Beleg/Gegenbeleg, Relevanz, Sicherheit, Unsicherheit, Versionen, Beziehungen und Frage.", "tech": "Neu: schema + finding_evidence + verification_event", "ds": "Hohe Relevanz, niedrige Sicherheit", "wi": "Gegenbeleg aus Diskussion vorhanden"}, {"id": "v1", "title": "V1 · Deterministisch", "status": "A/N", "input": "Befunde / Prüfereignisse", "output": "Versioniertes Prüfergebnis", "detail": "Zitat/Anker/Rechnung/Identität prüfen; INVALID ins Protokoll; fehlende Extraktion nicht als Fehler deuten.", "tech": "validation/evidence_validator.py", "ds": "Falsches Zitat verworfen", "wi": "Seitenanker bestätigt"}, {"id": "v2", "title": "V2 · Semantisch", "status": "A/N", "input": "Befunde / Prüfereignisse", "output": "Versioniertes Prüfergebnis", "detail": "Prüfen, ob Beleg die konkrete Deutung im Kontext stützt. Neue Belege zurück an V1.", "tech": "Neu: semantic verification", "ds": "Split-Reihenfolge bleibt offen", "wi": "Zitat trägt nur Pilot-Empfehlung"}, {"id": "v3", "title": "V3 · Adversarial", "status": "A/N", "input": "Befunde / Prüfereignisse", "output": "Versioniertes Prüfergebnis", "detail": "Gezielt Gegenbelege und Alternativen suchen. Anderes Modell wenn geeignet, kein Wahrheitsnachweis.", "tech": "assessments/adversarial_verification.py", "ds": "Code fehlt: UNRESOLVED", "wi": "Limitation im Anhang gefunden"}, {"id": "v4", "title": "V4 · Konflikt & Relevanz", "status": "A/N", "input": "Befunde / Prüfereignisse", "output": "Versioniertes Prüfergebnis", "detail": "Deduplizieren, Provenienz erhalten, Konflikte sichtbar, Relevanz getrennt von Sicherheit.", "tech": "Neu: conflict registry", "ds": "Leakage-Hinweise gruppieren", "wi": "Gegenbeleg sichtbar"}, {"id": "v5", "title": "V5 · Wissenschaftliche Synthese", "status": "A/N", "input": "Befunde / Prüfereignisse", "output": "Versioniertes Prüfergebnis", "detail": "Nur geprüfte Aussagen; Panel optional; Dissens erhalten; faire Kolloquiumsfragen.", "tech": "assessments/report.py", "ds": "Wann wurde der Scaler gefittet?", "wi": "Wie wurden Interviewcodes gebildet?"}, {"id": "seal", "title": "KI-Snapshot versiegeln", "status": "A", "input": "Prüfergebnisse, Coverage", "output": "COMPLETED_EMBARGOED / PARTIAL_EMBARGOED", "detail": "Keine stillen Ausfälle. Teilresultate explizit kennzeichnen, keine Freigabe ohne Gate.", "tech": "workflows/assessment_workflow.py · assessments/state.py", "ds": "Offene Methodenfrage gespeichert", "wi": "Nicht prüfbarer Anhang dokumentiert"}, {"id": "gate", "title": "Serverseitiges Freigabe-Gate", "status": "A", "input": "KI-Snapshot + Freeze + Zustimmung", "output": "COMPARISON_UNLOCKED", "detail": "Rolle, Hashes, Freigabe, Sicherheit prüfen. Logs, Cache, Exporte und Fehlertexte ebenfalls sperren.", "tech": "POST /release · state.py", "ds": "Keine KI vor Erstbewertung", "wi": "Keine KI vor Importbestätigung"}, {"id": "cockpit", "title": "Evidenzorientiertes Cockpit", "status": "A", "input": "Freigegebene Befunde", "output": "Belegansicht, Coverage, Delta", "detail": "Neutraler Einstieg; PDF-Anker, Gegenbelege, vier Blöcke, Methodik, Literatur, Fragen, Protokoll. Delta bewusst auswählen.", "tech": "comparison_view.py · evidence_view.py · provenance_view.py", "ds": "S. 21 und S. 23 vergleichen", "wi": "Fazit und Interviewaussagen vergleichen"}, {"id": "ledger", "title": "Human Decision Ledger", "status": "A", "input": "Menschliche Entscheidungen", "output": "Versionierter Entwurf", "detail": "Adopt/Merge/Correct/Reject mit Begründung und expected_revision. Mensch entscheidet Note und finalisiert. MANUAL_ONLY gleichwertig.", "tech": "assessments/revisions.py · report.py", "ds": "Offene Frage ins Kolloquium", "wi": "Befund korrigieren und begründen"}, {"id": "eval", "title": "Evaluation Engine", "status": "N/F", "input": "Freigegebene Testfälle, Runs", "output": "Metriken und Release-Entscheidung", "detail": "Separater Testbetrieb: Precision/Recall, Anker, Semantik, Bias, Zeit, Coverage, Regression, Ablation. Keine behaupteten Messwerte.", "tech": "Neu: Evaluation, Dataset-Manifest", "ds": "Leakage vs korrektes Split", "wi": "Kodierung transparent vs fehlend"}, {"id": "rules", "title": "20 REGEL", "status": "A/F", "input": "Katalog und Graph", "output": "Frage-Disposition", "detail": "Deterministische Messwerte und freigegebene Regeln.", "tech": "Katalog YAML · routine_checks.py", "ds": "Synthetische PA2", "wi": "Synthetische BA"}, {"id": "hybrid", "title": "18 KI+REGEL", "status": "A/F", "input": "Katalog und Graph", "output": "Frage-Disposition", "detail": "KI extrahiert, Python misst und prüft.", "tech": "Katalog YAML · routine_checks.py", "ds": "Synthetische PA2", "wi": "Synthetische BA"}, {"id": "questions", "title": "75 KI", "status": "A/F", "input": "Katalog und Graph", "output": "Frage-Disposition", "detail": "Belegte Einzelantworten; keine Note.", "tech": "Katalog YAML · routine_checks.py", "ds": "Synthetische PA2", "wi": "Synthetische BA"}, {"id": "manual", "title": "13 MENSCH", "status": "A/F", "input": "Katalog und Graph", "output": "Frage-Disposition", "detail": "Nur menschlich, Coverage HUMAN_REQUIRED.", "tech": "Katalog YAML · routine_checks.py", "ds": "Synthetische PA2", "wi": "Synthetische BA"}, {"id": "answers", "title": "7 Antwortzustände", "status": "A/F", "input": "Katalog und Graph", "output": "Frage-Disposition", "detail": "Erfüllt, teilweise, nicht erfüllt, widersprüchlich, unklar, nicht anwendbar, nicht prüfbar. Abwesenheit und Extraktionslücke unterscheiden.", "tech": "Katalog YAML · routine_checks.py", "ds": "Synthetische PA2", "wi": "Synthetische BA"}, {"id": "arg", "title": "Argumentation", "status": "A/N", "input": "Graph und Referenzen", "output": "Belegte Tiefenbefunde", "detail": "Claim-Tracing, roter Faden, sachliche Analyse, Research Alignment, Beitrag, Reflexion.", "tech": "ai_review.py · adaptive_assessment.py", "ds": "ML-Beispiel", "wi": "Interview-Beispiel"}, {"id": "meth", "title": "Methodik", "status": "A/N", "input": "Graph und Referenzen", "output": "Belegte Tiefenbefunde", "detail": "Planner und Advocatus Diaboli: Auswahl, Anwendung, Interpretation, Validität und Reproduzierbarkeit.", "tech": "ai_review.py · adaptive_assessment.py", "ds": "ML-Beispiel", "wi": "Interview-Beispiel"}, {"id": "lit", "title": "Literatur", "status": "A/N", "input": "Graph und Referenzen", "output": "Belegte Tiefenbefunde", "detail": "Pflichtliteratur, Aktualitätsbedarf, Gegenpositionen und Citation Integrity; Originalquelle falls verfügbar.", "tech": "ai_review.py · adaptive_assessment.py", "ds": "ML-Beispiel", "wi": "Interview-Beispiel"}, {"id": "qual", "title": "Qualität & Balance", "status": "A/N", "input": "Graph und Referenzen", "output": "Belegte Tiefenbefunde", "detail": "Zahlenkonsistenz, Stärken, optionale multimodale Analyse. Cross-Finding zentral in V4.", "tech": "ai_review.py · adaptive_assessment.py", "ds": "ML-Beispiel", "wi": "Interview-Beispiel"}, {"id": "profiles", "title": "11 Methodenprofile", "status": "A/N", "input": "Graph und Referenzen", "output": "Belegte Tiefenbefunde", "detail": "ML/DS, Interviews, Umfragen, Inhaltsanalyse, Review, DSR, Fallstudie, Experiment, Nutzwertanalyse, Prototyping, Mixed Methods. Versionierte Voraussetzungen, Belege, Ausnahmen und Referenzen.", "tech": "ai_review.py · adaptive_assessment.py", "ds": "ML-Beispiel", "wi": "Interview-Beispiel"}], views={"overview": [["intake"], ["human", "prep"], ["freeze", "graph"], ["", "plan"], ["", "s1", "s2"], ["", "contract"], ["", "v1", "v2", "v3", "v4", "v5"], ["", "seal"], ["gate"], ["cockpit"], ["ledger"]], "architecture": [["intake"], ["human", "prep"], ["freeze", "graph", "ref"], ["", "plan"], ["", "s1", "s2"], ["", "contract"], ["", "v1", "v2", "v3", "v4", "v5"], ["", "seal"], ["gate"], ["cockpit"], ["ledger"], ["eval"]], "s1": [["s1"], ["rules", "hybrid", "questions", "manual"], ["answers"], ["contract"]], "s2": [["graph", "ref"], ["plan"], ["arg", "meth", "lit", "qual"], ["profiles"], ["contract"]], "verify": [["contract"], ["v1"], ["v2"], ["v3"], ["v4"], ["v5"], ["seal"]], "human": [["intake"], ["human", "prep"], ["freeze", "seal"], ["gate"], ["cockpit"], ["ledger"]], "evaluation": [["eval"]]};let view='overview',selected='intake';const $=id=>document.getElementById(id);const titles={overview:'L0 · End-to-End',architecture:'L1 · Zielarchitektur',s1:'L2 · Kriterien und Antwortlogik',s2:'L2 · Vier Spuren und Methoden',verify:'L2 · Fünf Verifikationsstufen',human:'L2 · Freigabe und menschliche Verantwortung',evaluation:'Evaluation · Separater Testbetrieb'};const overview=[['intake'],['human','prep'],['freeze','graph'],['','plan'],['','s1','s2'],['','contract'],['','v1','v2','v3','v4','v5'],['','seal'],['gate'],['cockpit'],['ledger']];
+function show(){document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));$('heading').replaceChildren();let h=document.createElement('h2');h.textContent=titles[view];$('heading').append(h);let p=document.createElement('p');p.className='muted';p.textContent=['overview','architecture','human'].includes(view)?'Parallele, isolierte Zweige → gemeinsame Freigabe. MANUAL_ONLY: Erstbewertung → Freeze → Ledger, ohne KI.':'Logische Modulansicht · Pfeile zeigen Verarbeitungsrichtung; Rückprüfungen siehe Details.';$('heading').append(p);let f=$('flow');f.replaceChildren();if(['overview','architecture','human'].includes(view)){let l=document.createElement('div');l.className='lanes';l.innerHTML='<span>Mensch · unabhängig</span><span>KI · lokal und embargoed</span>';f.append(l)}let rows=views[view];if(view==='overview')rows=[['intake'],['human','prep'],['freeze','graph'],['','plan'],['','s1','s2'],['','contract'],['','v1','v2','v3','v4','v5'],['','seal'],['gate'],['cockpit'],['ledger']];rows.forEach((r,idx)=>{if(idx){let a=document.createElement('div');a.className='arrow';a.textContent='↓';f.append(a)}let row=document.createElement('div');row.className='flowrow';r.forEach(id=>{if(!id){let blank=document.createElement('div');blank.className='blank';row.append(blank);return}let x=nodes.find(n=>n.id===id);let b=document.createElement('button');b.className='node'+(id===selected?' sel':'');b.dataset.status=x.status;b.dataset.id=id;let s=document.createElement('small');s.textContent=x.status;b.append(s,document.createTextNode(x.title));b.onclick=()=>{selected=id;show();if(document.body.classList.contains('present'))document.body.classList.add('showdetail')};row.append(b)});f.append(row)});inspect()}
+function inspect(){let n=nodes.find(x=>x.id===selected)||nodes[0];let i=$('inspector');i.replaceChildren();let tag=document.createElement('span');tag.className='tag';tag.textContent=n.status+' · Zielbild';i.append(tag);let h=document.createElement('h2');h.textContent=n.title;i.append(h);for(let [k,v] of [['Eingabe',n.input],['Ausgabe',n.output],['Verantwortung / Schutz',n.detail],['Synthetisches Beispiel',n[$('example').value]],['Technik · Pfadkandidat, ungeprüft',n.tech]]){let b=document.createElement('div');if(k.startsWith('Technik'))b.className='tech';let t=document.createElement('h3');t.textContent=k;let p=document.createElement('p');p.textContent=v;b.append(t,p);i.append(b)}let drill={s1:'s1',s2:'s2',plan:'s2',v1:'verify',v2:'verify',v3:'verify',v4:'verify',v5:'verify',gate:'human',cockpit:'human',eval:'evaluation'}[n.id];if(drill&&drill!==view){let b=document.createElement('button');b.textContent='Vertiefung öffnen';b.onclick=()=>change(drill);i.append(b)}}
+function change(v){view=v;selected=views[v].flat().find(Boolean);show()}document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>change(b.dataset.view));$('example').onchange=inspect;$('tech').onclick=()=>{$('tech').classList.toggle('active',document.body.classList.toggle('technical'))};$('theme').onclick=()=>document.documentElement.classList.toggle('dark');$('present').onclick=()=>{let on=document.body.classList.toggle('present');$('present').textContent=on?'Präsentation beenden':'Präsentation';if(!on)document.body.classList.remove('showdetail')};$('details').onclick=()=>{if(document.body.classList.contains('present'))document.body.classList.toggle('showdetail');else $('inspector').scrollIntoView({block:'nearest'})};$('full').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch(e){alert('Vollbild wird vom Browser nicht unterstützt.')}};$('docjump').onclick=()=>{document.body.classList.remove('present');$('present').textContent='Präsentation';$('document').scrollIntoView()};document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.body.classList.remove('present','showdetail');$('present').textContent='Präsentation'}if(['ArrowLeft','ArrowRight'].includes(e.key)&&!['SELECT','INPUT','TEXTAREA'].includes(document.activeElement.tagName)){let ids=views[view].flat().filter(Boolean);let j=ids.indexOf(selected);selected=ids[(j+(e.key==='ArrowRight'?1:-1)+ids.length)%ids.length];show()}});show();</script></html>

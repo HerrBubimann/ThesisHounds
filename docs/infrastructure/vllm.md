@@ -139,7 +139,7 @@ Nativ ist alternativ ein abgenommener Linux-Server auf explizitem Loopback-Port
 ```
 
 [Prüfnachweise](../validation.md), [Security Review](../security/vllm_security_review.md),
-[Performance](../evaluation/vllm_performance.md), [ADR 009](../decisions/009-optional-vllm-serving.md).
+[Performance](../evaluation/inference_engine_comparison.md), [ADR 009](../decisions/009-optional-vllm-serving.md).
 Echte GPU-Inferenz, Image-/CLI-Start, Request-/Crashlogs, Egress, Cachebereinigung,
 wissenschaftliche Qualität und institutionelle Freigaben bleiben offen.
 

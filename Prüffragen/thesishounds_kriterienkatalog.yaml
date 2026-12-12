@@ -4,8 +4,11 @@
 
 meta:
   name: ThesisHounds Bewertungsframework – Kriterienkatalog
-  version: 0.1.0-entwurf
-  stand: '2026-12-01'
+  version: 0.2.0-entwurf
+  stand: '2026-12-12'
+  automatische_aggregation_aktiv: false
+  ausfuehrung: 'FREIGABE OFFEN: 126 Fragen werden dispositioniert, nicht automatisch ausgeführt. Bestehende Regeln sind Legacy-Entwürfe und dürfen sieben Zustände nicht aggregieren.'
+  dimensionen: [EXISTENCE, QUALITY, CONSISTENCY]
   status: Entwurf – nicht von den Stakeholdern freigegeben
   grundlage: 'DHBW-Gutachtenbogen „Beurteilung wissenschaftlicher Arbeiten“, Studienbereich Wirtschaft, Stand 18.11.2020.
     Die Fassung vom 09.01.2023 hat dieselben 4 Blöcke und 18 Kriterien, rechnet aber mit halben Punkten (welche gilt: OF-12).'
@@ -38,6 +41,14 @@ skala:
     '-': Besser als die Beschreibung für „--“, aber noch nicht alle Merkmale von „o“ erfüllt.
     +: Alle Merkmale von „o“ und ein Teil der Merkmale von „++“ erfüllt.
 antworten:
+  FULFILLED: Erfüllt mit prüfbarem Primärbeleg.
+  PARTIAL: Teilweise erfüllt mit prüfbarem Primärbeleg und Begründung.
+  NOT_FULFILLED: Nur begründete negative Feststellung bei ausreichender Extraktion und dokumentierter Suchabdeckung; nicht allein fehlender Beleg.
+  CONTRADICTORY: Widersprüchliche Primär- und Gegenbelege erhalten.
+  UNCLEAR: Erfolglose Suche oder unsichere Interpretation; keine Nichterfüllung ableiten.
+  NOT_APPLICABLE: Nur mit belegter Ausnahme, Regelversion und Begründung.
+  NOT_VERIFIABLE: Unzureichende Extraktion, unlesbare Seite oder nicht verfügbare Originalquelle.
+legacy_antworten:
   ja: Die Prüffrage trifft zu. Ein Beleg liegt vor und ist verifiziert.
   nein: 'Die Prüffrage trifft nicht zu. Ein Beleg liegt vor: die Stelle, die den Mangel zeigt, oder der geprüfte Bereich.'
   unklar: Keine sichere Antwort möglich, Parameter offen oder Beleg nicht verifizierbar. Die Gutachter:in entscheidet.
@@ -258,7 +269,7 @@ punkte:
     Ob „o“ höher liegen soll, entscheiden die Stakeholder.
   ausgabe: Punkte werden immer als Vorschlag neben der menschlichen Punktvergabe angezeigt, nie anstelle.
 anzeige:
-  reihenfolge: Nach der Freigabe zuerst die Kriterien, bei denen Mensch und KI voneinander abweichen.
+  reihenfolge: Nach der Freigabe zuerst neutrale Evidenz, Gegenbelege und offene Fragen. Abweichungen zur menschlichen Erstbewertung nur auf ausdrückliche Auswahl.
   tendenzvorschlag_anzeigen:
     wert: null
     status: offen

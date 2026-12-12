@@ -33,6 +33,7 @@ from app.assessments.review_responses import (
     ProvenanceResponse,
     ReviewerNoteResponse,
     ReviewTimeResponse,
+    ScientificEvidenceResponse,
 )
 from app.assessments.schemas import (
     AcademicDecision,
@@ -281,6 +282,14 @@ async def release(assessment_id: UUID, payload: ExplicitRelease, service: Depend
 )
 async def comparison(assessment_id: UUID, service: Dependency):
     return service.comparison(str(assessment_id))
+
+
+@router.get(
+    "/{assessment_id}/scientific-evidence",
+    response_model=ScientificEvidenceResponse,
+)
+async def scientific_evidence(assessment_id: UUID, service: Dependency):
+    return service.scientific_evidence(str(assessment_id))
 
 
 @router.get(

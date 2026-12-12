@@ -4,8 +4,8 @@
 
 Der optionale vLLM-0.34.0-Adapter ist im bestehenden Gateway implementiert.
 Echte Engine-/GPU-/Fachqualitätsmessungen liegen weiterhin **nicht vor**.
-[vLLM-Protokoll](vllm_performance.md), [Parallelität](concurrent_agent_benchmark.md)
-und [Quantisierung](quantization_benchmark.md) ergänzen reproduzierbare Versuche.
+vLLM-Protokoll, [Parallelität](benchmark_metrics.md)
+und Quantisierung ergänzen reproduzierbare Versuche.
 Magnitude ist ebenfalls als optionaler PUBLIC-Pilot implementiert; reale
 Engine-/Hardware-/Qualitätsmessungen fehlen weiterhin.
 

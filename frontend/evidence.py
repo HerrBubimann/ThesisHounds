@@ -178,6 +178,11 @@ def review_explorer(path, record, comparison):
             st.error(str(exc))
             return
         rows = current["criteria"]
+        show_delta = st.checkbox(
+            "Abweichungen zur menschlichen Erstbewertung anzeigen",
+            value=False,
+            key=path + "_show_delta",
+        )
         focus = st.selectbox(
             "Kriterium anzeigen",
             ["Alle", *[r["criterion_id"] for r in rows]],
@@ -200,13 +205,16 @@ def review_explorer(path, record, comparison):
             if focus != "Alle" and row["criterion_id"] != focus:
                 continue
             with st.expander(
-                row["criterion_id"] + " · " + label(row["status"]), expanded=focus != "Alle"
+                row["criterion_id"]
+                + (" · " + label(row["status"]) if show_delta else " · Evidenz"),
+                expanded=focus != "Alle",
             ):
                 left, right = st.columns(2)
                 with left:
                     st.write("**Menschliche Erstbewertung**")
                     human = row.get("human") or {}
-                    status_badges(human.get("judgment", "NOT_ASSESSABLE"))
+                    if show_delta:
+                        status_badges(human.get("judgment", "NOT_ASSESSABLE"))
                     for key in (
                         "observations",
                         "strengths",
@@ -223,7 +231,8 @@ def review_explorer(path, record, comparison):
                 with right:
                     st.write("**Unabhängige KI-Zweitbewertung**")
                     if row.get("ai"):
-                        status_badges(row["ai"]["judgment"])
+                        if show_delta:
+                            status_badges(row["ai"]["judgment"])
                         st.text(row["ai"]["description"])
                         st.text(row["ai"]["rationale"])
                     else:

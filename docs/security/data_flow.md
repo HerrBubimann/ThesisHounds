@@ -1,6 +1,6 @@
 # Data flow and lifecycle
 
-Stand 28.11.2026. Ergänzende Grundlage: [Recherche-/Knowledge-Base-Datenfluss](../research/research_privacy.md).
+Stand 28.11.2026. Ergänzende Grundlage: [Recherche-/Knowledge-Base-Datenfluss](research_privacy.md).
 Geprüfte öffentliche Dateien/Metadaten können offline in getrennte lokale Bibliotheken
 importiert werden. Kein vertraulicher Rückfluss zur öffentlichen Beschaffung.
 Formalien-/Quellenresultate bleiben bis nach der unabhängigen Erstbewertung gesperrt;

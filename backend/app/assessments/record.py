@@ -12,6 +12,7 @@ from app.assessments.data import (
     ReviewSession,
 )
 from app.assessments.diagnostics import ReviewFailure
+from app.assessments.evidence_graph import EvidenceGraph
 from app.assessments.profile_registry import AssessmentProfile
 from app.assessments.schemas import AssessmentFinding, HumanReviewSubmission
 from app.assessments.state import AIReviewState, HumanReviewPhase, TerminalState
@@ -65,3 +66,7 @@ class Assessment:
     ai_snapshot: str = ""
     human_import: dict = field(default_factory=dict)
     decision_ledger: list[dict] = field(default_factory=list)
+    evidence_graph: EvidenceGraph | None = None
+    scientific_review: dict = field(default_factory=dict)
+    scientific_snapshot_hash: str = ""
+    review_job_id: str = ""

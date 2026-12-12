@@ -87,7 +87,7 @@ Verarbeitung, stellt selbst aber keinen projektspezifischen Sicherheitsnachweis 
 
 Tests: `tests/security/test_secure_document_gateway.py`,
 `tests/security/test_pilot_boundaries.py`, `tests/unit/test_knowledge_import.py`.
-Die historischen Worker-Suitezahlen stehen im [Prüfprotokoll](../evaluation/security_results.md),
+Die historischen Worker-Suitezahlen stehen im [Validierungsstand](../validation.md),
 der aktuelle vorhandene Gesamtnachweis in [validation.md](../validation.md).
 
 ## Geschützter Browserviewer

@@ -3,7 +3,9 @@
 from datetime import datetime
 from typing import Any, Literal
 
+from app.assessments.contracts import UnifiedFinding, VerificationEvent
 from app.assessments.diagnostics import ReviewFailure
+from app.assessments.evidence_graph import EvidenceGraph
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentFinding,
@@ -237,6 +239,7 @@ class ComparisonResponse(StrictModel):
     scientific_consistency: dict
     feedback_evaluation: dict
     reviewer_workspace: ReviewerWorkspaceResponse
+    scientific_evidence: "ScientificEvidenceResponse | None" = None
 
 
 class AcademicChecksResponse(StrictModel):
@@ -353,3 +356,25 @@ class ProvenanceResponse(StrictModel):
     dynamic_agent_count: int
     verification_round_count: int
     cross_assessment_aggregation: Literal["DISABLED_NO_ORGANIZATIONAL_APPROVAL"]
+
+
+class ScientificReviewResponse(StrictModel):
+    schema_version: Literal["scientific-review.v1"]
+    case_id: str
+    graph_id: str
+    findings: list[UnifiedFinding]
+    verification_events: list[VerificationEvent]
+    invalid_finding_ids: list[str]
+    groups: list[list[str]]
+    synthesis: list[dict]
+    semantic_truth_verified: Literal[False]
+    automatic_grade_effect: Literal[False]
+
+
+class ScientificEvidenceResponse(StrictModel):
+    graph: EvidenceGraph
+    review: ScientificReviewResponse
+    question_coverage: list[dict]
+    job_coverage: dict
+    catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
+    classification: Classification

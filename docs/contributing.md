@@ -1,5 +1,15 @@
 # Entwicklungsregeln für das ThesisHounds-Team
 
+## Scientific contracts · 2026-12-12
+
+Read [AGENTS.md](../AGENTS.md) and
+[ADR 011](decisions/011-scientific-evidence-foundation.md). Evidence routes must
+reuse `released()`. Method/rule files remain DRAFT until accountable approval.
+Never feed seven-state results into old yes/no aggregation. A matching span verifies
+location only; preserve uncertainty, counterevidence and legacy provenance. Migrations
+must be additive, rollback-tested and case-isolated. Do not copy DB handles into case
+records. Changes need contract/security regressions and current status/validation updates.
+
 Diese Regeln sind verbindlich. Sie schützen die Codequalität und die vertraulichen Arbeiten, die ThesisHounds später verarbeitet.
 
 ## Grundsätze
@@ -67,6 +77,14 @@ Reviewer prüfen:
 Ein Approval bestätigt, dass der Reviewer die Änderung verstanden hat. Es ist kein Durchwinken.
 
 ## Dokumentation
+
+Der [Dokumentationsindex](README.md) nennt die zuständige Datei je Thema.
+Bestehende Themendokumente aktualisieren, statt pro Durchlauf einen weiteren
+Ergebnisbericht anzulegen. Aktuelle Testergebnisse stehen in `validation.md`,
+Implementierungsgrenzen in `architecture/implementation_status.md`, offene
+Freigaben in `stakeholders/open_questions.md`. Vergangene Entscheidungen bleiben
+datierte ADRs; erledigte Pläne und doppelte Zwischenstände werden entfernt.
+Nach Umbenennungen oder Löschungen relative Dateilinks und Abschnittsanker prüfen.
 
 Betroffene Doku im selben PR aktualisieren: [README](../README.md), [Einfach erklärt](../Erklärungs.md), [Architektur](architecture.md), [Setup](setup.md), [Sicherheit](security.md), [CI/CD](ci-cd.md). Tatsächlich durchgeführte Abnahmen kommen mit Datum in [validation.md](validation.md). Es werden keine Ergebnisse behauptet, die nicht ausgeführt wurden.
 

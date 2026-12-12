@@ -1,0 +1,34 @@
+id: DESIGN_SCIENCE
+version: draft.v1
+approval_status: DRAFT
+detection_signals:
+- problem
+- artifact
+- evaluation
+exclusion_signals:
+- mention only
+- planned without applied procedure
+prerequisites:
+- research objective
+- original procedure evidence
+checks:
+- id: artifact_evaluation
+  dimension: CONSISTENCY
+  required_evidence_types:
+  - design cycles and evaluation evidence
+  trigger: expert confirmed applied method
+  rule_or_module: methodology
+  expected_output: anchored questions with uncertainty and counterevidence; no automatic
+    judgment
+exceptions:
+- artifact type determines evaluation approach
+applicable_work_types:
+- PA1
+- PA2
+- BA
+criterion_ids:
+- '2.2'
+- '2.6'
+reference_ids: []
+test_cases:
+- ORCH-01

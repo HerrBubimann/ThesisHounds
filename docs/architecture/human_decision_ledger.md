@@ -1,5 +1,14 @@
 # Human decision ledger
 
+## Transactional mirror and integrity · 2026-12-12
+
+The existing hash-linked ledger remains authoritative. Each workflow append inserts
+a `decision_event` in the scoped in-memory EvidenceStore with expected previous
+revision/hash, actor, time and decision content. UPDATE is rejected; authorized
+case erasure removes the lifecycle. Live chain validation protects subsequent reads.
+Final decisions bind finding versions and scientific snapshot. Runtime data remain
+volatile; no tamper-proof archive or verified university identity is implied.
+
 The ledger is part of the existing assessment record, with the same ACL, retention
 and authorized deletion lifecycle. It is never an application log, telemetry stream,
 training dataset, cross-professor comparison or automatically exported study record.

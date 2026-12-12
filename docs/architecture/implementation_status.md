@@ -1,38 +1,44 @@
-# Professor feedback delivery status
+# Implementierungsstatus
 
-Verified against the repository on 2026-11-29. This table describes implemented
-software and remaining evidence, not stakeholder approval. The initial
-[gap analysis](professor_feedback_gap.md) remains a historical baseline.
-The original project slides, primary meeting record and approved detailed rubric
-are not available; OFF/G identifiers are inherited mappings, not newly confirmed requirements.
+Stand des Codeabgleichs: 13.12.2026. Die Software ist eine lokale Entwicklungsbasis.
+Implementiert bedeutet weder institutionell freigegeben noch wissenschaftlich validiert.
+Ausgangscommit der 2.0-Erweiterung: `bfa9505c9e4024e336db65117742a72cf3a0bc9c`.
+Aktuelle Testnachweise stehen ausschließlich in [validation.md](../validation.md).
 
-| Backlog | Delivered in the current code | Remaining / blocked |
+## Gelieferter Stand
+
+| Bereich | Implementierung | Grenze / ausstehende Voraussetzung |
 |---|---|---|
-| INF-1 | Pinned local transport, exact university HTTPS host/IP/TLS controls and standalone university Compose configuration | University identity/network/storage acceptance; UNIVERSITY_SECURE deliberately refuses startup |
-| INF-2 | Registry provenance, artifact and license/security gates; separate provisioning; optional vLLM 0.34.0 and Magnitude 0.3.8 PUBLIC adapters with reviewed snapshots, standalone Compose stacks and bounded model queue | Actual model approvals, successful real-model runs, real GPU/network/cache acceptance for both optional engines |
-| RUB-1 | Versioned PA1/PA2/BA examples, bounded candidate importer, cohort-specific Mosbach candidates and conflict handling | Authoritative catalog, Palleduhn original, validity and independent institutional promotion |
-| MVP-1 | Separate volatile assessment store, ACL checks, immutable human first release, safe list/status projections and server embargo | Real university identities, tenant isolation, durable audit/storage and recovery |
-| MVP-2 | Mandatory coverage, scoped context retrieval, semantic specialist proposals, bounded adversarial review, neutral comparison, feedback, human decisions and deterministic final draft | Measured academic value, private-document acceptance, authorized RESTRICTED discussion |
-| SEC-1 | PDF preflight/worker limits, injection indicators, owner/tool/model scope, IFC, request/response bounds, quarantine and human security decisions | Complete OS parser sandbox, OCR/image attack coverage, target-host/SSO/organizational release |
-| Routine checks | Offline bibliography/identifier checks, formal candidates, conservative numeric comparisons and method-bound reproducibility questions | Reliable visual extraction, complete source corpus, active official rules and expert validation |
-| Reviewer productivity | Local finding groups, original evidence, reviewer questions, versioned notes and explicitly measured review sessions | Validated usefulness, attention/time-savings evidence and real expert references |
-| Frontend | Dashboard, guided creation, case list, criteria/document/finding workspace, source and Mosbach views, model/security/system pages, protected original PDF and TXT/Markdown export | Evaluation-report API, assessment-agent live events, synchronized PDF geometry, full accessibility acceptance |
-| EVAL-1/2 | CLI A–E lab, paired variants/ablations, reference interfaces, model benchmark `synthetic-capabilities.v4` (mock/Ollama/vLLM) with bounded parallelism, parallelism grid, latency percentiles and optional stream metrics | Real-model results, exact TTFT, per-model peaks, human quality/bias study |
-| DOC-1 | Source register, ADRs, architecture, workflow and security docs, risks and current validation record | Full systematic literature review and actual stakeholder decisions |
-| RES-1 | Offline public provider adapters, SQLite/FTS5 snapshots, controlled library exports and separate public dataset sync | Document-derived online research, private institutional index, approved query service |
-| SCORE-1 | Disabled at startup and output boundaries; no model grades or target-grade optimizer | Approved scales, policy decision and defensible implementation |
+| Human-First | Unabhängige Erstbewertung, unveränderliche Snapshots, explizite Freigabe und MANUAL_ONLY | Gemeinsame Demo-Identität; keine Hochschul-SSO-/Mandantenabnahme |
+| Evidenzgraph | Versionierte exakte Textspannen, Struktur-/Claim-Kandidaten und gemeinsame Graphversion | Kein vollständiges semantisches Dokumentverständnis; OCR/visuelle Objektgeometrie begrenzt |
+| Befunde | Unified Finding Contract, Gegenbelege, getrennte Relevanz/Sicherheit und Versionsmanifest | Legacy-Kandidaten bleiben eigene Kompatibilitätsdaten; keine fachliche Wahrheitsgarantie |
+| Katalog | Unveränderte 4/18/126-Identität und PA1/PA2/BA-Zuordnungen; 13 HUMAN_REQUIRED, 113 BLOCKED_APPROVAL | Kein freigegebener automatischer 126-Fragen-Executor oder Punkte-/K.o.-Maßstab |
+| Adaptive Planung | Bestehender Planner, verbindliche Beispielkriterien, begrenzte Zusatzmandate und Budgets | Elf Methodenprofile DRAFT; keine automatische normative Aktivierung |
+| V1–V5 | Exakte Anker, vorhandene semantische/adversariale Gegenprüfung, Dublettengruppen, Konflikte und extraktive Synthese | V2/V3 verwenden bestehende Gegenprüfung; Panel und garantierte semantische Richtigkeit fehlen |
+| Wissenschaftliche Spuren | Argumentations-/Claim-, Methoden-, Quellen- und Zahlen-/Balanceprüfungen | Alignment, Validität, Beitrag und Reproduzierbarkeit bleiben beleggebundene Kandidaten |
+| SQLite | Additive Migration 001, zusammengesetzte Fall-/Graph-FKs, unveränderliche Versionen, Claims/Leases und Ledger-Spiegel | Runtime `:memory:`; keine vollständige verschlüsselte Fall-Recovery oder verteilten Modul-Checkpoints |
+| Referenzen | Lokale Bibliotheksverträge mit Lizenz, Freigabe, Version, Scope und Prüftermin | Kuratierte lizenzierte Originalquellen fehlen; DOI-Existenz ist keine Citation Integrity |
+| Cockpit | Originaltext/-PDF, Belege/Gegenbelege, Abdeckung, offene Fragen, Versionen, optionaler Delta-Vergleich | Synchronisierte PDF-Boxen, vollständige Barrierefreiheits- und neue Browserabnahme fehlen |
+| Entscheidungen | Menschliche Versionen, optimistic concurrency, Hashkette und deterministischer TXT-/Markdown-Entwurf | Kein revisionssicheres Archiv; kein PDF-/DOCX-Gutachtenexport |
+| Evaluation | Getrenntes A–E-Lab, mechanische Metriken, Adjudikationsschnittstellen und eingefrorene Testmanifest-Grenzen | Keine repräsentativen Expertenlabels, realen Qualitäts-/Bias-/Zeitersparnisresultate |
+| Lokale Inferenz | Mock; gesondert freizugebende Ollama-/vLLM-/Magnitude-Piloten | Keine reale Modell-/GPU-/Netz-/Cacheabnahme durch Mocktests |
+| Dependency-Sicherheit | Feste Legacy-Sequenz ohne ungenutzten LangGraph-/orjson-Abhängigkeitsbaum | Saubere Installation aus aktuellen Locks nötig; kein generelles Sicherheitszertifikat |
 
-The default is DEVELOPMENT with in-process mock inference. A separately configured
-local pilot may process registered synthetic/reviewed-public PDFs through approved
-Ollama artifacts or, optionally, one approved vLLM snapshot (architecture A only).
-That exception does not admit confidential student work.
-Source parsing and proposal existence never establish academic truth.
+## Prioritäten und Freigaben
 
-Latest software evidence: **1095 tests, 86.52% combined coverage** after the frontend
-engine-label fix on 2026-11-29; the preceding vLLM integration run had 1090 tests and
-86.51% (mock and HTTP-mock tests only; no GPU inference). Earlier runs: 1026 tests (Magnitude feasibility, 2026-11-29), 1005 tests
-(human-first, 2026-11-28), 956 tests (reviewer-tool refinement, 2026-11-28).
-Local image builds, mock container E2E and browser checks refer to the earlier
-frontend iteration; they were not rerun for these changes.
-[Validation](../validation.md) · [Frontend limitations](../frontend/limitations.md) ·
-[Production blockers](../security/production_readiness.md)
+| Paket | Lieferstand | Nächster erforderlicher Schritt |
+|---|---|---|
+| P0 Audit | Verfügbarer Code, Referenzdateien, Katalogidentität und Baseline geprüft | Autoritative Hochschuloriginale und Stakeholderentscheidungen bereitstellen |
+| P1 Daten/Sicherheit | Graph, Verträge, Migration, Integrität und geschützte Projektion | Verschlüsselte Gesamtfallhaltung, Identität, Restore und Parserhost abnehmen |
+| P2 Framework/Orchestrator | Frage-/Methodenverträge, Root-Job und konservative Verifikation | Offiziellen Frage-Executor und fachlich freigegebene Methoden integrieren |
+| P3 Cockpit/Referenzen | Evidenzansicht, Ledger und Referenzhülle | Lizenzierte Originale, PDF-Geometrie und Nutzerabnahme |
+| P4 Evaluation | Technischer Runner und Datensatzgrenzen | Expertenreferenzen, Studie und bestätigte Akzeptanzwerte |
+
+Teilfreigabe, Panel, visuelle Modelle, externe Literaturabfragen, Graphdatenbank und
+produktiver Mehrbenutzerbetrieb bleiben deaktiviert oder außerhalb der gelieferten
+Fähigkeiten. Ein erfolgreicher Root-Job und dispositionierte Fragen bedeuten keine
+wissenschaftlich vollständig ausgeführten 126 Prüfungen.
+
+[Anforderungen und Mindesttestzuordnung](../requirements/traceability.md) ·
+[Offene Entscheidungen](../stakeholders/open_questions.md) ·
+[Produktionsvoraussetzungen](../security/production_readiness.md).

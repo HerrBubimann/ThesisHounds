@@ -324,6 +324,15 @@ class MethodConfirmation(StrictModel):
         "SOFTWARE_ENGINEERING",
         "DATA_ENGINEERING",
         "ECONOMIC_ANALYSIS",
+        "QUANTITATIVE_SURVEY",
+        "CONTENT_ANALYSIS",
+        "SYSTEMATIC_REVIEW",
+        "DESIGN_SCIENCE",
+        "CASE_STUDY",
+        "EXPERIMENT",
+        "UTILITY_ANALYSIS",
+        "SOFTWARE_PROTOTYPE",
+        "MIXED_METHODS",
     ]
     evidence: list[EvidencePassage] = Field(min_length=1, max_length=3)
     confirmed_applied: Literal[True]

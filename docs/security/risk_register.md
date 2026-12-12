@@ -1,15 +1,30 @@
 # Risk register
 
+## Geltung und Nachweise
+
+The audit found four advisories in the existing orjson 3.13.0 dependency. The
+unused fixed-sequence LangGraph wrapper and its dependency closure were removed;
+the repeated strict audit of revised locks reports zero known vulnerabilities.
+No advisory suppression or unsafe downgrade was added. Existing environments may
+retain unused old packages; rebuild from the revised hashed lock for a clean
+installation. [ADR 012](../decisions/012-remove-unused-langgraph-json-dependencies.md).
+
+Residual release blockers: text/semantic graph incompleteness, unapproved catalog
+and method profiles, lack of representative expert validation, encrypted complete
+case recovery/SSO/tenant acceptance, full parser/visual isolation and real GPU/
+network/cache acceptance. SQLite leases and mock tests do not close these risks.
+The HTML's functional/static checks do not replace the blocked visual browser review.
+
 Ergänzung 29.11.2026: Für die optionalen vLLM-/Magnitude-PUBLIC-Piloten wurden
 keine neuen Risikoeinstufungen vergeben. Kontrollen und
 offene Abnahmen stehen im [vLLM Security Review](vllm_security_review.md), im
 [Magnitude Security Review](magnitude_security_review.md) und im
 [Bedrohungsmodell](threat_model.md#optionaler-vllm-pilot-ergänzung-29112026).
 
-## Document Security, 27.11.2026
+## Dokumentrisiken
 
 Qualitative Einschätzung, vorgeschlagene Rollen, keine erteilte Risikoannahme.
-[Prüfnachweise](../evaluation/security_results.md) beziehen sich auf lokale
+[Validierungsstand](../validation.md) beziehen sich auf lokale
 synthetische Tests. Frühere Imagebefunde weiter unten sind historische Scans;
 die damalige Aussage zur fehlenden Engine ist historisch. Lokale App-Builds,
 Mock-E2E und Trivy vom 28.11.2026 sind in [validation.md](../validation.md) belegt.
@@ -28,28 +43,11 @@ verfügbaren Fix; Zielhostabnahme und Risikoannahme bleiben offen.
 | DOC-R8 / P2 | Mockmetrik als empirischer Sicherheitsbeweis / M–H | real-ASR null, D nicht ausgeführt, paired Memory-Benchmark und separate echte PDFtests | repräsentativer gepaarter PDF-/Bildkorpus, Wiederholungen, echte Modelle/Hostmessung / Evaluation |
 | DOC-R9 / P0 | Berichtüberlauf ermöglicht unvollständige Freigabe / M–M | kombinierter Befunddeckel mit BLOCKED, Regression für Text+Metadaten | Verarbeitung nach fachlich/technischer Einzelfallprüfung separat neu vorbereiten; Original erhalten / Backend |
 
-### Reihenfolge bis zu den Präsentationen
 
-Lokale App-Docker-/Imagescans sind am 28.11.2026 nachgewiesen. Bis **15.12.2026**
-bleiben überprüfbare Zielhost-/Worker-Netzisolation und zielhostbezogene Neubauten/
-Scans offen; parallel fachlich bestätigten PA1-Experimentkatalog und
-freigegebene lokale Modellartefakte beschaffen. Danach einen kontrollierten
-PUBLIC-PDF→Human-Erstreview→lokale KI→Gegenprüfung→Human-Finale-Lauf mit
-Originalhash/Provenance und realen Messwerten zeigen. Ohne die Freigaben bleibt
-die Präsentation explizit ein synthetischer Demonstrator mit offenen Blockern.
-
-Vom **16.12.2026 bis 25.01.2027** zuerst gepaarte Evaluation und Expertenreferenz
-abschließen; dann bei vertretbarem Aufwand isoliertes Rendering/OCR und einen
-geprüften Klassifikator evaluieren. Vor **25.01.2027** Grenzen/Fehlschläge,
-Ressourcen- und Qualitätsdaten reproduzieren und Ergebnisse einfrieren.
-Private Produktivverarbeitung setzt zusätzlich SSO, Rechts-/Datenschutz-,
-Speicher-/Backup- und Infrastrukturabnahme voraus. Diese Termine sind eine
-priorisierte Arbeitsplanung, keine zugesagte oder bereits erfolgte Freigabe.
-
-## Erneutes Hardening, 27.11.2026
+## Transport und Lieferkette
 
 Vorgeschlagene Verantwortlichkeiten, keine erklärte Risikoannahme. Die konkreten
-Scans und Testgrenzen stehen im [Hardening-Bericht](hardening_results.md).
+Scans und Testgrenzen stehen im [Validierungsstand](../validation.md).
 
 | ID / Risiko | Wahrscheinlichkeit / Schaden | Maßnahme / Nachweis | Restrisiko / vorgeschlagener Owner |
 |---|---|---|---|
@@ -58,14 +56,14 @@ Scans und Testgrenzen stehen im [Hardening-Bericht](hardening_results.md).
 | SEC-R3: Modelltag wird nach Review verändert | M/H | volle Manifest-Digests und Freigaben vor Download/Routing/Chat | Server kann falsche Digests melden; Wechsel zwischen Prüfung/Inferenz möglich; echte Gewichtsbytes/Signaturen offen / Modellsteward |
 | SEC-R4: Bibliografie verliert Klassifizierung/Scope | M/H | immutable Eintragsklasse, IDs, Maximumregel, Fremdscope-Deny; acht neue Regressionen | künftige Adapter und berechtigte Fehlklassifizierung / Backend+Datenschutz |
 | SEC-R5: große/langsame API-/Modellnachricht | H/M | vor Handler 1-MiB-/15-s-Grenze; Antworten 8 MB, Modellgesamtdeadline | viele parallele Verbindungen und Zielhostlast unvermessen / Backend+IT |
-| SEC-R6: bekannte OS-Image-Schwachstellen | M/H | vollständiger Offline-Trivy-Scan; pip entfernt; keine Fixable-HIGH/CRITICAL-Ausnahme | je App-Image 100 HIGH und 2 CRITICAL ohne gemeldete Korrektur; kein Exploitability-Nachweis, Produktion weiterhin gesperrt / DevOps+Security |
+| SEC-R6: bekannte OS-Image-Schwachstellen | M/H | vollständiger Offline-Trivy-Scan; pip entfernt; keine Fixable-HIGH/CRITICAL-Ausnahme | aktuelle Zielimages nicht neu abgenommen; historische Imagezähler sind kein heutiger Exploitability-Nachweis; Produktion gesperrt / DevOps+Security |
 
-## Mosbach-/Quellen-Folgeaudit, 27.11.2026
+## Hochschulwissen und Quellen
 
 Qualitative Einschätzung, keine statistische Eintrittswahrscheinlichkeit oder
 unterzeichnete Risikoannahme. Verantwortlichkeiten sind vorgeschlagene Rollen.
 Ergebnisse beziehen sich auf lokale synthetische Tests, siehe
-[aktueller Ergebnisbericht](../evaluation/mosbach_results.md).
+[Validierungsstand](../validation.md).
 
 | Risiko-ID / Daten | Angriffsfläche / Wahrscheinlichkeit / Schaden | Technische Gegenmaßnahme | Organisatorisch / vorgeschlagener Owner | Test / tatsächlicher Befund | Restrisiko / Status |
 |---|---|---|---|---|---|
@@ -78,12 +76,12 @@ Ergebnisse beziehen sich auf lokale synthetische Tests, siehe
 | MOS-R7: Beeinflussung der Erstbewertung | API/UI-Resultate; M/H | gemeinsames Embargo, versionierte Entscheidungen | Bias-/Bedienungsstudie / Prüfungsverantwortliche | API-/UI-/Docker-E2E lokal bestanden | technische Unabhängigkeit beweist keine Biasfreiheit; offen |
 | MOS-R8: unverwaltete Analyse / Kontexte | globale Taskreferenzlöschung; M/M | DELETE entfernt nur eigenen Task; TTL/Shutdown | Betrieb/Restoreprozess / Backend+IT | gezielter API-Regressionstest bestanden | Crash/Backups/Swap außerhalb Appgarantie; Codefehler behoben |
 
-## Bestehendes Basis-Risikoregister
+## Übergreifende Betriebsrisiken
 
 Stand: 2026-11-26. Qualitative Engineering-Einschätzung, keine gemessenen
 Wahrscheinlichkeiten oder unterzeichnete Risikoannahme. Alle Owners sind vorgeschlagene
 Rollen. Tatsächliche lokale Testergebnisse stehen ausschließlich in
-[privacy_test_results.md](privacy_test_results.md); die Spalte Test benennt Verfahren,
+[Validierungsstand](../validation.md); die Spalte Test benennt Verfahren,
 keine zusätzliche Behauptung bestandener Hochschultests. Hoch = H, Mittel = M.
 
 | Risiko / betroffene Daten | Wahrscheinlichkeit / Schaden | Technische Maßnahme | Organisatorische Maßnahme / Owner | Testverfahren | Restrisiko / Status |

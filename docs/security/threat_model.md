@@ -84,7 +84,7 @@ Eingängen werden durch den aktuellen kontrollierten PUBLIC-Pilot präzisiert.
 
 Bibliografische Metadaten können fehlerhaft oder manipuliert sein; ein bestätigter
 DOI-Treffer ist kein Wahrheitsbeweis. Ergebnisse sind menschlich zu prüfen. Weitere
-Vertrauensgrenzen und Datenfluss siehe [Research Privacy](../research/research_privacy.md).
+Vertrauensgrenzen und Datenfluss siehe [Research Privacy](research_privacy.md).
 
 Stand: 2026-11-26. Assets: Unternehmensgeheimnisse, Arbeiten, Identitäten,
 Bewertungen, Gutachten, Kontexte, Zugangsdaten und geschützte technische Audits.
@@ -116,4 +116,4 @@ Sicherheitsentscheidungen sind keine akademischen Entscheidungen. Ein erkannter
 Manipulationshinweis darf nur zur menschlichen Sicherheitsprüfung führen. Freigaben
 für Datenzweck, Verarbeitung, Infrastruktur und konkrete Sperrvermerke bleiben
 getrennte organisatorische Nachweise. Tests und offene Punkte siehe
-[Ergebnisse](privacy_test_results.md) und [Readiness](production_readiness.md).
+[Validierungsstand](../validation.md) und [Readiness](production_readiness.md).

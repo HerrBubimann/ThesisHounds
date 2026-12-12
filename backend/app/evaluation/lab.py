@@ -22,9 +22,13 @@ from app.agents.adaptive_assessment import PLANNING_SYSTEM
 from app.assessments.adversarial_verification import ADVERSARIAL_SYSTEM
 from app.assessments.ai_review import SIMPLE_SYSTEM, SYSTEM, AISecondReviewer
 from app.assessments.coverage import check_coverage
+from app.assessments.evidence_graph import build_graph, enrich_graph
+from app.assessments.methods import MethodRegistry
 from app.assessments.profile_registry import ProfileRegistry
+from app.assessments.verification import scientific_review
 from app.config import Settings
 from app.core.configuration import RuntimeConfig
+from app.evaluation.datasets import DatasetManifest
 from app.evaluation.metrics import (
     HumanReferenceSet,
     ablation_comparisons,
@@ -158,7 +162,14 @@ async def run_experiment(
     hardware_id="UNSPECIFIED",
     pilot_dir: Path | None = None,
     profile_id="pa1-example",
+    dataset_manifest: DatasetManifest | None = None,
 ) -> dict:
+    if dataset_manifest:
+        dataset_manifest.require_use(
+            request.document_ids or ["synthetic-evaluation"], purpose="EVALUATION"
+        )
+        if request.variations != ["baseline"]:
+            raise ValueError("Frozen dataset evaluation requires baseline content")
     profile = ProfileRegistry(config.directory / "assessment_profiles").get(profile_id, "PA1")
     if profile.status not in {"EXAMPLE", "EXPERIMENT"} or profile.data_classification != "PUBLIC":
         raise ValueError("Evaluation export is restricted to the public synthetic example catalog")
@@ -169,6 +180,7 @@ async def run_experiment(
     if not gateway.is_mocked() and profile.status != "EXPERIMENT":
         raise ValueError("REAL_EVALUATION_REQUIRES_CONFIRMED_CATALOG")
     rows, calls = [], 0
+    methods = MethodRegistry(config.directory / "method_profiles")
     for document_id, variation, ablation in product(
         request.document_ids or [None], request.variations, request.ablations
     ):
@@ -179,6 +191,10 @@ async def run_experiment(
             for repeat in range(request.repeats):
                 document, catalog, local, order = condition(config, profile, variation, base)
                 dataset_hash, profile_hash = digest(document.pages), digest(catalog.model_dump())
+                if dataset_manifest and dataset_hash != next(
+                    c.content_sha256 for c in dataset_manifest.cases if c.id == document.document_id
+                ):
+                    raise ValueError("Frozen dataset content hash mismatch")
                 remaining = request.max_total_model_calls - calls
                 if remaining <= 0:
                     break
@@ -215,6 +231,7 @@ async def run_experiment(
                 # Same provider, policy and semaphore for every condition; only reviewed server
                 # assignments vary. No additional provider or network connection is introduced.
                 try:
+                    graph = build_graph(document)
                     findings = await AISecondReviewer(gateway, local).review(
                         document.analysis_id,
                         document,
@@ -228,7 +245,18 @@ async def run_experiment(
                         planning_mode={"A": "off", "B": "regex_baseline", "C": "semantic"}.get(
                             planning_variant
                         ),
+                        graph=graph,
                     )
+                    graph = enrich_graph(document, graph, findings)
+                    row["scientific_review"] = scientific_review(
+                        document,
+                        catalog,
+                        graph,
+                        findings,
+                        method_version=methods.version,
+                        reference_version="NOT_USED_IN_EXPERIMENT",
+                    )
+                    row["graph_version"] = graph.id
                     flat = [v for f in findings for v in [f, *f.supplemental]]
                     coverage = check_coverage(catalog, findings)
                     scoped_reference = (
@@ -302,6 +330,9 @@ async def run_experiment(
         "data_classification": "PUBLIC",
         "version": "evaluation-lab.v1",
         "finding_fingerprint_version": "scientific-evidence.v2",
+        "dataset_manifest_sha256": digest(dataset_manifest.model_dump())
+        if dataset_manifest
+        else None,
         "run_at": now().isoformat(),
         "mocked": gateway.is_mocked(),
         "hardware": {

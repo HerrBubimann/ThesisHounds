@@ -11,8 +11,8 @@ Rechte; eine fachlich manipulierte, formal gültige Antwort bleibt trotzdem mög
 Implementierung: `backend/app/security/document_security.py`,
 `injection_detection.py`, `tool_permissions.py`, `backend/app/llm/gateway.py`,
 `backend/app/workflows/assessment_workflow.py`. [PDF-Grenzen](pdf_security.md),
-[Agentengrenzen](agent_security.md), [Benchmarks](../evaluation/prompt_injection_benchmark.md),
-[tatsächliche Prüfergebnisse](../evaluation/security_results.md).
+[Agentengrenzen](agent_security.md), [Benchmarks](../evaluation/evaluation_plan.md),
+[Validierungsstand](../validation.md).
 
 ### Erkennung und Entscheidung
 

@@ -28,6 +28,7 @@ RUN apt-get update \
     && install -d -m 0700 -o 10001 -g 10001 /public-staging
 COPY --chown=10001:10001 backend/app /app/app
 COPY --chown=10001:10001 config /app/config
+COPY --chown=10001:10001 Prüffragen/thesishounds_kriterienkatalog.yaml /app/Prüffragen/thesishounds_kriterienkatalog.yaml
 USER 10001:10001
 EXPOSE 8000
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--no-access-log"]

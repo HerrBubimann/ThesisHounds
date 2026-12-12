@@ -1,0 +1,34 @@
+id: SOFTWARE_PROTOTYPE
+version: draft.v1
+approval_status: DRAFT
+detection_signals:
+- requirements
+- architecture
+- tests
+exclusion_signals:
+- mention only
+- planned without applied procedure
+prerequisites:
+- research objective
+- original procedure evidence
+checks:
+- id: requirements_traceability
+  dimension: CONSISTENCY
+  required_evidence_types:
+  - requirements and test results
+  trigger: expert confirmed applied method
+  rule_or_module: methodology
+  expected_output: anchored questions with uncertainty and counterevidence; no automatic
+    judgment
+exceptions:
+- prototype does not imply production readiness
+applicable_work_types:
+- PA1
+- PA2
+- BA
+criterion_ids:
+- '2.2'
+- '2.6'
+reference_ids: []
+test_cases:
+- ORCH-01

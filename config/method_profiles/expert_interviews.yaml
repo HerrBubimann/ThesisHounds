@@ -1,0 +1,24 @@
+id: EXPERT_INTERVIEWS
+version: draft.v1
+approval_status: DRAFT
+detection_signals: [documented participant selection, interview protocol, coding procedure]
+exclusion_signals: [interviews mentioned only, planned interviews without collected data]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: coding_traceability
+    dimension: QUALITY
+    required_evidence_types: [sampling, protocol, coding]
+    trigger: applied interview study
+    rule_or_module: methodology
+    expected_output: anchored questions on selection and interpretation; preserve alternatives
+  - id: reproducibility
+    dimension: QUALITY
+    required_evidence_types: [procedure, parameters]
+    trigger: applied empirical method
+    rule_or_module: methodology
+    expected_output: reproducibility questions with original anchors
+exceptions: [confidential transcripts require restricted local review, no minimum sample size]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '2.6']
+reference_ids: []
+test_cases: [ORCH-01, ORCH-02, EVAL-01]

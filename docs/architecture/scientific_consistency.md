@@ -1,66 +1,77 @@
-# Wissenschaftliche Konsistenz und Evidenzqualität
+# Wissenschaftliche Evidenz und Verifikation
 
-OFF-3/4/5: strukturierte Beziehungen ergänzen den bestehenden kriteriumsweisen
-Zweitreview. Die Analyse erfindet weder Hochschulkriterien noch eine Graphdatenbank.
+Stand: 13.12.2026. Die Verarbeitung erweitert den bestehenden kriteriumsbezogenen
+Zweitreview. Sie erfindet keine Hochschulkriterien oder fachlich gesicherten Tatsachen.
 
-Fünfzehn Aspekte: Forschungsfrage, Ziel, Theorie, Forschungsstand, Methode, Datenerhebung,
-Analyse, Ergebnisse, Diskussion, Limitationen, Fazit, Hypothese, Quelle, Datensatz
-und Experiment. Der lokale Strukturindex
-liefert referenzierte Kandidaten, keine zuverlässige semantische Inhaltsklassifikation.
-Leere Kandidatenlisten bedeuten keine fehlenden Kapitel oder unbeantworteten Fragen.
+## Gemeinsame Grundlage
 
-Das lokale Modell kann unter dem zugewiesenen Kriterium ALIGNED,
-POSSIBLE_CONTRADICTION, UNANSWERED, UNSUPPORTED_CONCLUSION oder NOT_ASSESSABLE
-vorschlagen. Der Server fordert für eine geerdete Beziehung mindestens zwei
-verschiedene echte Textspannen und unterschiedliche Aspekte. Falsche/duplizierte
-Belege bleiben INSUFFICIENT_EVIDENCE. Auch ein GROUNDED_PROPOSAL beweist keine
-fachliche Richtigkeit und erzeugt keinen automatischen Kritikpunkt. Nicht aktivierte
-DHBW-Profile bleiben Kandidaten; die Demo verwendet ausdrücklich Beispielkriterien.
+`build_graph` erzeugt aus Originaltext exakte versionierte Spans und Strukturkandidaten.
+`enrich_graph` verarbeitet bereits vorhandene wissenschaftliche Claim-Ausgaben in
+einer neuen Graphversion; es gibt dafür keine zweite Modell-Claim-Extraktion.
+Dokumentreihenfolge ist OBSERVED, wissenschaftliche Relationen bleiben INFERRED.
+Kapitelanker und leere Kandidatenlisten beweisen weder Inhaltsklasse noch Abwesenheit.
 
-| Evidenzzustand | Bedeutung |
-|---|---|
-| DIRECT_EVIDENCE | ein passendes Textzitat; keine bestätigte Interpretation |
-| MULTIPLE_EVIDENCE | mehrere unterschiedliche passende Belege |
-| INFERRED | textlich geerdeter Beziehungsvorschlag, Schlussfolgerung menschlich prüfen |
-| CONTRADICTORY | Konflikt mit textlich passendem Gegenbeleg; dessen Deutung bleibt zu prüfen |
-| INSUFFICIENT | falsche/unzulängliche Belege, Zitat außerhalb Modellkontext oder ungelöster Reviewkonflikt |
-| NOT_ASSESSABLE | fachlich im gelieferten Kontext nicht beurteilbar |
+Die fachlichen Spuren umfassen Argumentation, Methodik, Literatur sowie Qualität/
+Balance. Research Alignment verknüpft Frage, Methode, Ergebnisse und Fazit als
+Kandidaten. Validität, Beitrag und Reproduzierbarkeit erzeugen begründete Rückfragen;
+ohne geeignete Quellen entsteht kein globaler Neuheits- oder Wahrheitsnachweis.
 
-Vorhandene `evidence_status`-Textprüfungen bleiben als separate Dimension erhalten.
-Unterstützende und widersprechende Belege tragen Scope, Klasse, Originalspannen
-und Prüfstatus. Reasoning, offene Fragen, unverifizierbare Aspekte, Verifikationsrunden
-und menschliche Feedbackversionen werden zusätzlich gespeichert. Ursprüngliche
-Modellaussagen bleiben erhalten; Korrekturen sind getrennte Vorschläge/Annotationen.
-
-Challenge sucht gezielt Gegenargumente und andere Kapitel. Eine spätere Zustimmung
-löscht frühere Konflikte nicht. Modellkonsens ist kein Wahrheitsnachweis; UNSUPPORTED
-mit erfundenem Gegenbeleg wird nicht als bestätigte Widerlegung gewertet. Alle
-Prüfungen bleiben in der lokalen Gateway-/Privacygrenze.
-
-## Strukturierte wissenschaftliche Aussagen
+## Claims, Beziehungen und Gegenbelege
 
 `AIObservation.scientific_claims` unterscheidet Tatsachenbehauptung, Hypothese,
 eigenes Ergebnis, Schlussfolgerung, methodische Annahme, Verallgemeinerung und
-literaturbasierte Aussage. Pro Kriterium maximal sechs Kandidaten mit Originalstelle,
-Unterstützung, Gegenbelegen, Literatur-IDs und begründeter Modellbedenkenkategorie.
-`update_evidence` prüft diese mit dem vorhandenen Evidence Validator und der lokalen
-Citation Verification Engine. Mehrdeutige Literatur-IDs werden nicht aufgelöst.
-Quellenmetadaten bestätigen keine semantische Unterstützung. Fehlende Belege,
-unpassende Zitate und mögliche fachliche Fehler sind getrennte Zustände; das Modell
-kann keinen fachlichen Fehler deterministisch bestätigen.
+literaturbasierte Aussage. Pro Kriterium sind höchstens sechs Kandidaten mit
+Originalstelle, Unterstützung, Gegenbelegen, Quellen-IDs und Begründung vorgesehen.
+`update_evidence` prüft Fundstellen mit dem bestehenden Validator und lokalen Quellenchecks.
 
-Die JSON-Beziehungsgraphen erweitern dieselben Beziehungen. Knoten tragen genaue
-Originalreferenzen, Kanten Kriterium, Herkunft und Evidenzzustand. Selbst geerdete
-Beziehungen bleiben CANDIDATE und fachlich menschlich zu prüfen. Die ersten beiden
-Belegstellen gehören in der Modellstruktur zu Quelle und Ziel der Beziehung; weitere
-Stellen liefern Kontext. Diese Zuordnung selbst ist eine Modellinterpretation.
-Regex-Kapitelanker sind Suchkandidaten, keine semantische Graphvalidierung. Aus
-leeren Kandidatenlisten folgt kein nachgewiesener fehlender Zusammenhang.
+Beziehungen wie ALIGNED, POSSIBLE_CONTRADICTION, UNANSWERED oder
+UNSUPPORTED_CONCLUSION bleiben Modellinterpretationen. Geerdete Beziehungen
+brauchen unterschiedliche echte Spans und Aspekte; ein GROUNDED_PROPOSAL ist kein
+bestätigter Kritikpunkt. Mehrdeutige Quellen-IDs werden nicht erfunden aufgelöst.
 
-Der initiale Review liefert den Critical-Reviewer-Vorschlag; die vorhandene unabhängige
-Gegenprüfung übernimmt die Counter-Reviewer-Rolle. Höchstens zwei Runden teilen
-ein `agent_timeout_seconds`-Zeitbudget für Routing und Inferenz. Der deterministische
-Arbiter fasst Status, Konflikt und menschlichen Klärungsbedarf zusammen; er erzeugt
-keinen Modellkonsens und keinen neuen fachlichen Wahrheitsanspruch. Vorherige
-Modellaussagen werden als Interpretationen weitergegeben und Originalreferenzen
-erneut geprüft. Details und Messgrenzen: [Prüfbericht](../evaluation/scientific_reasoning_results.md).
+| Evidenzqualität im bestehenden Befund | Bedeutung |
+|---|---|
+| DIRECT_EVIDENCE / MULTIPLE_EVIDENCE | Ein oder mehrere passende Textbelege; Interpretation offen |
+| INFERRED | Textlich geerdeter Beziehungsvorschlag |
+| CONTRADICTORY | Passender Gegenbeleg, dessen Deutung weiter geprüft wird |
+| INSUFFICIENT | Unzulängliche Belege, Kontext- oder Reviewkonflikt |
+| NOT_ASSESSABLE | Im vorliegenden Kontext fachlich nicht beurteilbar |
+
+Diese Qualität, der mechanische `evidence_status` und der wissenschaftliche
+Verifikationsstatus sind getrennte Dimensionen. Die ursprüngliche Modellaussage
+bleibt als Kandidat erhalten; menschliche Korrektur/Annotation überschreibt sie nicht.
+
+## V1–V5 im wissenschaftlichen Output
+
+`verification.scientific_review` projiziert die bestehenden Befunde auf Unified
+Findings und protokolliert jede Verantwortung mit Eingabehash und Version.
+
+| Stufe | Tatsächliche Verarbeitung | Aussagegrenze |
+|---|---|---|
+| V1 | Exakter Anker und Extraktionsqualität | Falscher/mehrdeutiger Anker INVALID; unzureichende Extraktion NOT_VERIFIABLE; Suche beweist keine semantische Absenz |
+| V2 | Bedeutung anhand der vorhandenen Gegenprüfung | Kein eigener Wahrheitsbeweis; fehlende oder unsichere Prüfung bleibt UNRESOLVED |
+| V3 | Begrenzter adversarialer Kontext-/Gegenbelegreview | Spätere Zustimmung entfernt früheren Dissens nicht; keine erzwungene Mehrheit |
+| V4 | Exakte gleiche Typ-/Status-Dubletten gruppieren, Provenienz und Gegenbelege erhalten | Ähnliche Wörter/gleiche Seite beweisen keine gemeinsame Ursache; Konfliktkandidaten sichtbar |
+| V5 | Extraktive Zusammenstellung vorhandener Befunde und Fragen | Keine neuen Tatsachen, keine KI-Note; unsichere Befunde als offene Fragen |
+
+V2/V3 verwenden die vorhandene bounded Gegenprüfung, keine vorgetäuschten zusätzlichen
+Modellaufrufe. Herstellerunterschied ist nur ein technisches Unabhängigkeitskriterium.
+INVALID wird im neuen wissenschaftlichen Output nur im geschützten Prüfprotokoll
+geführt; Legacy-Ansichten bleiben ausdrücklich gewarnte Kompatibilitätskandidaten.
+
+## Zahlen und lokale Werkzeuge
+
+`routine_checks.py:numerical_consistency` verwendet extrahierten Originaltext,
+Decimal-Arithmetik, bekannte Einheiten und konservative Rundung. Metrikvergleiche
+brauchen passende Experiment-/Modell-/Datensatz-/Splitangaben; erkannte abweichende
+Seeds, Runs, Folds oder Aggregationsarten verhindern einen vorschnellen Konflikt.
+Mehrdeutige Werte, Tabellen, Intervalle und unlesbare Objekte bleiben ungeprüfte
+Kandidaten. Ein nicht gefundener Textanker bedeutet nicht, dass die Abbildung im Original fehlt.
+
+Quellen-, Sprach-, Retrieval- und Zitierformatdienste sind lokale begrenzte
+Prüfpfade. Optionale GROBID-, Embedding-, LanguageTool- und citeproc-Artefakte
+brauchen eigene Freigaben; fehlende Dienste werden nicht als fachlicher Erfolg ausgegeben.
+[Werkzeuge und Betrieb](../research/local_scientific_infrastructure.md).
+
+[Verträge im Code](../../backend/app/assessments/contracts.py) ·
+[Methodenplanung](semantic_adaptive_planning.md) · [Testnachweise](../validation.md).

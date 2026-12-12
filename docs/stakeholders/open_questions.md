@@ -1,27 +1,43 @@
-# Questions for Herrn Sturm and other reviewers
+# Offene Entscheidungen und Freigaben
 
-Documentation reviewed 2026-11-28; the questions originally recorded on 2026-11-26 remain open in the available evidence. No answer or approval has been inferred. Suggested
-decision owners are roles to confirm during the meeting.
+Stand: 13.12.2026. Gemeinsame Liste für fachliche, organisatorische, rechtliche und
+technische Entscheidungen. **Keine der hier genannten Freigaben wurde erteilt.**
+Rollen sind vorgeschlagene Zuständigkeiten; eine UI-Bestätigung ersetzt keinen
+institutionellen Beschluss und keine Rechtsprüfung.
 
-| Topic | Questions / requested material | Proposed owner |
+| Entscheidung / benötigter Nachweis | Zuständigkeit zur Bestätigung | Verhalten bis zur Klärung |
 |---|---|---|
-| Work types | What distinguishes PA1, PA2 and BA in scientific depth, scope and mandatory criteria? Are variants faculty/program-specific? | Academic reviewers |
-| Official catalogs | Which approved criteria, versions, weights, maxima, optional criteria and interpretation notes apply? Who approves subsequent changes? | Rubric owner |
-| Palleduhn document | Please identify the exact document, author/version, intended use and authoritative sections. May it be processed locally for extraction? | Academic reviewers |
-| Human first review | Must a completed form be uploaded, or is an in-app structured review acceptable? What does explicit completion mean? Are points optional? | Academic reviewers |
-| Independent AI scope | Which criteria need AI support, what constitutes sufficient evidence, and how should missing information be reported? | Academic reviewers |
-| Release/verification | Who releases the independent reviews? Is a separate human evidence check required before comparison? How are corrections and disagreement recorded? | Academic reviewers |
-| Points/grades | Are AI point suggestions permitted at all? Which official scales/rounding/weights apply? Is top-down distribution defensible or unwanted? | Academic/rules owner |
-| Final wording | Which sections and level of detail are useful for manual transfer to the official form? Is Markdown sufficient? | Academic reviewers |
-| Security incidents | Who reviews suspected manipulation, what evidence is needed, and what procedural rights apply? No automatic grade consequence is implemented. | Academic/security owner |
-| Public research | Which providers, query types and exportable metadata are permitted? Who may declassify/approve ambiguous searches? | Privacy/academic owner |
-| Internal research | Which internal documents are approved, who owns access, and what must never be retrieved across analyses? | Data owner/IT |
-| Privacy | Permitted data classes, purposes, retention, deletion, logs, location, identity handling and approval process? | Privacy officer/data owner |
-| University inference | Server/DNS, GPU/VRAM/RAM/storage, model sizes, capacity, quotas, concurrency, VPN, auth, TLS/CA, monitoring and outage process? | University IT |
-| Model provisioning | Who reviews licenses, publisher/revision, conversion, artifact hashes, security, compatibility and benchmark evidence? | IT/model steward |
-| Evaluation data | Are consented/redacted test works and independent expert reference reviews available? What is the study ethics/privacy process? | Academic/evaluation lead |
-| Bias evaluation | May we run controlled delayed-versus-immediate AI disclosure conditions, and recruit qualified reviewers? | Evaluation/ethics owner |
-| Optional Azure | Is there a reason to evaluate Azure? What additional contractual, residency, identity and egress requirements would apply? | IT/privacy owner |
+| Autoritativer DHBW-Gutachtenbogen 2020/2023, PA1/PA2/BA-Niveaus und Kriterienfassung | Prüfungsamt, Studiengang, Fachgutachter | 126-Fragen-Katalog und institutionelle Profile bleiben Entwürfe |
+| Gewichte, Quellen-/Umfangsregeln, Schwellen, K.o.-Definitionen und MENSCH-Scope, insbesondere Eigenständigkeit | Fach-/Regelverantwortliche | Keine automatische Aggregation, KI-Note oder Eigenständigkeitsfeststellung |
+| Geltende StuPrO/Übergangsregel für DS23/24/25 und WI-/Palleduhn-Original | Prüfungsamt, Studiengang, Dokumentinhaber | Keine Gleichsetzung mit anderen Standorten oder öffentlich ähnlich benannten Formularen |
+| Jahrgangsgebundene Format-/Seitenzählungs-/Abstract-/Zitiervorgaben und widersprüchliche Quellenstände | Studiengang, Fakultät, Fachgutachter | Konflikte sichtbar, keine normative automatische Auswahl |
+| Freigabe der ML-/Interviewprofile und der neun weiteren Methodenentwürfe | Benannte Methodikexperten | Alle Profile DRAFT; keine universellen Mindeststichproben |
+| Umgang mit Teilresultaten, Freeze-Korrekturen, Gutachtenformat und Widersprüchen | Prüfungsverantwortliche | Teilfreigabe deaktiviert, ursprüngliche Snapshots unveränderlich |
+| Verantwortlicher, Verarbeitungszweck, Rechtsgrundlage, Informations-/Betroffenenrechte und Prüfungsprozess | Hochschule, Datenschutz, Rechtsstelle | Private Verarbeitung und Produktion bleiben gesperrt |
+| KI-rechtliche Einordnung und Erforderlichkeit einer DSFA | Verantwortlicher, Rechtsstelle, Datenschutz | Keine rechtliche Einstufung oder Ausnahme durch die Software |
+| Unternehmensautorisierung, NDA/Sperrvermerk, Personenkreis und Zugriffs-/Prüfrechte | Hochschule, Partnerunternehmen, Datenschutz | Fehlender Sperrvermerk oder Pseudonymisierung gilt nicht als Erlaubnis |
+| SSO, Gutachterzuweisung, Mandanten, Ausnahmezugriff und Administratorrollen | Hochschul-IT, Identitätsbetrieb, Prüfungsamt | Gemeinsame Demo-Identität ist keine produktive Anmeldung |
+| Inferenz-/Parserhost, DNS/TLS/Netze, GPU/RAM/Quoten, Kontext-/Cacheisolation | Hochschul-IT, Informationssicherheit | Keine Freigabe aus Mock-/Schema-/Composeprüfungen ableiten |
+| Verschlüsselung, Schlüsselverwaltung, vollständige Fall-/ACL-/Release-Recovery | Hochschul-IT, Informationssicherheit | Runtime bleibt flüchtig; SQLite-Dateitests sind keine Gutachtenakte |
+| Archiv-/Löschfristen, Logs, Backups, Restore und Vorfallkontakte | Prüfungsamt, Archiv, Datenschutz, IT | Technische TTL ist keine institutionelle Aufbewahrungsregel |
+| Modelllizenzen, Herausgeber/Revision, Artefakthashes und reale Sicherheits-/Qualitätsmessung | Modellverantwortliche, IT, Fachgutachter | Lokale Piloten nur mit jeweils vorhandenen Belegen |
+| Referenzkurator, Metadaten-/Abstract-/Volltextrechte, Gültigkeit und Prüftermine | Bibliothek/Kurator, Fachgutachter, Datenschutz | Keine erfundenen Quellen und keine externe Recherche aus privaten Arbeiten |
+| Zulässige externe Metadatenabfragen und getrennte interne Wissensbestände | Dateninhaber, Datenschutz, IT | Egress default deny; höchste Schutzklasse bleibt erhalten |
+| Referenzarbeiten, unabhängige Expertenlabels, Studiendesign/Power, Bias und Akzeptanzgrenzen | Evaluation, Fachgutachter, Ethik/Datenschutz | Keine wissenschaftliche Freigabe oder bestätigte Zeitersparnis |
+| Optionaler Panel-/Multimodal-/Cloudbedarf | Fachverantwortliche, IT, Datenschutz | Nicht aktiviert; Nutzen und zusätzliche Grenzen zuerst belegen |
 
-Record decisions with date, authority, exact source/version and unresolved objections.
-Do not turn meeting assumptions into official rubric content or infrastructure access.
+## IDs und Beschlussnachweis
+
+OF-01 bis OF-14 des [Katalogentwurfs](../../Prüffragen/thesishounds_kriterienkatalog.yaml)
+bleiben offen. Die historischen CT-01, CT-03, CT-04 und CT-06 sind Konzeptreferenzen,
+keine bestätigten Beschlüsse. Vollständige Herkunft im lokalen Inventar
+`reports/open-identifiers-2.0.json`.
+
+Jede Entscheidung benötigt Datum, benannte Autorität, genaue Quelle/Version,
+Geltungsbereich und dokumentierte Einwände. Freigabebelege bleiben getrennt von
+importierten Kandidaten. Technische Umsetzung wird erst nach Code-/Testnachweis
+als implementiert geführt; fachliche Freigabe ist davon unabhängig.
+
+[Produktionsvoraussetzungen](../security/production_readiness.md) ·
+[Rechtliche Arbeitsgrundlage](../security/legal_requirements.md) ·
+[DHBW-Quellen](../dhbw/mosbach_sources.md).

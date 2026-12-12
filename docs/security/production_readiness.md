@@ -1,73 +1,42 @@
-# Production readiness: BLOCKED
+# Produktionsvoraussetzungen
 
-**Inferenz-Engines, 29.11.2026:** Der optionale vLLM-PUBLIC-Pilot und die
-der optionale Magnitude-PUBLIC-Pilot heben keine Sperre auf. Beide sind nur mit Mocks
-getestet; GPU-, Netzwerk-, Cache-, Log- und Modellqualitätsabnahme fehlen, und
-kein Modellartefakt ist durch diese Implementierungen freigegeben.
-[vLLM Security Review](vllm_security_review.md) ·
-[Magnitude Security Review](magnitude_security_review.md).
+Stand: 13.12.2026. **Produktiver Hochschulbetrieb und vertrauliche Arbeiten bleiben
+gesperrt.** Standard ist DEVELOPMENT mit Mock und synthetischen Daten; kontrollierte
+PUBLIC-Piloten besitzen eigene Voraussetzungen. Grüne Softwaretests sind keine
+Datenschutz-, Hochschul-, Host- oder wissenschaftliche Freigabe.
 
-**Document Security, 27.11.2026:** zusätzliche PDF-Preflight-/Ressourcenprüfungen,
-Python-Audithook, Tool-/Modell-/Actorscope und menschliche Verdachtsprüfung sind
-lokal getestet. [737 Tests / tatsächliche Grenzen](../evaluation/security_results.md).
-Diese Maßnahmen ersetzen weder OS-Sandbox-/Zielhostabnahme noch freigegebene
-Modelle, Fachkatalog, OCR-/Bildprüfung oder Datenschutz-/SSO-/Speicherfreigaben.
-Das Sicherheits-Definition-of-Done und private Produktion bleiben offen.
+## Erforderliche Nachweise
 
-**Remediation 27.11.2026:** Die Produktionssperren bleiben unverändert. Neu ist ein
-begrenzter Operator-PDF-Pfad für synthetische/geprüfte öffentliche Testdaten und
-ein kontrollierter `local_pilot`-Anschluss an den vorhandenen Ollama-Adapter.
-Realer Lauf, Modellartefakte und PA1-Experimentbestätigung fehlen weiterhin.
-Die früher genannten Remediation-Markdown-Dateien fehlen im Checkout.
-Aktuelle Belege stehen im [Validierungsstand](../validation.md), die tatsächlich
-vorhandene Pilotanleitung im [Setup](../setup.md#kontrollierter-public-pilot).
-Die nachfolgenden Tabellen beschreiben die vorangegangene Sicherheitsbasis;
-der begrenzte PUBLIC-Worker ist keine Freigabe privater Parser oder Hochschuldaten.
-
-Das erneute [Hardening vom 27.11.2026](hardening_results.md) hebt diese Sperre nicht
-auf. Insbesondere sind die offenen HIGH-/CRITICAL-Basisimagebefunde zu bewerten;
-ein bestandenes Gate für **behebbare** Befunde ist keine Produktivfreigabe.
-
-Mosbach-Erweiterung 27.11.2026: Öffentliche Import-CLIs und Regelkandidaten heben
-die Sperre nicht auf. Kein interner Palleduhn-Import, produktiver Parser oder
-institutionell freigegebenes Profil wurde aktiviert. MODEL_PROVISIONING bleibt
-ebenso wie PUBLIC_RESEARCH als Analysemode gesperrt. Neue Arbeitsgrundlagen:
-[Sicherheitscheckliste](security_release_checklist.md), [Rechtsprüfung](legal_requirements.md),
-[DSFA-Vorprüfung](dsfa_precheck.md) und [Hochschulfragen](../dhbw/open_questions.md).
-
-Das System ist eine Entwicklungsdemo mit synthetischen oder unabhängig geprüften,
-registrierten öffentlichen Testdaten. **Keine vertraulichen wissenschaftlichen Arbeiten
-hier eingeben, hochladen oder in Entwicklerwerkzeuge kopieren.**
-Der Defaultprovider ist ein In-Process-Mock. Ein gewöhnlicher Benutzer kann weder
-Modus, Klassifizierung, Modellendpunkt noch Netzwerkrechte über das UI ändern.
-
-`require_supported_mode` verweigert alle Modi außer DEVELOPMENT. Der Hochschulstack
-setzt explizit UNIVERSITY_SECURE und startet deshalb absichtlich nicht. Das Gate
-akzeptiert weder eine Umgebungsvariable `approved=true` noch eine selbst ausgefüllte
-Datei als Infrastruktur-/Rechtsnachweis. Es gibt keinen produktiven Freigabeschalter.
-
-| Erforderlicher Nachweis / Implementierung | Iststand |
+| Bereich | Vor Freigabe zu bestätigen |
 |---|---|
-| Freigabe und technische Abnahme der Hochschulinfrastruktur | nicht vorhanden |
-| Funktionierende Hochschulauthentifizierung und Serviceidentitäten | Adapter fehlt; nur synthetische Demoidentität |
-| Objektzuweisung / rollenunabhängige Rechte | implementierte Service-ACL; echte Identitätsquelle fehlt |
-| Lokale Modelle, Gewichte/Digests, Lizenz und Einsatzfreigaben | ausschließlich Demo-/Kandidatenstatus |
-| Sperrvermerk-/NDA- und Verarbeitungsautorisierung pro Arbeit | organisatorisch offen |
-| Nachgewiesene Default-Deny-Isolation inklusive DNS/IPv6/Hostpfaden | Konfiguration/Vorlage und CI-Probe geliefert; Zielhost nicht geprüft |
-| TLS, interne Authentifizierung und Zertifikatsbetrieb | Hochschul-Endpunktadapter nicht freigegeben; mTLS fehlt |
-| Geschützte Speicher, Schlüssel, verschlüsselte Backups | nicht auf Zielsystem nachgewiesen |
-| Isolierte sichere Dokumentenparser / Malwareprüfung / OCR | kontrollierter PUBLIC-PDF-Preflight/Worker implementiert; vollständige private OS-/Malware-/OCR-Abnahme fehlt |
-| Löschkonzept und Restore-/Backupabnahme | Demo-TTL/Delete implementiert; produktive Fristen und Nachweise offen |
-| Geschütztes Logging und unabhängige Auditintegrität | inhaltsarme lokale Audits; manipulationsgeschützter Betrieb offen |
-| Datenschutz-/Sicherheitstests | aktuelle lokale Nachweise in [validation.md](../validation.md); historische Privacychecks separat |
-| Dokumentierte Restrisiken und benannte Verantwortliche | Vorschlag vorhanden; keine Risikoannahme erklärt |
-| DSGVO, DSFA, Sperrvermerke, Hochschul-/Prüfungsrecht und KI-Verordnung | zuständige Prüfung und Freigabe offen |
+| Recht und Verantwortung | Zweck, Rechtsgrundlage, Rollen, Prüfungsprozess, Unternehmensautorisierung und gegebenenfalls DSFA |
+| Identität und Zugriff | Hochschul-SSO, Mandanten-/Fallzuweisung, Ausnahmezugriff und Administratorgrenzen |
+| Speicherung | Verschlüsselte vollständige Fall-/ACL-/Release-Haltung, Schlüssel, Backups, Restore, Audit und Löschfristen |
+| Parser und Dokumente | OS-/Malware-/Ressourcensandbox, OCR/Hidden-Content-/Bildgrenzen, Originalvorschau und Quarantäne |
+| Netze und Inferenz | TLS/Identität, DNS/IPv6-/Host-Egress, Kontext-/Cache-/Scratchisolation sowie reale Lösch-/Neustarttests |
+| Modelle | Lizenzen, exakte Artefakte, Lieferkette, freigegebene Engine und gemessene reale Qualität/Ressourcen |
+| Bewertungsrahmen | Autoritative Profile, Arbeitstypen, menschliche Fragen, Regeln und fachliche Methodenfreigaben |
+| Anwendung | Embargo-/MANUAL_ONLY-/Revisionsregressionen, Browser-/Barrierefreiheitsprüfung und sicherer Betrieb |
+| Wissenschaft | Expertenreferenzen, definierte Matching-/Fehlerklassen, Bias-/Nutzenstudie und bestätigte Akzeptanzgrenzen |
 
-Nächster produktiver Implementierungsschritt: echte Identity-/Speicher-/Parseradapter
-innerhalb der Hochschule entwickeln, Nachweise unabhängig abnehmen und erst danach
-einen gegen Manipulation geschützten Freigabeprozess spezifizieren. Kein Entwickler
-darf durch Löschen eines Blockers behaupten, dass dessen Nachweis erbracht sei.
+## Bereits vorhandene technische Grenzen
 
-Die Definition of Done für echte Arbeiten ist damit ausdrücklich **nicht erreicht**.
-Diese Erweiterung liefert die sichere Sperre, grundlegende Kontrollen, Test- und
-Dokumentationsbasis. Sie behauptet keine abgeschlossene Hochschulinbetriebnahme.
+ACL/IFC, strikte Verträge, lokale Provider-/Werkzeuggrenzen, geschlossene Recherche,
+PDF-Preflight/Workerlimits, Quarantäne und explizite menschliche Entscheidungen sind
+implementiert. SQLite-Claims, Migration, Hashbindung und Ledger-Prüfung sind getestet.
+Der vollständige Fall bleibt dennoch flüchtig; Hashes sind keine signierte Archivierung.
+
+Die ungenutzte LangGraph-/orjson-Abhängigkeitskette wurde aus den Anwendungslocks
+entfernt. Der strikte Lock-Audit meldete danach keine bekannten Schwachstellen.
+Das gilt weder als aktuelle Prüfung alter Images noch als Freigabe vorhandener
+virtueller Umgebungen mit ungenutzten Alt-Paketen.
+[Prüfstand](../validation.md), [ADR 012](../decisions/012-remove-unused-langgraph-json-dependencies.md).
+
+Teilfreigabe, externe dokumentbezogene Recherche, Panel, visuelle Modelle und
+automatische Noten-/K.o.-Urteile werden nicht durch Konfigurationsflags freigegeben.
+Noch nicht erreichte Sicherheitsmodi verweigern den Start.
+
+Für jeden offenen Punkt Zuständigkeit und prüfbaren Nachweis in der
+[gemeinsamen Entscheidungsliste](../stakeholders/open_questions.md) festhalten.
+[Bedrohungsmodell](threat_model.md) · [Risiken](risk_register.md) ·
+[Technische/organisatorische Maßnahmen](technical_organizational_measures.md).

@@ -11,6 +11,7 @@ from app.agents.agent_registry import AgentRegistry
 from app.assessments.adversarial_verification import ground_finding, verify_finding
 from app.assessments.coverage import check_coverage
 from app.assessments.escalation import plan_escalation
+from app.assessments.evidence_graph import build_graph
 from app.assessments.profile_registry import AssessmentProfile
 from app.assessments.schemas import AIObservation, AssessmentFinding
 from app.assessments.scientific_consistency import ASPECTS, update_evidence
@@ -97,6 +98,7 @@ class AISecondReviewer:
         max_attempts=None,
         context_bytes=None,
         allowed_pages=None,
+        graph=None,
     ):
         index = index or LocalContextIndex(document)
         if (index.analysis_id, index.document_id) != (document.analysis_id, document.document_id):
@@ -137,6 +139,7 @@ class AISecondReviewer:
                             "context_is_complete": False,
                             "missing_hits_are_not_absence": True,
                             "scientific_aspects": list(ASPECTS),
+                            "evidence_graph_version": graph.id if graph else None,
                             "information_origins": {
                                 "untrusted_pages": "ORIGINAL_DOCUMENT",
                                 "supplemental_focus": "MODEL_INTERPRETATION",
@@ -314,6 +317,7 @@ class AISecondReviewer:
         dynamic: bool = True,
         verification: bool = True,
         planning_mode: PlanningMode | None = None,
+        graph=None,
     ) -> list[AssessmentFinding]:
         if document.analysis_id != assessment_id:
             raise LLMError(403, "ASSESSMENT_DOCUMENT_SCOPE_DENIED")
@@ -327,6 +331,8 @@ class AISecondReviewer:
         # No human review/store/runtime reference is accepted by this interface.
         available = await self.gateway.available_models(document.classification, "specialist")
         structure = structure_document(document)
+        graph = graph or build_graph(document, structure=structure)
+        graph.require_document(document)
         index = LocalContextIndex(document)
         assignments = {s.id: s.model_id for s in self.config.agents.supervisors}
         findings = []
@@ -412,7 +418,14 @@ class AISecondReviewer:
                     resources=self.config.resource_budget,
                 )
                 observation, trace, performance = await self._observe(
-                    criterion, document, structure, budget, route, index=index, retrieval=retrieval
+                    criterion,
+                    document,
+                    structure,
+                    budget,
+                    route,
+                    index=index,
+                    retrieval=retrieval,
+                    graph=graph,
                 )
                 findings.append(
                     self._finding(
@@ -548,6 +561,7 @@ class AISecondReviewer:
                         allowed_pages={r["page"] for r in template["resolved_evidence"]}
                         if "resolved_evidence" in template
                         else None,
+                        graph=graph,
                     )
 
                 supplement_started, supplement_calls = time.monotonic(), budget.calls

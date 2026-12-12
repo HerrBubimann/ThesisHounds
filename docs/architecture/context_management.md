@@ -45,7 +45,7 @@ Die einfache A-Baseline ist bewusst ein einzelner begrenzter Batchprompt.
 Identitätsheader auf der ersten Seite können lokal längenerhaltend maskiert werden.
 Bewertungsrelevante Firmen-/Methodeninformationen im Fließtext bleiben erhalten.
 Keine allgemeine Anonymisierung oder Deidentifizierung wird behauptet. Originalzitate
-werden weiterhin gegen das lokale Original geprüft. Siehe [Fairness](../evaluation/fairness.md).
+werden weiterhin gegen das lokale Original geprüft. Siehe [Fairness](../evaluation/evaluation_plan.md).
 
 ## Ergänzung vom 28.11.2026
 
@@ -53,4 +53,4 @@ FTS5 verwendet jetzt eine threadgeschützte, wiederverwendete RAM-Verbindung je
 Dokument mit explizitem Lebenszyklus. Ein zusätzlicher Vergleichspfad kann nach
 Artefakt-/Laufzeitfreigabe lokale Qwen3-/E5-/BGE-M3-Encoder hinzunehmen. Er verbindet
 Fundstellen mit RRF, ohne den bestehenden Standardretriever oder fachliche Urteile
-automatisch zu ersetzen. [Konfiguration, Limits und offene Nachweise](../research/parallel_scientific_checks.md).
+automatisch zu ersetzen. [Konfiguration, Limits und offene Nachweise](scientific_consistency.md).
