@@ -512,8 +512,18 @@ def system_status():
         "Aktuelle Verbindung und Ressourcen aus der Sicht des Backends.",
         area="Technik",
     )
-    health = api_client.request_backend("GET", "/health")
-    resources = api_client.request_backend("GET", "/api/v1/system/resources")
+    st.caption("Automatische Aktualisierung jede Sekunde.")
+    render_system_status()
+
+
+@st.fragment(run_every="1s")
+def render_system_status():
+    try:
+        health = api_client.request_backend("GET", "/health")
+        resources = api_client.request_backend("GET", "/api/v1/system/resources")
+    except api_client.BackendError as exc:
+        st.error(str(exc))
+        return
     cols = st.columns(3)
     cols[0].metric("Backend", "Erreichbar" if health.get("status") == "ok" else "Unbekannt")
     cols[1].metric("CPU · OS-Sicht", f"{resources['cpu_percent']:.1f} %")

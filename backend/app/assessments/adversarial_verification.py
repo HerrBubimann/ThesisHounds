@@ -7,6 +7,7 @@ import time
 from app.assessments.schemas import AdversarialChallenge, AssessmentFinding
 from app.assessments.scientific_consistency import interpretation_context
 from app.llm.errors import LLMError
+from app.security.agent_trust import mark_agent_output
 from app.security.classification import combine
 from app.security.information_flow import InformationLabel
 from app.services.context_management import LocalContextIndex
@@ -133,6 +134,8 @@ async def verify_finding(
                 }
             )
             break
+        # Counter-reviewer output is untrusted data: indicators force human attention.
+        finding.conflict |= bool(mark_agent_output(finding, challenge.model_dump()))
         counter = check_evidence(document, challenge.counter_page, challenge.counter_quote)
         finding.verification_rounds.append(
             {

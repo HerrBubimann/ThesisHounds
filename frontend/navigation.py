@@ -13,6 +13,7 @@ TECH_PAGES = (
     "Agent Control Center",
     "Model Center",
     "Evaluation Lab",
+    "HPC Batch",
     "Security Center",
     "Systemstatus",
     "Einstellungen",

@@ -1,7 +1,13 @@
 # Local and university deployment
 
-Local development continues with `docker compose up --build` after existing offline
-model provisioning. Ollama has no published host port; internal networks and
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Architekturgeltung: Die aktuelle Kriterien-/Formular-/Evaluationsintegration erweitert den vorhandenen Assessmentpfad. Frühere Auditfeststellungen bleiben datiert; Rechte, Originalbelege und Human-First-Gate behalten Vorrang.
+<!-- /documentation-review -->
+
+Local development starts with `docker compose up --build` in the default in-process
+mock mode; no model provisioning is required. A real local pilot needs separately
+approved, offline-provisioned artifacts. Ollama has no published host port; internal networks and
 `OLLAMA_NO_CLOUD=1` remain. Native development may use localhost. No university access
 is required for tests; no model is downloaded by the assessment workflow.
 

@@ -1,5 +1,10 @@
 # Lokale mehrstufige Quellenprüfung
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die neue Kriterienansicht verändert keine Quellenprüfung und startet keine Onlineanfragen. Originalbelegtreue, bibliografischer Treffer und fachliche Stützung bleiben verschiedene Nachweise.
+<!-- /documentation-review -->
+
 `research/citations.py` ergänzt das bestehende DOI-Inventar und
 `local_verification.py`. Der alte Prüfer behält seine Schnittstelle; neue Prüfungen
 verwenden dieselben konservativen Evidenzgrenzen. Kein zweiter LLM-Runtimepfad entsteht.

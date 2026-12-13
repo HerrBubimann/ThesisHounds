@@ -1,5 +1,10 @@
 # Inferenzcaches und Kontextisolation
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die Optimierung ist ausschließlich reviewlokale Datenprojektion. Kein neuer promptübergreifender Cache, keine fallübergreifende Rechtewiederverwendung und keine gelockerte Inferenzisolation.
+<!-- /documentation-review -->
+
 Stand 29.11.2026. API-Kompatibilität und gemeinsamer Schlüssel ergeben keine
 isolierte Mehrbenutzerplattform. ThesisHounds bleibt ein PUBLIC-Pilot ohne
 Produktionsfreigabe für vertrauliche Dokumente.

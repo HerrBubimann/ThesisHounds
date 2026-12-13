@@ -244,7 +244,8 @@ def test_failed_optional_agent_keeps_mandatory_results_and_human_escalation():
     method = next(f for f in findings if f.criterion_id == "methodology")
     assert not method.supplemental and method.escalation["human_required"]
     assert any("SUPPLEMENT_FAILED_REQUIRES_HUMAN" in q for q in method.open_questions)
-    assert budget.calls <= 10
+    # 10 calls before the blind independent pass; it adds one call per verified primary finding.
+    assert budget.calls <= 11
 
 
 def test_subagent_limit_is_explicit_and_does_not_drop_mandatory_criteria():

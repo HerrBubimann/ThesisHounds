@@ -1,5 +1,10 @@
 # Threat model and trust boundaries
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Zusätzliche geprüfte Grenze: Kalibrierungsinformationen dürfen nicht durch Interpretationsfelder in Kontrollbedingungen gelangen. Beschädigte Konfiguration scheitert geschlossen, ohne rohe Fehlertexte im Labreport.
+<!-- /documentation-review -->
+
 ## Optionaler Magnitude-Pilot: Ergänzung 29.11.2026
 
 Der optionale PUBLIC-Adapter übernimmt die vorhandenen Pilot-/ACL-/Human-First-

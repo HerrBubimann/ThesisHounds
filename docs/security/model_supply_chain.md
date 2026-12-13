@@ -1,5 +1,10 @@
 # Model supply chain
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Es wurden keine Modellartefakte für diese Verbesserung heruntergeladen oder aktiviert. Modell-, Lizenz-, Kontext- und Sicherheitsfreigaben bleiben getrennte Voraussetzungen.
+<!-- /documentation-review -->
+
 Modellhersteller, Gewichtequelle, Inferenzanbieter, Betriebsort und Netzwerkziel
 sind unterschiedliche Vertrauensentscheidungen. Internationale Gewichte können
 lokal zulässig sein; derselbe Modellname bei einem Cloudanbieter bleibt gesperrt.

@@ -1,5 +1,10 @@
 # Controlled model provisioning
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die Kriterien-/Oberflächenänderungen laden keine Modelle herunter. Bestehende Artefakt-, Lizenz- und Operatorfreigaben bleiben Voraussetzung jedes realen Modellpfads.
+<!-- /documentation-review -->
+
 Security follow-up 2026-11-27: `compose.provision.yaml` is now a standalone project
 with a dedicated online network and no processing services. Downloads require
 reviewed license/security/model approval, version, weights origin and a complete

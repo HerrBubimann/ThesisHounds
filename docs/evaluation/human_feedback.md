@@ -1,5 +1,10 @@
 # Strukturiertes lokales Gutachterfeedback
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Explizite Nichtanwendbarkeit ist Teil der menschlichen Erstbewertung und kein abgelehntes KI-Label. Späteres Befundfeedback verändert den ursprünglichen unabhängigen Snapshot nicht.
+<!-- /documentation-review -->
+
 OFF-1/3/4/5. Der bestehende Human-in-the-Loop-Ablauf bleibt verbindlich: unabhängige
 Erstbewertung, gemeinsames Ergebnisembargo, explizite menschliche Entscheidungen
 und Schlussfreigabe. Befundfeedback ersetzt keine dieser Freigaben.
