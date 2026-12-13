@@ -23,9 +23,10 @@ import slide_kit as sk
 from slide_kit import CONTENT_W, DeckBuilder, MARGIN_X, SLIDE_H, SLIDE_W, get_theme, rgb
 
 OUT_DIR = r"H:\IT Projekte\ThesisHounds\Präsentation"
-OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v4.pptx")
+OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v5.pptx")
 LOGO_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo.png")
 LOGO_DARK_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo_dark.png")
+BPMN_PNG_PATH = os.path.join(OUT_DIR, "assets", "bpmn_level0.png")
 
 # =============================================================================
 # ULTRA-LEAN THESISHOUNDS THEME (Florian's exact V3 Style!)
@@ -618,35 +619,23 @@ def build_slide_08_concept_principles(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 09 · KONZEPT 2 · SAUBERER BPMN-PLATZHALTER FÜR FLORIAN
+# SLIDE 09 · KONZEPT 2 · BPMN 2.0 END-TO-END-WORKFLOW (LEVEL 0)
 # =============================================================================
 def build_slide_09_bpmn_placeholder(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
-        kicker="03 · Konzept · Prozess-Architektur",
+        kicker="03 · Konzept · Prozess-Architektur (BPMN 2.0 · Level 0)",
         title="End-to-End-Ablauf: Unabhängige Begutachtung als BPMN-Workflow",
         num=9,
     )
 
-    add_dashed_box(db, s, MARGIN_X, Inches(1.48), CONTENT_W, Inches(5.16), fill=t.bg_soft, border_color=t.border_dark, border_pt=1.75)
-
-    db.add_pill(
-        s, Inches(4.72), Inches(3.15), Inches(3.90), Inches(0.38),
-        "PLATZHALTER FÜR DEIN BPMN-2.0-DIAGRAMM",
-        t.bg_tint, t.primary, font_size=10.5, bold=True, border=t.primary_light,
-    )
-    db.add_textbox(
-        s, Inches(1.60), Inches(3.74), Inches(10.13), Inches(0.75),
-        "Hier dein eigenes BPMN-Diagramm aus dem Konzept-Workflow einfügen",
-        font_size=18.0, bold=True, color=t.authority, align=PP_ALIGN.CENTER,
-    )
-    db.add_textbox(
-        s, Inches(1.60), Inches(4.42), Inches(10.13), Inches(0.60),
-        "Empfohlene Elemente:  2 Pools (Gutachter:in · ThesisHounds Lokal)  ·  Paralleles Gateway (+)\nEmbargo-Freigabe (Message Flow)  ·  Entscheidung & Rückgabe an Mensch",
-        font_size=11.5, color=t.muted, align=PP_ALIGN.CENTER, line_spacing=1.30,
-    )
+    if os.path.exists(BPMN_PNG_PATH):
+        # 4176x1887 px (aspect 2.213:1) -> width 12.093 in -> height 5.46 in (y=1.38..6.84, zero footer overlap!)
+        s.shapes.add_picture(BPMN_PNG_PATH, MARGIN_X, Inches(1.38), width=CONTENT_W)
+    else:
+        add_dashed_box(db, s, MARGIN_X, Inches(1.48), CONTENT_W, Inches(5.16), fill=t.bg_soft, border_color=t.border_dark, border_pt=1.75)
 
 
 # =============================================================================

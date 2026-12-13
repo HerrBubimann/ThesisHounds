@@ -1,0 +1,613 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" id="ThesisHounds_Begutachtung" targetNamespace="https://thesishounds.dhbw-mosbach.de/bpmn" exporter="ThesisHounds BPMN builder" exporterVersion="1.3">
+<bpmn:collaboration id="Collab_ThesisHounds_Begutachtung">
+  <bpmn:participant id="Pool_Gutachter" name="Gutachter:in" processRef="Process_Pool_Gutachter" />
+  <bpmn:participant id="Pool_TH" name="ThesisHounds (lokal, Uni-Hardware)" processRef="Process_Pool_TH" />
+  <bpmn:participant id="Pool_LitDB" name="Literatur-DB (OpenAlex / Crossref) – optional" />
+  <bpmn:messageFlow id="MsgFlow_G_Anlegen_T_Start" name="Fall-Snapshot (PDF, Typ, Preset)" sourceRef="G_Anlegen" targetRef="T_Start" />
+  <bpmn:messageFlow id="MsgFlow_G_Freigabe_T_Embargo" name="Freigabe" sourceRef="G_Freigabe" targetRef="T_Embargo" />
+  <bpmn:messageFlow id="MsgFlow_T_Unlock_G_Entscheiden" name="geprüfte Befunde" sourceRef="T_Unlock" targetRef="G_Entscheiden" />
+  <bpmn:messageFlow id="MsgFlow_G_Entscheiden_T_Text" name="Decision Ledger" sourceRef="G_Entscheiden" targetRef="T_Text" />
+  <bpmn:messageFlow id="MsgFlow_T_End_G_Final" name="Fließtext-Entwurf" sourceRef="T_End" targetRef="G_Final" />
+  <bpmn:messageFlow id="MsgFlow_T_S2_Pool_LitDB" name="nur Titel / DOI (Flag)" sourceRef="T_S2" targetRef="Pool_LitDB" />
+  <bpmn:messageFlow id="MsgFlow_Pool_LitDB_T_S2" name="Metadaten" sourceRef="Pool_LitDB" targetRef="T_S2" />
+</bpmn:collaboration>
+<bpmn:dataStore id="DS_Evidence" name="Shared Evidence Model" />
+<bpmn:dataStore id="DS_Protokoll" name="Prüfprotokoll" />
+<bpmn:process id="Process_Pool_Gutachter" name="Gutachter:in" isExecutable="false">
+  <bpmn:startEvent id="G_Start" name="Arbeit zur Begutachtung erhalten">
+    <bpmn:outgoing>Flow_G_Start_G_Anlegen</bpmn:outgoing>
+  </bpmn:startEvent>
+  <bpmn:userTask id="G_Anlegen" name="Fall anlegen">
+    <bpmn:incoming>Flow_G_Start_G_Anlegen</bpmn:incoming>
+    <bpmn:outgoing>Flow_G_Anlegen_G_Erst</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="G_Erst" name="Erstbewertung durchführen">
+    <bpmn:incoming>Flow_G_Anlegen_G_Erst</bpmn:incoming>
+    <bpmn:outgoing>Flow_G_Erst_G_Freigabe</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="G_Freigabe" name="Erstbewertung freigeben">
+    <bpmn:incoming>Flow_G_Erst_G_Freigabe</bpmn:incoming>
+    <bpmn:outgoing>Flow_G_Freigabe_G_Entscheiden</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="G_Entscheiden" name="Befunde entscheiden">
+    <bpmn:incoming>Flow_G_Freigabe_G_Entscheiden</bpmn:incoming>
+    <bpmn:outgoing>Flow_G_Entscheiden_G_Final</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:userTask id="G_Final" name="Gutachten finalisieren &amp; Note vergeben">
+    <bpmn:incoming>Flow_G_Entscheiden_G_Final</bpmn:incoming>
+    <bpmn:outgoing>Flow_G_Final_G_End</bpmn:outgoing>
+  </bpmn:userTask>
+  <bpmn:endEvent id="G_End" name="Gutachten abgeschlossen">
+    <bpmn:incoming>Flow_G_Final_G_End</bpmn:incoming>
+  </bpmn:endEvent>
+  <bpmn:sequenceFlow id="Flow_G_Start_G_Anlegen" sourceRef="G_Start" targetRef="G_Anlegen" />
+  <bpmn:sequenceFlow id="Flow_G_Anlegen_G_Erst" sourceRef="G_Anlegen" targetRef="G_Erst" />
+  <bpmn:sequenceFlow id="Flow_G_Erst_G_Freigabe" sourceRef="G_Erst" targetRef="G_Freigabe" />
+  <bpmn:sequenceFlow id="Flow_G_Freigabe_G_Entscheiden" sourceRef="G_Freigabe" targetRef="G_Entscheiden" />
+  <bpmn:sequenceFlow id="Flow_G_Entscheiden_G_Final" sourceRef="G_Entscheiden" targetRef="G_Final" />
+  <bpmn:sequenceFlow id="Flow_G_Final_G_End" sourceRef="G_Final" targetRef="G_End" />
+</bpmn:process>
+<bpmn:process id="Process_Pool_TH" name="ThesisHounds (lokal, Uni-Hardware)" isExecutable="false">
+  <bpmn:startEvent id="T_Start" name="Fall eingegangen">
+    <bpmn:outgoing>Flow_T_Start_T_Aufb</bpmn:outgoing>
+    <bpmn:messageEventDefinition id="messageEventDefinition_T_Start" />
+  </bpmn:startEvent>
+  <bpmn:subProcess id="T_Aufb" name="Arbeit aufbereiten &amp; absichern">
+    <bpmn:incoming>Flow_T_Start_T_Aufb</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_Aufb_T_Split</bpmn:outgoing>
+    <bpmn:dataOutputAssociation id="DOA_T_Aufb_DS_Evidence_L0"><bpmn:targetRef>DS_Evidence_L0</bpmn:targetRef></bpmn:dataOutputAssociation>
+    <bpmn:startEvent id="A_Start" name="PDF übernommen">
+      <bpmn:outgoing>Flow_A_Start_A_Quar</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:scriptTask id="A_Quar" name="PDF in Quarantäne öffnen &amp; Basis extrahieren">
+      <bpmn:incoming>Flow_A_Start_A_Quar</bpmn:incoming>
+      <bpmn:outgoing>Flow_A_Quar_A_Inj</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:scriptTask id="A_Inj" name="Rohtext &amp; Entitäten auf Injection prüfen">
+      <bpmn:incoming>Flow_A_Quar_A_Inj</bpmn:incoming>
+      <bpmn:outgoing>Flow_A_Inj_A_X1</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:exclusiveGateway id="A_X1" name="Versteckte Anweisungen gefunden?">
+      <bpmn:incoming>Flow_A_Inj_A_X1</bpmn:incoming>
+      <bpmn:outgoing>Flow_A_X1_A_Neutral</bpmn:outgoing>
+      <bpmn:outgoing>Flow_A_X1_A_X2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:scriptTask id="A_Neutral" name="Passagen neutralisieren &amp; Sicherheitsbefund melden">
+      <bpmn:incoming>Flow_A_X1_A_Neutral</bpmn:incoming>
+      <bpmn:outgoing>Flow_A_Neutral_A_X2</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DOA_A_Neutral_DS_Protokoll_A"><bpmn:targetRef>DS_Protokoll_A</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:scriptTask>
+    <bpmn:exclusiveGateway id="A_X2" name="">
+      <bpmn:incoming>Flow_A_X1_A_X2</bpmn:incoming>
+      <bpmn:incoming>Flow_A_Neutral_A_X2</bpmn:incoming>
+      <bpmn:outgoing>Flow_A_X2_A_Mask</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:scriptTask id="A_Mask" name="Namen maskieren">
+      <bpmn:incoming>Flow_A_X2_A_Mask</bpmn:incoming>
+      <bpmn:outgoing>Flow_A_Mask_A_Struct</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:serviceTask id="A_Struct" name="Problem, Ziel &amp; Forschungsfrage extrahieren">
+      <bpmn:incoming>Flow_A_Mask_A_Struct</bpmn:incoming>
+      <bpmn:outgoing>Flow_A_Struct_A_End</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DOA_A_Struct_DS_Evidence_A"><bpmn:targetRef>DS_Evidence_A</bpmn:targetRef></bpmn:dataOutputAssociation>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="A_End" name="Evidence Model erstellt">
+      <bpmn:incoming>Flow_A_Struct_A_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_A_Start_A_Quar" sourceRef="A_Start" targetRef="A_Quar" />
+    <bpmn:sequenceFlow id="Flow_A_Quar_A_Inj" sourceRef="A_Quar" targetRef="A_Inj" />
+    <bpmn:sequenceFlow id="Flow_A_Inj_A_X1" sourceRef="A_Inj" targetRef="A_X1" />
+    <bpmn:sequenceFlow id="Flow_A_X1_A_Neutral" name="ja" sourceRef="A_X1" targetRef="A_Neutral"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">injection == true</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_A_X1_A_X2" name="nein" sourceRef="A_X1" targetRef="A_X2"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">injection == false</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_A_Neutral_A_X2" sourceRef="A_Neutral" targetRef="A_X2" />
+    <bpmn:sequenceFlow id="Flow_A_X2_A_Mask" sourceRef="A_X2" targetRef="A_Mask" />
+    <bpmn:sequenceFlow id="Flow_A_Mask_A_Struct" sourceRef="A_Mask" targetRef="A_Struct" />
+    <bpmn:sequenceFlow id="Flow_A_Struct_A_End" sourceRef="A_Struct" targetRef="A_End" />
+    <bpmn:dataStoreReference id="DS_Protokoll_A" name="Prüfprotokoll" dataStoreRef="DS_Protokoll" />
+    <bpmn:dataStoreReference id="DS_Evidence_A" name="Shared Evidence Model" dataStoreRef="DS_Evidence" />
+    <bpmn:textAnnotation id="TA_A1"><bpmn:text>Anweisungen in der Arbeit sind Daten, nie Befehle (G10)</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_TA_A1" associationDirection="None" sourceRef="A_Inj" targetRef="TA_A1" />
+  </bpmn:subProcess>
+  <bpmn:parallelGateway id="T_Split" name="">
+    <bpmn:incoming>Flow_T_Aufb_T_Split</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_Split_T_S1</bpmn:outgoing>
+    <bpmn:outgoing>Flow_T_Split_T_S2</bpmn:outgoing>
+  </bpmn:parallelGateway>
+  <bpmn:subProcess id="T_S1" name="Prüffragen beantworten (Schicht 1)">
+    <bpmn:incoming>Flow_T_Split_T_S1</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_S1_T_Join</bpmn:outgoing>
+    <bpmn:startEvent id="S1_Start" name="Evidence Model bereit">
+      <bpmn:outgoing>Flow_S1_Start_S1_Split</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:parallelGateway id="S1_Split" name="">
+      <bpmn:incoming>Flow_S1_Start_S1_Split</bpmn:incoming>
+      <bpmn:outgoing>Flow_S1_Split_S1_Regel</bpmn:outgoing>
+      <bpmn:outgoing>Flow_S1_Split_S1_KI</bpmn:outgoing>
+      <bpmn:outgoing>Flow_S1_Split_S1_Hybrid</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:businessRuleTask id="S1_Regel" name="Regelfragen messen (20)">
+      <bpmn:incoming>Flow_S1_Split_S1_Regel</bpmn:incoming>
+      <bpmn:outgoing>Flow_S1_Regel_S1_Join</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics />
+    </bpmn:businessRuleTask>
+    <bpmn:serviceTask id="S1_Hybrid" name="Hybridfragen auswerten (18)">
+      <bpmn:incoming>Flow_S1_Split_S1_Hybrid</bpmn:incoming>
+      <bpmn:outgoing>Flow_S1_Hybrid_S1_Join</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics />
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="S1_KI" name="KI-Fragen mit Zitat beantworten (75)">
+      <bpmn:incoming>Flow_S1_Split_S1_KI</bpmn:incoming>
+      <bpmn:outgoing>Flow_S1_KI_S1_Join</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics />
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="S1_Join" name="">
+      <bpmn:incoming>Flow_S1_Regel_S1_Join</bpmn:incoming>
+      <bpmn:incoming>Flow_S1_KI_S1_Join</bpmn:incoming>
+      <bpmn:incoming>Flow_S1_Hybrid_S1_Join</bpmn:incoming>
+      <bpmn:outgoing>Flow_S1_Join_S1_End</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:endEvent id="S1_End" name="Antworten mit Belegen erzeugt">
+      <bpmn:incoming>Flow_S1_Join_S1_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_S1_Split_S1_Regel" sourceRef="S1_Split" targetRef="S1_Regel" />
+    <bpmn:sequenceFlow id="Flow_S1_Regel_S1_Join" sourceRef="S1_Regel" targetRef="S1_Join" />
+    <bpmn:sequenceFlow id="Flow_S1_Split_S1_KI" sourceRef="S1_Split" targetRef="S1_KI" />
+    <bpmn:sequenceFlow id="Flow_S1_KI_S1_Join" sourceRef="S1_KI" targetRef="S1_Join" />
+    <bpmn:sequenceFlow id="Flow_S1_Split_S1_Hybrid" sourceRef="S1_Split" targetRef="S1_Hybrid" />
+    <bpmn:sequenceFlow id="Flow_S1_Hybrid_S1_Join" sourceRef="S1_Hybrid" targetRef="S1_Join" />
+    <bpmn:sequenceFlow id="Flow_S1_Start_S1_Split" sourceRef="S1_Start" targetRef="S1_Split" />
+    <bpmn:sequenceFlow id="Flow_S1_Join_S1_End" sourceRef="S1_Join" targetRef="S1_End" />
+    <bpmn:textAnnotation id="TA_S1"><bpmn:text>je Prüffrage parallel · Hybrid = Python findet, KI ordnet ein · ohne Zitat → „unklar“ · keine Noten</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_TA_S1" associationDirection="None" sourceRef="S1_KI" targetRef="TA_S1" />
+  </bpmn:subProcess>
+  <bpmn:subProcess id="T_S2" name="Arbeit qualitativ analysieren (Schicht 2)">
+    <bpmn:incoming>Flow_T_Split_T_S2</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_S2_T_Join</bpmn:outgoing>
+    <bpmn:startEvent id="Q_Start" name="Evidence Model bereit">
+      <bpmn:outgoing>Flow_Q_Start_Q_Split</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:parallelGateway id="Q_Split" name="">
+      <bpmn:incoming>Flow_Q_Start_Q_Split</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_Split_Q_CT</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Q_Split_Q_M1</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Q_Split_Q_Q1</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Q_Split_Q_L1</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Q_CT" name="Claims vom Fazit zurückverfolgen (Claim-Tracing)">
+      <bpmn:incoming>Flow_Q_Split_Q_CT</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_CT_Q_A1</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Q_A1" name="">
+      <bpmn:incoming>Flow_Q_CT_Q_A1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_A1_Q_SA</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Q_A1_Q_RF</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Q_SA" name="Sachliche Richtigkeit prüfen">
+      <bpmn:incoming>Flow_Q_A1_Q_SA</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_SA_Q_A2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Q_RF" name="Roten Faden prüfen">
+      <bpmn:incoming>Flow_Q_A1_Q_RF</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_RF_Q_A2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Q_A2" name="">
+      <bpmn:incoming>Flow_Q_SA_Q_A2</bpmn:incoming>
+      <bpmn:incoming>Flow_Q_RF_Q_A2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_A2_Q_Join</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:serviceTask id="Q_M1" name="Methode erkennen">
+      <bpmn:incoming>Flow_Q_Split_Q_M1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_M1_Q_M2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Q_M2" name="Schwachstellen suchen (Advocatus Diaboli)">
+      <bpmn:incoming>Flow_Q_M1_Q_M2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_M2_Q_Join</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Q_Q1" name="">
+      <bpmn:incoming>Flow_Q_Split_Q_Q1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_Q1_Q_Z</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Q_Q1_Q_St</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:businessRuleTask id="Q_Z" name="Zahlen-Konsistenz prüfen">
+      <bpmn:incoming>Flow_Q_Q1_Q_Z</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_Z_Q_Q2</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:serviceTask id="Q_St" name="Stärken identifizieren">
+      <bpmn:incoming>Flow_Q_Q1_Q_St</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_St_Q_Q2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Q_Q2" name="">
+      <bpmn:incoming>Flow_Q_Z_Q_Q2</bpmn:incoming>
+      <bpmn:incoming>Flow_Q_St_Q_Q2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_Q2_Q_Join</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:exclusiveGateway id="Q_L1" name="DB-Abgleich aktiviert?">
+      <bpmn:incoming>Flow_Q_Split_Q_L1</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_L1_Q_DOI</bpmn:outgoing>
+      <bpmn:outgoing>Flow_Q_L1_Q_L2</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Q_DOI" name="Literatur-Metadaten abgleichen">
+      <bpmn:incoming>Flow_Q_L1_Q_DOI</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_DOI_Q_L2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Q_L2" name="">
+      <bpmn:incoming>Flow_Q_L1_Q_L2</bpmn:incoming>
+      <bpmn:incoming>Flow_Q_DOI_Q_L2</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_L2_Q_Lit</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Q_Lit" name="Literatur je Prüfaspekt bewerten">
+      <bpmn:incoming>Flow_Q_L2_Q_Lit</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_Lit_Q_Join</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics />
+    </bpmn:serviceTask>
+    <bpmn:parallelGateway id="Q_Join" name="">
+      <bpmn:incoming>Flow_Q_A2_Q_Join</bpmn:incoming>
+      <bpmn:incoming>Flow_Q_M2_Q_Join</bpmn:incoming>
+      <bpmn:incoming>Flow_Q_Q2_Q_Join</bpmn:incoming>
+      <bpmn:incoming>Flow_Q_Lit_Q_Join</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q_Join_Q_End</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:endEvent id="Q_End" name="Roh-Befunde erzeugt">
+      <bpmn:incoming>Flow_Q_Join_Q_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Q_Start_Q_Split" sourceRef="Q_Start" targetRef="Q_Split" />
+    <bpmn:sequenceFlow id="Flow_Q_Split_Q_CT" sourceRef="Q_Split" targetRef="Q_CT" />
+    <bpmn:sequenceFlow id="Flow_Q_Split_Q_M1" sourceRef="Q_Split" targetRef="Q_M1" />
+    <bpmn:sequenceFlow id="Flow_Q_Split_Q_Q1" sourceRef="Q_Split" targetRef="Q_Q1" />
+    <bpmn:sequenceFlow id="Flow_Q_Split_Q_L1" sourceRef="Q_Split" targetRef="Q_L1" />
+    <bpmn:sequenceFlow id="Flow_Q_CT_Q_A1" sourceRef="Q_CT" targetRef="Q_A1" />
+    <bpmn:sequenceFlow id="Flow_Q_A1_Q_SA" sourceRef="Q_A1" targetRef="Q_SA" />
+    <bpmn:sequenceFlow id="Flow_Q_SA_Q_A2" sourceRef="Q_SA" targetRef="Q_A2" />
+    <bpmn:sequenceFlow id="Flow_Q_A1_Q_RF" sourceRef="Q_A1" targetRef="Q_RF" />
+    <bpmn:sequenceFlow id="Flow_Q_RF_Q_A2" sourceRef="Q_RF" targetRef="Q_A2" />
+    <bpmn:sequenceFlow id="Flow_Q_M1_Q_M2" sourceRef="Q_M1" targetRef="Q_M2" />
+    <bpmn:sequenceFlow id="Flow_Q_Q1_Q_Z" sourceRef="Q_Q1" targetRef="Q_Z" />
+    <bpmn:sequenceFlow id="Flow_Q_Z_Q_Q2" sourceRef="Q_Z" targetRef="Q_Q2" />
+    <bpmn:sequenceFlow id="Flow_Q_Q1_Q_St" sourceRef="Q_Q1" targetRef="Q_St" />
+    <bpmn:sequenceFlow id="Flow_Q_St_Q_Q2" sourceRef="Q_St" targetRef="Q_Q2" />
+    <bpmn:sequenceFlow id="Flow_Q_L1_Q_DOI" name="ja" sourceRef="Q_L1" targetRef="Q_DOI"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">literatur_db == true</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Q_L1_Q_L2" name="nein" sourceRef="Q_L1" targetRef="Q_L2"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">literatur_db == false</bpmn:conditionExpression></bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_Q_DOI_Q_L2" sourceRef="Q_DOI" targetRef="Q_L2" />
+    <bpmn:sequenceFlow id="Flow_Q_L2_Q_Lit" sourceRef="Q_L2" targetRef="Q_Lit" />
+    <bpmn:sequenceFlow id="Flow_Q_A2_Q_Join" sourceRef="Q_A2" targetRef="Q_Join" />
+    <bpmn:sequenceFlow id="Flow_Q_M2_Q_Join" sourceRef="Q_M2" targetRef="Q_Join" />
+    <bpmn:sequenceFlow id="Flow_Q_Q2_Q_Join" sourceRef="Q_Q2" targetRef="Q_Join" />
+    <bpmn:sequenceFlow id="Flow_Q_Lit_Q_Join" sourceRef="Q_Lit" targetRef="Q_Join" />
+    <bpmn:sequenceFlow id="Flow_Q_Join_Q_End" sourceRef="Q_Join" targetRef="Q_End" />
+    <bpmn:textAnnotation id="TA_Q_All"><bpmn:text>Alle Agenten lesen nur das Shared Evidence Model · keine Note, keine Tendenz</bpmn:text></bpmn:textAnnotation>
+    <bpmn:textAnnotation id="TA_Q_DOI"><bpmn:text>nur Titel / DOI verlassen das System (Nachrichtenfluss: Level 0)</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_TA_Q_DOI" associationDirection="None" sourceRef="Q_DOI" targetRef="TA_Q_DOI" />
+    <bpmn:textAnnotation id="TA_Q_Lit"><bpmn:text>Pflichtliteratur · Aktualität · Gegenpositionen</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_TA_Q_Lit" associationDirection="None" sourceRef="Q_Lit" targetRef="TA_Q_Lit" />
+  </bpmn:subProcess>
+  <bpmn:parallelGateway id="T_Join" name="">
+    <bpmn:incoming>Flow_T_S1_T_Join</bpmn:incoming>
+    <bpmn:incoming>Flow_T_S2_T_Join</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_Join_T_Gates</bpmn:outgoing>
+  </bpmn:parallelGateway>
+  <bpmn:subProcess id="T_Gates" name="Befunde prüfen (Gates 1–3)">
+    <bpmn:incoming>Flow_T_Join_T_Gates</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_Gates_T_Embargo</bpmn:outgoing>
+    <bpmn:dataOutputAssociation id="DOA_T_Gates_DS_Protokoll_L0"><bpmn:targetRef>DS_Protokoll_L0</bpmn:targetRef></bpmn:dataOutputAssociation>
+    <bpmn:startEvent id="Q1_Start" name="Roh-Befunde liegen vor">
+      <bpmn:outgoing>Flow_Q1_Start_Q1_MI</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:subProcess id="Q1_MI" name="Befund prüfen">
+      <bpmn:incoming>Flow_Q1_Start_Q1_MI</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q1_MI_Q1_SR</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics />
+      <bpmn:startEvent id="Q1_iS" name="Befund übernommen">
+        <bpmn:outgoing>Flow_Q1_iS_Q1_G1</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:businessRuleTask id="Q1_G1" name="Beleg &amp; Relevanz prüfen (Gate 1)">
+        <bpmn:incoming>Flow_Q1_iS_Q1_G1</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q1_G1_Q1_XB</bpmn:outgoing>
+      </bpmn:businessRuleTask>
+      <bpmn:exclusiveGateway id="Q1_XB" name="Beleg gefunden?">
+        <bpmn:incoming>Flow_Q1_G1_Q1_XB</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q1_XB_Q1_XK</bpmn:outgoing>
+        <bpmn:outgoing>Flow_Q1_XB_Q1_XH</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:exclusiveGateway id="Q1_XK" name="Kritisch?">
+        <bpmn:incoming>Flow_Q1_XB_Q1_XK</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q1_XK_Q1_G2</bpmn:outgoing>
+        <bpmn:outgoing>Flow_Q1_XK_Q1_XM</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:serviceTask id="Q1_G2" name="Deutung &amp; Gegenbeleg prüfen (Gate 2)">
+        <bpmn:incoming>Flow_Q1_XK_Q1_G2</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q1_G2_Q1_XM</bpmn:outgoing>
+        <bpmn:property id="Property_Q1_G2" name="__targetRef_placeholder" />
+        <bpmn:dataInputAssociation id="DIA_DS_Evidence_G_Q1_G2"><bpmn:sourceRef>DS_Evidence_G</bpmn:sourceRef><bpmn:targetRef>Property_Q1_G2</bpmn:targetRef></bpmn:dataInputAssociation>
+      </bpmn:serviceTask>
+      <bpmn:exclusiveGateway id="Q1_XM" name="">
+        <bpmn:incoming>Flow_Q1_XK_Q1_XM</bpmn:incoming>
+        <bpmn:incoming>Flow_Q1_G2_Q1_XM</bpmn:incoming>
+        <bpmn:incoming>Flow_Q1_U_Q1_XM</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q1_XM_Q1_iE</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:endEvent id="Q1_iE" name="Befund geprüft">
+        <bpmn:incoming>Flow_Q1_XM_Q1_iE</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:exclusiveGateway id="Q1_XH" name="Herkunft?">
+        <bpmn:incoming>Flow_Q1_XB_Q1_XH</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q1_XH_Q1_U</bpmn:outgoing>
+        <bpmn:outgoing>Flow_Q1_XH_Q1_V</bpmn:outgoing>
+      </bpmn:exclusiveGateway>
+      <bpmn:scriptTask id="Q1_U" name="Antwort auf „unklar“ setzen">
+        <bpmn:incoming>Flow_Q1_XH_Q1_U</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q1_U_Q1_XM</bpmn:outgoing>
+      </bpmn:scriptTask>
+      <bpmn:scriptTask id="Q1_V" name="Befund verwerfen &amp; protokollieren">
+        <bpmn:incoming>Flow_Q1_XH_Q1_V</bpmn:incoming>
+        <bpmn:outgoing>Flow_Q1_V_Q1_iV</bpmn:outgoing>
+        <bpmn:dataOutputAssociation id="DOA_Q1_V_DS_Protokoll_G"><bpmn:targetRef>DS_Protokoll_G</bpmn:targetRef></bpmn:dataOutputAssociation>
+      </bpmn:scriptTask>
+      <bpmn:endEvent id="Q1_iV" name="Befund verworfen">
+        <bpmn:incoming>Flow_Q1_V_Q1_iV</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_Q1_iS_Q1_G1" sourceRef="Q1_iS" targetRef="Q1_G1" />
+      <bpmn:sequenceFlow id="Flow_Q1_G1_Q1_XB" sourceRef="Q1_G1" targetRef="Q1_XB" />
+      <bpmn:sequenceFlow id="Flow_Q1_XB_Q1_XK" name="ja" sourceRef="Q1_XB" targetRef="Q1_XK"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">beleg == true</bpmn:conditionExpression></bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Flow_Q1_XB_Q1_XH" name="nein" sourceRef="Q1_XB" targetRef="Q1_XH"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">beleg == false</bpmn:conditionExpression></bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Flow_Q1_XK_Q1_G2" name="ja: HIGH, Stärke oder Kern-„nein“" sourceRef="Q1_XK" targetRef="Q1_G2"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">relevanz == 'HIGH' or typ == 'STRENGTH' or kernfrage_nein</bpmn:conditionExpression></bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Flow_Q1_XK_Q1_XM" name="nein" sourceRef="Q1_XK" targetRef="Q1_XM"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">not kritisch</bpmn:conditionExpression></bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Flow_Q1_G2_Q1_XM" sourceRef="Q1_G2" targetRef="Q1_XM" />
+      <bpmn:sequenceFlow id="Flow_Q1_XH_Q1_U" name="Schicht 1" sourceRef="Q1_XH" targetRef="Q1_U"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">quelle == 'S1'</bpmn:conditionExpression></bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Flow_Q1_XH_Q1_V" name="Schicht 2" sourceRef="Q1_XH" targetRef="Q1_V"><bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">quelle == 'S2'</bpmn:conditionExpression></bpmn:sequenceFlow>
+      <bpmn:sequenceFlow id="Flow_Q1_U_Q1_XM" sourceRef="Q1_U" targetRef="Q1_XM" />
+      <bpmn:sequenceFlow id="Flow_Q1_XM_Q1_iE" sourceRef="Q1_XM" targetRef="Q1_iE" />
+      <bpmn:sequenceFlow id="Flow_Q1_V_Q1_iV" sourceRef="Q1_V" targetRef="Q1_iV" />
+    </bpmn:subProcess>
+    <bpmn:businessRuleTask id="Q1_SR" name="Schicht-1-Kriterien per Standardregel bewerten">
+      <bpmn:incoming>Flow_Q1_MI_Q1_SR</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q1_SR_Q1_G3</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:serviceTask id="Q1_G3" name="Befunde bündeln &amp; Kolloquiums-Fragen erzeugen (Gate 3)">
+      <bpmn:incoming>Flow_Q1_SR_Q1_G3</bpmn:incoming>
+      <bpmn:outgoing>Flow_Q1_G3_Q1_End</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="Q1_End" name="Block-Karten bereit">
+      <bpmn:incoming>Flow_Q1_G3_Q1_End</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_Q1_Start_Q1_MI" sourceRef="Q1_Start" targetRef="Q1_MI" />
+    <bpmn:sequenceFlow id="Flow_Q1_MI_Q1_SR" sourceRef="Q1_MI" targetRef="Q1_SR" />
+    <bpmn:sequenceFlow id="Flow_Q1_SR_Q1_G3" sourceRef="Q1_SR" targetRef="Q1_G3" />
+    <bpmn:sequenceFlow id="Flow_Q1_G3_Q1_End" sourceRef="Q1_G3" targetRef="Q1_End" />
+    <bpmn:dataStoreReference id="DS_Evidence_G" name="Shared Evidence Model" dataStoreRef="DS_Evidence" />
+    <bpmn:dataStoreReference id="DS_Protokoll_G" name="Prüfprotokoll" dataStoreRef="DS_Protokoll" />
+    <bpmn:textAnnotation id="TA_G2"><bpmn:text>zweites Modell eines anderen Herstellers</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_TA_G2" associationDirection="None" sourceRef="Q1_G2" targetRef="TA_G2" />
+    <bpmn:textAnnotation id="TA_MI"><bpmn:text>parallel für jeden Roh-Befund aus Schicht 1 und 2</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_TA_MI" associationDirection="None" sourceRef="Q1_MI" targetRef="TA_MI" />
+    <bpmn:textAnnotation id="TA_G3"><bpmn:text>neue Zitate → erneut Gate 1 · kein Gutachtentext, keine Note</bpmn:text></bpmn:textAnnotation>
+    <bpmn:association id="Assoc_TA_G3" associationDirection="None" sourceRef="Q1_G3" targetRef="TA_G3" />
+  </bpmn:subProcess>
+  <bpmn:intermediateCatchEvent id="T_Embargo" name="Erstbewertung freigegeben">
+    <bpmn:incoming>Flow_T_Gates_T_Embargo</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_Embargo_T_Unlock</bpmn:outgoing>
+    <bpmn:messageEventDefinition id="messageEventDefinition_T_Embargo" />
+  </bpmn:intermediateCatchEvent>
+  <bpmn:intermediateThrowEvent id="T_Unlock" name="Befunde freigeschaltet">
+    <bpmn:incoming>Flow_T_Embargo_T_Unlock</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_Unlock_T_Text</bpmn:outgoing>
+    <bpmn:messageEventDefinition id="messageEventDefinition_T_Unlock" />
+  </bpmn:intermediateThrowEvent>
+  <bpmn:serviceTask id="T_Text" name="Fließtext-Entwurf erstellen">
+    <bpmn:incoming>Flow_T_Unlock_T_Text</bpmn:incoming>
+    <bpmn:outgoing>Flow_T_Text_T_End</bpmn:outgoing>
+  </bpmn:serviceTask>
+  <bpmn:endEvent id="T_End" name="Entwurf übermittelt">
+    <bpmn:incoming>Flow_T_Text_T_End</bpmn:incoming>
+    <bpmn:messageEventDefinition id="messageEventDefinition_T_End" />
+  </bpmn:endEvent>
+  <bpmn:sequenceFlow id="Flow_T_Start_T_Aufb" sourceRef="T_Start" targetRef="T_Aufb" />
+  <bpmn:sequenceFlow id="Flow_T_Aufb_T_Split" sourceRef="T_Aufb" targetRef="T_Split" />
+  <bpmn:sequenceFlow id="Flow_T_Split_T_S1" sourceRef="T_Split" targetRef="T_S1" />
+  <bpmn:sequenceFlow id="Flow_T_S1_T_Join" sourceRef="T_S1" targetRef="T_Join" />
+  <bpmn:sequenceFlow id="Flow_T_Split_T_S2" sourceRef="T_Split" targetRef="T_S2" />
+  <bpmn:sequenceFlow id="Flow_T_S2_T_Join" sourceRef="T_S2" targetRef="T_Join" />
+  <bpmn:sequenceFlow id="Flow_T_Join_T_Gates" sourceRef="T_Join" targetRef="T_Gates" />
+  <bpmn:sequenceFlow id="Flow_T_Gates_T_Embargo" sourceRef="T_Gates" targetRef="T_Embargo" />
+  <bpmn:sequenceFlow id="Flow_T_Embargo_T_Unlock" sourceRef="T_Embargo" targetRef="T_Unlock" />
+  <bpmn:sequenceFlow id="Flow_T_Unlock_T_Text" sourceRef="T_Unlock" targetRef="T_Text" />
+  <bpmn:sequenceFlow id="Flow_T_Text_T_End" sourceRef="T_Text" targetRef="T_End" />
+  <bpmn:dataStoreReference id="DS_Evidence_L0" name="Shared Evidence Model" dataStoreRef="DS_Evidence" />
+  <bpmn:dataStoreReference id="DS_Protokoll_L0" name="Prüfprotokoll" dataStoreRef="DS_Protokoll" />
+  <bpmn:textAnnotation id="TA_Embargo"><bpmn:text>Human-First-Embargo: KI-Befunde bleiben gesperrt, bis die Erstbewertung freigegeben ist</bpmn:text></bpmn:textAnnotation>
+  <bpmn:association id="Assoc_TA_Embargo" associationDirection="None" sourceRef="T_Embargo" targetRef="TA_Embargo" />
+</bpmn:process>
+<bpmndi:BPMNDiagram id="Diagram_ThesisHounds_Begutachtung" name="Level 0 – Begutachtung (Modus KI-gestützt)">
+<bpmndi:BPMNPlane id="Plane_ThesisHounds_Begutachtung" bpmnElement="Collab_ThesisHounds_Begutachtung">
+<bpmndi:BPMNShape id="Pool_Gutachter_di" bpmnElement="Pool_Gutachter" isHorizontal="true"><dc:Bounds x="0" y="0" width="1360" height="130" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Pool_TH_di" bpmnElement="Pool_TH" isHorizontal="true"><dc:Bounds x="0" y="185" width="1360" height="312" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Pool_LitDB_di" bpmnElement="Pool_LitDB" isHorizontal="true"><dc:Bounds x="0" y="547" width="1360" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="G_Start_di" bpmnElement="G_Start" bioc:stroke="#15803D" bioc:fill="#ECFDF3" color:background-color="#ECFDF3" color:border-color="#15803D"><dc:Bounds x="52" y="47" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="28" y="86" width="84" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="G_Anlegen_di" bpmnElement="G_Anlegen" bioc:stroke="#15803D" bioc:fill="#ECFDF3" color:background-color="#ECFDF3" color:border-color="#15803D"><dc:Bounds x="120" y="25" width="104" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="G_Erst_di" bpmnElement="G_Erst" bioc:stroke="#15803D" bioc:fill="#ECFDF3" color:background-color="#ECFDF3" color:border-color="#15803D"><dc:Bounds x="420" y="25" width="160" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="G_Freigabe_di" bpmnElement="G_Freigabe" bioc:stroke="#15803D" bioc:fill="#ECFDF3" color:background-color="#ECFDF3" color:border-color="#15803D"><dc:Bounds x="764" y="25" width="132" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="G_Entscheiden_di" bpmnElement="G_Entscheiden" bioc:stroke="#15803D" bioc:fill="#ECFDF3" color:background-color="#ECFDF3" color:border-color="#15803D"><dc:Bounds x="950" y="25" width="120" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="G_Final_di" bpmnElement="G_Final" bioc:stroke="#15803D" bioc:fill="#ECFDF3" color:background-color="#ECFDF3" color:border-color="#15803D"><dc:Bounds x="1129" y="25" width="126" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="G_End_di" bpmnElement="G_End" bioc:stroke="#15803D" bioc:fill="#ECFDF3" color:background-color="#ECFDF3" color:border-color="#15803D"><dc:Bounds x="1287" y="47" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1250" y="86" width="104" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="Flow_G_Start_G_Anlegen_di" bpmnElement="Flow_G_Start_G_Anlegen"><di:waypoint x="88" y="65" /><di:waypoint x="120" y="65" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_G_Anlegen_G_Erst_di" bpmnElement="Flow_G_Anlegen_G_Erst"><di:waypoint x="224" y="65" /><di:waypoint x="420" y="65" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_G_Erst_G_Freigabe_di" bpmnElement="Flow_G_Erst_G_Freigabe"><di:waypoint x="580" y="65" /><di:waypoint x="764" y="65" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_G_Freigabe_G_Entscheiden_di" bpmnElement="Flow_G_Freigabe_G_Entscheiden"><di:waypoint x="896" y="65" /><di:waypoint x="950" y="65" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_G_Entscheiden_G_Final_di" bpmnElement="Flow_G_Entscheiden_G_Final"><di:waypoint x="1070" y="65" /><di:waypoint x="1129" y="65" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_G_Final_G_End_di" bpmnElement="Flow_G_Final_G_End"><di:waypoint x="1255" y="65" /><di:waypoint x="1287" y="65" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNShape id="T_Start_di" bpmnElement="T_Start" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="154" y="317" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="126" y="356" width="92" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_Aufb_di" bpmnElement="T_Aufb" isExpanded="false" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="228" y="293" width="124" height="84" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_Split_di" bpmnElement="T_Split"><dc:Bounds x="372" y="310" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_S1_di" bpmnElement="T_S1" isExpanded="false" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="437" y="210" width="136" height="84" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_S2_di" bpmnElement="T_S2" isExpanded="false" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="437" y="376" width="136" height="84" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_Join_di" bpmnElement="T_Join"><dc:Bounds x="588" y="310" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_Gates_di" bpmnElement="T_Gates" isExpanded="false" bioc:stroke="#C81E2B" bioc:fill="#FDF2F3" color:background-color="#FDF2F3" color:border-color="#C81E2B"><dc:Bounds x="660" y="293" width="124" height="84" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_Embargo_di" bpmnElement="T_Embargo" bioc:stroke="#C81E2B" bioc:fill="#FDF2F3" color:background-color="#FDF2F3" color:border-color="#C81E2B"><dc:Bounds x="812" y="317" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="842" y="280" width="100" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_Unlock_di" bpmnElement="T_Unlock" bioc:stroke="#C81E2B" bioc:fill="#FDF2F3" color:background-color="#FDF2F3" color:border-color="#C81E2B"><dc:Bounds x="932" y="317" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="905" y="356" width="90" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_Text_di" bpmnElement="T_Text" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="1013" y="295" width="124" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="T_End_di" bpmnElement="T_End" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="1170" y="317" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1146" y="356" width="84" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="DS_Evidence_L0_di" bpmnElement="DS_Evidence_L0"><dc:Bounds x="265" y="415" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="236" y="467" width="108" height="26" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="DS_Protokoll_L0_di" bpmnElement="DS_Protokoll_L0"><dc:Bounds x="697" y="415" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="684" y="467" width="76" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_Embargo_di" bpmnElement="TA_Embargo"><dc:Bounds x="830" y="410" width="262" height="46" /></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="Flow_T_Start_T_Aufb_di" bpmnElement="Flow_T_Start_T_Aufb"><di:waypoint x="190" y="335" /><di:waypoint x="228" y="335" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_Aufb_T_Split_di" bpmnElement="Flow_T_Aufb_T_Split"><di:waypoint x="352" y="335" /><di:waypoint x="372" y="335" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_Split_T_S1_di" bpmnElement="Flow_T_Split_T_S1"><di:waypoint x="397" y="310" /><di:waypoint x="397" y="252" /><di:waypoint x="437" y="252" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_S1_T_Join_di" bpmnElement="Flow_T_S1_T_Join"><di:waypoint x="573" y="252" /><di:waypoint x="613" y="252" /><di:waypoint x="613" y="310" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_Split_T_S2_di" bpmnElement="Flow_T_Split_T_S2"><di:waypoint x="397" y="360" /><di:waypoint x="397" y="418" /><di:waypoint x="437" y="418" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_S2_T_Join_di" bpmnElement="Flow_T_S2_T_Join"><di:waypoint x="573" y="418" /><di:waypoint x="613" y="418" /><di:waypoint x="613" y="360" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_Join_T_Gates_di" bpmnElement="Flow_T_Join_T_Gates"><di:waypoint x="638" y="335" /><di:waypoint x="660" y="335" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_Gates_T_Embargo_di" bpmnElement="Flow_T_Gates_T_Embargo"><di:waypoint x="784" y="335" /><di:waypoint x="812" y="335" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_Embargo_T_Unlock_di" bpmnElement="Flow_T_Embargo_T_Unlock"><di:waypoint x="848" y="335" /><di:waypoint x="932" y="335" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_Unlock_T_Text_di" bpmnElement="Flow_T_Unlock_T_Text"><di:waypoint x="968" y="335" /><di:waypoint x="1013" y="335" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_T_Text_T_End_di" bpmnElement="Flow_T_Text_T_End"><di:waypoint x="1137" y="335" /><di:waypoint x="1170" y="335" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Assoc_TA_Embargo_di" bpmnElement="Assoc_TA_Embargo"><di:waypoint x="830" y="353" /><di:waypoint x="830" y="410" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="DOA_T_Aufb_DS_Evidence_L0_di" bpmnElement="DOA_T_Aufb_DS_Evidence_L0"><di:waypoint x="290" y="377" /><di:waypoint x="290" y="415" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="DOA_T_Gates_DS_Protokoll_L0_di" bpmnElement="DOA_T_Gates_DS_Protokoll_L0"><di:waypoint x="722" y="377" /><di:waypoint x="722" y="415" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="MsgFlow_G_Anlegen_T_Start_di" bpmnElement="MsgFlow_G_Anlegen_T_Start"><di:waypoint x="172" y="105" /><di:waypoint x="172" y="317" /><bpmndi:BPMNLabel><dc:Bounds x="180" y="140" width="118" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="MsgFlow_G_Freigabe_T_Embargo_di" bpmnElement="MsgFlow_G_Freigabe_T_Embargo"><di:waypoint x="830" y="105" /><di:waypoint x="830" y="317" /><bpmndi:BPMNLabel><dc:Bounds x="772" y="150" width="54" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="MsgFlow_T_Unlock_G_Entscheiden_di" bpmnElement="MsgFlow_T_Unlock_G_Entscheiden"><di:waypoint x="950" y="317" /><di:waypoint x="950" y="158" /><di:waypoint x="975" y="158" /><di:waypoint x="975" y="105" /><bpmndi:BPMNLabel><dc:Bounds x="868" y="136" width="100" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="MsgFlow_G_Entscheiden_T_Text_di" bpmnElement="MsgFlow_G_Entscheiden_T_Text"><di:waypoint x="1045" y="105" /><di:waypoint x="1045" y="295" /><bpmndi:BPMNLabel><dc:Bounds x="1050" y="150" width="96" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="MsgFlow_T_End_G_Final_di" bpmnElement="MsgFlow_T_End_G_Final"><di:waypoint x="1188" y="317" /><di:waypoint x="1188" y="105" /><bpmndi:BPMNLabel><dc:Bounds x="1194" y="168" width="110" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="MsgFlow_T_S2_Pool_LitDB_di" bpmnElement="MsgFlow_T_S2_Pool_LitDB"><di:waypoint x="483" y="460" /><di:waypoint x="483" y="547" /><bpmndi:BPMNLabel><dc:Bounds x="356" y="508" width="122" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="MsgFlow_Pool_LitDB_T_S2_di" bpmnElement="MsgFlow_Pool_LitDB_T_S2"><di:waypoint x="527" y="547" /><di:waypoint x="527" y="460" /><bpmndi:BPMNLabel><dc:Bounds x="533" y="508" width="70" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+<bpmndi:BPMNDiagram id="Diagram_T_Aufb" name="Arbeit aufbereiten &amp; absichern"><bpmndi:BPMNPlane id="Plane_T_Aufb" bpmnElement="T_Aufb">
+<bpmndi:BPMNShape id="A_Start_di" bpmnElement="A_Start"><dc:Bounds x="42" y="142" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="22" y="181" width="76" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="A_Quar_di" bpmnElement="A_Quar" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="125" y="120" width="180" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="A_Inj_di" bpmnElement="A_Inj" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="325" y="120" width="160" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="A_X1_di" bpmnElement="A_X1"><dc:Bounds x="515" y="135" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="490" y="90" width="100" height="44" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="A_Neutral_di" bpmnElement="A_Neutral" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="575" y="240" width="210" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="A_X2_di" bpmnElement="A_X2"><dc:Bounds x="805" y="135" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="A_Mask_di" bpmnElement="A_Mask" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="885" y="120" width="110" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="A_Struct_di" bpmnElement="A_Struct" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="1030" y="120" width="160" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="A_End_di" bpmnElement="A_End"><dc:Bounds x="1237" y="142" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1213" y="181" width="84" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="DS_Protokoll_A_di" bpmnElement="DS_Protokoll_A"><dc:Bounds x="655" y="370" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="642" y="422" width="76" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="DS_Evidence_A_di" bpmnElement="DS_Evidence_A"><dc:Bounds x="1085" y="265" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="1056" y="317" width="108" height="26" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_A1_di" bpmnElement="TA_A1"><dc:Bounds x="335" y="20" width="220" height="40" /></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="Flow_A_Start_A_Quar_di" bpmnElement="Flow_A_Start_A_Quar"><di:waypoint x="78" y="160" /><di:waypoint x="125" y="160" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_A_Quar_A_Inj_di" bpmnElement="Flow_A_Quar_A_Inj"><di:waypoint x="305" y="160" /><di:waypoint x="325" y="160" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_A_Inj_A_X1_di" bpmnElement="Flow_A_Inj_A_X1"><di:waypoint x="485" y="160" /><di:waypoint x="515" y="160" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_A_X1_A_Neutral_di" bpmnElement="Flow_A_X1_A_Neutral"><di:waypoint x="540" y="185" /><di:waypoint x="540" y="280" /><di:waypoint x="575" y="280" /><bpmndi:BPMNLabel><dc:Bounds x="546" y="222" width="20" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_A_X1_A_X2_di" bpmnElement="Flow_A_X1_A_X2"><di:waypoint x="565" y="160" /><di:waypoint x="805" y="160" /><bpmndi:BPMNLabel><dc:Bounds x="670" y="140" width="30" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_A_Neutral_A_X2_di" bpmnElement="Flow_A_Neutral_A_X2"><di:waypoint x="785" y="280" /><di:waypoint x="830" y="280" /><di:waypoint x="830" y="185" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_A_X2_A_Mask_di" bpmnElement="Flow_A_X2_A_Mask"><di:waypoint x="855" y="160" /><di:waypoint x="885" y="160" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_A_Mask_A_Struct_di" bpmnElement="Flow_A_Mask_A_Struct"><di:waypoint x="995" y="160" /><di:waypoint x="1030" y="160" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_A_Struct_A_End_di" bpmnElement="Flow_A_Struct_A_End"><di:waypoint x="1190" y="160" /><di:waypoint x="1237" y="160" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Assoc_TA_A1_di" bpmnElement="Assoc_TA_A1"><di:waypoint x="405" y="60" /><di:waypoint x="405" y="120" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="DOA_A_Neutral_DS_Protokoll_A_di" bpmnElement="DOA_A_Neutral_DS_Protokoll_A"><di:waypoint x="680" y="320" /><di:waypoint x="680" y="370" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="DOA_A_Struct_DS_Evidence_A_di" bpmnElement="DOA_A_Struct_DS_Evidence_A"><di:waypoint x="1110" y="200" /><di:waypoint x="1110" y="265" /></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+<bpmndi:BPMNDiagram id="Diagram_T_S1" name="Prüffragen beantworten (Schicht 1)"><bpmndi:BPMNPlane id="Plane_T_S1" bpmnElement="T_S1">
+<bpmndi:BPMNShape id="S1_Start_di" bpmnElement="S1_Start"><dc:Bounds x="42" y="182" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="18" y="221" width="84" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S1_Split_di" bpmnElement="S1_Split"><dc:Bounds x="125" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S1_Regel_di" bpmnElement="S1_Regel" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="230" y="40" width="200" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S1_Hybrid_di" bpmnElement="S1_Hybrid" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="230" y="160" width="200" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S1_KI_di" bpmnElement="S1_KI" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="230" y="280" width="200" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S1_Join_di" bpmnElement="S1_Join"><dc:Bounds x="485" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="S1_End_di" bpmnElement="S1_End"><dc:Bounds x="582" y="182" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="556" y="221" width="88" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_S1_di" bpmnElement="TA_S1"><dc:Bounds x="200" y="395" width="400" height="46" /></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="Flow_S1_Split_S1_Regel_di" bpmnElement="Flow_S1_Split_S1_Regel"><di:waypoint x="150" y="175" /><di:waypoint x="150" y="80" /><di:waypoint x="230" y="80" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_S1_Regel_S1_Join_di" bpmnElement="Flow_S1_Regel_S1_Join"><di:waypoint x="430" y="80" /><di:waypoint x="510" y="80" /><di:waypoint x="510" y="175" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_S1_Split_S1_KI_di" bpmnElement="Flow_S1_Split_S1_KI"><di:waypoint x="150" y="225" /><di:waypoint x="150" y="320" /><di:waypoint x="230" y="320" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_S1_KI_S1_Join_di" bpmnElement="Flow_S1_KI_S1_Join"><di:waypoint x="430" y="320" /><di:waypoint x="510" y="320" /><di:waypoint x="510" y="225" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_S1_Split_S1_Hybrid_di" bpmnElement="Flow_S1_Split_S1_Hybrid"><di:waypoint x="175" y="200" /><di:waypoint x="230" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_S1_Hybrid_S1_Join_di" bpmnElement="Flow_S1_Hybrid_S1_Join"><di:waypoint x="430" y="200" /><di:waypoint x="485" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_S1_Start_S1_Split_di" bpmnElement="Flow_S1_Start_S1_Split"><di:waypoint x="78" y="200" /><di:waypoint x="125" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_S1_Join_S1_End_di" bpmnElement="Flow_S1_Join_S1_End"><di:waypoint x="535" y="200" /><di:waypoint x="582" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Assoc_TA_S1_di" bpmnElement="Assoc_TA_S1"><di:waypoint x="330" y="360" /><di:waypoint x="330" y="395" /></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+<bpmndi:BPMNDiagram id="Diagram_T_S2" name="Arbeit qualitativ analysieren (Schicht 2)"><bpmndi:BPMNPlane id="Plane_T_S2" bpmnElement="T_S2">
+<bpmndi:BPMNShape id="Q_Start_di" bpmnElement="Q_Start"><dc:Bounds x="32" y="242" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="10" y="281" width="84" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_Split_di" bpmnElement="Q_Split"><dc:Bounds x="105" y="235" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_CT_di" bpmnElement="Q_CT" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="205" y="68" width="170" height="64" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_A1_di" bpmnElement="Q_A1"><dc:Bounds x="400" y="75" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_SA_di" bpmnElement="Q_SA" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="470" y="28" width="190" height="64" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_RF_di" bpmnElement="Q_RF" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="470" y="108" width="190" height="64" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_A2_di" bpmnElement="Q_A2"><dc:Bounds x="690" y="75" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_M1_di" bpmnElement="Q_M1" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="205" y="188" width="170" height="64" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_M2_di" bpmnElement="Q_M2" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="470" y="188" width="190" height="64" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_Q1_di" bpmnElement="Q_Q1"><dc:Bounds x="400" y="315" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_Z_di" bpmnElement="Q_Z" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="470" y="268" width="190" height="64" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_St_di" bpmnElement="Q_St" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="470" y="348" width="190" height="64" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_Q2_di" bpmnElement="Q_Q2"><dc:Bounds x="690" y="315" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_L1_di" bpmnElement="Q_L1"><dc:Bounds x="205" y="440" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="172" y="408" width="110" height="30" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_DOI_di" bpmnElement="Q_DOI" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="305" y="433" width="140" height="64" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_L2_di" bpmnElement="Q_L2"><dc:Bounds x="470" y="440" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_Lit_di" bpmnElement="Q_Lit" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="540" y="430" width="190" height="70" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_Join_di" bpmnElement="Q_Join"><dc:Bounds x="780" y="235" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q_End_di" bpmnElement="Q_End"><dc:Bounds x="872" y="242" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="850" y="281" width="80" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_Q_All_di" bpmnElement="TA_Q_All"><dc:Bounds x="775" y="-20" width="230" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_Q_DOI_di" bpmnElement="TA_Q_DOI"><dc:Bounds x="300" y="552" width="280" height="40" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_Q_Lit_di" bpmnElement="TA_Q_Lit"><dc:Bounds x="635" y="520" width="200" height="40" /></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="Flow_Q_Start_Q_Split_di" bpmnElement="Flow_Q_Start_Q_Split"><di:waypoint x="68" y="260" /><di:waypoint x="105" y="260" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Split_Q_CT_di" bpmnElement="Flow_Q_Split_Q_CT"><di:waypoint x="130" y="235" /><di:waypoint x="130" y="100" /><di:waypoint x="205" y="100" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Split_Q_M1_di" bpmnElement="Flow_Q_Split_Q_M1"><di:waypoint x="130" y="235" /><di:waypoint x="130" y="220" /><di:waypoint x="205" y="220" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Split_Q_Q1_di" bpmnElement="Flow_Q_Split_Q_Q1"><di:waypoint x="130" y="285" /><di:waypoint x="130" y="340" /><di:waypoint x="400" y="340" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Split_Q_L1_di" bpmnElement="Flow_Q_Split_Q_L1"><di:waypoint x="130" y="285" /><di:waypoint x="130" y="465" /><di:waypoint x="205" y="465" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_CT_Q_A1_di" bpmnElement="Flow_Q_CT_Q_A1"><di:waypoint x="375" y="100" /><di:waypoint x="400" y="100" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_A1_Q_SA_di" bpmnElement="Flow_Q_A1_Q_SA"><di:waypoint x="425" y="75" /><di:waypoint x="425" y="60" /><di:waypoint x="470" y="60" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_SA_Q_A2_di" bpmnElement="Flow_Q_SA_Q_A2"><di:waypoint x="660" y="60" /><di:waypoint x="715" y="60" /><di:waypoint x="715" y="75" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_A1_Q_RF_di" bpmnElement="Flow_Q_A1_Q_RF"><di:waypoint x="425" y="125" /><di:waypoint x="425" y="140" /><di:waypoint x="470" y="140" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_RF_Q_A2_di" bpmnElement="Flow_Q_RF_Q_A2"><di:waypoint x="660" y="140" /><di:waypoint x="715" y="140" /><di:waypoint x="715" y="125" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_M1_Q_M2_di" bpmnElement="Flow_Q_M1_Q_M2"><di:waypoint x="375" y="220" /><di:waypoint x="470" y="220" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Q1_Q_Z_di" bpmnElement="Flow_Q_Q1_Q_Z"><di:waypoint x="425" y="315" /><di:waypoint x="425" y="300" /><di:waypoint x="470" y="300" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Z_Q_Q2_di" bpmnElement="Flow_Q_Z_Q_Q2"><di:waypoint x="660" y="300" /><di:waypoint x="715" y="300" /><di:waypoint x="715" y="315" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Q1_Q_St_di" bpmnElement="Flow_Q_Q1_Q_St"><di:waypoint x="425" y="365" /><di:waypoint x="425" y="380" /><di:waypoint x="470" y="380" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_St_Q_Q2_di" bpmnElement="Flow_Q_St_Q_Q2"><di:waypoint x="660" y="380" /><di:waypoint x="715" y="380" /><di:waypoint x="715" y="365" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_L1_Q_DOI_di" bpmnElement="Flow_Q_L1_Q_DOI"><di:waypoint x="255" y="465" /><di:waypoint x="305" y="465" /><bpmndi:BPMNLabel><dc:Bounds x="262" y="469" width="20" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_L1_Q_L2_di" bpmnElement="Flow_Q_L1_Q_L2"><di:waypoint x="230" y="490" /><di:waypoint x="230" y="525" /><di:waypoint x="495" y="525" /><di:waypoint x="495" y="490" /><bpmndi:BPMNLabel><dc:Bounds x="250" y="528" width="30" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_DOI_Q_L2_di" bpmnElement="Flow_Q_DOI_Q_L2"><di:waypoint x="445" y="465" /><di:waypoint x="470" y="465" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_L2_Q_Lit_di" bpmnElement="Flow_Q_L2_Q_Lit"><di:waypoint x="520" y="465" /><di:waypoint x="540" y="465" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_A2_Q_Join_di" bpmnElement="Flow_Q_A2_Q_Join"><di:waypoint x="740" y="100" /><di:waypoint x="805" y="100" /><di:waypoint x="805" y="235" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_M2_Q_Join_di" bpmnElement="Flow_Q_M2_Q_Join"><di:waypoint x="660" y="220" /><di:waypoint x="805" y="220" /><di:waypoint x="805" y="235" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Q2_Q_Join_di" bpmnElement="Flow_Q_Q2_Q_Join"><di:waypoint x="740" y="340" /><di:waypoint x="805" y="340" /><di:waypoint x="805" y="285" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Lit_Q_Join_di" bpmnElement="Flow_Q_Lit_Q_Join"><di:waypoint x="730" y="465" /><di:waypoint x="805" y="465" /><di:waypoint x="805" y="285" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q_Join_Q_End_di" bpmnElement="Flow_Q_Join_Q_End"><di:waypoint x="830" y="260" /><di:waypoint x="872" y="260" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Assoc_TA_Q_DOI_di" bpmnElement="Assoc_TA_Q_DOI"><di:waypoint x="375" y="497" /><di:waypoint x="375" y="552" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Assoc_TA_Q_Lit_di" bpmnElement="Assoc_TA_Q_Lit"><di:waypoint x="635" y="503" /><di:waypoint x="635" y="520" /></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+<bpmndi:BPMNDiagram id="Diagram_T_Gates" name="Befunde prüfen (Gates 1–3)"><bpmndi:BPMNPlane id="Plane_T_Gates" bpmnElement="T_Gates">
+<bpmndi:BPMNShape id="Q1_Start_di" bpmnElement="Q1_Start"><dc:Bounds x="32" y="182" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="10" y="221" width="80" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_MI_di" bpmnElement="Q1_MI" isExpanded="true"><dc:Bounds x="110" y="30" width="750" height="420" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_iS_di" bpmnElement="Q1_iS"><dc:Bounds x="132" y="182" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="110" y="221" width="80" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_G1_di" bpmnElement="Q1_G1" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="195" y="160" width="140" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_XB_di" bpmnElement="Q1_XB"><dc:Bounds x="360" y="175" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="350" y="139" width="70" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_XK_di" bpmnElement="Q1_XK"><dc:Bounds x="460" y="175" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="497" y="228" width="60" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_G2_di" bpmnElement="Q1_G2" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="540" y="55" width="150" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_XM_di" bpmnElement="Q1_XM"><dc:Bounds x="725" y="175" width="50" height="50" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_iE_di" bpmnElement="Q1_iE"><dc:Bounds x="802" y="182" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="782" y="221" width="76" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_XH_di" bpmnElement="Q1_XH"><dc:Bounds x="360" y="275" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="298" y="291" width="56" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_U_di" bpmnElement="Q1_U" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="540" y="260" width="150" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_V_di" bpmnElement="Q1_V" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="540" y="355" width="150" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_iV_di" bpmnElement="Q1_iV"><dc:Bounds x="732" y="377" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="770" y="386" width="70" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="Flow_Q1_iS_Q1_G1_di" bpmnElement="Flow_Q1_iS_Q1_G1"><di:waypoint x="168" y="200" /><di:waypoint x="195" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_G1_Q1_XB_di" bpmnElement="Flow_Q1_G1_Q1_XB"><di:waypoint x="335" y="200" /><di:waypoint x="360" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_XB_Q1_XK_di" bpmnElement="Flow_Q1_XB_Q1_XK"><di:waypoint x="410" y="200" /><di:waypoint x="460" y="200" /><bpmndi:BPMNLabel><dc:Bounds x="424" y="180" width="20" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_XB_Q1_XH_di" bpmnElement="Flow_Q1_XB_Q1_XH"><di:waypoint x="385" y="225" /><di:waypoint x="385" y="275" /><bpmndi:BPMNLabel><dc:Bounds x="391" y="236" width="30" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_XK_Q1_G2_di" bpmnElement="Flow_Q1_XK_Q1_G2"><di:waypoint x="485" y="175" /><di:waypoint x="485" y="95" /><di:waypoint x="540" y="95" /><bpmndi:BPMNLabel><dc:Bounds x="396" y="100" width="84" height="50" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_XK_Q1_XM_di" bpmnElement="Flow_Q1_XK_Q1_XM"><di:waypoint x="510" y="200" /><di:waypoint x="725" y="200" /><bpmndi:BPMNLabel><dc:Bounds x="600" y="180" width="30" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_G2_Q1_XM_di" bpmnElement="Flow_Q1_G2_Q1_XM"><di:waypoint x="690" y="95" /><di:waypoint x="750" y="95" /><di:waypoint x="750" y="175" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_XH_Q1_U_di" bpmnElement="Flow_Q1_XH_Q1_U"><di:waypoint x="410" y="300" /><di:waypoint x="540" y="300" /><bpmndi:BPMNLabel><dc:Bounds x="432" y="281" width="56" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_XH_Q1_V_di" bpmnElement="Flow_Q1_XH_Q1_V"><di:waypoint x="385" y="325" /><di:waypoint x="385" y="395" /><di:waypoint x="540" y="395" /><bpmndi:BPMNLabel><dc:Bounds x="391" y="375" width="56" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_U_Q1_XM_di" bpmnElement="Flow_Q1_U_Q1_XM"><di:waypoint x="690" y="300" /><di:waypoint x="750" y="300" /><di:waypoint x="750" y="225" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_XM_Q1_iE_di" bpmnElement="Flow_Q1_XM_Q1_iE"><di:waypoint x="775" y="200" /><di:waypoint x="802" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_V_Q1_iV_di" bpmnElement="Flow_Q1_V_Q1_iV"><di:waypoint x="690" y="395" /><di:waypoint x="732" y="395" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="DIA_DS_Evidence_G_Q1_G2_di" bpmnElement="DIA_DS_Evidence_G_Q1_G2"><di:waypoint x="615" y="-5" /><di:waypoint x="615" y="55" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="DOA_Q1_V_DS_Protokoll_G_di" bpmnElement="DOA_Q1_V_DS_Protokoll_G"><di:waypoint x="615" y="435" /><di:waypoint x="615" y="485" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNShape id="Q1_SR_di" bpmnElement="Q1_SR" bioc:stroke="#334155" bioc:fill="#F1F5F9" color:background-color="#F1F5F9" color:border-color="#334155"><dc:Bounds x="880" y="160" width="190" height="80" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_G3_di" bpmnElement="Q1_G3" bioc:stroke="#1D4ED8" bioc:fill="#EFF6FF" color:background-color="#EFF6FF" color:border-color="#1D4ED8"><dc:Bounds x="1090" y="158" width="190" height="84" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="Q1_End_di" bpmnElement="Q1_End"><dc:Bounds x="1312" y="182" width="36" height="36" /><bpmndi:BPMNLabel><dc:Bounds x="1292" y="221" width="76" height="34" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="DS_Evidence_G_di" bpmnElement="DS_Evidence_G"><dc:Bounds x="590" y="-55" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="466" y="-42" width="108" height="26" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="DS_Protokoll_G_di" bpmnElement="DS_Protokoll_G"><dc:Bounds x="590" y="485" width="50" height="50" /><bpmndi:BPMNLabel><dc:Bounds x="577" y="537" width="76" height="17" /></bpmndi:BPMNLabel></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_G2_di" bpmnElement="TA_G2"><dc:Bounds x="700" y="-50" width="170" height="40" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_MI_di" bpmnElement="TA_MI"><dc:Bounds x="120" y="468" width="210" height="40" /></bpmndi:BPMNShape>
+<bpmndi:BPMNShape id="TA_G3_di" bpmnElement="TA_G3"><dc:Bounds x="1095" y="290" width="230" height="46" /></bpmndi:BPMNShape>
+<bpmndi:BPMNEdge id="Flow_Q1_Start_Q1_MI_di" bpmnElement="Flow_Q1_Start_Q1_MI"><di:waypoint x="68" y="200" /><di:waypoint x="110" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_MI_Q1_SR_di" bpmnElement="Flow_Q1_MI_Q1_SR"><di:waypoint x="860" y="200" /><di:waypoint x="880" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_SR_Q1_G3_di" bpmnElement="Flow_Q1_SR_Q1_G3"><di:waypoint x="1070" y="200" /><di:waypoint x="1090" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Flow_Q1_G3_Q1_End_di" bpmnElement="Flow_Q1_G3_Q1_End"><di:waypoint x="1280" y="200" /><di:waypoint x="1312" y="200" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Assoc_TA_G2_di" bpmnElement="Assoc_TA_G2"><di:waypoint x="680" y="55" /><di:waypoint x="700" y="-30" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Assoc_TA_MI_di" bpmnElement="Assoc_TA_MI"><di:waypoint x="140" y="450" /><di:waypoint x="140" y="468" /></bpmndi:BPMNEdge>
+<bpmndi:BPMNEdge id="Assoc_TA_G3_di" bpmnElement="Assoc_TA_G3"><di:waypoint x="1185" y="242" /><di:waypoint x="1185" y="290" /></bpmndi:BPMNEdge>
+</bpmndi:BPMNPlane></bpmndi:BPMNDiagram>
+</bpmn:definitions>
