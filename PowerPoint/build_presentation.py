@@ -1,14 +1,16 @@
 # -*- coding: utf-8 -*-
 """
-ThesisHounds – Zwischenpräsentation (15.12.2026) · V4 Ultra-Lean Edition
+ThesisHounds – Zwischenpräsentation (15.12.2026) · V6 Ultra-Lean Edition
 Integrates Saphira's empirical Problemstellung & Storyline (Confluence 9076738)
-100 % in Florian's Ultra-Lean ThesisHounds Style (White / Charcoal / ThesisHounds Red).
+and Florian's BPMN 2.0 Level-0 + 4 Subprocess Diagrams in Ultra-Lean ThesisHounds Style.
 """
 
 from __future__ import annotations
 
 import os
 import sys
+
+from PIL import Image
 
 KIT_DIR = r"C:\Users\flori\.gemini\config\plugins\executive-slides\skills\executive-slides\scripts"
 if KIT_DIR not in sys.path:
@@ -23,10 +25,14 @@ import slide_kit as sk
 from slide_kit import CONTENT_W, DeckBuilder, MARGIN_X, SLIDE_H, SLIDE_W, get_theme, rgb
 
 OUT_DIR = r"H:\IT Projekte\ThesisHounds\Präsentation"
-OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v5.pptx")
+OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v6.pptx")
 LOGO_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo.png")
 LOGO_DARK_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo_dark.png")
 BPMN_PNG_PATH = os.path.join(OUT_DIR, "assets", "bpmn_level0.png")
+BPMN_SUB1_PATH = os.path.join(OUT_DIR, "assets", "bpmn_sub1_aufbereitung.png")
+BPMN_SUB2_PATH = os.path.join(OUT_DIR, "assets", "bpmn_sub2_schicht1.png")
+BPMN_SUB3_PATH = os.path.join(OUT_DIR, "assets", "bpmn_sub3_schicht2.png")
+BPMN_SUB4_PATH = os.path.join(OUT_DIR, "assets", "bpmn_sub4_gates.png")
 
 # =============================================================================
 # ULTRA-LEAN THESISHOUNDS THEME (Florian's exact V3 Style!)
@@ -53,7 +59,7 @@ LEAN_THEME = get_theme("modern_minimal").override(
     pp_tx="#14532D",
 )
 
-TOTAL_SLIDES = 14
+TOTAL_SLIDES = 18
 
 
 def add_minimal_chrome(db: DeckBuilder, slide, kicker: str, title: str, num: int, title_size: float = 22.0) -> None:
@@ -618,10 +624,26 @@ def build_slide_08_concept_principles(db: DeckBuilder) -> None:
     )
 
 
+def add_centered_diagram(slide, img_path: str, max_w: float = 12.093, max_h: float = 5.42, top_y: float = 1.38) -> None:
+    """Fit a crisp high-res PNG diagram into the clean slide stage, perfectly centered."""
+    with Image.open(img_path) as im:
+        pw, ph = im.size
+    aspect = pw / ph
+    if max_w / max_h > aspect:
+        h_in = max_h
+        w_in = h_in * aspect
+    else:
+        w_in = max_w
+        h_in = w_in / aspect
+    x_in = (13.333 - w_in) / 2.0
+    y_in = top_y + (max_h - h_in) / 2.0
+    slide.shapes.add_picture(img_path, Inches(x_in), Inches(y_in), width=Inches(w_in), height=Inches(h_in))
+
+
 # =============================================================================
 # SLIDE 09 · KONZEPT 2 · BPMN 2.0 END-TO-END-WORKFLOW (LEVEL 0)
 # =============================================================================
-def build_slide_09_bpmn_placeholder(db: DeckBuilder) -> None:
+def build_slide_09_bpmn_level0(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
@@ -632,23 +654,73 @@ def build_slide_09_bpmn_placeholder(db: DeckBuilder) -> None:
     )
 
     if os.path.exists(BPMN_PNG_PATH):
-        # 4176x1887 px (aspect 2.213:1) -> width 12.093 in -> height 5.46 in (y=1.38..6.84, zero footer overlap!)
-        s.shapes.add_picture(BPMN_PNG_PATH, MARGIN_X, Inches(1.38), width=CONTENT_W)
+        add_centered_diagram(s, BPMN_PNG_PATH, max_w=12.093, max_h=5.46, top_y=1.36)
     else:
         add_dashed_box(db, s, MARGIN_X, Inches(1.48), CONTENT_W, Inches(5.16), fill=t.bg_soft, border_color=t.border_dark, border_pt=1.75)
 
 
 # =============================================================================
-# SLIDE 10 · KONZEPT 3 · WIE PRÜFT DIE KI? (MINIMAL 3-SCHRITT-SCHEMA)
+# SLIDES 10–13 · KONZEPT · DIE 4 BPMN-SUBPROZESSE (EXAKT AUS BPMN 2.0)
 # =============================================================================
-def build_slide_10_concept_engine(db: DeckBuilder) -> None:
+def build_slide_10_bpmn_sub1(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · BPMN-Subprozess 1 von 4",
+        title="Arbeit aufbereiten & absichern (Quarantäne & Injection-Schutz)",
+        num=10,
+        title_size=21.2,
+    )
+    add_centered_diagram(s, BPMN_SUB1_PATH, max_w=12.093, max_h=5.36, top_y=1.40)
+
+
+def build_slide_11_bpmn_sub2(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · BPMN-Subprozess 2 von 4",
+        title="Prüffragen beantworten · Schicht 1 (113 automatisierbare Fragen)",
+        num=11,
+        title_size=21.0,
+    )
+    add_centered_diagram(s, BPMN_SUB2_PATH, max_w=12.093, max_h=5.22, top_y=1.46)
+
+
+def build_slide_12_bpmn_sub3(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · BPMN-Subprozess 3 von 4",
+        title="Arbeit qualitativ analysieren · Schicht 2 (4 parallele Spuren)",
+        num=12,
+        title_size=21.2,
+    )
+    add_centered_diagram(s, BPMN_SUB3_PATH, max_w=12.093, max_h=5.38, top_y=1.38)
+
+
+def build_slide_13_bpmn_sub4(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · BPMN-Subprozess 4 von 4",
+        title="Befunde prüfen · Qualitätsfilter (Gates 1–3 & Standardregel)",
+        num=13,
+        title_size=21.2,
+    )
+    add_centered_diagram(s, BPMN_SUB4_PATH, max_w=12.093, max_h=5.42, top_y=1.36)
+
+
+# =============================================================================
+# SLIDE 14 · KONZEPT · BEWERTUNGS- & QUALITÄTSLOGIK (ZUSAMMENFASSUNG)
+# =============================================================================
+def build_slide_14_concept_engine(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
-        kicker="03 · Konzept · Bewertungs- & Qualitätslogik (Ziel-Architektur)",
+        kicker="03 · Konzept · Bewertungs- & Qualitätslogik (Zusammenfassung)",
         title="Von der Arbeit zum geprüften Befund in drei klaren Schritten",
-        num=10,
+        num=14,
     )
 
     steps = [
@@ -709,16 +781,16 @@ def build_slide_10_concept_engine(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 11 · QUICK WINS (PRODUKT + PROJEKT KOMBINIERT · 80/20)
+# SLIDE 15 · QUICK WINS (PRODUKT + PROJEKT KOMBINIERT · 80/20)
 # =============================================================================
-def build_slide_11_quickwins(db: DeckBuilder) -> None:
+def build_slide_15_quickwins(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
         kicker="04 · Quick Wins · 80/20-Hebel",
         title="Quick Wins: Größter Nutzen bei kleinstem Risiko – im Produkt und bis 25.01.",
-        num=11,
+        num=15,
         title_size=20.8,
     )
 
@@ -759,16 +831,16 @@ def build_slide_11_quickwins(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 12 · HERAUSFORDERUNG 1 · EU AI ACT (MIT PARAGRAPHEN!)
+# SLIDE 16 · HERAUSFORDERUNG 1 · EU AI ACT (MIT PARAGRAPHEN!)
 # =============================================================================
-def build_slide_12_eu_ai_act(db: DeckBuilder) -> None:
+def build_slide_16_eu_ai_act(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
         kicker="05 · Herausforderungen · EU AI Act (VO (EU) 2024/1689 i. d. F. 2026/1744)",
         title="Warum Prüfungs-KI rechtlich ein Hochrisiko-Fall ist",
-        num=12,
+        num=16,
     )
 
     law_cards = [
@@ -814,16 +886,16 @@ def build_slide_12_eu_ai_act(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 13 · HERAUSFORDERUNG 2 · PROMPT INJECTION & GPU JOBS (KOMPAKT!)
+# SLIDE 17 · HERAUSFORDERUNG 2 · PROMPT INJECTION & GPU JOBS (KOMPAKT!)
 # =============================================================================
-def build_slide_13_tech_challenges(db: DeckBuilder) -> None:
+def build_slide_17_tech_challenges(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
         kicker="05 · Herausforderungen · Sicherheit & Infrastruktur (Kompaktüberblick)",
         title="Prompt Injection und lokale GPU-Jobs gezielt im Griff behalten",
-        num=13,
+        num=17,
     )
 
     cols = [
@@ -870,9 +942,9 @@ def build_slide_13_tech_challenges(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 14 · LIVE-DEMO ÜBERGANG & ABSCHLUSS (DARK HIGH-IMPACT MIT HUNDE-LOGO!)
+# SLIDE 18 · LIVE-DEMO ÜBERGANG & ABSCHLUSS (DARK HIGH-IMPACT MIT HUNDE-LOGO!)
 # =============================================================================
-def build_slide_14_demo(db: DeckBuilder) -> None:
+def build_slide_18_demo(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     db.set_slide_bg(s, t.authority)
@@ -942,12 +1014,16 @@ def build_all() -> str:
     build_slide_06_hybrid_approach(db)
     build_slide_07_literature_tech(db)
     build_slide_08_concept_principles(db)
-    build_slide_09_bpmn_placeholder(db)
-    build_slide_10_concept_engine(db)
-    build_slide_11_quickwins(db)
-    build_slide_12_eu_ai_act(db)
-    build_slide_13_tech_challenges(db)
-    build_slide_14_demo(db)
+    build_slide_09_bpmn_level0(db)
+    build_slide_10_bpmn_sub1(db)
+    build_slide_11_bpmn_sub2(db)
+    build_slide_12_bpmn_sub3(db)
+    build_slide_13_bpmn_sub4(db)
+    build_slide_14_concept_engine(db)
+    build_slide_15_quickwins(db)
+    build_slide_16_eu_ai_act(db)
+    build_slide_17_tech_challenges(db)
+    build_slide_18_demo(db)
 
     out_path = db.save(OUT_PPTX)
     print(f"Built {len(db.prs.slides)} slides -> {out_path}")
