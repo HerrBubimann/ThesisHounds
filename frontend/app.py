@@ -14,7 +14,7 @@ from frontend import api_client, pages  # noqa: E402
 from frontend.api_client import BackendError  # noqa: E402
 from frontend.assessment_review import render_assessment_review  # noqa: E402
 from frontend.control_center import render_control_center  # noqa: E402
-from frontend.design import install_design, page_header  # noqa: E402
+from frontend.design import install_design, page_header, test_mode_banner  # noqa: E402
 from frontend.hpc import render_hpc_batch  # noqa: E402
 from frontend.navigation import sidebar  # noqa: E402
 
@@ -27,15 +27,14 @@ try:
 except BackendError as exc:
     connection_error = str(exc)
 page = sidebar(security)
-st.title("ThesisHounds")
-st.caption("Wissenschaftlich prüfen. Belege nachvollziehen. Menschlich entscheiden.")
 if security:
-    st.info(
-        "Testbetrieb · ausschließlich synthetische oder operatorgeprüfte "
-        "öffentliche Dokumente. Keine vertraulichen Arbeiten. "
-        "Hochschulfreigabe ausstehend."
-    )
+    test_mode_banner()
 if connection_error:
+    page_header(
+        "Backend nicht erreichbar",
+        "Wissenschaftlich prüfen. Belege nachvollziehen. Menschlich entscheiden.",
+        area="ThesisHounds",
+    )
     st.error(connection_error)
     st.write(
         "Der aktuelle Bestand kann nicht geladen werden. Bereits "

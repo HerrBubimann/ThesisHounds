@@ -1,6 +1,6 @@
 # Frontend-Architektur
 
-Stand: 13.12.2026. Streamlit ist die einzige Oberfläche. FastAPI erzwingt Rechte,
+Stand: 14.12.2026. Streamlit ist die einzige Oberfläche. FastAPI erzwingt Rechte,
 Integrität und Freigaben; versteckte UI-Elemente sind keine Sicherheitsgrenze.
 Es gibt keine zusätzliche React-/Node-Buildkette und keinen dauerhaften Browserstore.
 
@@ -16,7 +16,8 @@ Es gibt keine zusätzliche React-/Node-Buildkette und keinen dauerhaften Browser
 | `api_client.py`, `egress.py` | Zentraler gepinnter Backendclient, Größen-/Timeoutgrenzen und sichere Fehlermeldungen |
 | `revision_editor.py` | Explizite gelesene Revision, Entwurferhalt und Abgleich nach Konflikten |
 | `retention.py` | Lokale Ablaufanzeige aus `expires_at`, ohne Verlängerung der Frist |
-| `design.py`, `viewmodels.py` | Gemeinsame Gestaltung, Statussprache und Ansichtsaufbereitung |
+| `design.py`, `viewmodels.py` | Gemeinsame Gestaltung (Seitenkopf, Fortschrittsleiste, Statusbadges, Hinweisbox), Statussprache und reine Ansichtsaufbereitung |
+| `report_export.py` | Eigenständige, escapte HTML-Druckansicht des menschlichen Entwurfs ohne Skripte oder externe Ressourcen |
 | `control_center.py` | Ausdrücklich gekennzeichnete technische Legacy-Experimente |
 
 Gutachter beginnen mit Dashboard/Fallliste und Anlage. Quellen-/Richtlinienseiten
@@ -28,6 +29,12 @@ Der aktuelle Fall und Formularzustand sind an die Assessment-ID gebunden.
 Native Streamlit-Komponenten nutzen gemeinsame Design-Tokens, sichtbare Labels,
 ruhige Statusfarben und Leer-/Fehlerzustände. Benutzerdaten werden als Text oder
 sicher escaped ausgegeben. Assets, PDF-Worker und Fonts bleiben lokal.
+Jede Seite besitzt eine eigene Hauptüberschrift; ein schmaler Hinweis markiert den
+Testbetrieb. Fallansichten zeigen Kopf, Fortschrittsleiste und nächsten Schritt;
+die Fortschrittsleiste hat eine gleichlautende Textfassung für Screenreader.
+Badgefarben sind reine Darstellung und bewerten keine Arbeit. Vor der Freigabe
+stehen Dokument und Formular nebeneinander; nach der Freigabe gliedern Registerkarten
+Übersicht, Belege, Entscheidungen, Gutachten und weitere Prüfungen.
 Registerkarten sind die Alternative zur Drei-Spalten-Ansicht auf kleineren Displays.
 Barrierefreiheit ist Entwicklungsziel; eine umfassende Konformitätsabnahme fehlt.
 
@@ -57,7 +64,10 @@ Textoffsets werden keine PDF-Boxen erfunden.
 Sitzungsentwürfe und Backendfälle bleiben flüchtig. Evaluations-Report-API,
 Assessment-Teilagenten-Liveereignisse, synchronisierte PDF-Geometrie und vollständige
 visuelle/Barrierefreiheitsabnahme fehlen. RESTRICTED-Diskussion ist im aktuellen
-Modus für Modelle gesperrt. Der Export enthält deterministisch menschliche Entscheidungen.
+Modus für Modelle gesperrt. Der Export enthält deterministisch menschliche Entscheidungen;
+die Druckansicht verändert den Entwurfstext nicht. Der optionale JSON-Download des
+Sitzungsentwurfs ist eine vom Menschen ausgelöste lokale Sicherung (RESTRICTED), keine
+Serverpersistenz.
 
 [Bedienablauf](review_workflow.md) · [API](api_integration.md) ·
 [Sicherheit](security.md) · [Tests und Abnahmegrenzen](testing.md).

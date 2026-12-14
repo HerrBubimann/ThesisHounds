@@ -19,7 +19,8 @@ Vertrauliche Arbeiten und produktiver Hochschulbetrieb sind gesperrt.
 4. Nach Abschluss beider Zweige den Vergleich ausdrücklich freigeben. Zuerst
    Originalbelege und Gegenbelege prüfen; Unterschiede zur Erstbewertung sind optional.
 5. Eigene Schlussentscheidungen festhalten, den deterministischen Entwurf prüfen
-   und menschlich finalisieren. Export: TXT oder Markdown.
+   und menschlich finalisieren. Export: Druckansicht (HTML, im Browser als PDF
+   speicherbar), TXT oder Markdown.
 
 `MANUAL_ONLY` führt ohne KI-Jobs und Modellaufrufe von der Erstbewertung zu den
 menschlichen Schlussentscheidungen. Die KI vergibt keine Noten.
@@ -70,6 +71,9 @@ docker compose -f compose.yaml -f compose.ci.yaml up -d --no-build --pull never 
 Oberfläche: [http://localhost:8501](http://localhost:8501). Beenden mit
 `docker compose -f compose.yaml -f compose.ci.yaml down`.
 Unter Linux/macOS für die erste Zeile `test -f .env || cp .env.example .env` verwenden.
+Ohne Docker startet nach der Entwicklungsinstallation (siehe unten)
+`.\.venv\Scripts\python.exe infrastructure/scripts/run_dev.py --open` Backend und
+Oberfläche gemeinsam im Mock-Modus; Strg+C beendet beide.
 Native Installation, Serverbetrieb und Pilotvoraussetzungen: [Setup](docs/setup.md).
 
 ## Entwicklung und Validierung

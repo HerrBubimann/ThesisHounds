@@ -1,5 +1,37 @@
 # Tatsächlich ausgeführte Validierung
 
+## Frontendüberarbeitung und lokaler Startbefehl — 14.12.2026
+
+Ausgangscommit `a4d55e1`, Arbeitskopie geändert. Umfang: Seitenköpfe,
+Fortschrittsleiste und nächster Schritt in der Fallansicht, Dokument neben der
+Erstbewertung, Pflichtangabenprüfung vor Freigabe, JSON-Sicherung des
+Sitzungsentwurfs, Registerkarten nach Freigabe, Entscheidungsübersicht,
+Befundauswahl je gewähltem Kriterium (vorher innerhalb des Formulars nicht
+aktualisiert), HTML-Druckansicht des Entwurfs, Dokumentsuche über alle Seiten
+und `infrastructure/scripts/run_dev.py`. Backend, Freigabegates, Importregeln und
+Response-Modelle sind unverändert. Eine Erweiterung des Imports um teilweise gültige
+Formularwerte wurde verworfen, weil der bestehende Test und das Response-Modell
+für ungültige Zeilen bewusst keine Widgetwerte vorsehen.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Frontendbezogene Tests vor der Änderung (Baseline) | **141 bestanden** |
+| Ruff-Lint / Formatprüfung | bestanden; 443 Dateien bereits formatiert |
+| Bandit für `frontend/` und `run_dev.py`, Schwere/Konfidenz mindestens mittel | 0 Befunde |
+| Vollständiges pytest mit Coverage, Git im Prozess-PATH | **1551 bestanden, 0 Fehlschläge, 7 bestehende Linux-Skips**, **85.58 %** Coverage; Report `reports/result-frontend-rework.xml` |
+| Erster Gesamtlauf ohne Git im PATH | 1550 bestanden, 1 fehlgeschlagen (`test_hpc_run.py::test_collect_files_respects_gitignore_and_secrets` ruft `git init` auf); einzeln mit Git im PATH bestanden |
+| Dokumentationsprüfung mit Git im Prozess-PATH | 109 Dateien und 467 lokale Links geprüft, 0 Probleme |
+| Startbefehl `run_dev.py` real gestartet | Backend `/health` und Streamlit `/_stcore/health` erreichbar; nach dem Stoppen keine Listener auf 8000/8501 |
+
+Geänderte Testerwartungen: Die Hauptüberschrift des Dashboards ist jetzt „Dashboard“
+statt „ThesisHounds“ (Testbetrieb bleibt als Hinweis geprüft), das Dokumentsuchfeld
+heißt „Im Dokument suchen“, und der Diskussionstest wählt das Fragefeld über seine
+Beschriftung statt über den Index. Neue Tests: `test_frontend_rework.py`,
+`tests/unit/test_frontend_viewmodels.py`, `tests/unit/test_run_dev.py`.
+AppTests sind keine Browserabnahme; eine visuelle Sicht-, Tastatur- oder
+Barrierefreiheitsprüfung im Browser wurde nicht durchgeführt. Ein Linux-CI-Lauf
+wurde nicht gestartet.
+
 ## CI-Regression: Planungsabschluss — 14.12.2026
 
 Gemeldeter CI-Commit: `d4ee04186e122a704599c8f744235f79e9ca87e5`.

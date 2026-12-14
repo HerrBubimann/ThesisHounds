@@ -1,6 +1,44 @@
 """Small typed projections of the backend contract; never a second workflow engine."""
 
+import json
+from datetime import datetime
 from typing import TypedDict
+from zoneinfo import ZoneInfo
+
+TERMINAL_STATES = {"FINALIZED", "CANCELLED", "FAILED"}
+PROGRAMS = {
+    "data_science_ai": "Data Science und KI",
+    "wirtschaftsinformatik": "Wirtschaftsinformatik",
+}
+# Mirrors CriterionReview so the form reports limits before the backend has to reject them.
+HUMAN_FIELD_LIMITS = {
+    "observations": 1000,
+    "rationale": 1000,
+    "strengths": 600,
+    "weaknesses": 600,
+    "open_questions": 600,
+    "references": 600,
+}
+HUMAN_FIELD_LABELS = {
+    "judgment": "Einschätzung",
+    "observations": "Beobachtungen",
+    "rationale": "Begründung",
+    "strengths": "Stärken",
+    "weaknesses": "Kritikpunkte",
+    "open_questions": "Offene Fragen",
+    "references": "Fundstellen",
+}
+DRAFT_EXPORT_FIELDS = (
+    "criterion_id",
+    "assessability",
+    "judgment",
+    "observations",
+    "strengths",
+    "weaknesses",
+    "rationale",
+    "open_questions",
+    "references",
+)
 
 
 class AssessmentSummary(TypedDict):
@@ -109,8 +147,91 @@ def filter_assessments(rows: list[AssessmentSummary], search: str, state: str, w
     ]
 
 
+def program_label(value: str | None) -> str:
+    return PROGRAMS.get(value, value or "Studiengang offen")
+
+
+def document_label(document_id: str | None) -> str:
+    if not document_id:
+        return "Dokument nicht gewählt"
+    return (
+        "Synthetisches Testdokument"
+        if document_id == "synthetic-demo"
+        else "Registrierte Pilotdatei"
+    )
+
+
+def case_title(record) -> str:
+    parts = [record.get("work_type")]
+    if record.get("program"):
+        parts.append(program_label(record["program"]))
+    parts.append(record.get("cohort") or "Jahrgang offen")
+    return " · ".join(part for part in parts if part)
+
+
+def format_timestamp(value: str | None) -> str:
+    """Render a backend ISO timestamp in German local time; unknown input stays visible."""
+    if not value:
+        return "Zeitpunkt unbekannt"
+    try:
+        moment = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    if moment.tzinfo is None:
+        return moment.strftime("%d.%m.%Y %H:%M")
+    return moment.astimezone(ZoneInfo("Europe/Berlin")).strftime("%d.%m.%Y %H:%M")
+
+
+def worklist_order(rows):
+    """Active cases first, most recently changed first; no content-based ranking."""
+    newest_first = sorted(rows, key=lambda r: r.get("updated_at") or "", reverse=True)
+    return sorted(newest_first, key=lambda r: r["state"] in TERMINAL_STATES)
+
+
+def human_review_gaps(rows):
+    """List missing mandatory inputs per criterion; never fills or infers a judgment."""
+    gaps = []
+    for row in rows:
+        missing = []
+        if row.get("assessability", "APPLICABLE") == "APPLICABLE" and not row.get("judgment"):
+            missing.append(HUMAN_FIELD_LABELS["judgment"])
+        for field in ("observations", "rationale"):
+            if not str(row.get(field) or "").strip():
+                missing.append(HUMAN_FIELD_LABELS[field])
+        too_long = [
+            field
+            for field, limit in HUMAN_FIELD_LIMITS.items()
+            if len(str(row.get(field) or "")) > limit
+        ]
+        missing.extend(f"{HUMAN_FIELD_LABELS[field]} zu lang" for field in too_long)
+        if missing:
+            gaps.append((row["criterion_id"], missing))
+    return gaps
+
+
+def criterion_complete(row) -> bool:
+    return not human_review_gaps([row])
+
+
+def human_draft_export(rows) -> str:
+    """Session draft in the format the existing human-review JSON import reads back."""
+    return json.dumps(
+        {
+            "format": "thesishounds-human-review-draft",
+            "status": "DRAFT_NOT_RELEASED",
+            "classification": "RESTRICTED",
+            "criteria": [
+                {field: row.get(field) for field in DRAFT_EXPORT_FIELDS if field in row}
+                for row in rows
+            ],
+        },
+        ensure_ascii=False,
+        indent=2,
+    )
+
+
 def dashboard_counts(rows):
-    terminal = {"FINALIZED", "CANCELLED", "FAILED"}
+    terminal = TERMINAL_STATES
     return {
         "Aktive Begutachtungen": sum(r["state"] not in terminal for r in rows),
         "Erstbewertungen offen": sum(

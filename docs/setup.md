@@ -133,7 +133,17 @@ Der bisherige Abschnitt ist in die
 
 ## Native Entwicklung
 
-Nur für synthetische beziehungsweise unabhängig geprüfte öffentliche Testdaten; native Prozesse besitzen keine Docker-Netzisolation. Im Mockstandard sind weder ein laufender Ollama-Server noch Modellgewichte nötig. Zwei Terminals im Repository-Stamm:
+Nur für synthetische beziehungsweise unabhängig geprüfte öffentliche Testdaten; native Prozesse besitzen keine Docker-Netzisolation. Im Mockstandard sind weder ein laufender Ollama-Server noch Modellgewichte nötig.
+
+Ein Befehl startet Backend und Frontend im Mock-Entwicklungsmodus auf `127.0.0.1`, wartet auf beide Healthchecks und beendet beim Abbruch mit Strg+C beide Prozessbäume:
+
+```powershell
+.\.venv\Scripts\python.exe infrastructure/scripts/run_dev.py --open
+```
+
+Optionen: `--reload` (Backend bei Codeänderungen neu laden), `--frontend-port 8502`, `--timeout 120`. Das Skript setzt `SECURITY_MODE=DEVELOPMENT` und `INFERENCE_MODE=mock` unabhängig von `.env`; das Backend bleibt auf Port 8000, weil der gepinnte Frontendtransport nur diesen Port akzeptiert. Sind Ports belegt, startet es nichts. Linux/macOS: `.venv/bin/python infrastructure/scripts/run_dev.py`.
+
+Gleichwertig von Hand in zwei Terminals im Repository-Stamm:
 
 ```powershell
 $env:SECURITY_MODE='DEVELOPMENT'

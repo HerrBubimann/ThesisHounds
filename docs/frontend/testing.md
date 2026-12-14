@@ -1,6 +1,6 @@
 # Frontendtests und Abnahmegrenzen
 
-Stand: 13.12.2026. Frontendregressionen laufen in den vorhandenen pytest-Suiten;
+Stand: 14.12.2026. Frontendregressionen laufen in den vorhandenen pytest-Suiten;
 die kombinierte Coverage-Grenze bleibt 80 %. Aktuelle Gesamtzahlen werden nur
 in [validation.md](../validation.md) geführt.
 
@@ -13,6 +13,9 @@ in [validation.md](../validation.md) geführt.
 | Befund-/Dokumentfragmente | `test_review_fragments.py` |
 | Freigegebene Arbeitsliste, aktuelle Schlussentscheidungen und Kontextfilter | `test_review_worklist.py` |
 | Wissenschaftliche Projektion und MANUAL_ONLY | `test_thesishounds2_workflow.py` |
+| Pflichtangaben vor Freigabe, Entwurfssicherung, Registerkarten, Befundauswahl je Kriterium, Fallkopf | `test_frontend_rework.py` |
+| Zeitformat, Fallreihenfolge, Lücken, JSON-Rundlauf über den Import, Druckansicht, Dokumentsuche | `tests/unit/test_frontend_viewmodels.py` |
+| Lokaler Startbefehl (Loopback, Mock, Prozessende) | `tests/unit/test_run_dev.py` |
 | Transport, Inhalte und Fehlermeldungen | bestehende Tests unter `tests/security/` |
 
 Dateinamen ohne Präfix liegen unter `tests/integration/`. Streamlit-AppTests und

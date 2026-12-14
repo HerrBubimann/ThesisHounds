@@ -8,13 +8,25 @@ from frontend.design import details, empty_state, label, status_badges
 from frontend.viewmodels import context_issue_message
 
 
-def document_reader(path, record):
-    render_document_text(path, record)
+def document_reader(path, record, *, height=440):
+    render_document_text(path, record, height=height)
     render_original_pdf(path, record.get("source_sha256"))
 
 
+def search_hits(pages, query):
+    """Pages containing the query, case-insensitive; a miss proves no absence."""
+    needle = query.casefold().strip()
+    if not needle:
+        return {}
+    return {
+        page: text.casefold().count(needle)
+        for page, text in pages.items()
+        if needle in text.casefold()
+    }
+
+
 @st.fragment
-def render_document_text(path, record):
+def render_document_text(path, record, height=440):
     try:
         document = api_client.request_backend("GET", path + "/document")
     except BackendError as exc:
@@ -23,13 +35,25 @@ def render_document_text(path, record):
     pages = document["pages"]
     st.subheader("Dokument")
     st.caption("Verifizierter extrahierter Text · kein Layout- oder OCR-Nachweis")
-    page = st.selectbox("Dokumentseite", list(pages), key=path + "_page")
-    search = st.text_input("Auf dieser Seite suchen", key=path + "_document_search", max_chars=200)
+    selector, finder = st.columns([1, 2])
+    page = selector.selectbox(
+        "Dokumentseite",
+        list(pages),
+        key=path + "_page",
+        format_func=lambda key: f"Seite {key} von {len(pages)}",
+    )
+    search = finder.text_input("Im Dokument suchen", key=path + "_document_search", max_chars=200)
     text = pages[page]
     if search:
-        count = text.casefold().count(search.casefold())
-        st.caption(f"{count} Texttreffer auf dieser Seite")
-    with st.container(height=440, border=True):
+        hits = search_hits(pages, search)
+        count = hits.get(page, 0)
+        elsewhere = ", ".join(f"S. {key} ({n})" for key, n in hits.items() if key != page)
+        st.caption(
+            f"{count} Texttreffer auf dieser Seite"
+            + (f" · weitere Treffer: {elsewhere}" if elsewhere else "")
+            + ". Kein Treffer beweist keine Abwesenheit."
+        )
+    with st.container(height=height, border=True):
         st.text(text)
     if document.get("extraction_warnings"):
         st.warning("Extraktionshinweise vorhanden; das Original manuell prüfen.")

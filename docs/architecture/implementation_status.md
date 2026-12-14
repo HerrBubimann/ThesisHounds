@@ -1,6 +1,6 @@
 # Implementierungsstatus
 
-Stand des Codeabgleichs: 14.12.2026. Die Software ist eine lokale Entwicklungsbasis.
+Stand des Codeabgleichs: 14.12.2026 (inklusive Frontendüberarbeitung). Die Software ist eine lokale Entwicklungsbasis.
 Implementiert bedeutet weder institutionell freigegeben noch wissenschaftlich validiert.
 Ausgangscommit der 2.0-Erweiterung: `bfa9505c9e4024e336db65117742a72cf3a0bc9c`.
 Aktuelle Testnachweise stehen ausschließlich in [validation.md](../validation.md).
@@ -18,8 +18,9 @@ Aktuelle Testnachweise stehen ausschließlich in [validation.md](../validation.m
 | Wissenschaftliche Spuren | Argumentations-/Claim-, Methoden-, Quellen- und Zahlen-/Balanceprüfungen | Alignment, Validität, Beitrag und Reproduzierbarkeit bleiben beleggebundene Kandidaten |
 | SQLite | Additive Migration 001, zusammengesetzte Fall-/Graph-FKs, unveränderliche Versionen, Claims/Leases und Ledger-Spiegel | Runtime `:memory:`; keine vollständige verschlüsselte Fall-Recovery oder verteilten Modul-Checkpoints |
 | Referenzen | Lokale Bibliotheksverträge mit Lizenz, Freigabe, Version, Scope und Prüftermin | Kuratierte lizenzierte Originalquellen fehlen; DOI-Existenz ist keine Citation Integrity |
-| Cockpit | Originaltext/-PDF, Belege/Gegenbelege, Arbeitsliste mit Kontextlücken und tatsächlicher Ausführung, offene Entscheidungen und optionaler Delta-Vergleich | Synchronisierte PDF-Boxen, vollständige Barrierefreiheits- und neue Browserabnahme fehlen |
-| Entscheidungen | Menschliche Versionen, optimistic concurrency, Hashkette und deterministischer TXT-/Markdown-Entwurf | Kein revisionssicheres Archiv; kein PDF-/DOCX-Gutachtenexport |
+| Cockpit | Fallkopf mit Fortschritt und nächstem Schritt, Dokument neben der Erstbewertung, Pflichtangabenprüfung vor Freigabe, Registerkarten nach Freigabe, Originaltext/-PDF, Belege/Gegenbelege, Arbeitsliste mit Kontextlücken und tatsächlicher Ausführung, offene Entscheidungen und optionaler Delta-Vergleich | Synchronisierte PDF-Boxen, vollständige Barrierefreiheits- und neue Browserabnahme fehlen |
+| Entscheidungen | Menschliche Versionen, optimistic concurrency, Hashkette, deterministischer TXT-/Markdown-Entwurf und eigenständige HTML-Druckansicht (Browser-PDF) | Kein revisionssicheres Archiv; kein direkter DOCX-/serverseitiger PDF-Export |
+| Lokaler Start | `infrastructure/scripts/run_dev.py` startet Backend und Frontend im Mock-Modus auf Loopback und stoppt beide | Entwicklungswerkzeug; kein Server- oder Pilotbetrieb |
 | Evaluation | Getrenntes A–E-Lab, mechanische Metriken, Adjudikationsschnittstellen und eingefrorene Testmanifest-Grenzen | Keine repräsentativen Expertenlabels, realen Qualitäts-/Bias-/Zeitersparnisresultate |
 | Lokale Inferenz | Mock; gesondert freizugebende Ollama-/vLLM-/Magnitude-Piloten | Keine reale Modell-/GPU-/Netz-/Cacheabnahme durch Mocktests |
 | Dependency-Sicherheit | Feste Legacy-Sequenz ohne ungenutzten LangGraph-/orjson-Abhängigkeitsbaum | Saubere Installation aus aktuellen Locks nötig; kein generelles Sicherheitszertifikat |
