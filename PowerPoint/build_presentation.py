@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-ThesisHounds – Zwischenpräsentation (15.12.2026) · V6 Ultra-Lean Edition
-Integrates Saphira's empirical Problemstellung & Storyline (Confluence 9076738)
-and Florian's BPMN 2.0 Level-0 + 4 Subprocess Diagrams in Ultra-Lean ThesisHounds Style.
+ThesisHounds – Zwischenpräsentation (15.12.2026) · V7 Ultra-Lean Edition
+Integrates Saphira's Problemstellung (Confluence 9076738), Leonie's Stand der Literatur & Technik (PDF),
+Florian's BPMN 2.0 Level-0 + 4 Subprocesses, and Nico's Challenges H1–H4 (Confluence 9469953)
+strictly in Florian's Ultra-Lean ThesisHounds Style.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ import slide_kit as sk
 from slide_kit import CONTENT_W, DeckBuilder, MARGIN_X, SLIDE_H, SLIDE_W, get_theme, rgb
 
 OUT_DIR = r"H:\IT Projekte\ThesisHounds\Präsentation"
-OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v6.pptx")
+OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v7.pptx")
 LOGO_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo.png")
 LOGO_DARK_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo_dark.png")
 BPMN_PNG_PATH = os.path.join(OUT_DIR, "assets", "bpmn_level0.png")
@@ -59,7 +60,7 @@ LEAN_THEME = get_theme("modern_minimal").override(
     pp_tx="#14532D",
 )
 
-TOTAL_SLIDES = 18
+TOTAL_SLIDES = 20
 
 
 def add_minimal_chrome(db: DeckBuilder, slide, kicker: str, title: str, num: int, title_size: float = 22.0) -> None:
@@ -503,7 +504,7 @@ def build_slide_06_hybrid_approach(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 07 · STAND DER LITERATUR & TECHNIK (ERGÄNZUNG OHNE DOPPELUNG!)
+# SLIDE 07 · STAND DER LITERATUR & TECHNIK (LEONIE KÄSS PDF · ULTRA-LEAN STYLE)
 # =============================================================================
 def build_slide_07_literature_tech(db: DeckBuilder) -> None:
     s = db.new_slide()
@@ -511,49 +512,72 @@ def build_slide_07_literature_tech(db: DeckBuilder) -> None:
     add_minimal_chrome(
         db, s,
         kicker="02 · Stand der Literatur & Technik",
-        title="Drei weitere Bausteine aus Forschung und Technik sichern unseren Ansatz ab",
+        title="Forschung & Open-Source liefern Bausteine – aber kein Gesamtsystem",
         num=7,
         title_size=20.8,
     )
 
-    items = [
+    cards = [
         (
             "01",
-            "Analytische Kriterienraster",
-            "Feste Bewertungsrubriken (Rubrics) steigern Fairness und Reliabilität deutlich gegenüber pauschalen Urteilen.",
-            "→  1:1-Abbildung des DHBW-Bogens (4 Blöcke · 18 Kriterien)",
-            "Jönsson & Svingby (2007, 75 Studien)",
+            "Stand der Literatur",
             t.authority,
+            [
+                ("Mensch & KI: ", "Halo-Effekte & ungleiche Gewichtung; KI nivelliert Noten, ergänzt aber qualitative Aspekte."),
+                ("Empirische Grenze: ", "Neugewichtung half kaum; Übertragbarkeit von Peer Review auf Abschlussarbeiten ungeklärt."),
+                ("Methodik: ", "RubiSCoT (Kriterien, mehrstufige Prompts & RAG) und MARG (spezialisierte Agenten)."),
+            ],
+            "Zerr & Bidler (2026) · Fröhlich et al. (2025/26)\nLiang et al. (2024) · MARG (2024)",
+            False,
         ),
         (
             "02",
-            "Cognitive Forcing statt XAI",
-            "Bloße KI-Erklärungen erhöhen blindes Vertrauen; erst ein erzwungenes Vorab-Urteil senkt Overreliance wirksam.",
-            "→  Serverseitige Embargo-Sperre vor jeder Offenlegung",
-            "Buçinca et al. (2021) · Bansal et al. (2021)",
-            t.primary,
+            "Stand der Technik",
+            t.teal,
+            [
+                ("Status quo: ", "Keine fertige Lösung für Abschlussarbeiten mit Hochschulkriterien – aber offene Bausteine."),
+                ("Agentic Paper Review (MIT): ", "Kriterien-Agenten, Docling-Parsing & lokale Modellendpunkte."),
+                ("OSA.Edu: ", "Prüft zusätzlich Quellen und Code technischer Arbeiten."),
+            ],
+            "Einordnung nach Beschreibungen (keine eigenen Tests)\nUnited Nations Univ. (2026) · ITMO Univ. (2026)",
+            False,
         ),
         (
             "03",
-            "Gegenprüfung & Lokale LLMs",
-            "Multi-Agent-Gegenprüfung senkt Einzelfehler; offene lokale Modelle (Qwen, Mistral) laufen 100 % ohne Cloud.",
-            "→  Cross-Vendor-Check + lokaler Betrieb auf Uni-Hardware",
-            "Du et al. (2023) · Design Science (Hevner et al., 2004)",
-            t.teal,
+            "Lücke & Konsequenz",
+            t.primary,
+            [
+                ("Forschungslücke: ", "Ansätze zielen auf Peer Review / Klausuren; Studien belegen nur Teilaspekte, kein Gesamtsystem."),
+                ("Unser Design: ", "Erst unabhängige menschliche Einschätzung, dann KI mit Textbelegen je Kriterium."),
+                ("Separat zu prüfen: ", "Datenschutz, Prüfungsrecht, EU AI Act & Prompt Injection."),
+            ],
+            "→  Entscheidung & Freigabe bleiben immer beim Menschen.",
+            True,
         ),
     ]
 
     cw = 3.84
     gap = 0.285
     cx = 0.62
-    for num, heading, body, consequence, cite, acc in items:
-        db.add_rect(s, Inches(cx), Inches(1.62), Inches(cw), Inches(4.56), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
-        db.add_rect(s, Inches(cx), Inches(1.62), Inches(cw), Inches(0.07), fill=acc)
-        db.add_badge_circle(s, Inches(cx + 0.26), Inches(1.94), Inches(0.44), num, bg=acc, tx=t.white, font_size=13)
-        db.add_textbox(s, Inches(cx + 0.26), Inches(2.56), Inches(cw - 0.52), Inches(0.56), heading, font_size=16.0, bold=True, color=t.authority, line_spacing=1.15)
-        db.add_textbox(s, Inches(cx + 0.26), Inches(3.22), Inches(cw - 0.52), Inches(1.22), body, font_size=12.0, color=t.text_sub, line_spacing=1.28)
-        db.add_textbox(s, Inches(cx + 0.26), Inches(4.56), Inches(cw - 0.52), Inches(0.74), consequence, font_size=11.8, bold=True, color=acc, line_spacing=1.22)
-        db.add_textbox(s, Inches(cx + 0.26), Inches(5.68), Inches(cw - 0.52), Inches(0.32), cite, font_size=9.5, italic=True, color=t.muted)
+    for num, heading, acc, bullets, footer_note, is_highlight in cards:
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(4.92), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(0.07), fill=acc)
+        db.add_badge_circle(s, Inches(cx + 0.24), Inches(1.86), Inches(0.42), num, bg=acc, tx=t.white, font_size=12.5)
+        db.add_textbox(s, Inches(cx + 0.78), Inches(1.88), Inches(cw - 1.00), Inches(0.40), heading, font_size=16.0, bold=True, color=t.authority, valign=MSO_ANCHOR.MIDDLE)
+        db.add_rich_bullets(
+            s, Inches(cx + 0.24), Inches(2.48), Inches(cw - 0.48), Inches(3.12),
+            bullets, font_size=11.4, color=t.text, bullet_char="▪", bullet_color=acc, space_after=12, line_spacing=1.24,
+        )
+        db.add_rect(s, Inches(cx + 0.24), Inches(5.74), Inches(cw - 0.48), Inches(0.012), fill=t.border_dark)
+        db.add_textbox(
+            s, Inches(cx + 0.24), Inches(5.86), Inches(cw - 0.48), Inches(0.50),
+            footer_note,
+            font_size=10.5 if is_highlight else 9.0,
+            bold=is_highlight,
+            italic=not is_highlight,
+            color=acc if is_highlight else t.muted,
+            line_spacing=1.22,
+        )
         cx += cw + gap
 
 
@@ -942,9 +966,125 @@ def build_slide_17_tech_challenges(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 18 · LIVE-DEMO ÜBERGANG & ABSCHLUSS (DARK HIGH-IMPACT MIT HUNDE-LOGO!)
+# SLIDE 18 · HERAUSFORDERUNG 3 · EVALUATIONSDATEN (SPERRVERMERK & DSGVO)
 # =============================================================================
-def build_slide_18_demo(db: DeckBuilder) -> None:
+def build_slide_18_eval_data(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    t = db.t
+    add_minimal_chrome(
+        db, s,
+        kicker="05 · Herausforderungen · Evaluationsdaten (Sperrvermerk, DSGVO & Prüfungsrecht)",
+        title="Belastbare Qualitätsmessung ohne echte Studienarbeiten",
+        num=18,
+    )
+
+    cols = [
+        (
+            0.62,
+            "Sperrvermerk · DSGVO · Prüfungsrecht",
+            3.50,
+            "Testkorpus ist gesperrt",
+            "80 % der realen PA1-/PA2-/BA-Arbeiten tragen einen Sperrvermerk oder enthalten personenbezogene Forschungsdaten.\n\nWeder Upload noch lokale Verarbeitung sind ohne ausdrückliche Firmen-, Hochschul- und Datenschutzfreigabe zulässig – auch nicht zu Testzwecken.",
+            t.primary,
+        ),
+        (
+            6.80,
+            "Expertenlabels fehlen",
+            2.35,
+            "Kein Goldstandard zum Messen",
+            "Für belastbare Precision- und Recall-Werte bräuchte jede Arbeit mindestens zwei unabhängige menschliche Gutachten plus konsolidierte Referenzbewertung.\n\nDie Rekrutierung qualifizierter DHBW-Zweitgutachtender ist aufwendig, vergütungspflichtig und ethikrechtlich vorab zu klären.",
+            t.authority,
+        ),
+    ]
+
+    cw = 5.91
+    for cx, pill, pw, heading, body, acc in cols:
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(3.52), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(0.07), fill=acc)
+        db.add_pill(s, Inches(cx + 0.28), Inches(1.82), Inches(pw), Inches(0.32), pill, t.bg_tint if acc != t.authority else t.bg, acc, font_size=9.5, border=acc)
+        db.add_textbox(s, Inches(cx + 0.28), Inches(2.32), Inches(cw - 0.56), Inches(0.42), heading, font_size=16.5, bold=True, color=t.authority)
+        db.add_textbox(s, Inches(cx + 0.28), Inches(2.86), Inches(cw - 0.56), Inches(2.04), body, font_size=11.8, color=t.text_sub, line_spacing=1.28)
+
+    # Green bottom box (identical geometry to Slide 16 EU AI Act)
+    db.add_rect(s, MARGIN_X, Inches(5.38), CONTENT_W, Inches(1.22), fill=t.pp_bg, border=t.green, border_pt=1.0, rounded=True, radius=0.05)
+    db.add_rect(s, MARGIN_X, Inches(5.38), Inches(0.09), Inches(1.22), fill=t.green)
+    db.add_pill(s, Inches(0.88), Inches(5.54), Inches(2.45), Inches(0.28), "WAS WIR TROTZDEM TUN", t.green, t.white, font_size=9.0)
+
+    ways = [
+        ("01", "Evaluationswege suchen, die keine bestehenden Arbeiten brauchen"),
+        ("02", "Professor:innen / Betreuer:innen gezielt als Tester einsetzen"),
+        ("03", "KI-generierte fiktive Arbeiten nutzen (klar als synthetisch markiert)"),
+    ]
+    wx = 0.88
+    ww = 3.68
+    wgap = 0.26
+    for num, desc in ways:
+        db.add_textbox(s, Inches(wx), Inches(5.92), Inches(0.38), Inches(0.52), f"{num}", font_size=12.5, bold=True, color=t.green)
+        db.add_textbox(s, Inches(wx + 0.36), Inches(5.92), Inches(ww - 0.38), Inches(0.56), desc, font_size=10.8, bold=False, color=t.pp_tx, line_spacing=1.22)
+        wx += ww + wgap
+
+
+# =============================================================================
+# SLIDE 19 · HERAUSFORDERUNG 4 · AUTOMATION BIAS & MENSCH-KI-RELIANCE
+# =============================================================================
+def build_slide_19_automation_bias(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    t = db.t
+    add_minimal_chrome(
+        db, s,
+        kicker="05 · Herausforderungen · Mensch-KI-Interaktion & Reliance",
+        title="Automation Bias: Auch eine späte Zweitmeinung kann die Note prägen",
+        num=19,
+        title_size=21.0,
+    )
+
+    bias_cards = [
+        (
+            "Buçinca et al. (2021) · n = 199",
+            "Erklärungen allein reichen nicht",
+            "KI-Urteile wurden auch mit Erklärungen übernommen. Erst Cognitive Forcing senkte Overreliance deutlich – wurde aber subjektiv schlechter bewertet. Ein freiwilliges „KI zuerst“ würde denselben Effekt erzeugen.",
+            t.primary,
+        ),
+        (
+            "Bansal et al. (2021) · 3 Datensätze",
+            "Erklärungen ≠ bessere Teamleistung",
+            "Erklärungen erhöhten die Akzeptanz der KI unabhängig von deren Richtigkeit – ohne die Teamleistung zu verbessern. Eine plausibel formulierte KI-Fehleinschätzung prägt auch erfahrene Gutachtende.",
+            t.authority,
+        ),
+        (
+            "Dietvorst, Simmons & Massey (2015)",
+            "Beide Richtungen sind Fehler",
+            "Einzelne sichtbare KI-Fehler lösen Algorithm Aversion aus – selbst wenn die KI im Mittel besser ist. Messgrößen müssen korrekte Adoption, unberechtigte Ablehnung UND Übernahme falscher Kritik erfassen.",
+            t.primary_dark,
+        ),
+    ]
+
+    cw = 3.84
+    gap = 0.285
+    cx = 0.62
+    for cite_pill, heading, body, acc in bias_cards:
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(3.52), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(0.07), fill=acc)
+        db.add_pill(s, Inches(cx + 0.20), Inches(1.82), Inches(cw - 0.40), Inches(0.32), cite_pill, t.bg_tint if acc != t.authority else t.bg, acc, font_size=9.5, border=acc)
+        db.add_textbox(s, Inches(cx + 0.20), Inches(2.30), Inches(cw - 0.40), Inches(0.42), heading, font_size=13.8, bold=True, color=t.authority, line_spacing=1.12)
+        db.add_textbox(s, Inches(cx + 0.20), Inches(2.84), Inches(cw - 0.40), Inches(2.06), body, font_size=11.4, color=t.text_sub, line_spacing=1.28)
+        cx += cw + gap
+
+    # Green bottom box (identical geometry to Slide 16 EU AI Act)
+    db.add_rect(s, MARGIN_X, Inches(5.38), CONTENT_W, Inches(1.22), fill=t.pp_bg, border=t.green, border_pt=1.0, rounded=True, radius=0.05)
+    db.add_rect(s, MARGIN_X, Inches(5.38), Inches(0.09), Inches(1.22), fill=t.green)
+    db.add_pill(s, Inches(0.88), Inches(5.54), Inches(4.45), Inches(0.28), "HUMAN-FIRST BY DESIGN  ·  ART. 14 EU AI ACT VORBEREITET", t.green, t.white, font_size=9.0)
+    db.add_textbox(
+        s, Inches(0.88), Inches(5.88), Inches(11.55), Inches(0.62),
+        "Erstbewertung vor KI-Ausgabe · Embargo bis Freigabe · Enthaltung („nicht ausreichend beurteilbar“) gleichwertig · Mensch entscheidet je Kriterium.\nNoch offen: Kontrollierte Reliance-Studie mit Zweitgutachtenden – ohne sie bleibt die Wirksamkeit unserer Bias-Reduktion unbewiesen.",
+        font_size=10.6, bold=False, color=t.pp_tx, line_spacing=1.24,
+    )
+
+
+# =============================================================================
+# SLIDE 20 · LIVE-DEMO ÜBERGANG & ABSCHLUSS (DARK HIGH-IMPACT MIT HUNDE-LOGO!)
+# =============================================================================
+def build_slide_20_demo(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     db.set_slide_bg(s, t.authority)
@@ -1023,7 +1163,9 @@ def build_all() -> str:
     build_slide_15_quickwins(db)
     build_slide_16_eu_ai_act(db)
     build_slide_17_tech_challenges(db)
-    build_slide_18_demo(db)
+    build_slide_18_eval_data(db)
+    build_slide_19_automation_bias(db)
+    build_slide_20_demo(db)
 
     out_path = db.save(OUT_PPTX)
     print(f"Built {len(db.prs.slides)} slides -> {out_path}")
