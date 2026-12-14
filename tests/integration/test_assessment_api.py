@@ -65,8 +65,9 @@ def test_independent_reviews_comparison_discussion_and_finalization(tmp_path, hu
             assert client.post(path + "/human-review", json=human).status_code == 200
         # Independent AI prompts never contain a human first review.
         assert "HUMAN_PRIVATE_MARKER" not in json.dumps(provider.contexts)
-        # Three mandatory calls, a scripted zero-agent semantic plan and three reviews.
-        assert len(provider.contexts) == 7
+        # Three mandatory calls, a scripted zero-agent semantic plan, three blind independent
+        # passes and three adversarial reviews.
+        assert len(provider.contexts) == 10
         assert (
             sum("adversarial academic verifier" in c[0]["content"] for c in provider.contexts) == 3
         )

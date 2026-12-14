@@ -59,6 +59,7 @@ def snapshot(record, config):
         "catalog_status": record.profile.status,
         "catalog_sha256": content_digest(record.profile.model_dump()),
         "dhbw_guideline_snapshot": copy.deepcopy(record.institutional_rules),
+        "academic_context": copy.deepcopy(record.academic_context),
         "application_version": "0.2.0",
         "git_commit_sha": sha if re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", sha) else None,
         "git_evidence": "OPERATOR_REPORTED_NOT_INDEPENDENTLY_VERIFIED"

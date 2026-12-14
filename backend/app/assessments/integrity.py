@@ -17,6 +17,7 @@ def binding_data(record):
         "document": record.document.model_dump(mode="json"),
         "catalog": record.profile.model_dump(),
         "rules": record.institutional_rules,
+        "academic_context": record.academic_context,
         "mode": record.mode,
     }
 

@@ -1,5 +1,10 @@
 # Automation bias: evidence and design implications
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Datierter Forschungs-/Betriebsstand: Frühere Quellenabrufe und Fremdwerkzeugbeschreibungen bleiben historische Nachweise. Der neue lokale Kriterien-/Formularpfad führt keine externe Recherche oder Paketintegration ein.
+<!-- /documentation-review -->
+
 Research checked 2026-11-28 using public primary sources only; no thesis or human
 review content was sent to web search. The original ThesisHounds project and
 professor feedback call for scientific assistance and human decision authority.

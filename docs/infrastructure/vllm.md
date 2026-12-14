@@ -1,5 +1,10 @@
 # Optionale vLLM-Integration
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Betriebshinweis: Die aktuellen Kriterien-/Formularverbesserungen ändern keine Engine-, GPU- oder Clusterfreigabe. Die unten dokumentierte Konfiguration bleibt von echter Zielhost- und Modellabnahme getrennt.
+<!-- /documentation-review -->
+
 Stand **29.11.2026**. P0 ist als experimenteller **PUBLIC-Pilot** implementiert.
 Echte GPU-, Netzwerk- und Hochschulabnahme stehen aus. Ollama bleibt der vorgesehene
 Standard; der Entwicklungsstandard bleibt MOCK. Magnitude ist inzwischen ebenfalls

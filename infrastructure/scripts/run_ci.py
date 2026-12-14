@@ -79,6 +79,7 @@ def pytest(suite: str, *extra: str) -> bool:
 def lint() -> None:
     run("lint", PY, "-m", "ruff", "check", ".")
     run("syntax", PY, "-m", "compileall", "-q", "backend", "frontend", "infrastructure", "tests")
+    run("documentation", PY, "infrastructure/scripts/check_documentation.py")
 
 
 def format_check() -> None:

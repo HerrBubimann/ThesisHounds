@@ -70,3 +70,4 @@ class Assessment:
     scientific_review: dict = field(default_factory=dict)
     scientific_snapshot_hash: str = ""
     review_job_id: str = ""
+    academic_context: dict = field(default_factory=dict)

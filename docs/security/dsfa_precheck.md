@@ -1,5 +1,10 @@
 # Datenschutz-Folgenabschätzung: Vorprüfung – Entwurf
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Technische Geltung: Kriterienkontext, unabhängige Bewertungen und Kalibrierungsbeispiele bleiben getrennte Datenflüsse. Der Dokumentationsabgleich erteilt keine neue Rechts-, Hochschul- oder Produktionsfreigabe.
+<!-- /documentation-review -->
+
 Keine abschließende DSFA-Entscheidung. Zuständige Datenschutzstelle muss diese
 Vorprüfung ergänzen und freigeben; Realdokumentverarbeitung bleibt gesperrt.
 

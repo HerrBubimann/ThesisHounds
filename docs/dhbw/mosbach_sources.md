@@ -1,5 +1,10 @@
 # Offizielle Mosbacher Quellen
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die institutionellen Quellen bleiben Kandidaten bis zur bestätigten Gültigkeit. Ein freigegebener technischer Kriterienkontext macht eine unbestätigte Hochschulquelle nicht amtlich.
+<!-- /documentation-review -->
+
 Recherche: 26.11.2026 UTC; lokale Implementierung/Tests: 27.11.2026 Europe/Berlin.
 Nur öffentliche Hochschulunterlagen wurden geöffnet. **Keine fachliche, rechtliche
 oder organisatorische Hochschulfreigabe wurde erteilt.** Das Original der

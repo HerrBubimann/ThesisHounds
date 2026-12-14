@@ -1,5 +1,10 @@
 # Human–AI reliance experiment protocol
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Versuchs-/Messgrenze: Die unten genannten Studienbedingungen und Zahlen behalten ihren jeweiligen Erhebungszeitpunkt. Neue Kriterien-/Formularregressionen sind Softwaretests und keine reale Inferenz- oder Expertenstudie.
+<!-- /documentation-review -->
+
 Status: designed, not run with human participants. Synthetic software tests validate
 metric calculation and access controls; they are not an empirical automation-bias
 study. Connects to the original ThesisHounds second-review objective and

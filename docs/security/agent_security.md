@@ -1,5 +1,10 @@
 # Agenten- und Modellberechtigungen, 27.11.2026
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Kontextprojektionen sind Daten, keine Delegations- oder Toolrechte. Bestehende Factory-/Registry-/Gatewayprüfungen bleiben bei jedem Aufruf wirksam.
+<!-- /documentation-review -->
+
 Dokumente, Rechercheantworten, AgentSpecs und Modellantworten sind untrusted.
 Rechte stammen aus Serverkonfiguration und aktuellem Principal. Der bestehende
 Factory-/Registry-/Engine-/Gatewaypfad bleibt die einzige Ausführungsarchitektur.

@@ -1,5 +1,10 @@
 # ADR 008: Ollama beibehalten, Magnitude nach Laufzeitnachweis erneut prüfen
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Entscheidungshistorie: Datum, Annahmescope und damalige Alternativen bleiben erhalten. Die aktuellen Änderungen integrieren Kriterien, Oberfläche und Evaluation in dieselben bestehenden Vertrauensgrenzen.
+<!-- /documentation-review -->
+
 Status: **angenommen für den Entwicklungsstand**, 29.11.2026.
 Historischer Entscheidungsstand: Zurückstellung der technischen Integration durch
 [ADR 010](010-magnitude-public-pilot.md) ersetzt. Keine Produktionsfreigabe.
