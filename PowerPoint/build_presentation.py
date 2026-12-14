@@ -1,9 +1,10 @@
 # -*- coding: utf-8 -*-
 """
-ThesisHounds – Zwischenpräsentation (15.12.2026) · V7 Ultra-Lean Edition
+ThesisHounds – Zwischenpräsentation (15.12.2026) · V9 Concept Upgrade Edition
 Integrates Saphira's Problemstellung (Confluence 9076738), Leonie's Stand der Literatur & Technik (PDF),
-Florian's BPMN 2.0 Level-0 + 4 Subprocesses, and Nico's Challenges H1–H4 (Confluence 9469953)
-strictly in Florian's Ultra-Lean ThesisHounds Style.
+Florian's 5-Slide Lean Concept (Grundprinzip · BPMN Level 0 · 2-Schichten · 3 Gates · Cockpit/Ledger)
+with original BPMN Subprocesses 1–4 + legacy summary preserved as PowerPoint hidden slides (show="0"),
+and Nico's Challenges H1–H4 (Confluence 9469953) strictly in Florian's Ultra-Lean ThesisHounds Style.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ import slide_kit as sk
 from slide_kit import CONTENT_W, DeckBuilder, MARGIN_X, SLIDE_H, SLIDE_W, get_theme, rgb
 
 OUT_DIR = r"H:\IT Projekte\ThesisHounds\Präsentation"
-OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v8.pptx")
+OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v9.pptx")
 LOGO_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo.png")
 LOGO_DARK_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo_dark.png")
 BPMN_PNG_PATH = os.path.join(OUT_DIR, "assets", "bpmn_level0.png")
@@ -60,10 +61,24 @@ LEAN_THEME = get_theme("modern_minimal").override(
     pp_tx="#14532D",
 )
 
-TOTAL_SLIDES = 19
+VISIBLE_SLIDES = 17
+TOTAL_SLIDES = VISIBLE_SLIDES
 
 
-def add_minimal_chrome(db: DeckBuilder, slide, kicker: str, title: str, num: int, title_size: float = 22.0) -> None:
+def hide_slide(slide) -> None:
+    """Set native PowerPoint 'Folie ausblenden' (Hide Slide) attribute on <p:sld>."""
+    slide._element.set("show", "0")
+
+
+def add_minimal_chrome(
+    db: DeckBuilder,
+    slide,
+    kicker: str,
+    title: str,
+    num: int,
+    title_size: float = 22.0,
+    footer_label: str | None = None,
+) -> None:
     """Ultra-clean Apple/Keynote-style minimal slide frame with generous whitespace."""
     t = db.t
     db.set_slide_bg(slide, t.bg)
@@ -88,9 +103,9 @@ def add_minimal_chrome(db: DeckBuilder, slide, kicker: str, title: str, num: int
         font_size=9.0, color=t.muted,
     )
     db.add_textbox(
-        slide, Inches(11.65), Inches(7.04), Inches(1.06), Inches(0.26),
-        f"{num:02d} / {TOTAL_SLIDES:02d}",
-        font_size=9.5, bold=True, color=t.authority, align=PP_ALIGN.RIGHT,
+        slide, Inches(11.15), Inches(7.04), Inches(1.56), Inches(0.26),
+        footer_label if footer_label is not None else f"{num:02d} / {VISIBLE_SLIDES:02d}",
+        font_size=9.5, bold=True, color=t.muted if footer_label is not None else t.authority, align=PP_ALIGN.RIGHT,
     )
 
 
@@ -646,6 +661,17 @@ def build_slide_08_concept_principles(db: DeckBuilder) -> None:
         "Bewusst ausgegrenzt:   ✕ Autonome Noten   ·   ✕ Cloud-APIs   ·   ✕ Freier KI-Chat   ·   ✕ Echte Prüfungsdaten im Prototyp",
         font_size=11.0, bold=True, color=t.muted, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
     )
+    sk.set_notes_safe(
+        s,
+        "[~0:35 Min | Kumulativ 0:35 | Direkt an Leonie anschließen, 3 Säulen + Abgrenzung klar setzen]\n"
+        "Leonie hat gezeigt: Einzelne Bausteine gibt es, das Gesamtsystem noch nicht. "
+        "Unser Konzept ruht dafür auf drei festen Spielregeln: "
+        "Erstens Human-First – der Mensch bewertet immer zuerst, die KI bleibt bis dahin gesperrt und vergibt nie Noten. "
+        "Zweitens 100 Prozent lokal auf Uni-Hardware – keine Arbeit verlässt die Hochschule. "
+        "Drittens Belege statt Bauchgefühl: Jeder Hinweis braucht eine Textstelle, Unsicherheit wird offen markiert. "
+        "Unten die klare Grenze: keine autonomen Noten, keine Cloud, kein freier KI-Chat.",
+        db.prs,
+    )
 
 
 def add_centered_diagram(slide, img_path: str, max_w: float = 12.093, max_h: float = 5.42, top_y: float = 1.38) -> None:
@@ -682,69 +708,414 @@ def build_slide_09_bpmn_level0(db: DeckBuilder) -> None:
     else:
         add_dashed_box(db, s, MARGIN_X, Inches(1.48), CONTENT_W, Inches(5.16), fill=t.bg_soft, border_color=t.border_dark, border_pt=1.75)
 
-
-# =============================================================================
-# SLIDES 10–13 · KONZEPT · DIE 4 BPMN-SUBPROZESSE (EXAKT AUS BPMN 2.0)
-# =============================================================================
-def build_slide_10_bpmn_sub1(db: DeckBuilder) -> None:
-    s = db.new_slide()
-    add_minimal_chrome(
-        db, s,
-        kicker="03 · Konzept · BPMN-Subprozess 1 von 4",
-        title="Arbeit aufbereiten & absichern (Quarantäne & Injection-Schutz)",
-        num=10,
-        title_size=21.2,
+    sk.set_notes_safe(
+        s,
+        "[~0:55 Min | Kumulativ 1:30 | Ankerfolie: Oben Mensch, unten lokal, rotes Embargo & Decision Ledger zeigen]\n"
+        "Wie greift das zusammen? Hier der gesamte Ablauf als BPMN. "
+        "[Auf obere grüne Bahn und untere Bahn zeigen] Oben arbeitet die Gutachterin, unten läuft ThesisHounds komplett lokal. "
+        "Nach dem Anlegen laufen beide parallel: Oben entsteht die eigene Erstbewertung, unten laufen Aufbereitung und Analyse vor – so entsteht keine spürbare Wartezeit. "
+        "[Auf die beiden roten Briefsymbole zeigen] Der Schutz gegen Automation Bias ist das serverseitige Embargo: Alle KI-Befunde bleiben gesperrt, bis die Erstbewertung eingefroren und aktiv freigegeben ist. "
+        "Erst danach wird einzeln im Decision Ledger entschieden – und erst daraus entsteht ein Fließtext-Entwurf. "
+        "Schauen wir in die drei Kernbausteine rein.",
+        db.prs,
     )
-    add_centered_diagram(s, BPMN_SUB1_PATH, max_w=12.093, max_h=5.36, top_y=1.40)
-
-
-def build_slide_11_bpmn_sub2(db: DeckBuilder) -> None:
-    s = db.new_slide()
-    add_minimal_chrome(
-        db, s,
-        kicker="03 · Konzept · BPMN-Subprozess 2 von 4",
-        title="Prüffragen beantworten · Schicht 1 (113 automatisierbare Fragen)",
-        num=11,
-        title_size=21.0,
-    )
-    add_centered_diagram(s, BPMN_SUB2_PATH, max_w=12.093, max_h=5.22, top_y=1.46)
-
-
-def build_slide_12_bpmn_sub3(db: DeckBuilder) -> None:
-    s = db.new_slide()
-    add_minimal_chrome(
-        db, s,
-        kicker="03 · Konzept · BPMN-Subprozess 3 von 4",
-        title="Arbeit qualitativ analysieren · Schicht 2 (4 parallele Spuren)",
-        num=12,
-        title_size=21.2,
-    )
-    add_centered_diagram(s, BPMN_SUB3_PATH, max_w=12.093, max_h=5.38, top_y=1.38)
-
-
-def build_slide_13_bpmn_sub4(db: DeckBuilder) -> None:
-    s = db.new_slide()
-    add_minimal_chrome(
-        db, s,
-        kicker="03 · Konzept · BPMN-Subprozess 4 von 4",
-        title="Befunde prüfen · Qualitätsfilter (Gates 1–3 & Standardregel)",
-        num=13,
-        title_size=21.2,
-    )
-    add_centered_diagram(s, BPMN_SUB4_PATH, max_w=12.093, max_h=5.42, top_y=1.36)
 
 
 # =============================================================================
-# SLIDE 14 · KONZEPT · BEWERTUNGS- & QUALITÄTSLOGIK (ZUSAMMENFASSUNG)
+# SLIDE 10 · KONZEPT 3 (NEU) · 2-SCHICHTEN-ANALYSE: MASSSTAB + TIEFE
 # =============================================================================
-def build_slide_14_concept_engine(db: DeckBuilder) -> None:
+def build_slide_10_concept_layers(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
-        kicker="03 · Konzept · Bewertungs- & Qualitätslogik (Zusammenfassung)",
+        kicker="03 · Konzept · 2-Schichten-Analyse",
+        title="Maßstab plus Tiefe: Zwei parallele Prüfschichten auf einer Basis",
+        num=10,
+        title_size=21.2,
+    )
+
+    # Top Foundation Band: Shared Evidence Model + Quarantäne
+    db.add_rect(s, MARGIN_X, Inches(1.40), CONTENT_W, Inches(0.60), fill=t.authority)
+    db.add_rect(s, MARGIN_X, Inches(1.40), Inches(0.09), Inches(0.60), fill=t.primary)
+    db.add_pill(s, Inches(0.88), Inches(1.56), Inches(1.62), Inches(0.28), "FUNDAMENT", t.primary, t.white, font_size=9.2)
+    db.add_textbox(
+        s, Inches(2.66), Inches(1.44), Inches(9.88), Inches(0.52),
+        "Shared Evidence Model:  PDF in Quarantäne & Injection-Schutz  →  1× extrahiert (keine Graph-DB)  →  Basis für alle Prüfer",
+        font_size=11.2, bold=True, color=t.white, valign=MSO_ANCHOR.MIDDLE,
+    )
+
+    # Left Card: Schicht 1 (DHBW-Bogen + Palleduhn)
+    lx, ly, lw, lh = 0.62, 2.20, 5.88, 3.64
+    db.add_rect(s, Inches(lx), Inches(ly), Inches(lw), Inches(lh), fill=t.bg_soft, border=t.border)
+    db.add_rect(s, Inches(lx), Inches(ly), Inches(lw), Inches(0.07), fill=t.authority)
+    db.add_pill(s, Inches(lx + 0.24), Inches(ly + 0.22), Inches(2.25), Inches(0.28), "SCHICHT 1 · MASSSTAB", t.authority, t.white, font_size=9.2)
+    db.add_textbox(
+        s, Inches(lx + 0.24), Inches(ly + 0.60), Inches(lw - 0.48), Inches(0.38),
+        "DHBW-Bogen + Palleduhn (126 Fragen)",
+        font_size=15.5, bold=True, color=t.authority,
+    )
+
+    # 4 Compact Split Chips: 20 Regel | 18 Hybrid | 75 KI | 13 Mensch
+    chips = [
+        ("20 Regel", "Python", t.bg, t.authority, t.border_dark),
+        ("18 Hybrid", "Code + KI", t.bg, t.authority, t.border_dark),
+        ("75 KI", "Zitatpflicht", t.teal_bg, t.teal, t.teal),
+        ("13 Mensch", "nur Mensch", t.bg_tint, t.primary, t.primary),
+    ]
+    ch_x = lx + 0.24
+    ch_w = 1.28
+    ch_gap = 0.09
+    for top_lbl, sub_lbl, c_bg, c_tx, c_bd in chips:
+        db.add_rect(s, Inches(ch_x), Inches(ly + 1.06), Inches(ch_w), Inches(0.56), fill=c_bg, border=c_bd, border_pt=1.0, rounded=True, radius=0.10)
+        db.add_textbox(s, Inches(ch_x), Inches(ly + 1.09), Inches(ch_w), Inches(0.26), top_lbl, font_size=10.5, bold=True, color=c_tx, align=PP_ALIGN.CENTER)
+        db.add_textbox(s, Inches(ch_x), Inches(ly + 1.34), Inches(ch_w), Inches(0.24), sub_lbl, font_size=9.2, color=t.text_sub, align=PP_ALIGN.CENTER)
+        ch_x += ch_w + ch_gap
+
+    db.add_rich_bullets(
+        s, Inches(lx + 0.24), Inches(ly + 1.78), Inches(lw - 0.48), Inches(1.74),
+        [
+            ("4 Blöcke · 18 Kriterien: ", "Niveau-Steuerung für PA1, PA2 & BA"),
+            ("Palleduhn ohne Volltext-RAG: ", "„!“-Pflichten fest · „?“-Stil per Betreuer-Preset (Default: Neutral)"),
+            ("Praxistauglich & ehrlich: ", "Kein 126-Fragen-Formular · nicht_prüfbar zählt nie als nein"),
+        ],
+        font_size=11.4, color=t.text, bullet_char="▪", bullet_color=t.authority, space_after=10, line_spacing=1.22,
+    )
+
+    # Right Card: Schicht 2 (4 Qualitative Spuren)
+    rx, ry, rw, rh = 6.83, 2.20, 5.88, 3.64
+    db.add_rect(s, Inches(rx), Inches(ry), Inches(rw), Inches(rh), fill=t.bg_soft, border=t.border)
+    db.add_rect(s, Inches(rx), Inches(ry), Inches(rw), Inches(0.07), fill=t.teal)
+    db.add_pill(s, Inches(rx + 0.24), Inches(ry + 0.22), Inches(2.55), Inches(0.28), "SCHICHT 2 · TIEFE (4 SPUREN)", t.teal, t.white, font_size=9.2)
+    db.add_textbox(
+        s, Inches(rx + 0.24), Inches(ry + 0.60), Inches(rw - 0.48), Inches(0.38),
+        "Qualitative Tiefenprüfung (9 Agenten)",
+        font_size=15.5, bold=True, color=t.authority,
+    )
+
+    tracks = [
+        ("01", "Argumentation:", "Claim-Tracing rückwärts vom Fazit + Roter Faden vorwärts", t.authority),
+        ("02", "Methodik (13 Profile):", "5 DS + 8 WI (ML bis Design Science & Interviews) → Advocatus Diaboli", t.primary),
+        ("03", "Qualität & Balance:", "Python prüft Zahlenkonsistenz · Stärken-Agent gegen Negativ-Bias", t.teal),
+        ("04", "Literatur (optional):", "Pflichtliteratur & Gegenpositionen – nur DOI/Titel raus, nie Text", t.muted),
+    ]
+    tr_y = ry + 1.08
+    for bnum, lead, desc, acc in tracks:
+        db.add_badge_circle(s, Inches(rx + 0.24), Inches(tr_y + 0.04), Inches(0.34), bnum, bg=acc, tx=t.white, font_size=10.0)
+        tb = s.shapes.add_textbox(Inches(rx + 0.68), Inches(tr_y), Inches(rw - 0.92), Inches(0.54))
+        tf = tb.text_frame
+        tf.word_wrap = True
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        p = tf.paragraphs[0]
+        p.line_spacing = 1.18
+        r1 = p.add_run()
+        r1.text = lead + " "
+        r1.font.name = t.font_main
+        r1.font.size = Pt(11.4)
+        r1.font.bold = True
+        r1.font.color.rgb = t.authority
+        r2 = p.add_run()
+        r2.text = desc
+        r2.font.name = t.font_main
+        r2.font.size = Pt(11.2)
+        r2.font.color.rgb = t.text
+        tr_y += 0.62
+
+    # Bottom Concrete Practice Example Strip
+    db.add_rect(s, MARGIN_X, Inches(6.04), CONTENT_W, Inches(0.68), fill=t.bg_tint, border=t.primary, border_pt=1.0)
+    db.add_rect(s, MARGIN_X, Inches(6.04), Inches(0.09), Inches(0.68), fill=t.primary)
+    db.add_pill(s, Inches(0.88), Inches(6.24), Inches(1.88), Inches(0.28), "PRAXISBEISPIEL (WI)", t.primary, t.white, font_size=9.2)
+    db.add_textbox(
+        s, Inches(2.90), Inches(6.10), Inches(9.65), Inches(0.56),
+        "Fazit fordert „alle Abteilungen“, Daten stammen aus 1 Team (S. 31)  →  Claim-Tracing markiert „überdehnt“.",
+        font_size=11.6, bold=True, color=t.authority, valign=MSO_ANCHOR.MIDDLE,
+    )
+
+    sk.set_notes_safe(
+        s,
+        "[~0:55 Min | Kumulativ 2:25 | Oben Fundament, links Maßstab/Presets, rechts Tiefe/13 Profile, unten Beispiel]\n"
+        "Baustein eins: unsere 2-Schichten-Analyse. Oben das Fundament: Das PDF geht zuerst durch Quarantäne und Injection-Schutz und wird einmalig ins Shared Evidence Model zerlegt – ohne Graph-DB. "
+        "[Links zeigen] Schicht 1 bildet DHBW-Bogen plus Palleduhn ab. Wichtig: Niemand füllt 126 Fragen aus – 13 bleiben rein menschlich, 113 laufen im Hintergrund. "
+        "Palleduhn binden wir ohne Volltext-RAG ein: feste Pflichtregeln gelten immer, Stil-Vorlieben laufen über umschaltbare Betreuer-Presets mit Default Neutral. Und nicht prüfbar zählt niemals als Nein. "
+        "[Rechts zeigen] Parallel prüft Schicht 2 in vier Spuren: Claim-Tracing rückwärts vom Fazit, 13 Methodenprofile für Data Science und WI mit Advocatus Diaboli, Python-Zahlenprüfung plus Stärken-Agent gegen Negativ-Bias. "
+        "[Unten zeigen] Fordert das Fazit alle Abteilungen bei Daten aus nur einem Team, markiert Claim-Tracing sofort überdehnt.",
+        db.prs,
+    )
+
+
+# =============================================================================
+# SLIDE 11 · KONZEPT 4 (NEU) · 3-STUFEN-QUALITÄTSFILTER & GOLDENE REGEL
+# =============================================================================
+def build_slide_11_concept_gates(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    t = db.t
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · 3-Stufen-Qualitätsfilter",
+        title="Zitat gefunden ≠ Deutung stimmt: Drei Gates sichern jeden Befund",
+        num=11,
+        title_size=21.2,
+    )
+
+    gates = [
+        (
+            "GATE 1 · HARD GATE",
+            "100 % Python · Alle Befunde",
+            t.authority,
+            t.bg,
+            [
+                ("Prüft hart: ", "Zitat, Seite & Rechnung im Text"),
+                ("Setzt Relevanz: ", "Per Regel – nie die KI selbst"),
+                ("Ohne Beleg: ", "S2 verworfen · S1 wird „unklar“"),
+            ],
+            "✕  Stoppt: Halluzinationen & Rechenfehler",
+            t.bg,
+            t.authority,
+        ),
+        (
+            "GATE 2 · SKEPTIKER-GATE",
+            "2. Modell (anderer Hersteller)",
+            t.primary,
+            t.bg_tint,
+            [
+                ("Nur kritisch: ", "HIGH · alle Stärken · Kern-„nein“"),
+                ("2a Semantik: ", "Trägt das Zitat die Deutung?"),
+                ("2b Gegenbeleg: ", "Gibt es Kontext im Resttext?"),
+            ],
+            "✕  Stoppt: Fehlinterpretation & Fehlalarm",
+            t.bg_tint,
+            t.primary,
+        ),
+        (
+            "GATE 3 · SYNTHESE-GATE",
+            "Cross-Finding · Block-Karten",
+            t.teal,
+            t.teal_bg,
+            [
+                ("Bündelt: ", "Doppelungen weg, Konflikte klar"),
+                ("3 Perspektiven: ", "Konsens/Dissens (kein „3/3“)"),
+                ("Kolloquium: ", "5–10 faire, belegte Fragen"),
+            ],
+            "✓  Liefert: Block-Karten 1–4 (keine Note)",
+            t.teal_bg,
+            t.teal,
+        ),
+    ]
+
+    gw = 3.74
+    ggap = 0.435
+    gx = 0.62
+    for idx, (tag, sub, acc, pill_bg, bullets, foot_txt, foot_bg, foot_tx) in enumerate(gates):
+        db.add_rect(s, Inches(gx), Inches(1.42), Inches(gw), Inches(2.96), fill=t.bg_soft, border=acc, border_pt=1.5 if idx == 1 else 1.0)
+        db.add_rect(s, Inches(gx), Inches(1.42), Inches(gw), Inches(0.64), fill=acc)
+        db.add_textbox(s, Inches(gx + 0.20), Inches(1.49), Inches(gw - 0.40), Inches(0.24), tag, font_size=11.0, bold=True, color=t.white)
+        db.add_textbox(s, Inches(gx + 0.20), Inches(1.74), Inches(gw - 0.40), Inches(0.24), sub, font_size=9.8, color=rgb("#E2E8F0"))
+
+        db.add_rich_bullets(
+            s, Inches(gx + 0.20), Inches(2.28), Inches(gw - 0.40), Inches(1.56),
+            bullets, font_size=11.4, color=t.text, bullet_char="▪", bullet_color=acc, space_after=14, line_spacing=1.22,
+        )
+        db.add_rect(s, Inches(gx + 0.14), Inches(3.92), Inches(gw - 0.28), Inches(0.36), fill=foot_bg, border=acc, border_pt=0.75, rounded=True, radius=0.14)
+        db.add_textbox(s, Inches(gx + 0.22), Inches(3.94), Inches(gw - 0.44), Inches(0.32), foot_txt, font_size=9.8, bold=True, color=foot_tx, valign=MSO_ANCHOR.MIDDLE)
+
+        if idx < 2:
+            add_tri_right(db, s, gx + gw + 0.13, 2.74, 0.17, 0.26, color=t.primary)
+        gx += gw + ggap
+
+    # Golden Rule Hero Strip
+    add_takeaway_bar(
+        db, s, 4.58,
+        "Goldene Regel:   Relevanz ≠ Belegsicherheit   →   Unsichere Hinweise erscheinen niemals als gesicherte Fehler.",
+    )
+
+    # Bottom 3 Concrete Funnel Cases
+    cases = [
+        ("FALL 1 · HALLUZINATION", "Erfundenes Zitat auf S. 19", "→  Gate 1 verwirft sofort (nur im Prüfprotokoll)", t.authority, t.bg_soft),
+        ("FALL 2 · FEHLDEUTUNG", "Echtes Zitat S. 14 falsch gedeutet", "→  Gate 2a stoppt als MISINTERPRETED", t.primary, t.bg_tint),
+        ("FALL 3 · ÜBERSEHENER KONTEXT", "Grenzen stehen doch in Kap. 6.2", "→  Gate 2b: CHALLENGED (Beleg + Gegenbeleg)", t.green, t.pp_bg),
+    ]
+    cw = 3.84
+    cgap = 0.285
+    cx = 0.62
+    for label, setup, outcome, acc, bg_c in cases:
+        db.add_rect(s, Inches(cx), Inches(5.46), Inches(cw), Inches(1.26), fill=bg_c, border=acc, border_pt=0.9)
+        db.add_rect(s, Inches(cx), Inches(5.46), Inches(0.08), Inches(1.26), fill=acc)
+        db.add_textbox(s, Inches(cx + 0.22), Inches(5.54), Inches(cw - 0.34), Inches(0.24), label, font_size=9.5, bold=True, color=acc)
+        db.add_textbox(s, Inches(cx + 0.22), Inches(5.82), Inches(cw - 0.34), Inches(0.32), setup, font_size=11.0, bold=True, color=t.authority)
+        db.add_textbox(s, Inches(cx + 0.22), Inches(6.14), Inches(cw - 0.34), Inches(0.48), outcome, font_size=10.4, color=t.text_sub, line_spacing=1.18)
+        cx += cw + cgap
+
+    sk.set_notes_safe(
+        s,
+        "[~0:55 Min | Kumulativ 3:20 | 3 Gates links nach rechts, Fokus auf Gate 2 (Zitat ≠ Deutung), Goldene Regel & 3 Fälle]\n"
+        "Baustein zwei: Kein KI-Befund geht ungeprüft raus. Gate 1 ist reiner Python-Code – er prüft Zitat, Seite und Rechnung und setzt die Relevanz per fester Regel, nicht die KI selbst. "
+        "[Auf das rote Gate 2 zeigen] Der Clou ist Gate 2 mit einem zweiten Modell eines anderen Herstellers für kritische Punkte, Stärken und Kern-Neins. Denn ein echtes Zitat heißt noch nicht, dass die Deutung stimmt: 2a prüft die Semantik, 2b sucht Gegenbelege im Text. "
+        "Gate 3 bündelt Doppelungen, zeigt Konsens und Dissens als Text und liefert faire Kolloquiums-Fragen. "
+        "[Auf Balken und Fälle zeigen] Goldene Regel: Relevanz ist nicht gleich Belegsicherheit. Halluzinationen sterben in Gate 1, Fehldeutungen stoppt 2a, und ein übersehenes Grenzen-Kapitel erscheint ehrlich als angefochten.",
+        db.prs,
+    )
+
+
+# =============================================================================
+# SLIDE 12 · KONZEPT 5 (NEU) · COCKPIT, DECISION LEDGER & GUTACHTEN
+# =============================================================================
+def build_slide_12_concept_cockpit(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    t = db.t
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · Cockpit, Decision Ledger & Gutachten",
+        title="Erst Evidenz, dann Entscheidung – und erst danach der Fließtext",
+        num=12,
+        title_size=21.2,
+    )
+
+    flow = [
+        ("01", "Embargo öffnen", "Erstbewertung eingefroren → Server-Freigabe entsperrt KI-Befunde", t.primary),
+        ("02", "Evidenz-First-Cockpit", "Abweichungen & PDF-Belege zuerst · Tendenz bleibt nachrangig", t.authority),
+        ("03", "Decision Ledger", "Je Befund aktiv wählen (Übernehmen · Anpassen · Ablehnen)", t.teal),
+        ("04", "Fließtext & Finalisieren", "KI textet nur gewählte Befunde (+ ID & Gate-1) · Note = Mensch", t.green),
+    ]
+    sw = 2.82
+    sgap = 0.27
+    sx = 0.62
+    for idx, (num, heading, body, acc) in enumerate(flow):
+        db.add_rect(s, Inches(sx), Inches(1.48), Inches(sw), Inches(2.36), fill=t.bg_soft, border=t.border)
+        db.add_rect(s, Inches(sx), Inches(1.48), Inches(sw), Inches(0.07), fill=acc)
+        db.add_badge_circle(s, Inches(sx + 0.20), Inches(1.72), Inches(0.42), num, bg=acc, tx=t.white, font_size=12.5)
+        db.add_textbox(s, Inches(sx + 0.20), Inches(2.26), Inches(sw - 0.40), Inches(0.42), heading, font_size=14.0, bold=True, color=t.authority)
+        db.add_textbox(s, Inches(sx + 0.20), Inches(2.74), Inches(sw - 0.40), Inches(0.96), body, font_size=11.2, color=t.text_sub, line_spacing=1.24)
+        if idx < 3:
+            add_tri_right(db, s, sx + sw + 0.06, 2.56, 0.14, 0.22, color=t.primary)
+        sx += sw + sgap
+
+    # Two Highlight Explanation Cards below
+    boxes = [
+        (
+            0.62,
+            "WARUM FLIESSTEXT ERST NACH DEM LEDGER?",
+            t.primary,
+            t.bg_tint,
+            [
+                ("Kein vorformulierter Anker: ", "Ein fertiger KI-Text vor der Prüfung verstärkt Automation Bias."),
+                ("100 % rückverfolgbar: ", "Verworfene Befunde erscheinen nie – jeder Satz trägt Befund-IDs."),
+            ],
+        ),
+        (
+            6.80,
+            "VOLLE KONTROLLE & MODUS-FREIHEIT",
+            t.green,
+            t.pp_bg,
+            [
+                ("Komplett ablehnbar: ", "Finalisierung klappt auch bei 100 % Ablehnung aller KI-Hinweise."),
+                ("MANUAL_ONLY jederzeit: ", "Der gesamte Prozess läuft auf Wunsch komplett ohne KI."),
+            ],
+        ),
+    ]
+    bw = 5.91
+    for bx, heading, acc, bg_c, bullets in boxes:
+        db.add_rect(s, Inches(bx), Inches(4.08), Inches(bw), Inches(1.76), fill=bg_c, border=acc, border_pt=1.0)
+        db.add_rect(s, Inches(bx), Inches(4.08), Inches(0.09), Inches(1.76), fill=acc)
+        db.add_pill(s, Inches(bx + 0.26), Inches(4.24), Inches(3.85), Inches(0.28), heading, acc, t.white, font_size=9.2)
+        db.add_rich_bullets(
+            s, Inches(bx + 0.26), Inches(4.64), Inches(bw - 0.48), Inches(1.06),
+            bullets, font_size=11.4, color=t.authority, bullet_char="✓", bullet_color=acc, space_after=8, line_spacing=1.22,
+        )
+
+    # Clean bridge bar into Nico's Challenges section
+    add_takeaway_bar(
+        db, s, 6.08,
+        "Weiter:  Architektonisch auf Kontrolle gebaut – welche rechtlichen, technischen & menschlichen Hürden bleiben?",
+    )
+
+    sk.set_notes_safe(
+        s,
+        "[~0:40 Min | Kumulativ 4:00 | 4 Schritte knapp, Grund für späten Fließtext betonen, sauber an Nico übergeben]\n"
+        "Nach Öffnen des Embargos zeigt das Cockpit zuerst Abweichungen, Originalzitate im PDF und Gegenbelege – nichts ist vorausgewählt. "
+        "Im Decision Ledger entscheidet der Mensch jeden Befund einzeln. "
+        "[Auf linke rote Box zeigen] Bewusst erst danach entsteht der Fließtext-Entwurf – nur aus gewählten Befunden, mit Befund-IDs und erneutem Gate-1-Check, damit kein vorformulierter Text das Urteil prägt. "
+        "Und per MANUAL_ONLY geht der Prozess jederzeit komplett ohne KI. "
+        "Welche rechtlichen, technischen und menschlichen Hürden dabei trotzdem bleiben, zeigt jetzt Nico.",
+        db.prs,
+    )
+
+
+# =============================================================================
+# AUSGEBLENDETE DETAIL-FOLIEN (NICHT GELÖSCHT, NICHT VERSCHOBEN · show="0")
+# =============================================================================
+def build_slide_hidden_bpmn_sub1(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    hide_slide(s)
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · BPMN-Subprozess 1 von 4 (Detail / Ausgeblendet)",
+        title="Arbeit aufbereiten & absichern (Quarantäne & Injection-Schutz)",
+        num=0,
+        title_size=21.2,
+        footer_label="DETAIL · 1/4",
+    )
+    add_centered_diagram(s, BPMN_SUB1_PATH, max_w=12.093, max_h=5.36, top_y=1.40)
+    sk.set_notes_safe(s, "[Ausgeblendet · Q&A-Detail] Subprozess 1: PDF-Quarantäne, Injection-Scan (G10), Namens-Maskierung, Shared Evidence Model.", db.prs)
+
+
+def build_slide_hidden_bpmn_sub2(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    hide_slide(s)
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · BPMN-Subprozess 2 von 4 (Detail / Ausgeblendet)",
+        title="Prüffragen beantworten · Schicht 1 (113 automatisierbare Fragen)",
+        num=0,
+        title_size=21.0,
+        footer_label="DETAIL · 2/4",
+    )
+    add_centered_diagram(s, BPMN_SUB2_PATH, max_w=12.093, max_h=5.22, top_y=1.46)
+    sk.set_notes_safe(s, "[Ausgeblendet · Q&A-Detail] Subprozess 2: 20 Regel (Python) + 18 Hybrid + 75 KI mit Zitatpflicht (+ 13 rein menschliche Fragen).", db.prs)
+
+
+def build_slide_hidden_bpmn_sub3(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    hide_slide(s)
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · BPMN-Subprozess 3 von 4 (Detail / Ausgeblendet)",
+        title="Arbeit qualitativ analysieren · Schicht 2 (4 parallele Spuren)",
+        num=0,
+        title_size=21.2,
+        footer_label="DETAIL · 3/4",
+    )
+    add_centered_diagram(s, BPMN_SUB3_PATH, max_w=12.093, max_h=5.38, top_y=1.38)
+    sk.set_notes_safe(s, "[Ausgeblendet · Q&A-Detail] Subprozess 3: 4 Spuren (Claim-Tracing/Faden, 13-Profile-Methodik + Advocatus, Zahlen + Stärken, opt. Literatur).", db.prs)
+
+
+def build_slide_hidden_bpmn_sub4(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    hide_slide(s)
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · BPMN-Subprozess 4 von 4 (Detail / Ausgeblendet)",
+        title="Befunde prüfen · Qualitätsfilter (Gates 1–3 & Standardregel)",
+        num=0,
+        title_size=21.2,
+        footer_label="DETAIL · 4/4",
+    )
+    add_centered_diagram(s, BPMN_SUB4_PATH, max_w=12.093, max_h=5.42, top_y=1.36)
+    sk.set_notes_safe(s, "[Ausgeblendet · Q&A-Detail] Subprozess 4: Gate 1 (Python) → Gate 2 (2. Modell Semantik + Gegenbeleg) → Standardregel → Gate 3.", db.prs)
+
+
+# =============================================================================
+# AUSGEBLENDET · EHEM. FOLIE 14 (ZUSAMMENFASSUNG · show="0")
+# =============================================================================
+def build_slide_hidden_concept_engine(db: DeckBuilder) -> None:
+    s = db.new_slide()
+    hide_slide(s)
+    t = db.t
+    add_minimal_chrome(
+        db, s,
+        kicker="03 · Konzept · Bewertungs- & Qualitätslogik (Archiv / Ausgeblendet)",
         title="Von der Arbeit zum geprüften Befund in drei klaren Schritten",
-        num=14,
+        num=0,
+        footer_label="ARCHIV",
     )
 
     steps = [
@@ -805,7 +1176,7 @@ def build_slide_14_concept_engine(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 15 · HERAUSFORDERUNG 1 · EU AI ACT (MIT PARAGRAPHEN!)
+# SLIDE 13 (SICHTBAR) · HERAUSFORDERUNG 1 · EU AI ACT (MIT PARAGRAPHEN!)
 # =============================================================================
 def build_slide_15_eu_ai_act(db: DeckBuilder) -> None:
     s = db.new_slide()
@@ -814,7 +1185,7 @@ def build_slide_15_eu_ai_act(db: DeckBuilder) -> None:
         db, s,
         kicker="04 · Herausforderungen · EU AI Act (VO (EU) 2024/1689 i. d. F. 2026/1744)",
         title="Warum Prüfungs-KI rechtlich ein Hochrisiko-Fall ist",
-        num=15,
+        num=13,
     )
 
     law_cards = [
@@ -860,7 +1231,7 @@ def build_slide_15_eu_ai_act(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 16 · HERAUSFORDERUNG 2 · PROMPT INJECTION & GPU JOBS (KOMPAKT!)
+# SLIDE 14 (SICHTBAR) · HERAUSFORDERUNG 2 · PROMPT INJECTION & GPU JOBS (KOMPAKT!)
 # =============================================================================
 def build_slide_16_tech_challenges(db: DeckBuilder) -> None:
     s = db.new_slide()
@@ -869,7 +1240,7 @@ def build_slide_16_tech_challenges(db: DeckBuilder) -> None:
         db, s,
         kicker="04 · Herausforderungen · Sicherheit & Infrastruktur (Kompaktüberblick)",
         title="Prompt Injection und lokale GPU-Jobs gezielt im Griff behalten",
-        num=16,
+        num=14,
     )
 
     cols = [
@@ -916,7 +1287,7 @@ def build_slide_16_tech_challenges(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 17 · HERAUSFORDERUNG 3 · EVALUATIONSDATEN (SPERRVERMERK & DSGVO)
+# SLIDE 15 (SICHTBAR) · HERAUSFORDERUNG 3 · EVALUATIONSDATEN (SPERRVERMERK & DSGVO)
 # =============================================================================
 def build_slide_17_eval_data(db: DeckBuilder) -> None:
     s = db.new_slide()
@@ -925,7 +1296,7 @@ def build_slide_17_eval_data(db: DeckBuilder) -> None:
         db, s,
         kicker="04 · Herausforderungen · Evaluationsdaten (Sperrvermerk, DSGVO & Prüfungsrecht)",
         title="Belastbare Qualitätsmessung ohne echte Studienarbeiten",
-        num=17,
+        num=15,
     )
 
     cols = [
@@ -975,7 +1346,7 @@ def build_slide_17_eval_data(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 18 · HERAUSFORDERUNG 4 · AUTOMATION BIAS & MENSCH-KI-RELIANCE
+# SLIDE 16 (SICHTBAR) · HERAUSFORDERUNG 4 · AUTOMATION BIAS & MENSCH-KI-RELIANCE
 # =============================================================================
 def build_slide_18_automation_bias(db: DeckBuilder) -> None:
     s = db.new_slide()
@@ -984,7 +1355,7 @@ def build_slide_18_automation_bias(db: DeckBuilder) -> None:
         db, s,
         kicker="04 · Herausforderungen · Mensch-KI-Interaktion & Reliance",
         title="Automation Bias: Auch eine späte Zweitmeinung kann die Note prägen",
-        num=18,
+        num=16,
         title_size=21.0,
     )
 
@@ -1096,28 +1467,38 @@ def build_slide_19_demo(db: DeckBuilder) -> None:
 # =============================================================================
 def build_all() -> str:
     db = DeckBuilder(theme=LEAN_THEME)
+    # 01 · Einstieg & Problemstellung (01–06 sichtbar)
     build_slide_01_title(db)
     build_slide_02_hook(db)
     build_slide_03_human_limits(db)
     build_slide_04_ai_second_look(db)
     build_slide_05_the_catch(db)
     build_slide_06_hybrid_approach(db)
+    # 02 · Stand der Literatur & Technik (07 sichtbar)
     build_slide_07_literature_tech(db)
+    # 03 · Konzept – 5 aktive Hauptfolien (08–12 sichtbar)
     build_slide_08_concept_principles(db)
     build_slide_09_bpmn_level0(db)
-    build_slide_10_bpmn_sub1(db)
-    build_slide_11_bpmn_sub2(db)
-    build_slide_12_bpmn_sub3(db)
-    build_slide_13_bpmn_sub4(db)
-    build_slide_14_concept_engine(db)
+    build_slide_10_concept_layers(db)
+    build_slide_11_concept_gates(db)
+    build_slide_12_concept_cockpit(db)
+    # 03 · Konzept – 5 ausgeblendete Detail-/Archivfolien (show="0", nichts gelöscht/verschoben)
+    build_slide_hidden_bpmn_sub1(db)
+    build_slide_hidden_bpmn_sub2(db)
+    build_slide_hidden_bpmn_sub3(db)
+    build_slide_hidden_bpmn_sub4(db)
+    build_slide_hidden_concept_engine(db)
+    # 04 · Herausforderungen (13–16 sichtbar)
     build_slide_15_eu_ai_act(db)
     build_slide_16_tech_challenges(db)
     build_slide_17_eval_data(db)
     build_slide_18_automation_bias(db)
+    # 05 · Prototyp Live (17 sichtbar)
     build_slide_19_demo(db)
 
     out_path = db.save(OUT_PPTX)
-    print(f"Built {len(db.prs.slides)} slides -> {out_path}")
+    hidden_cnt = sum(1 for sl in db.prs.slides if sl._element.get("show") == "0")
+    print(f"Built {len(db.prs.slides)} slides ({len(db.prs.slides) - hidden_cnt} visible, {hidden_cnt} hidden) -> {out_path}")
     return out_path
 
 
