@@ -124,7 +124,6 @@ def test_a_b_c_planning_comparison_preserves_inputs_and_excludes_unexecuted_repe
     # Technical completion must not manufacture a measured repeat comparison.
     assert not report["complete"] and report["mocked"] and len(report["results"]) == 12
     assert not report["consistency"]
-    assert all(r["status"] == "ANALYSIS_INCOMPLETE" for r in report["results"])
     for document_id in ids:
         rows = [r for r in report["results"] if r["document_id"] == document_id]
         assert (
@@ -133,10 +132,26 @@ def test_a_b_c_planning_comparison_preserves_inputs_and_excludes_unexecuted_repe
             == 1
         )
     for row in report["results"]:
-        assert row["coverage_complete"] and row["planning_execution_complete"]
+        # The applied-method semantic arm creates its mandate, but its original
+        # context does not fit the configured specialist model window. Keep this
+        # separate from missing retrieval hits in the mandatory criterion review.
+        limited_specialist = row["document_id"] == ids[1] and row["planning_variant"] == "C"
+        assert row["coverage_complete"]
+        assert row["planning_execution_complete"] is (not limited_specialist)
+        assert row["status"] == (
+            "PLANNING_INCOMPLETE" if limited_specialist else "ANALYSIS_INCOMPLETE"
+        )
+        if limited_specialist:
+            execution = row["adaptive_planning"]["execution"]
+            assert len(execution) == 1
+            assert execution[0]["status"] == "NOT_EXECUTED_NO_CONTEXT"
+            assert execution[0]["context_reason"] == "MODEL_CONTEXT_LIMIT"
+            assert execution[0]["model_calls"] == 0
+            assert row["planning_evaluation"]["proposed_specialists"] == 1
+            assert row["planning_evaluation"]["created_specialists"] == 1
         assert row["planning_evaluation"]["specialist_relevance"] is None
         assert row["quality"]["precision"] is None
-    for key, expected in [(ids[0], {"A": 0, "B": 1, "C": 0}), (ids[1], {"A": 0, "B": 0, "C": 1})]:
+    for key, expected in [(ids[0], {"A": 0, "B": 1, "C": 0}), (ids[1], {"A": 0, "B": 0, "C": 0})]:
         for row in report["results"]:
             if row["document_id"] == key:
                 assert (

@@ -195,9 +195,13 @@ Agentenzahlen zeigen damit lediglich, dass die drei Pfade technisch getrennt und
 bewusst gesteuert ausgeführt werden können. Sie belegen keine bessere semantische
 Erkennung, Genauigkeit oder Wirtschaftlichkeit eines realen Modells.
 Die kurzen Methodenfixtures liefern nicht für jedes Pflichtkriterium einen
-Suchtreffer. Solche Zeilen werden als `ANALYSIS_INCOMPLETE` ausgewiesen und nicht
-als erfolgreiche Wiederholungsmessung zusammengefasst; der Planungsvergleich
-behält dieselben Dokumente, Kataloge und Bedingungen bei.
+Suchtreffer. Bei vollständig ausgeführter Planung erhalten solche Zeilen
+`ANALYSIS_INCOMPLETE`. Passt auch der angelegte semantische Spezialistenauftrag
+nicht ins Modellfenster, hat `PLANNING_INCOMPLETE` Vorrang. Der Vorschlag bleibt
+als angelegt nachvollziehbar, zählt mit `NOT_EXECUTED_NO_CONTEXT` aber nicht als
+abgeschlossene Spezialistenprüfung. Beide Fälle bleiben aus erfolgreichen
+Wiederholungsmessungen ausgeschlossen; der Planungsvergleich behält dieselben
+Dokumente, Kataloge, Modelle und Budgetgrenzen bei.
 
 Für einen Realvergleich müssen Modell-/Lizenz-/Digest- und Katalogbelege vorliegen.
 `config/models.yaml` verlangt tatsächliche Einsatz-, Lizenz- und Securityentscheidungen,

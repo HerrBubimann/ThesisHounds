@@ -1,5 +1,40 @@
 # Tatsächlich ausgeführte Validierung
 
+## CI-Regression: Planungsabschluss — 14.12.2026
+
+Gemeldeter CI-Commit: `d4ee04186e122a704599c8f744235f79e9ca87e5`.
+Der lokale Ausgangscommit `4092d7f33dea430c4b913e313d4cbef855cd3d17` besitzt
+denselben Dateistand (`git diff` leer). Der gemeldete Integrationstest wurde
+lokal vor der Änderung mit demselben fehlschlagenden Statusassert reproduziert.
+
+Der angewandte semantische Methodenfall erstellt einen Spezialistenauftrag,
+dessen Kontext nicht ins registrierte Modellfenster passt. Der bestehende Runner
+meldet korrekt `PLANNING_INCOMPLETE`; der Test erwartete dagegen durchgehend
+`ANALYSIS_INCOMPLETE` und eine abgeschlossene Zusatzprüfung. Die korrigierten
+Assertions verlangen für genau diesen Fall einen angelegten Auftrag, null
+Modellaufrufe, `MODEL_CONTEXT_LIMIT`, `NOT_EXECUTED_NO_CONTEXT` und null
+abgeschlossene Spezialisten. Die übrigen Fälle behalten ihre konkreten
+Erwartungen. Keine unvollständige Zeile wird in erfolgreiche Wiederholungsgruppen
+aufgenommen; Modelle, Budgets, Runner und Gate wurden nicht verändert.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Betroffener Integrationstest vor Korrektur | 1 fehlgeschlagen |
+| Planungsintegration, Planungsunit-Tests und Evaluation-Lab-Unit-Tests nach Korrektur | **36 bestanden**, Report `reports/junit-planning-regression.xml` |
+| Ruff-Lint / Formatprüfung | bestanden; 438 Dateien bereits formatiert |
+| Vollständiges pytest mit Coverage und JUnit-Report | **1532 bestanden, 0 Fehler/Fehlschläge, 7 bestehende Linux-Skips**, **85.50 %** Coverage; Grenze 80 % unverändert |
+| Integrationstests im vollständigen JUnit-Report | **233 bestanden, 0 Fehler/Fehlschläge, 6 bestehende Linux-Skips**, insgesamt 239 |
+| Dokumentationsprüfung mit Git im Prozess-PATH | 109 Dateien und 467 lokale Links geprüft, 0 Probleme |
+| JUnit-Gateprüfung des Windows-Gesamtreports | erwarteter Exit 1 wegen der 7 bestehenden Linux-Skips; keine Ausnahme eingeführt |
+
+Hauptbefehl: `.venv/Scripts/python.exe -m pytest -p no:cacheprovider --cov
+--cov-report=term:skip-covered --junitxml=reports/result-planning-status.xml`.
+Der Lauf erfolgte unter Windows/Python 3.12.6 mit erforderlichem OS-Tempzugriff.
+Sechs übersprungene Tests betreffen Linux-Prozessgruppen/ausführbare Skripte und
+einer Linux-Portbesitz. Die vorhandenen Skips und die Gateablehnung bei Skips
+bleiben bestehen. Ein neuer Linux-CI-Lauf wurde nicht gestartet; ein grünes
+Remote-Gate ist dadurch nicht nachgewiesen.
+
 ## Ablauf, Frontend und CI — 14.12.2026
 
 Umfang: paketrelative interne Imports und getrennte Drittanbieter-Imports in
