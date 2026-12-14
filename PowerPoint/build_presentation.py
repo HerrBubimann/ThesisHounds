@@ -627,7 +627,6 @@ def build_slide_08_concept_principles(db: DeckBuilder) -> None:
             [
                 "Offene Modelle auf Uni-Hardware",
                 "Arbeit verlässt nie die Hochschule",
-                "Flüchtige Prototyp-Daten",
             ],
         ),
         (
@@ -656,20 +655,14 @@ def build_slide_08_concept_principles(db: DeckBuilder) -> None:
         )
         cx += cw + gap
 
-    db.add_textbox(
-        s, MARGIN_X, Inches(6.22), CONTENT_W, Inches(0.42),
-        "Bewusst ausgegrenzt:   ✕ Autonome Noten   ·   ✕ Cloud-APIs   ·   ✕ Freier KI-Chat   ·   ✕ Echte Prüfungsdaten im Prototyp",
-        font_size=11.0, bold=True, color=t.muted, align=PP_ALIGN.CENTER, valign=MSO_ANCHOR.MIDDLE,
-    )
     sk.set_notes_safe(
         s,
-        "[~0:35 Min | Kumulativ 0:35 | Direkt an Leonie anschließen, 3 Säulen + Abgrenzung klar setzen]\n"
+        "[~0:35 Min | Kumulativ 0:35 | Direkt an Leonie anschließen, 3 Säulen klar setzen]\n"
         "Leonie hat gezeigt: Einzelne Bausteine gibt es, das Gesamtsystem noch nicht. "
         "Unser Konzept ruht dafür auf drei festen Spielregeln: "
         "Erstens Human-First – der Mensch bewertet immer zuerst, die KI bleibt bis dahin gesperrt und vergibt nie Noten. "
         "Zweitens 100 Prozent lokal auf Uni-Hardware – keine Arbeit verlässt die Hochschule. "
-        "Drittens Belege statt Bauchgefühl: Jeder Hinweis braucht eine Textstelle, Unsicherheit wird offen markiert. "
-        "Unten die klare Grenze: keine autonomen Noten, keine Cloud, kein freier KI-Chat.",
+        "Drittens Belege statt Bauchgefühl: Jeder Hinweis braucht eine Textstelle, Unsicherheit wird offen markiert.",
         db.prs,
     )
 
@@ -698,7 +691,7 @@ def build_slide_09_bpmn_level0(db: DeckBuilder) -> None:
     t = db.t
     add_minimal_chrome(
         db, s,
-        kicker="03 · Konzept · Prozess-Architektur (BPMN 2.0 · Level 0)",
+        kicker="03 · Konzept · Prozess-Architektur",
         title="End-to-End-Ablauf: Unabhängige Begutachtung als BPMN-Workflow",
         num=9,
     )
@@ -741,7 +734,7 @@ def build_slide_10_concept_layers(db: DeckBuilder) -> None:
     db.add_pill(s, Inches(0.88), Inches(1.58), Inches(1.62), Inches(0.28), "FUNDAMENT", t.primary, t.white, font_size=9.5)
     db.add_textbox(
         s, Inches(2.68), Inches(1.46), Inches(9.80), Inches(0.52),
-        "Shared Evidence Model:   Quarantäne & Injection-Schutz   →   1× extrahiert (keine Graph-DB)",
+        "PDF-Quarantäne & Injection-Schutz  →  1 gemeinsame Datenbasis",
         font_size=12.4, bold=True, color=t.white, valign=MSO_ANCHOR.MIDDLE,
     )
 
@@ -796,7 +789,7 @@ def build_slide_10_concept_layers(db: DeckBuilder) -> None:
     tracks = [
         ("01", "Argumentation:", "Claim-Tracing & Roter Faden", t.authority),
         ("02", "Methodik:", "13 DS/WI-Profile + Advocatus Diaboli", t.primary),
-        ("03", "Balance:", "Python-Zahlencheck + Stärken-Agent", t.teal),
+        ("03", "Balance:", "Zahlencheck + Stärken-Agent", t.teal),
         ("04", "Literatur (opt.):", "Pflichtliteratur & Gegenpositionen", t.muted),
     ]
     tr_y = ry + 1.20
@@ -902,44 +895,27 @@ def build_slide_11_concept_gates(db: DeckBuilder) -> None:
     ggap = 0.435
     gx = 0.62
     for idx, (tag, sub, acc, bullets, foot_txt, foot_bg, foot_tx) in enumerate(gates):
-        db.add_rect(s, Inches(gx), Inches(1.44), Inches(gw), Inches(2.96), fill=t.bg_soft, border=acc, border_pt=1.5 if idx == 1 else 1.0)
-        db.add_rect(s, Inches(gx), Inches(1.44), Inches(gw), Inches(0.66), fill=acc)
-        db.add_textbox(s, Inches(gx + 0.22), Inches(1.51), Inches(gw - 0.44), Inches(0.26), tag, font_size=11.5, bold=True, color=t.white)
-        db.add_textbox(s, Inches(gx + 0.22), Inches(1.78), Inches(gw - 0.44), Inches(0.24), sub, font_size=10.0, color=rgb("#E2E8F0"))
+        db.add_rect(s, Inches(gx), Inches(1.79), Inches(gw), Inches(2.96), fill=t.bg_soft, border=acc, border_pt=1.5 if idx == 1 else 1.0)
+        db.add_rect(s, Inches(gx), Inches(1.79), Inches(gw), Inches(0.66), fill=acc)
+        db.add_textbox(s, Inches(gx + 0.22), Inches(1.86), Inches(gw - 0.44), Inches(0.26), tag, font_size=11.5, bold=True, color=t.white)
+        db.add_textbox(s, Inches(gx + 0.22), Inches(2.13), Inches(gw - 0.44), Inches(0.24), sub, font_size=10.0, color=rgb("#E2E8F0"))
 
         db.add_rich_bullets(
-            s, Inches(gx + 0.22), Inches(2.30), Inches(gw - 0.44), Inches(1.52),
+            s, Inches(gx + 0.22), Inches(2.65), Inches(gw - 0.44), Inches(1.52),
             bullets, font_size=12.0, color=t.text, bullet_char="▪", bullet_color=acc, space_after=13, line_spacing=1.22,
         )
-        db.add_rect(s, Inches(gx + 0.16), Inches(3.92), Inches(gw - 0.32), Inches(0.36), fill=foot_bg, border=acc, border_pt=0.75, rounded=True, radius=0.14)
-        db.add_textbox(s, Inches(gx + 0.22), Inches(3.94), Inches(gw - 0.44), Inches(0.32), foot_txt, font_size=10.2, bold=True, color=foot_tx, valign=MSO_ANCHOR.MIDDLE)
+        db.add_rect(s, Inches(gx + 0.16), Inches(4.27), Inches(gw - 0.32), Inches(0.36), fill=foot_bg, border=acc, border_pt=0.75, rounded=True, radius=0.14)
+        db.add_textbox(s, Inches(gx + 0.22), Inches(4.29), Inches(gw - 0.44), Inches(0.32), foot_txt, font_size=10.2, bold=True, color=foot_tx, valign=MSO_ANCHOR.MIDDLE)
 
         if idx < 2:
-            add_tri_right(db, s, gx + gw + 0.13, 2.76, 0.17, 0.26, color=t.primary)
+            add_tri_right(db, s, gx + gw + 0.13, 3.11, 0.17, 0.26, color=t.primary)
         gx += gw + ggap
 
-    # Golden Rule Hero Strip
+    # Filter Principle Hero Strip
     add_takeaway_bar(
-        db, s, 4.60,
-        "Goldene Regel:   Relevanz ≠ Belegsicherheit   →   Unsicheres nie als sicherer Fehler.",
+        db, s, 5.24,
+        "Filter-Prinzip: Nur was im Text wirklich belegt ist, schafft es als Fehler ins Cockpit.",
     )
-
-    # Bottom 3 Concrete Funnel Cases
-    cases = [
-        ("HALLUZINATION", "Erfundenes Zitat S. 19", "→  Gate 1 verwirft sofort", t.authority, t.bg_soft),
-        ("FEHLDEUTUNG", "Echtes Zitat falsch gedeutet", "→  Gate 2a stoppt", t.primary, t.bg_tint),
-        ("KONTEXT", "Grenzen stehen in Kap. 6.2", "→  Gate 2b: CHALLENGED", t.green, t.pp_bg),
-    ]
-    cw = 3.84
-    cgap = 0.285
-    cx = 0.62
-    for label, setup, outcome, acc, bg_c in cases:
-        db.add_rect(s, Inches(cx), Inches(5.48), Inches(cw), Inches(1.22), fill=bg_c, border=acc, border_pt=0.9)
-        db.add_rect(s, Inches(cx), Inches(5.48), Inches(0.08), Inches(1.22), fill=acc)
-        db.add_textbox(s, Inches(cx + 0.24), Inches(5.58), Inches(cw - 0.36), Inches(0.24), label, font_size=9.5, bold=True, color=acc)
-        db.add_textbox(s, Inches(cx + 0.24), Inches(5.86), Inches(cw - 0.36), Inches(0.32), setup, font_size=12.0, bold=True, color=t.authority)
-        db.add_textbox(s, Inches(cx + 0.24), Inches(6.22), Inches(cw - 0.36), Inches(0.32), outcome, font_size=11.4, color=t.text_sub)
-        cx += cw + cgap
 
     sk.set_notes_safe(
         s,
@@ -970,59 +946,20 @@ def build_slide_12_concept_cockpit(db: DeckBuilder) -> None:
         ("01", "Embargo öffnen", "Erstbewertung einfrieren → KI entsperren", t.primary),
         ("02", "Evidenz-Cockpit", "Abweichungen & PDF-Belege zuerst", t.authority),
         ("03", "Decision Ledger", "Jeden Befund einzeln entscheiden", t.teal),
-        ("04", "Fließtext & Note", "KI textet Auswahl · Note = Mensch", t.green),
+        ("04", "Gutachten & Note", "Gutachten formulierung -> KI\nNote -> Mensch", t.green),
     ]
     sw = 2.82
     sgap = 0.27
     sx = 0.62
     for idx, (num, heading, body, acc) in enumerate(flow):
-        db.add_rect(s, Inches(sx), Inches(1.52), Inches(sw), Inches(2.26), fill=t.bg_soft, border=t.border)
-        db.add_rect(s, Inches(sx), Inches(1.52), Inches(sw), Inches(0.07), fill=acc)
-        db.add_badge_circle(s, Inches(sx + 0.22), Inches(1.80), Inches(0.44), num, bg=acc, tx=t.white, font_size=13.0)
-        db.add_textbox(s, Inches(sx + 0.22), Inches(2.40), Inches(sw - 0.44), Inches(0.40), heading, font_size=15.0, bold=True, color=t.authority)
-        db.add_textbox(s, Inches(sx + 0.22), Inches(2.88), Inches(sw - 0.44), Inches(0.76), body, font_size=12.0, color=t.text_sub, line_spacing=1.25)
+        db.add_rect(s, Inches(sx), Inches(2.13), Inches(sw), Inches(2.26), fill=t.bg_soft, border=t.border)
+        db.add_rect(s, Inches(sx), Inches(2.13), Inches(sw), Inches(0.07), fill=acc)
+        db.add_badge_circle(s, Inches(sx + 0.22), Inches(2.41), Inches(0.44), num, bg=acc, tx=t.white, font_size=13.0)
+        db.add_textbox(s, Inches(sx + 0.22), Inches(3.01), Inches(sw - 0.44), Inches(0.40), heading, font_size=15.0, bold=True, color=t.authority)
+        db.add_textbox(s, Inches(sx + 0.22), Inches(3.49), Inches(sw - 0.44), Inches(0.76), body, font_size=12.0, color=t.text_sub, line_spacing=1.25)
         if idx < 3:
-            add_tri_right(db, s, sx + sw + 0.06, 2.54, 0.14, 0.22, color=t.primary)
+            add_tri_right(db, s, sx + sw + 0.06, 3.15, 0.14, 0.22, color=t.primary)
         sx += sw + sgap
-
-    # Two Highlight Explanation Cards below
-    boxes = [
-        (
-            0.62,
-            "WARUM FLIESSTEXT ERST DANACH?",
-            t.primary,
-            t.bg_tint,
-            [
-                "Kein vorformulierter KI-Anker",
-                "Jeder Satz trägt Befund-IDs",
-            ],
-        ),
-        (
-            6.80,
-            "VOLLE KONTROLLE",
-            t.green,
-            t.pp_bg,
-            [
-                "100 % der KI-Hinweise ablehnbar",
-                "MANUAL_ONLY jederzeit ohne KI",
-            ],
-        ),
-    ]
-    bw = 5.91
-    for bx, heading, acc, bg_c, bullets in boxes:
-        db.add_rect(s, Inches(bx), Inches(4.12), Inches(bw), Inches(1.64), fill=bg_c, border=acc, border_pt=1.0)
-        db.add_rect(s, Inches(bx), Inches(4.12), Inches(0.09), Inches(1.64), fill=acc)
-        db.add_pill(s, Inches(bx + 0.28), Inches(4.30), Inches(3.25), Inches(0.28), heading, acc, t.white, font_size=9.5)
-        db.add_rich_bullets(
-            s, Inches(bx + 0.28), Inches(4.78), Inches(bw - 0.56), Inches(0.86),
-            bullets, font_size=12.8, color=t.authority, bullet_char="✓", bullet_color=acc, space_after=10, line_spacing=1.25,
-        )
-
-    # Clean bridge bar into Nico's Challenges section
-    add_takeaway_bar(
-        db, s, 6.06,
-        "Weiter:  Welche rechtlichen, technischen & menschlichen Hürden bleiben?",
-    )
 
     sk.set_notes_safe(
         s,
