@@ -26,7 +26,7 @@ import slide_kit as sk
 from slide_kit import CONTENT_W, DeckBuilder, MARGIN_X, SLIDE_H, SLIDE_W, get_theme, rgb
 
 OUT_DIR = r"H:\IT Projekte\ThesisHounds\Präsentation"
-OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v7.pptx")
+OUT_PPTX = os.path.join(OUT_DIR, "ThesisHounds_Zwischenpraesentation_v8.pptx")
 LOGO_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo.png")
 LOGO_DARK_PATH = os.path.join(OUT_DIR, "assets", "thesishounds_logo_dark.png")
 BPMN_PNG_PATH = os.path.join(OUT_DIR, "assets", "bpmn_level0.png")
@@ -60,7 +60,7 @@ LEAN_THEME = get_theme("modern_minimal").override(
     pp_tx="#14532D",
 )
 
-TOTAL_SLIDES = 20
+TOTAL_SLIDES = 19
 
 
 def add_minimal_chrome(db: DeckBuilder, slide, kicker: str, title: str, num: int, title_size: float = 22.0) -> None:
@@ -118,7 +118,7 @@ def add_takeaway_bar(db: DeckBuilder, slide, y: float, text: str, bg_color=None,
     bg = bg_color or t.authority
     acc = accent_color or t.primary
     tx = text_color or t.white
-    db.add_rect(slide, MARGIN_X, Inches(y), CONTENT_W, Inches(0.68), fill=bg, rounded=True, radius=0.06)
+    db.add_rect(slide, MARGIN_X, Inches(y), CONTENT_W, Inches(0.68), fill=bg)
     db.add_rect(slide, MARGIN_X, Inches(y), Inches(0.09), Inches(0.68), fill=acc)
     db.add_textbox(
         slide, Inches(0.90), Inches(y + 0.06), Inches(11.65), Inches(0.56),
@@ -276,7 +276,7 @@ def build_slide_02_hook(db: DeckBuilder) -> None:
     gap = 0.435
     cx = 0.62
     for idx, (heading, acc, bg_c, bd_c, items, sym) in enumerate(cards):
-        db.add_rect(s, Inches(cx), Inches(3.22), Inches(cw), Inches(3.20), fill=bg_c, border=bd_c, border_pt=1.5 if idx == 2 else 0.75, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(3.22), Inches(cw), Inches(3.20), fill=bg_c, border=bd_c, border_pt=1.5 if idx == 2 else 0.75)
         db.add_rect(s, Inches(cx), Inches(3.22), Inches(cw), Inches(0.07), fill=acc)
         db.add_textbox(s, Inches(cx + 0.28), Inches(3.52), Inches(cw - 0.56), Inches(0.42), heading, font_size=16.5, bold=True, color=acc)
         db.add_rich_bullets(
@@ -305,7 +305,7 @@ def build_slide_03_human_limits(db: DeckBuilder) -> None:
 
     # Left Card: Abweichung in der Bewertung (clean horizontal bar chart!)
     lx, ly, lw, lh = 0.62, 1.54, 6.00, 3.84
-    db.add_rect(s, Inches(lx), Inches(ly), Inches(lw), Inches(lh), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+    db.add_rect(s, Inches(lx), Inches(ly), Inches(lw), Inches(lh), fill=t.bg_soft, border=t.border)
     db.add_rect(s, Inches(lx), Inches(ly), Inches(lw), Inches(0.065), fill=t.authority)
     db.add_textbox(s, Inches(lx + 0.30), Inches(ly + 0.28), Inches(lw - 0.60), Inches(0.36), "Abweichung in der Bewertung", font_size=16.0, bold=True, color=t.authority)
 
@@ -325,7 +325,7 @@ def build_slide_03_human_limits(db: DeckBuilder) -> None:
 
     # Right Card: Gleiche Kritikpunkte genannt (29 % / 35 %)
     rx, ry, rw, rh = 6.90, 1.54, 5.81, 3.84
-    db.add_rect(s, Inches(rx), Inches(ry), Inches(rw), Inches(rh), fill=t.bg, border=t.border_dark, border_pt=1.0, rounded=True, radius=0.05)
+    db.add_rect(s, Inches(rx), Inches(ry), Inches(rw), Inches(rh), fill=t.bg, border=t.border_dark, border_pt=1.0)
     db.add_rect(s, Inches(rx), Inches(ry), Inches(rw), Inches(0.065), fill=t.primary)
     db.add_textbox(s, Inches(rx + 0.32), Inches(ry + 0.28), Inches(rw - 0.64), Inches(0.36), "Gleiche Kritikpunkte genannt", font_size=16.0, bold=True, color=t.authority)
     db.add_textbox(s, Inches(rx + 0.32), Inches(ry + 0.68), Inches(rw - 0.64), Inches(0.28), "Mensch vs. Mensch", font_size=12.0, color=t.muted)
@@ -372,7 +372,7 @@ def build_slide_04_ai_second_look(db: DeckBuilder) -> None:
     gap = 0.285
     cx = 0.62
     for val, desc, acc in kpis:
-        db.add_rect(s, Inches(cx), Inches(1.62), Inches(cw), Inches(3.26), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.62), Inches(cw), Inches(3.26), fill=t.bg_soft, border=t.border)
         db.add_rect(s, Inches(cx), Inches(1.62), Inches(cw), Inches(0.07), fill=acc)
         db.add_textbox(s, Inches(cx + 0.28), Inches(2.04), Inches(cw - 0.56), Inches(0.88), val, font_size=38.0, bold=True, color=acc)
         db.add_textbox(s, Inches(cx + 0.28), Inches(3.04), Inches(cw - 0.56), Inches(1.45), desc, font_size=13.5, color=t.text, line_spacing=1.28)
@@ -408,7 +408,7 @@ def build_slide_05_the_catch(db: DeckBuilder) -> None:
 
     # Left Card: DIE KI ALLEIN (light card, red top bar)
     lx, ly, lw, lh = 0.62, 1.54, 6.20, 3.84
-    db.add_rect(s, Inches(lx), Inches(ly), Inches(lw), Inches(lh), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+    db.add_rect(s, Inches(lx), Inches(ly), Inches(lw), Inches(lh), fill=t.bg_soft, border=t.border)
     db.add_rect(s, Inches(lx), Inches(ly), Inches(lw), Inches(0.07), fill=t.primary)
     db.add_textbox(s, Inches(lx + 0.30), Inches(ly + 0.26), Inches(lw - 0.60), Inches(0.28), "DIE KI ALLEIN", font_size=10.5, bold=True, color=t.primary)
 
@@ -425,7 +425,7 @@ def build_slide_05_the_catch(db: DeckBuilder) -> None:
 
     # Right Card: KI ZUERST — 34 % Automation Bias (Dark Charcoal Authority Card!)
     rx, ry, rw, rh = 7.10, 1.54, 5.61, 3.84
-    db.add_rect(s, Inches(rx), Inches(ry), Inches(rw), Inches(rh), fill=t.authority, rounded=True, radius=0.05)
+    db.add_rect(s, Inches(rx), Inches(ry), Inches(rw), Inches(rh), fill=t.authority)
     db.add_rect(s, Inches(rx), Inches(ry), Inches(rw), Inches(0.07), fill=t.primary)
     db.add_textbox(s, Inches(rx + 0.34), Inches(ry + 0.28), Inches(rw - 0.68), Inches(0.28), "KI ZUERST", font_size=10.5, bold=True, color=t.primary_light)
 
@@ -475,7 +475,7 @@ def build_slide_06_hybrid_approach(db: DeckBuilder) -> None:
     gap = 0.27
     sx = 0.62
     for idx, (num, heading, sub, acc) in enumerate(steps):
-        db.add_rect(s, Inches(sx), Inches(1.60), Inches(sw), Inches(2.58), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(sx), Inches(1.60), Inches(sw), Inches(2.58), fill=t.bg_soft, border=t.border)
         db.add_rect(s, Inches(sx), Inches(1.60), Inches(sw), Inches(0.065), fill=acc)
         db.add_badge_circle(s, Inches(sx + 0.22), Inches(1.88), Inches(0.42), num, bg=acc, tx=t.white, font_size=12.5)
         db.add_textbox(s, Inches(sx + 0.22), Inches(2.48), Inches(sw - 0.44), Inches(0.64), heading, font_size=14.5, bold=True, color=t.authority, line_spacing=1.15)
@@ -560,7 +560,7 @@ def build_slide_07_literature_tech(db: DeckBuilder) -> None:
     gap = 0.285
     cx = 0.62
     for num, heading, acc, bullets, footer_note, is_highlight in cards:
-        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(4.92), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(4.92), fill=t.bg_soft, border=t.border)
         db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(0.07), fill=acc)
         db.add_badge_circle(s, Inches(cx + 0.24), Inches(1.86), Inches(0.42), num, bg=acc, tx=t.white, font_size=12.5)
         db.add_textbox(s, Inches(cx + 0.78), Inches(1.88), Inches(cw - 1.00), Inches(0.40), heading, font_size=16.0, bold=True, color=t.authority, valign=MSO_ANCHOR.MIDDLE)
@@ -631,7 +631,7 @@ def build_slide_08_concept_principles(db: DeckBuilder) -> None:
     gap = 0.285
     cx = 0.62
     for num, heading, acc, bullets in pillars:
-        db.add_rect(s, Inches(cx), Inches(1.70), Inches(cw), Inches(4.10), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.70), Inches(cw), Inches(4.10), fill=t.bg_soft, border=t.border)
         db.add_rect(s, Inches(cx), Inches(1.70), Inches(cw), Inches(0.08), fill=acc)
         db.add_badge_circle(s, Inches(cx + 0.28), Inches(2.08), Inches(0.50), num, bg=acc, tx=t.white, font_size=14)
         db.add_textbox(s, Inches(cx + 0.28), Inches(2.78), Inches(cw - 0.56), Inches(0.54), heading, font_size=18.0, bold=True, color=t.authority)
@@ -784,7 +784,7 @@ def build_slide_14_concept_engine(db: DeckBuilder) -> None:
     gap = 0.435
     cx = 0.62
     for idx, (tag, heading, acc, bullets) in enumerate(steps):
-        db.add_rect(s, Inches(cx), Inches(1.70), Inches(cw), Inches(4.08), fill=t.bg_soft, border=acc, border_pt=1.25, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.70), Inches(cw), Inches(4.08), fill=t.bg_soft, border=acc, border_pt=1.25)
         db.add_rect(s, Inches(cx), Inches(1.70), Inches(cw), Inches(0.68), fill=acc)
         db.add_textbox(s, Inches(cx + 0.22), Inches(1.78), Inches(cw - 0.44), Inches(0.22), tag, font_size=9.5, bold=True, color=rgb("#E2E8F0"))
         db.add_textbox(s, Inches(cx + 0.22), Inches(2.00), Inches(cw - 0.44), Inches(0.34), heading, font_size=15.0, bold=True, color=t.white)
@@ -805,66 +805,16 @@ def build_slide_14_concept_engine(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 15 · QUICK WINS (PRODUKT + PROJEKT KOMBINIERT · 80/20)
+# SLIDE 15 · HERAUSFORDERUNG 1 · EU AI ACT (MIT PARAGRAPHEN!)
 # =============================================================================
-def build_slide_15_quickwins(db: DeckBuilder) -> None:
+def build_slide_15_eu_ai_act(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
-        kicker="04 · Quick Wins · 80/20-Hebel",
-        title="Quick Wins: Größter Nutzen bei kleinstem Risiko – im Produkt und bis 25.01.",
-        num=15,
-        title_size=20.8,
-    )
-
-    lx = 0.62
-    col_w = 5.84
-    db.add_pill(s, Inches(lx), Inches(1.52), Inches(3.60), Inches(0.32), "IM PRODUKT · SOFORT-NUTZEN", t.primary, t.white, font_size=9.5)
-
-    prod_wins = [
-        ("01", "Python-Formalia & Zahlen", "Seitenumfang, Verzeichnisse & Rechenfehler 100 % halluzinationsfrei prüfen."),
-        ("02", "Human-First-Embargo", "Simples Sperr-Tor mit größter Wirkung gegen den Ankereffekt."),
-        ("03", "Kolloquiums-Fragen statt Noten", "Sofort echter Mehrwert für Dozierende – bei minimalem Bias-Risiko."),
-    ]
-    py = 2.08
-    for num, heading, sub in prod_wins:
-        db.add_rect(s, Inches(lx), Inches(py), Inches(col_w), Inches(1.38), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
-        db.add_rect(s, Inches(lx), Inches(py), Inches(0.075), Inches(1.38), fill=t.primary)
-        db.add_badge_circle(s, Inches(lx + 0.24), Inches(py + 0.24), Inches(0.40), num, bg=t.primary, tx=t.white, font_size=11.5)
-        db.add_textbox(s, Inches(lx + 0.78), Inches(py + 0.22), Inches(col_w - 1.00), Inches(0.36), heading, font_size=14.0, bold=True, color=t.authority)
-        db.add_textbox(s, Inches(lx + 0.78), Inches(py + 0.62), Inches(col_w - 1.00), Inches(0.62), sub, font_size=11.4, color=t.text_sub, line_spacing=1.22)
-        py += 1.56
-
-    rx = 6.87
-    db.add_pill(s, Inches(rx), Inches(1.52), Inches(3.85), Inches(0.32), "IM PROJEKT · SCHNELLE HEBEL BIS 25.01.", t.authority, t.white, font_size=9.5)
-
-    proj_wins = [
-        ("01", "Abstimmung Prof. Sturm (Mo. 14.12.)", "Niveaus PA1/PA2/BA, Punktefrage & Presets früh verbindlich klären."),
-        ("02", "18-Kriterien-Katalog anbinden", "Validiertes YAML liegt bereit – ersetzt schnell die 3 Demo-Kriterien."),
-        ("03", "Pragmatischer 4-Stufen-Test", "Fehler-Einbau, 5×-Stabilität & Think-Aloud liefern rasch belastbare Evidenz."),
-    ]
-    py = 2.08
-    for num, heading, sub in proj_wins:
-        db.add_rect(s, Inches(rx), Inches(py), Inches(col_w), Inches(1.38), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
-        db.add_rect(s, Inches(rx), Inches(py), Inches(0.075), Inches(1.38), fill=t.authority)
-        db.add_badge_circle(s, Inches(rx + 0.24), Inches(py + 0.24), Inches(0.40), num, bg=t.authority, tx=t.white, font_size=11.5)
-        db.add_textbox(s, Inches(rx + 0.78), Inches(py + 0.22), Inches(col_w - 1.00), Inches(0.36), heading, font_size=14.0, bold=True, color=t.authority)
-        db.add_textbox(s, Inches(rx + 0.78), Inches(py + 0.62), Inches(col_w - 1.00), Inches(0.62), sub, font_size=11.4, color=t.text_sub, line_spacing=1.22)
-        py += 1.56
-
-
-# =============================================================================
-# SLIDE 16 · HERAUSFORDERUNG 1 · EU AI ACT (MIT PARAGRAPHEN!)
-# =============================================================================
-def build_slide_16_eu_ai_act(db: DeckBuilder) -> None:
-    s = db.new_slide()
-    t = db.t
-    add_minimal_chrome(
-        db, s,
-        kicker="05 · Herausforderungen · EU AI Act (VO (EU) 2024/1689 i. d. F. 2026/1744)",
+        kicker="04 · Herausforderungen · EU AI Act (VO (EU) 2024/1689 i. d. F. 2026/1744)",
         title="Warum Prüfungs-KI rechtlich ein Hochrisiko-Fall ist",
-        num=16,
+        num=15,
     )
 
     law_cards = [
@@ -892,14 +842,14 @@ def build_slide_16_eu_ai_act(db: DeckBuilder) -> None:
     gap = 0.285
     cx = 0.62
     for para, heading, body, acc in law_cards:
-        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(3.52), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(3.52), fill=t.bg_soft, border=t.border)
         db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(0.07), fill=acc)
         db.add_pill(s, Inches(cx + 0.20), Inches(1.82), Inches(cw - 0.40), Inches(0.32), para, t.bg_tint if acc != t.authority else t.bg, acc, font_size=9.5, border=acc)
         db.add_textbox(s, Inches(cx + 0.22), Inches(2.32), Inches(cw - 0.44), Inches(0.56), heading, font_size=15.0, bold=True, color=t.authority, line_spacing=1.15)
         db.add_textbox(s, Inches(cx + 0.22), Inches(2.96), Inches(cw - 0.44), Inches(1.90), body, font_size=11.8, color=t.text_sub, line_spacing=1.30)
         cx += cw + gap
 
-    db.add_rect(s, MARGIN_X, Inches(5.38), CONTENT_W, Inches(1.22), fill=t.pp_bg, border=t.green, border_pt=1.0, rounded=True, radius=0.05)
+    db.add_rect(s, MARGIN_X, Inches(5.38), CONTENT_W, Inches(1.22), fill=t.pp_bg, border=t.green, border_pt=1.0)
     db.add_rect(s, MARGIN_X, Inches(5.38), Inches(0.09), Inches(1.22), fill=t.green)
     db.add_pill(s, Inches(0.88), Inches(5.54), Inches(2.65), Inches(0.28), "WARUM WIR HEUTE BAUEN DÜRFEN", t.green, t.white, font_size=9.0)
     db.add_textbox(
@@ -910,16 +860,16 @@ def build_slide_16_eu_ai_act(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 17 · HERAUSFORDERUNG 2 · PROMPT INJECTION & GPU JOBS (KOMPAKT!)
+# SLIDE 16 · HERAUSFORDERUNG 2 · PROMPT INJECTION & GPU JOBS (KOMPAKT!)
 # =============================================================================
-def build_slide_17_tech_challenges(db: DeckBuilder) -> None:
+def build_slide_16_tech_challenges(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
-        kicker="05 · Herausforderungen · Sicherheit & Infrastruktur (Kompaktüberblick)",
+        kicker="04 · Herausforderungen · Sicherheit & Infrastruktur (Kompaktüberblick)",
         title="Prompt Injection und lokale GPU-Jobs gezielt im Griff behalten",
-        num=17,
+        num=16,
     )
 
     cols = [
@@ -949,7 +899,7 @@ def build_slide_17_tech_challenges(db: DeckBuilder) -> None:
 
     cw = 5.91
     for cx, kicker, heading, acc, bullets in cols:
-        db.add_rect(s, Inches(cx), Inches(1.62), Inches(cw), Inches(4.56), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.62), Inches(cw), Inches(4.56), fill=t.bg_soft, border=t.border)
         db.add_rect(s, Inches(cx), Inches(1.62), Inches(cw), Inches(0.075), fill=acc)
         db.add_textbox(s, Inches(cx + 0.30), Inches(1.92), Inches(cw - 0.60), Inches(0.26), kicker, font_size=10.0, bold=True, color=acc)
         db.add_textbox(s, Inches(cx + 0.30), Inches(2.24), Inches(cw - 0.60), Inches(0.46), heading, font_size=20.0, bold=True, color=t.authority)
@@ -966,16 +916,16 @@ def build_slide_17_tech_challenges(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 18 · HERAUSFORDERUNG 3 · EVALUATIONSDATEN (SPERRVERMERK & DSGVO)
+# SLIDE 17 · HERAUSFORDERUNG 3 · EVALUATIONSDATEN (SPERRVERMERK & DSGVO)
 # =============================================================================
-def build_slide_18_eval_data(db: DeckBuilder) -> None:
+def build_slide_17_eval_data(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
-        kicker="05 · Herausforderungen · Evaluationsdaten (Sperrvermerk, DSGVO & Prüfungsrecht)",
+        kicker="04 · Herausforderungen · Evaluationsdaten (Sperrvermerk, DSGVO & Prüfungsrecht)",
         title="Belastbare Qualitätsmessung ohne echte Studienarbeiten",
-        num=18,
+        num=17,
     )
 
     cols = [
@@ -999,14 +949,14 @@ def build_slide_18_eval_data(db: DeckBuilder) -> None:
 
     cw = 5.91
     for cx, pill, pw, heading, body, acc in cols:
-        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(3.52), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(3.52), fill=t.bg_soft, border=t.border)
         db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(0.07), fill=acc)
         db.add_pill(s, Inches(cx + 0.28), Inches(1.82), Inches(pw), Inches(0.32), pill, t.bg_tint if acc != t.authority else t.bg, acc, font_size=9.5, border=acc)
         db.add_textbox(s, Inches(cx + 0.28), Inches(2.32), Inches(cw - 0.56), Inches(0.42), heading, font_size=16.5, bold=True, color=t.authority)
         db.add_textbox(s, Inches(cx + 0.28), Inches(2.86), Inches(cw - 0.56), Inches(2.04), body, font_size=11.8, color=t.text_sub, line_spacing=1.28)
 
     # Green bottom box (identical geometry to Slide 16 EU AI Act)
-    db.add_rect(s, MARGIN_X, Inches(5.38), CONTENT_W, Inches(1.22), fill=t.pp_bg, border=t.green, border_pt=1.0, rounded=True, radius=0.05)
+    db.add_rect(s, MARGIN_X, Inches(5.38), CONTENT_W, Inches(1.22), fill=t.pp_bg, border=t.green, border_pt=1.0)
     db.add_rect(s, MARGIN_X, Inches(5.38), Inches(0.09), Inches(1.22), fill=t.green)
     db.add_pill(s, Inches(0.88), Inches(5.54), Inches(2.45), Inches(0.28), "WAS WIR TROTZDEM TUN", t.green, t.white, font_size=9.0)
 
@@ -1025,16 +975,16 @@ def build_slide_18_eval_data(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 19 · HERAUSFORDERUNG 4 · AUTOMATION BIAS & MENSCH-KI-RELIANCE
+# SLIDE 18 · HERAUSFORDERUNG 4 · AUTOMATION BIAS & MENSCH-KI-RELIANCE
 # =============================================================================
-def build_slide_19_automation_bias(db: DeckBuilder) -> None:
+def build_slide_18_automation_bias(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     add_minimal_chrome(
         db, s,
-        kicker="05 · Herausforderungen · Mensch-KI-Interaktion & Reliance",
+        kicker="04 · Herausforderungen · Mensch-KI-Interaktion & Reliance",
         title="Automation Bias: Auch eine späte Zweitmeinung kann die Note prägen",
-        num=19,
+        num=18,
         title_size=21.0,
     )
 
@@ -1063,7 +1013,7 @@ def build_slide_19_automation_bias(db: DeckBuilder) -> None:
     gap = 0.285
     cx = 0.62
     for cite_pill, heading, body, acc in bias_cards:
-        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(3.52), fill=t.bg_soft, border=t.border, rounded=True, radius=0.05)
+        db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(3.52), fill=t.bg_soft, border=t.border)
         db.add_rect(s, Inches(cx), Inches(1.56), Inches(cw), Inches(0.07), fill=acc)
         db.add_pill(s, Inches(cx + 0.20), Inches(1.82), Inches(cw - 0.40), Inches(0.32), cite_pill, t.bg_tint if acc != t.authority else t.bg, acc, font_size=9.5, border=acc)
         db.add_textbox(s, Inches(cx + 0.20), Inches(2.30), Inches(cw - 0.40), Inches(0.42), heading, font_size=13.8, bold=True, color=t.authority, line_spacing=1.12)
@@ -1071,7 +1021,7 @@ def build_slide_19_automation_bias(db: DeckBuilder) -> None:
         cx += cw + gap
 
     # Green bottom box (identical geometry to Slide 16 EU AI Act)
-    db.add_rect(s, MARGIN_X, Inches(5.38), CONTENT_W, Inches(1.22), fill=t.pp_bg, border=t.green, border_pt=1.0, rounded=True, radius=0.05)
+    db.add_rect(s, MARGIN_X, Inches(5.38), CONTENT_W, Inches(1.22), fill=t.pp_bg, border=t.green, border_pt=1.0)
     db.add_rect(s, MARGIN_X, Inches(5.38), Inches(0.09), Inches(1.22), fill=t.green)
     db.add_pill(s, Inches(0.88), Inches(5.54), Inches(4.45), Inches(0.28), "HUMAN-FIRST BY DESIGN  ·  ART. 14 EU AI ACT VORBEREITET", t.green, t.white, font_size=9.0)
     db.add_textbox(
@@ -1082,9 +1032,9 @@ def build_slide_19_automation_bias(db: DeckBuilder) -> None:
 
 
 # =============================================================================
-# SLIDE 20 · LIVE-DEMO ÜBERGANG & ABSCHLUSS (DARK HIGH-IMPACT MIT HUNDE-LOGO!)
+# SLIDE 19 · LIVE-DEMO ÜBERGANG & ABSCHLUSS (DARK HIGH-IMPACT MIT HUNDE-LOGO!)
 # =============================================================================
-def build_slide_20_demo(db: DeckBuilder) -> None:
+def build_slide_19_demo(db: DeckBuilder) -> None:
     s = db.new_slide()
     t = db.t
     db.set_slide_bg(s, t.authority)
@@ -1096,7 +1046,7 @@ def build_slide_20_demo(db: DeckBuilder) -> None:
     if os.path.exists(dark_logo):
         s.shapes.add_picture(dark_logo, Inches(11.20), Inches(0.48), height=Inches(1.85))
 
-    db.add_pill(s, MARGIN_X, Inches(0.68), Inches(2.45), Inches(0.30), "06 · PROTOTYP LIVE", t.primary, t.white, font_size=9.5)
+    db.add_pill(s, MARGIN_X, Inches(0.68), Inches(2.45), Inches(0.30), "05 · PROTOTYP LIVE", t.primary, t.white, font_size=9.5)
     db.add_textbox(s, MARGIN_X, Inches(1.16), Inches(9.8), Inches(0.85), "Live-Demo im Browser", font_size=40, bold=True, color=t.white)
     db.add_textbox(
         s, MARGIN_X, Inches(2.04), Inches(9.8), Inches(0.42),
@@ -1115,7 +1065,7 @@ def build_slide_20_demo(db: DeckBuilder) -> None:
     gap = 0.27
     sx = 0.62
     for idx, (num, heading, sub) in enumerate(stations):
-        db.add_rect(s, Inches(sx), Inches(3.16), Inches(sw), Inches(2.46), fill=t.bg_authority_lt, border=rgb("#334155"), rounded=True, radius=0.05)
+        db.add_rect(s, Inches(sx), Inches(3.16), Inches(sw), Inches(2.46), fill=t.bg_authority_lt, border=rgb("#334155"))
         db.add_rect(s, Inches(sx), Inches(3.16), Inches(sw), Inches(0.065), fill=t.primary if idx == 1 else rgb("#64748B"))
         db.add_textbox(s, Inches(sx + 0.24), Inches(3.42), Inches(1.0), Inches(0.46), num, font_size=24, bold=True, color=t.primary if idx == 1 else rgb("#94A3B8"))
         db.add_textbox(s, Inches(sx + 0.24), Inches(4.02), Inches(sw - 0.48), Inches(0.38), heading, font_size=15.0, bold=True, color=t.white)
@@ -1160,12 +1110,11 @@ def build_all() -> str:
     build_slide_12_bpmn_sub3(db)
     build_slide_13_bpmn_sub4(db)
     build_slide_14_concept_engine(db)
-    build_slide_15_quickwins(db)
-    build_slide_16_eu_ai_act(db)
-    build_slide_17_tech_challenges(db)
-    build_slide_18_eval_data(db)
-    build_slide_19_automation_bias(db)
-    build_slide_20_demo(db)
+    build_slide_15_eu_ai_act(db)
+    build_slide_16_tech_challenges(db)
+    build_slide_17_eval_data(db)
+    build_slide_18_automation_bias(db)
+    build_slide_19_demo(db)
 
     out_path = db.save(OUT_PPTX)
     print(f"Built {len(db.prs.slides)} slides -> {out_path}")
