@@ -121,6 +121,39 @@ def test_no_hits_does_not_claim_absence_and_expansion_respects_scope():
     assert not expanded["empty"] and all(s["page"] == 3 for s in expanded["selection"])
 
 
+def test_context_diagnostics_distinguish_search_byte_model_and_extraction_losses():
+    doc = document(complete=True)
+    index = LocalContextIndex(doc)
+    model = RuntimeConfig(CONFIG).models.get("qwen")
+    _, missing = index.fit(builder, "", model=model, output_type=AIObservation, category="unknown")
+    assert missing["empty_reason"] == "NO_RETRIEVAL_HITS"
+    assert missing["evidence_availability"] == "UNCLEAR"
+    _, byte_limited = index.fit(
+        builder,
+        "",
+        model=model,
+        output_type=AIObservation,
+        expanded=True,
+        max_bytes=1,
+    )
+    assert byte_limited["empty_reason"] == "CONTEXT_BYTE_LIMIT"
+    assert byte_limited["candidate_chunks"] == byte_limited["byte_budget_dropped_chunks"] > 0
+    fixed = estimate_input_tokens(builder({}), AIObservation.model_json_schema())
+    _, model_limited = index.fit(
+        builder,
+        "",
+        model=model.model_copy(update={"context_length": fixed + 769}),
+        output_type=AIObservation,
+        expanded=True,
+    )
+    assert model_limited["empty_reason"] == "MODEL_CONTEXT_LIMIT"
+    assert model_limited["model_budget_dropped_chunks"] > 0
+    damaged = LocalContextIndex(document(complete=False))
+    _, trace = damaged.fit(builder, "", model=model, output_type=AIObservation, category="unknown")
+    assert trace["evidence_availability"] == "NOT_VERIFIABLE"
+    assert "Forschungsfrage" not in json.dumps(trace)
+
+
 def test_identity_header_masking_preserves_body_information_offsets_and_privacy():
     doc = document(
         pages={

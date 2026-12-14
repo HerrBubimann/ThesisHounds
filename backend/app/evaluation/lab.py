@@ -18,36 +18,38 @@ from typing import Literal
 from uuid import uuid4
 
 import httpx
-from app.agents.adaptive_assessment import PLANNING_SYSTEM
-from app.assessments.adversarial_verification import ADVERSARIAL_SYSTEM
-from app.assessments.ai_review import SIMPLE_SYSTEM, SYSTEM, AISecondReviewer
-from app.assessments.coverage import check_coverage
-from app.assessments.evidence_graph import build_graph, enrich_graph
-from app.assessments.methods import MethodRegistry
-from app.assessments.profile_registry import ProfileRegistry
-from app.assessments.verification import scientific_review
-from app.config import Settings
-from app.core.configuration import RuntimeConfig
-from app.evaluation.datasets import DatasetManifest
-from app.evaluation.metrics import (
+from pydantic import Field, model_validator
+
+from ..agents.adaptive_assessment import PLANNING_SYSTEM
+from ..assessments.adversarial_verification import ADVERSARIAL_SYSTEM
+from ..assessments.ai_review import SIMPLE_SYSTEM, SYSTEM, AISecondReviewer
+from ..assessments.coverage import check_coverage
+from ..assessments.evidence_graph import build_graph, enrich_graph
+from ..assessments.methods import MethodRegistry
+from ..assessments.profile_registry import ProfileRegistry
+from ..assessments.verification import scientific_review
+from ..config import Settings
+from ..core.configuration import RuntimeConfig
+from ..evaluation.datasets import DatasetManifest
+from ..evaluation.metrics import (
     HumanReferenceSet,
     ablation_comparisons,
     consistency,
     digest,
+    execution_metrics,
     fingerprint,
     planning_metrics,
     quality_metrics,
     review_tool_metrics,
     variation_comparisons,
 )
-from app.llm.errors import LLMError
-from app.llm.gateway import CallBudget, LLMGateway
-from app.llm.providers.demo import DemoProvider
-from app.monitoring.resources import sample_resources
-from app.schemas.domain import StrictModel, now
-from app.security.egress_policy import PinnedInferenceTransport
-from app.services.document_store import SYNTHETIC_PAGES, Document, load_pilot_document
-from pydantic import Field, model_validator
+from ..llm.errors import LLMError
+from ..llm.gateway import CallBudget, LLMGateway
+from ..llm.providers.demo import DemoProvider
+from ..monitoring.resources import sample_resources
+from ..schemas.domain import StrictModel, now
+from ..security.egress_policy import PinnedInferenceTransport
+from ..services.document_store import SYNTHETIC_PAGES, Document, load_pilot_document
 
 Variation = Literal[
     "baseline",
@@ -305,8 +307,15 @@ async def run_experiment(
                             planning, scoped_reference if compatible else None
                         ),
                         planning_execution_complete=planning_complete if planning_variant else None,
+                        software_execution=execution_metrics(findings),
                     )
                     if planning_variant and not planning_complete:
+                        row["status"] = "PLANNING_INCOMPLETE"
+                    elif row["software_execution"]["not_executed"]:
+                        row["status"] = "ANALYSIS_INCOMPLETE"
+                    elif len(planning.get("proposals", [])) != len(
+                        planning.get("execution", [])
+                    ) or any(e["status"] != "COMPLETED" for e in planning.get("execution", [])):
                         row["status"] = "PLANNING_INCOMPLETE"
                 except LLMError as exc:
                     row["error_code"] = exc.status_code
@@ -441,7 +450,7 @@ def export_results(report: dict, directory: Path) -> tuple[Path, Path]:
 
 
 async def main():
-    from app.security.access_control import DEMO_PRINCIPAL, current_principal
+    from ..security.access_control import DEMO_PRINCIPAL, current_principal
 
     current_principal.set(
         DEMO_PRINCIPAL
@@ -492,7 +501,7 @@ async def main():
         if args.provider == "mock":
             provider = DemoProvider()
         else:
-            from app.main import create_provider
+            from ..main import create_provider
 
             provider = create_provider(settings, client)
         gateway = LLMGateway(

@@ -30,6 +30,10 @@ nicht allein LLM-Uncertainty. Ein Pflichtausfall verhindert erfolgreiche Freigab
 optionale Ausfälle erzeugen sichtbare Einschränkungen. Zusatzbefunde ersetzen oder
 überschreiben keine Pflichtbefunde und erweitern keine Tool-/Modell-/Netzrechte.
 COMPLETED bedeutet technischen Abschluss, keine wissenschaftliche Vollständigkeit.
+Eine Spezialistenprüfung ohne nutzbaren Kontext wird als `NOT_EXECUTED_NO_CONTEXT`
+ausgewiesen, erhält keine abgeschlossene Modellprüfung zugerechnet und erfordert
+menschliche Klärung. Die Arbeitsliste und Kontextgründe sind erst nach der
+bestehenden Vergleichsfreigabe sichtbar.
 
 ## Bestehender Ausführungspfad
 
@@ -190,6 +194,10 @@ zwei Wiederholungen. Antworten sind ein expliziter Fixture-Lookup. Unterschiedli
 Agentenzahlen zeigen damit lediglich, dass die drei Pfade technisch getrennt und
 bewusst gesteuert ausgeführt werden können. Sie belegen keine bessere semantische
 Erkennung, Genauigkeit oder Wirtschaftlichkeit eines realen Modells.
+Die kurzen Methodenfixtures liefern nicht für jedes Pflichtkriterium einen
+Suchtreffer. Solche Zeilen werden als `ANALYSIS_INCOMPLETE` ausgewiesen und nicht
+als erfolgreiche Wiederholungsmessung zusammengefasst; der Planungsvergleich
+behält dieselben Dokumente, Kataloge und Bedingungen bei.
 
 Für einen Realvergleich müssen Modell-/Lizenz-/Digest- und Katalogbelege vorliegen.
 `config/models.yaml` verlangt tatsächliche Einsatz-, Lizenz- und Securityentscheidungen,

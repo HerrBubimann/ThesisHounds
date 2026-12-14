@@ -18,6 +18,64 @@ class AssessmentSummary(TypedDict):
     classification: str
 
 
+def next_review_step(record):
+    """Only public workflow states; never inspect generated content before release."""
+    if record["state"] == "FINALIZED":
+        return "Begutachtung abgeschlossen. Den menschlich freigegebenen Entwurf herunterladen."
+    if record["state"] in {"FAILED", "CANCELLED"} or record.get("ai_state") == "FAILED":
+        return "Abbruchursache prüfen. Bei Bedarf eine neue Begutachtung anlegen."
+    if not record.get("human_completed"):
+        return (
+            "Original lesen, alle Kriterien unabhängig bearbeiten und die Erstbewertung einfrieren."
+        )
+    if record.get("mode") == "MANUAL_ONLY":
+        return "Menschliche Schlussentscheidungen speichern und den Gutachtenentwurf prüfen."
+    if not record.get("ai_released"):
+        if "mode" not in record:
+            return "Begutachtung öffnen und den nächsten freigegebenen Schritt prüfen."
+        if record.get("ai_state") == "COMPLETED":
+            return "Die unabhängigen Bewertungen ausdrücklich zum Vergleich freigeben."
+        return "Den KI-Laufstatus prüfen; die Erstbewertung bleibt unveränderlich gespeichert."
+    if record["state"] == "READY_FOR_FINALIZATION":
+        return "Gutachtenentwurf lesen und den Abschluss ausdrücklich menschlich freigeben."
+    return (
+        "Originalbelege und Gegenbelege prüfen, offene Fragen klären "
+        "und Schlussentscheidungen speichern."
+    )
+
+
+def context_issue_message(trace):
+    messages = {
+        "NO_RETRIEVAL_HITS": (
+            "Keine passende Passage gefunden. Die Originalstelle manuell suchen; "
+            "fehlende Treffer beweisen keine Abwesenheit."
+        ),
+        "CONTEXT_BYTE_LIMIT": (
+            "Passagen überschreiten das Kontextbudget. "
+            "Die erforderliche Originalstelle manuell prüfen."
+        ),
+        "MODEL_CONTEXT_LIMIT": (
+            "Passagen wurden wegen des Modellfensters entfernt. "
+            "Der Prüfschritt benötigt eine manuelle Belegprüfung."
+        ),
+    }
+    if trace.get("extraction_incomplete"):
+        return (
+            "Extraktion unvollständig oder unsicher: am Original prüfen. "
+            "Der betroffene Inhalt ist nicht verifizierbar."
+        )
+    if trace.get("empty"):
+        return messages.get(
+            trace.get("empty_reason"), "Kein nutzbarer Kontext. Originalbeleg manuell prüfen."
+        )
+    if trace.get("byte_budget_dropped_chunks") or trace.get("model_budget_dropped_chunks"):
+        return (
+            "Nur ein Teil des gefundenen Kontexts passte ins Budget. "
+            "Weitere Originalpassagen können relevant sein."
+        )
+    return None
+
+
 def review_failure_message(code: str | None) -> str:
     return {
         "REVIEW_TIMEOUT": "Die KI-Prüfung hat das Zeitlimit überschritten.",

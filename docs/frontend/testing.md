@@ -11,6 +11,7 @@ in [validation.md](../validation.md) geführt.
 | ACL-/Embargo-/Original-PDF-Projektionen | `test_frontend_read_api.py`, `test_evidence_explorer.py` |
 | Mehrere Tabs und veraltete Revisionen | `test_review_revisions.py` |
 | Befund-/Dokumentfragmente | `test_review_fragments.py` |
+| Freigegebene Arbeitsliste, aktuelle Schlussentscheidungen und Kontextfilter | `test_review_worklist.py` |
 | Wissenschaftliche Projektion und MANUAL_ONLY | `test_thesishounds2_workflow.py` |
 | Transport, Inhalte und Fehlermeldungen | bestehende Tests unter `tests/security/` |
 

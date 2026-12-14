@@ -221,6 +221,36 @@ class CriterionComparisonResponse(StrictModel):
     open_questions: list[str]
 
 
+class ContextIssueResponse(StrictModel):
+    finding_id: str
+    reason: Literal[
+        "NO_RETRIEVAL_HITS",
+        "CONTEXT_BYTE_LIMIT",
+        "MODEL_CONTEXT_LIMIT",
+        "EXTRACTION_INCOMPLETE",
+        "NO_CONTEXT",
+    ]
+    evidence_availability: Literal["NOT_VERIFIABLE", "UNCLEAR", "LOCATED_NOT_VALIDATED"]
+
+
+class CriterionWorkResponse(StrictModel):
+    criterion_id: str
+    decision_saved: bool
+    finding_ids: list[str]
+    not_executed_finding_ids: list[str]
+    unverified_finding_ids: list[str]
+    conflicting_finding_ids: list[str]
+    context_issues: list[ContextIssueResponse]
+
+
+class ReviewWorklistResponse(StrictModel):
+    criteria: list[CriterionWorkResponse]
+    open_decisions: int
+    extraction_incomplete: bool
+    unverifiable_source_count: int
+    scope: Literal["RELEASED_REVIEW_TASKS_NOT_SCIENTIFIC_COMPLETENESS"]
+
+
 class ComparisonResponse(StrictModel):
     criteria: list[CriterionComparisonResponse]
     security_signals: list[str]
@@ -231,6 +261,7 @@ class ComparisonResponse(StrictModel):
     audit: list[AuditResponse]
     classification: Classification
     coverage: dict
+    review_worklist: ReviewWorklistResponse
     finding_feedback: list[FeedbackResponse]
     language_checks: list[dict]
     combined_result: dict

@@ -69,7 +69,7 @@ def test_planning_is_embargoed_and_bound_to_a_registered_pdf(tmp_path):
         assert evidence["matched"] and evidence["source_sha256"] == document_id[6:]
 
 
-def test_a_b_c_planning_comparison_uses_same_documents_criteria_and_separate_repeat_groups(
+def test_a_b_c_planning_comparison_preserves_inputs_and_excludes_unexecuted_repeat_groups(
     tmp_path,
 ):
     from datetime import UTC, datetime
@@ -112,15 +112,19 @@ def test_a_b_c_planning_comparison_uses_same_documents_criteria_and_separate_rep
             gateway,
             config,
             ExperimentRequest(
-                document_ids=ids, architectures=["D"], planning_variants=["A", "B", "C"], repeats=2
+                document_ids=ids,
+                architectures=["D"],
+                planning_variants=["A", "B", "C"],
+                repeats=2,
             ),
             pilot_dir=catalog,
         )
     )
-    assert report["complete"] and report["mocked"] and len(report["results"]) == 12
-    assert len(report["consistency"]) == 6 and all(
-        len(g["comparisons"]) == 1 for g in report["consistency"]
-    )
+    # These tiny fixtures do not supply a retrieval hit for every mandatory criterion.
+    # Technical completion must not manufacture a measured repeat comparison.
+    assert not report["complete"] and report["mocked"] and len(report["results"]) == 12
+    assert not report["consistency"]
+    assert all(r["status"] == "ANALYSIS_INCOMPLETE" for r in report["results"])
     for document_id in ids:
         rows = [r for r in report["results"] if r["document_id"] == document_id]
         assert (
@@ -159,6 +163,59 @@ def test_unavailable_semantic_arm_does_not_count_as_a_successful_comparison():
         )
     )
     assert not report["complete"] and report["results"][0]["status"] == "PLANNING_INCOMPLETE"
+
+
+def test_empty_context_cannot_count_as_a_successful_evaluation():
+    from unittest.mock import patch
+
+    from app.services.context_management import LocalContextIndex
+
+    fit = LocalContextIndex.fit
+
+    def no_context(self, *args, **kwargs):
+        messages, trace = fit(self, *args, **kwargs)
+        trace.update(empty=True, empty_reason="NO_RETRIEVAL_HITS", selection=[])
+        return messages, trace
+
+    config = RuntimeConfig(CONFIG)
+    gateway = LLMGateway(config.models, {"ollama": SemanticProvider()}, config.policy)
+    with patch.object(LocalContextIndex, "fit", no_context):
+        report = asyncio.run(
+            run_experiment(gateway, config, ExperimentRequest(architectures=["B"], repeats=1))
+        )
+    row = report["results"][0]
+    assert not report["complete"] and row["status"] == "ANALYSIS_INCOMPLETE"
+    assert row["software_execution"]["not_executed"] == 3
+    assert row["quality"]["precision"] is None and not report["consistency"]
+
+
+def test_uncreated_specialist_cannot_count_as_a_complete_evaluation():
+    from unittest.mock import patch
+
+    from app.evaluation.lab import condition
+
+    from tests.fixtures.semantic_planning import NO_BUZZWORDS
+
+    def planning_document(*args, **kwargs):
+        document, catalog, local, order = condition(*args, **kwargs)
+        return document.model_copy(update={"pages": {1: NO_BUZZWORDS}}), catalog, local, order
+
+    config = RuntimeConfig(CONFIG)
+    gateway = LLMGateway(config.models, {"ollama": SemanticProvider()}, config.policy)
+    with (
+        patch("app.evaluation.lab.condition", side_effect=planning_document),
+        patch("app.agents.agent_registry.AgentRegistry.remaining_specialists", return_value=0),
+    ):
+        report = asyncio.run(
+            run_experiment(
+                gateway,
+                config,
+                ExperimentRequest(architectures=["D"], repeats=1, ablations=["no_retrieval"]),
+            )
+        )
+    row = report["results"][0]
+    assert row["adaptive_planning"]["proposals"] and not row["adaptive_planning"]["execution"]
+    assert not report["complete"] and row["status"] == "PLANNING_INCOMPLETE"
 
 
 def test_planning_quality_requires_explicit_human_adjudication():

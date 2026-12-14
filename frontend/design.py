@@ -149,6 +149,9 @@ LABELS = {
     "PROVIDER_CONFLICT": "Widersprüchliche Metadatenbestände",
     "FUZZY_MATCH_CANDIDATE": "Ähnlicher Eintrag · unbestätigter Kandidat",
     "PARTIAL_METADATA": "Metadaten nur teilweise überprüfbar",
+    "LOW": "Niedrig",
+    "HIGH": "Hoch",
+    "UNKNOWN": "Nicht ausgewiesen",
 }
 
 
@@ -193,6 +196,8 @@ def assessment_phase(record):
         ("Vergleich freigegeben", record["ai_released"]),
         ("Menschlicher Abschluss", record["state"] == "FINALIZED"),
     ]
+    if record.get("mode") == "MANUAL_ONLY":
+        stages = [stages[0], stages[1], stages[-1]]
     st.caption("   /   ".join(("✓ " if done else "○ ") + title for title, done in stages))
     if record["ai_state"] == "RUNNING":
         st.info(

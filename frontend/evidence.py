@@ -5,6 +5,7 @@ import streamlit as st
 from frontend import api_client
 from frontend.api_client import BackendError
 from frontend.design import details, empty_state, label, status_badges
+from frontend.viewmodels import context_issue_message
 
 
 def document_reader(path, record):
@@ -116,6 +117,12 @@ def finding_card(path, finding, feedback):
         status_badges(finding.get("kind"), finding.get("evidence_status"))
         st.text(finding.get("description", "Befund ohne Beschreibung"))
         st.text(finding.get("rationale", "Keine Begründung vorhanden"))
+        issue = context_issue_message(finding.get("context_trace", {}))
+        if issue:
+            st.warning(issue)
+        if finding.get("performance", {}).get("semantic_execution") == "NOT_EXECUTED_NO_CONTEXT":
+            st.warning("Dieser Prüfschritt wurde ohne Modellaufruf zurückgestellt.")
+        st.caption("Unsicherheit: " + label(finding.get("uncertainty", "UNKNOWN")))
         if finding.get("conflict"):
             st.warning("Widersprechende Perspektive vorhanden. Menschliche Klärung erforderlich.")
         st.caption(
@@ -133,6 +140,19 @@ def finding_card(path, finding, feedback):
         )
         if st.button("Textbeleg öffnen", key="evidence_" + finding["finding_id"]):
             st.session_state.evidence_finding = finding["finding_id"]
+        support, counter = st.columns(2)
+        with support:
+            st.markdown("**Beleg**")
+            st.text(finding.get("quote") or "Keine Originaltextstelle hinterlegt.")
+        with counter:
+            st.markdown("**Gegenbelege**")
+            passages = finding.get("contradicting_evidence") or finding.get("counterevidence") or []
+            if not passages:
+                st.caption(
+                    "Keine Gegenbelege hinterlegt. Das bestätigt keine Widerspruchsfreiheit."
+                )
+            for passage in passages:
+                st.text(str(passage))
         with st.expander("Gegenbelege, Modellherkunft und Verifikation"):
             for key in (
                 "strengths",
@@ -200,8 +220,25 @@ def review_explorer(path, record, comparison):
         kind = st.selectbox("Befundkategorie", ["Alle", *kinds], format_func=label)
         order = st.selectbox("Sortierung", ["Bewertungskatalog", "Seitenfolge"])
         feedback = {f["finding_id"]: f for f in current.get("finding_feedback", [])}
+        task = st.selectbox(
+            "Arbeitsvorrat",
+            [
+                "Alle Befunde",
+                "Ohne Befundfeedback",
+                "Beleg prüfen",
+                "Widersprüche",
+                "Nicht ausgeführt",
+            ],
+            key=path + "_review_task",
+        )
+        undecided_only = st.checkbox(
+            "Nur Kriterien ohne Schlussentscheidung", key=path + "_undecided"
+        )
+        decided = {d["criterion_id"] for d in current.get("decisions", [])}
         visible = []
         for row in rows:
+            if undecided_only and row["criterion_id"] in decided:
+                continue
             if focus != "Alle" and row["criterion_id"] != focus:
                 continue
             with st.expander(
@@ -248,6 +285,25 @@ def review_explorer(path, record, comparison):
                 or query.casefold() in (f["description"] + " " + f["rationale"]).casefold()
             )
         ]
+        visible = [
+            f
+            for f in visible
+            if (
+                task == "Alle Befunde"
+                or task == "Ohne Befundfeedback"
+                and f["finding_id"] not in feedback
+                or task == "Beleg prüfen"
+                and f.get("evidence_status") != "QUOTE_MATCHED"
+                or task == "Widersprüche"
+                and f.get("conflict")
+                or task == "Nicht ausgeführt"
+                and f.get("performance", {}).get("semantic_execution") == "NOT_EXECUTED_NO_CONTEXT"
+            )
+        ]
+        st.caption(
+            f"{len(visible)} Befunde im gewählten Arbeitsvorrat. "
+            "Filter beeinflussen keine Bewertung."
+        )
         if order == "Seitenfolge":
             visible.sort(key=lambda f: (f.get("page") or 10**9, f["criterion_id"]))
         if not visible:

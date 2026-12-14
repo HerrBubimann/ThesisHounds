@@ -40,6 +40,14 @@ ist nicht bereits durch die bestehenden Ablationen geliefert.
 
 ## Datensätze und menschliche Referenzen
 
+Das Kriterienlabor zählt unter `software_execution` nicht ausgeführte Prüfungen,
+Kontextbegrenzungen, ungeprüfte Belege und Konflikte. Das sind mechanische
+Ausführungsdaten, keine Qualitätskennzahlen. Zeilen mit nicht ausgeführten
+Prüfungen erhalten `ANALYSIS_INCOMPLETE`; unvollständige Spezialistenläufe werden
+als `PLANNING_INCOMPLETE` ausgewiesen. Diese Zeilen gehen nicht als erfolgreiche
+Wiederholungen in Konsistenzmetriken ein. Fachliche Scores bleiben ohne passende
+menschliche Referenzen weiterhin `null`.
+
 `DatasetManifest` bindet Inhalte mit Hashes, trennt Entwicklungs-/Kalibrierungs-/
 Testgruppen und verlangt einen eingefrorenen Testdigest. Manifestgebundene
 `run_experiment(..., dataset_manifest=...)`-Aufrufe akzeptieren nur passende

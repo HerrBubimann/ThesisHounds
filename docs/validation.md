@@ -1,5 +1,83 @@
 # Tatsächlich ausgeführte Validierung
 
+## Ablauf, Frontend und CI — 14.12.2026
+
+Umfang: paketrelative interne Imports und getrennte Drittanbieter-Imports in
+`backend/app/evaluation/lab.py` sowie kompakte JSON-Prompts in
+`AISecondReviewer._observe`. Der Spezialisten-Regressionstest verlangt zusätzlich
+einen tatsächlichen Modellaufruf und ausgewählte Originalbelege. Lokal unter
+Windows mit Python 3.12.6 und Ruff 0.17.6 geprüft; kein erneuter
+GitHub-Actions-Lauf behauptet.
+
+Zusätzlich überarbeitet: tatsächliche Spezialistenausführung, Gründe für
+Kontextverluste, typisierte freigegebene Arbeitsliste, nächste Handlungsschritte,
+Befundfilter und direkte Beleg-/Gegenbelegansicht. JUnit-Zusammenfassungen nennen
+den getesteten Basiscommit, den Zustand der Arbeitskopie und betroffene
+Testfunktionen ohne Parameter oder Fehlerinhalt. Das Lab trennt mechanische
+Ausführungsdaten von fachlichen Qualitätswerten und schließt nicht ausgeführte
+Prüfungen aus erfolgreichen Wiederholungsmetriken aus.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| `python -m ruff check . --output-format=github --no-cache` | bestanden |
+| `python -m ruff format --check .` | 384 Dateien bereits formatiert |
+| `python -m pytest -p no:cacheprovider --cov --cov-report=term:skip-covered --junitxml=reports/result-review-flow.xml` | **1358 bestanden**, 0 Fehler/Fehlschläge/Skips, **87.58 %** Coverage; Grenze 80 % unverändert |
+| Lab-Imports mit LF und expliziter Ruff-Klassifikation von `app` als First-/Third-Party | beide bestanden |
+| `PYTHONPATH=backend python -m app.evaluation.lab --help` | bestanden |
+| Semantische Planung im isolierten CI-Mergestand `0a0cd620ac4e66b8d078b678f1d4f40976117606` mit damaliger Promptkorrektur | vor Korrektur **3 fehlgeschlagen, 17 bestanden**; danach **20 bestanden** |
+| Gesamte Unit-Suite dieses CI-Mergestands mit damaliger Promptkorrektur | **794 bestanden, 0 Fehler/Fehlschläge, 1 Linux-spezifischer Skip** unter Windows |
+| Alle Unit-Tests plus betroffene Pilot-/Wissenschaftstests des aktuellen Arbeitsstands | **652 bestanden** |
+| Bandit, Schwere und Konfidenz mindestens mittel | bestanden, 0 Befunde; keine neue Ausnahme |
+| `compileall` für Backend, Frontend, Infrastruktur und Tests | bestanden |
+| Synthetischer Quellen-/Formalienbenchmark | 6 Quellenfälle und 4 Formalienfälle bestanden, 0 externe Anfragen |
+| Relative Dateilinks in geänderten Markdown-Dateien | 39 geprüft, 0 fehlende Ziele; keine vollständige Ankerprüfung |
+| Browser-Sichtprüfung | blockiert: Browser-Host nicht verfügbar; nativer Windows-Zugriff auch nach Retry/Reset ohne Pipe (`os error 2`) |
+
+Die neuen Regressionen prüfen insbesondere fehlende Suchtreffer gegenüber
+Byte-/Modelllimits und Extraktionslücken, keine abgeschlossene Spezialistenprüfung
+ohne Modellaufruf, nicht angelegte Zusatzaufträge, ACL/Embargo der Arbeitsliste,
+aktuelle menschliche Entscheidungen ohne neue Modellaufrufe und lesende
+Frontendfilter. Bestehende kurze Korpusfixtures werden bei fehlendem Kontext
+jetzt ausdrücklich als unvollständig erwartet; es wurden keine Treffer erfunden
+und keine Test-/Budgetgrenzen abgesenkt. Der gemeinsame Assessment-Testaufbau
+liegt in `tests/fixtures/assessments.py`.
+
+Zwischenläufe wurden für eine weitere Statuskorrektur und nach gefundenen
+Alt-Erwartungen abgebrochen. Der erste Bandit-Start hing vor der Quellprüfung an
+der Windows-Tempdatei des Stevedore-Caches; mit erforderlichem OS-Tempzugriff
+bestand der unveränderte vollständige Scan. Die lokale Mock-Oberfläche und das
+Backend wurden für den Sichtprüfungsversuch auf Loopback gestartet und danach
+beendet. Keine bestandene Browser- oder Barrierefreiheitsabnahme wird behauptet.
+
+Die [CI-Unit-Logs](https://github.com/HerrBubimann/ThesisHounds/actions/runs/49043435526/job/151048235303)
+zeigen drei Ausfälle in `test_semantic_planning.py`: Spezialistenaufruf, engeres
+Laufzeitlimit und Retry-/Gesamtbudget. Der CI-Mergestand enthält zusätzliche
+Rubrikkontexte und 795 Unit-Tests; der damalige Ausgangscheckout enthielt 639 Unit-Tests.
+Die CI-Fehler wurden deshalb in einer isolierten Archivkopie dieses Commits
+reproduziert, ohne den Arbeitsstand oder die vorhandenen Änderungen zu ersetzen.
+
+Optionale JSON-Leerzeichen verdrängten dort den Originalbeleg aus dem bestehenden
+8192-Tokenfenster. Mit kompakter Serialisierung bleiben 157 Kontextbytes erhalten;
+7349 geschätzte Eingabetokens plus 768 reservierte Ausgabetokens passen weiterhin
+unter dieselbe Grenze. Keine Modell-, Token-, Timeout- oder Gategrenze wurde erhöht.
+Nach der damaligen Promptkorrektur bestanden zunächst alle 1351 Tests.
+Nach der anschließenden Ablauf-/Frontendüberarbeitung bestanden im Abschlusslauf
+alle **1358 Tests**. Der aktuelle Rohbeleg ist `reports/result-review-flow.xml`;
+der JUnit-Checker bestätigt diesen vollständigen Lauf mit Basiscommit und
+Kennzeichnung `MODIFIED`. Fachliche Qualitätswerte wurden nicht aus Softwaretests
+oder Modellkonsens abgeleitet; unabhängige Expertenreferenzen fehlen weiterhin.
+
+Die erste vollständige Prüfung der Archivkopie fand zusätzlich Git nicht im PATH;
+der Wiederholungslauf nutzte die vorhandene GitHub-Desktop-Git-Binärdatei. Der
+bestehende Linux-Portbesitztest bleibt unter Windows übersprungen. Der unveränderte
+JUnit-Gatebefehl weist diesen Skip weiterhin ab; ein grünes Linux-Gate für den
+korrigierten CI-Mergestand ist damit lokal nicht nachgewiesen.
+
+Der erste Sandbox-Testlauf wurde nach Temp-Zugriffsfehlern abgebrochen. Ein
+gezielter Wiederholungslauf bestätigte `PermissionError` bei synthetischen
+Streamlit-Fixtures im Windows-Tempverzeichnis. Der vollständige erfolgreiche
+Lauf erhielt den erforderlichen Zugriff auf diese OS-Temp-Fixtures.
+
 ## Evidenzfundament 2.0 — Abschlussprüfung 13.12.2026
 
 Ausgangscommit: `bfa9505c9e4024e336db65117742a72cf3a0bc9c`, Branch

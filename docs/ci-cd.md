@@ -25,6 +25,13 @@ Stand der Implementierung: 29.11.2026. Acht Pflichtjobs plus Gate; letzte vorhan
 
 ## Auslöser
 
+JUnit-Berichte erfassen den Basiscommit und den Zustand der Arbeitskopie
+(`CLEAN`, `MODIFIED`, `UNKNOWN`). Die Zusammenfassung liest diese Reportwerte und
+nennt bis zu zwanzig betroffene Testfunktionen. Parameter-IDs, Fehlermeldungen,
+Tracebacks und aufgezeichnete Ausgaben werden nicht in die Zusammenfassung kopiert.
+Ein unbekannter Quellstand wird nicht aus einem anderen Lauf ergänzt. Fehlende,
+fehlgeschlagene oder übersprungene Tests lassen das bestehende Gate weiter scheitern.
+
 | Ereignis | Verhalten |
 | --- | --- |
 | `pull_request` auf `main` (öffnen, neue Commits, reopen) | volle Pipeline; ein neuer Commit bricht den veralteten Lauf desselben PRs ab |

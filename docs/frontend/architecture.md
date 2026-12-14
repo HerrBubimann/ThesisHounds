@@ -46,6 +46,11 @@ verbleibende Aufbewahrungszeit lokal; die Anzeige ändert keine Backendfrist.
 Vor Freigabe sind nur zulässige Dokument-/Statusdaten sichtbar. Danach stehen
 Originaltext, Gegenbelege, Abdeckung, offene Fragen und Prüfprotokoll vor optional
 eingeblendeten Bewertungsunterschieden. Übernahmen und Urteile sind nicht vorgewählt.
+Eine serverseitig erzeugte Arbeitsliste zeigt offene Schlussentscheidungen,
+ungeprüfte Belege, Konflikte und nicht ausgeführte Prüfschritte je Kriterium.
+Das Frontend stellt diese Daten dar; es berechnet keine zweite Bewertungslogik.
+Die Befundfilter lesen bei Fragment-Neuläufen den freigegebenen Vergleich erneut.
+Beleg und Gegenbelege stehen nebeneinander; Graphdetails bleiben aufklappbar.
 Der PDF-Viewer nutzt registrierte, serverseitig erneut geprüfte Originale; aus
 Textoffsets werden keine PDF-Boxen erfunden.
 

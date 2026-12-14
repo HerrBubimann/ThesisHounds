@@ -11,7 +11,7 @@ from frontend.evidence import review_explorer
 from frontend.navigation import PILOT_ENGINES
 from frontend.retention import render_retention
 from frontend.revision_editor import revision_editor, submit_change
-from frontend.viewmodels import review_failure_message
+from frontend.viewmodels import next_review_step, review_failure_message
 
 BASE = "/api/v1/assessments"
 
@@ -30,6 +30,9 @@ def render_assessment_review():
         path = f"{BASE}/{st.session_state.assessment_id}"
         record = request_backend("GET", path)
         assessment_phase(record)
+        with st.container(border=True):
+            st.markdown("**Ihr nächster Schritt**")
+            st.write(next_review_step(record))
         if record.get("expires_at"):
             render_retention(record["expires_at"])
         st.caption(
@@ -384,9 +387,11 @@ def render_active_status(path):
 
 def render_comparison(path, record):
     comparison = request_backend("GET", path + "/comparison")
+    render_review_overview(comparison)
     scientific = comparison.get("scientific_evidence")
     if scientific:
-        render_scientific_evidence(scientific)
+        with st.expander("Wissenschaftliche Evidenz, Katalogabdeckung und Prüfprotokoll"):
+            render_scientific_evidence(scientific)
     combined = comparison.get("combined_result", {})
     if combined:
         with st.expander("Gemeinsames Ergebnis aller Prüfungen"):
@@ -525,6 +530,55 @@ def render_comparison(path, record):
             st.rerun()
     if comparison.get("reviewer_workspace"):
         render_reviewer_workspace(path, comparison, writable=record["state"] != "FINALIZED")
+
+
+def render_review_overview(comparison):
+    work = comparison.get("review_worklist")
+    if not work:
+        return
+    st.subheader("Was noch zu prüfen ist")
+    rows = work["criteria"]
+    metrics = {
+        "Schlussentscheidungen offen": work["open_decisions"],
+        "Belege zu prüfen": sum(len(r["unverified_finding_ids"]) for r in rows),
+        "Konfliktbefunde": sum(len(r["conflicting_finding_ids"]) for r in rows),
+        "Prüfschritte ohne Modellaufruf": sum(len(r["not_executed_finding_ids"]) for r in rows),
+    }
+    for column, (title, value) in zip(st.columns(4), metrics.items(), strict=True):
+        column.metric(title, value)
+    st.caption(
+        "Arbeitsstand nach Freigabe. Gespeicherte Entscheidungen bestätigen "
+        "keine wissenschaftliche Richtigkeit."
+    )
+    failed = comparison.get("coverage", {}).get("failed_subanalyses", [])
+    if failed:
+        st.warning(
+            f"{len(failed)} Hinweise auf ausgefallene Teilprüfungen. "
+            "Die betroffenen Kriterien unter Abdeckung und offene Prüfungen nachsehen."
+        )
+    if work["extraction_incomplete"]:
+        st.warning("Extraktionslücken vorhanden. Betroffene Stellen am Original prüfen.")
+    if work["unverifiable_source_count"]:
+        st.info(
+            f"{work['unverifiable_source_count']} Quellen sind lokal nicht verifizierbar. "
+            "Originalquellen manuell prüfen."
+        )
+    with st.expander("Arbeitsliste je Kriterium", expanded=True):
+        st.dataframe(
+            [
+                {
+                    "Kriterium": r["criterion_id"],
+                    "Schlussentscheidung": "Gespeichert" if r["decision_saved"] else "Offen",
+                    "Belege prüfen": len(r["unverified_finding_ids"]),
+                    "Konflikte": len(r["conflicting_finding_ids"]),
+                    "Nicht ausgeführt": len(r["not_executed_finding_ids"]),
+                    "Kontextlücken": len(r["context_issues"]),
+                }
+                for r in rows
+            ],
+            hide_index=True,
+            width="stretch",
+        )
 
 
 def render_scientific_evidence(payload):
@@ -829,7 +883,7 @@ def render_adaptive_planning(plan):
         st.text(plan.get("rationale", "Keine zusätzlichen Prüfaufträge erstellt."))
     for proposal in plan.get("proposals", []):
         st.text(proposal["name"])
-        st.text("Kriterium: " + proposal.get("criterion_id", proposal["category"]))
+        st.text("Kriterium: " + proposal.get("criterion_id", proposal.get("category", "offen")))
         st.text(
             proposal.get("rationale", "Regelbasierter Vergleich; keine semantische Begründung.")
         )
@@ -837,6 +891,13 @@ def render_adaptive_planning(plan):
             st.text("Prüfauftrag: " + proposal["task"])
         for ref in proposal.get("resolved_evidence", []):
             st.text(f"Seite {ref['page']}, Zeichen {ref['start']}–{ref['end']}: {ref['quote']}")
+    for execution in plan.get("execution", []):
+        st.text("Ausführung: " + execution.get("status", "UNKNOWN"))
+        if execution.get("status") == "NOT_EXECUTED_NO_CONTEXT":
+            st.warning(
+                "Zusatzprüfung ohne nutzbaren Kontext nicht ausgeführt. "
+                "Manuelle Belegprüfung erforderlich."
+            )
     st.caption("Belegtreffer und Methodeneinordnung beweisen keine fachliche Notwendigkeit.")
 
 

@@ -10,6 +10,13 @@ Beide nutzen `released()`: 409 vor Freigabe oder bei Integritäts-/Versionskonfl
 uniforme 404 bei fremden/fehlenden Fällen. Keine Jobkontrolle, rohe SQLite-Abfrage,
 externen Downloads oder Modellnoten werden dadurch angeboten.
 
+`comparison.review_worklist` ist als `ReviewWorklistResponse` strikt typisiert.
+Sie enthält pro Kriterium den Speicherstand menschlicher Schlussentscheidungen,
+betroffene Befund-IDs und Kontextgründe sowie die Zahl lokal nicht verifizierbarer
+Quellen. Sie wird über denselben `released()`-Pfad geliefert und ist weder Teil
+des öffentlichen Status noch ein zusätzlicher Endpunkt. Gespeicherte Entscheidungen
+entfernen keine Beleg-/Kontextprobleme aus dieser Übersicht.
+
 ## Zentraler Client
 
 `frontend/api_client.py` bleibt der einzige produktive HTTP-Client. `egress.py` pinnt

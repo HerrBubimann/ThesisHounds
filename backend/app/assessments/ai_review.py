@@ -147,6 +147,7 @@ class AISecondReviewer:
                             },
                         },
                         ensure_ascii=False,
+                        separators=(",", ":"),
                     ),
                 },
             ]
@@ -175,6 +176,7 @@ class AISecondReviewer:
             return (
                 AIObservation(
                     judgment="NOT_ASSESSABLE",
+                    abstention="INSUFFICIENT_EVIDENCE",
                     kind="UNVERIFIABLE",
                     description="Kein geeigneter Kontext im freigegebenen Kontextbudget.",
                     rationale=(
@@ -586,7 +588,15 @@ class AISecondReviewer:
                         - supplement_started
                     )
                     continue
-                execution.update(status="COMPLETED")
+                executed = performance.get("model_calls", 0) > 0
+                execution.update(
+                    status="COMPLETED" if executed else "NOT_EXECUTED_NO_CONTEXT",
+                    model_calls=performance.get("model_calls", 0),
+                    context_reason=trace.get("empty_reason"),
+                )
+                if not executed:
+                    primary.open_questions.append("SUPPLEMENT_NOT_EXECUTED_REQUIRES_HUMAN")
+                    primary.escalation.update(level=4, human_required=True)
                 extra = self._finding(
                     observation,
                     criterion,

@@ -29,11 +29,20 @@ Diese interne Grenze öffnet keinen echten Dokumenteingang.
 
 `max_context_bytes` begrenzt die Auswahl. Zusätzlich wird der tatsächlich serialisierte
 Prompt einschließlich JSON-Schema, UTF-8, Rollen, Gatewayreserve und Ausgabe gegen
-das registrierte Modellfenster geprüft. Niedriger priorisierte Chunks werden entfernt;
+das registrierte Modellfenster geprüft. Kriteriums- und Spezialistenprompts verwenden
+kompaktes JSON ohne optionale Trennzeichen-Leerzeichen, damit diese keinen Platz
+für Originalbelege verbrauchen. Niedriger priorisierte Chunks werden entfernt;
 passt schon der feste Prompt nicht, endet die Teilaufgabe mit Fehler. Leerer Kontext
 ergibt explizit NOT_ASSESSABLE ohne semantischen Modellaufruf. Trace enthält IDs,
 Spannen, Rankinggründe, geschätzte Tokens und Auswahlgröße; keinen globalen Inhaltsexport.
 Das konservative Byteverfahren ist kein verifizierter modellspezifischer Tokenizer.
+
+Der Trace unterscheidet `NO_RETRIEVAL_HITS`, `CONTEXT_BYTE_LIMIT` und
+`MODEL_CONTEXT_LIMIT` und zählt gefundene, entfernte und ausgewählte Chunks.
+Er enthält keine zusätzlichen Dokumentinhalte. Fehlende Treffer bleiben UNCLEAR;
+bekannte Extraktionslücken werden als NOT_VERIFIABLE gekennzeichnet. Bei leerem
+Kontext enthält der Befund eine ausdrückliche Enthaltung. Ein entsprechender
+Spezialistenauftrag erhält `NOT_EXECUTED_NO_CONTEXT` statt `COMPLETED`.
 
 Ein Originalzitat außerhalb des ausgewählten Modellkontexts ist unzureichend belegt,
 selbst wenn es im Dokument existiert. Keine Treffer beweisen keine Abwesenheit.

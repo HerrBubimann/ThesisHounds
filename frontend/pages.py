@@ -5,7 +5,7 @@ import streamlit as st
 from frontend import api_client
 from frontend.design import details, empty_state, label, page_header, status_badges
 from frontend.navigation import navigate, select_assessment
-from frontend.viewmodels import dashboard_counts, filter_assessments
+from frontend.viewmodels import dashboard_counts, filter_assessments, next_review_step
 
 BASE = "/api/v1/assessments"
 
@@ -40,6 +40,7 @@ def assessment_list(rows):
                     f"· {row['id'][:8]}**"
                 )
                 status_badges(row["state"], row["classification"])
+                st.caption("Nächster Schritt: " + next_review_step(row))
                 st.caption(
                     f"Zuletzt geändert: {row['updated_at']} · "
                     + (
@@ -423,6 +424,26 @@ def evaluation():
     )
     engine_results = api_client.request_backend("GET", "/api/v1/models/capabilities").get(
         "engine_results", []
+    )
+    st.subheader("Was die Nachweise aussagen")
+    st.dataframe(
+        [
+            {
+                "Nachweis": "Softwaretests und synthetische Fälle",
+                "Aussage": "Ausführung, Grenzen und Fehlerverhalten",
+            },
+            {
+                "Nachweis": "Referenzbewertungen unabhängiger Fachgutachter",
+                "Aussage": "Belegqualität, Gegenargumente und unbelegte Aussagen; "
+                "Nachweise ausstehend",
+            },
+            {
+                "Nachweis": "Studie mit definierten Bedingungen",
+                "Aussage": "Nutzen und Zeitersparnis; nicht aus Modellkonsens ableitbar",
+            },
+        ],
+        hide_index=True,
+        width="stretch",
     )
     st.subheader("Inference Engines und Quantisierung")
     if engine_results:
