@@ -10,7 +10,8 @@ HEADINGS = re.compile(
     r"Einleitung|Forschungsfrage|Methodik|Methode|Ergebnisse|Diskussion|Fazit|"
     r"Zusammenfassung|Zielsetzung|Theoretische Grundlagen|Theorie|Forschungsstand|"
     r"Datenerhebung|Analyse|Limitationen|Literaturverzeichnis|Literatur|References|"
-    r"Conclusion|Introduction|Problemstellung|Durchführung|Hypothesen|Datengrundlage)\b[:.]?",
+    r"Conclusion|Introduction|Problemstellung|Durchführung|Hypothesen|Datengrundlage|"
+    r"Inhaltsverzeichnis|Anhang|Anhänge|Appendix|Contents)\b[:.]?",
     re.I,
 )
 
@@ -63,14 +64,34 @@ class DocumentStructure:
         }
 
 
+def paragraph_spans(text, *, split_headings=True):
+    """Split on blank lines and heading lines while retaining original character offsets."""
+    for paragraph in re.finditer(r"[^\n]+(?:\n(?!\s*\n)[^\n]+)*", text):
+        if not split_headings:
+            yield paragraph.start(), paragraph.end()
+            continue
+        start = paragraph.start()
+        for line in re.finditer(r"[^\n]+", paragraph.group()):
+            value = line.group()
+            offset = paragraph.start() + line.start()
+            if offset > start and (
+                HEADINGS.match(value) or re.match(r"^\d+(?:\.\d+)*\s+[^\n]{1,100}$", value)
+            ):
+                yield start, offset
+                start = offset
+        yield start, paragraph.end()
+
+
 def structure_document(document) -> DocumentStructure:
     if sum(len(text.encode("utf-8")) for text in document.pages.values()) > 2_000_000:
         raise LLMError(413, "DOCUMENT_STRUCTURE_TOO_LARGE")
     blocks, sections, chapter = [], [], None
     warnings = ["TEXT_ONLY: tables, figures, formulas and code have no verified visual extraction"]
     for page, text in sorted(document.pages.items()):
-        for index, match in enumerate(re.finditer(r"[^\n]+(?:\n(?!\s*\n)[^\n]+)*", text)):
-            value = match.group()
+        for index, (start, end) in enumerate(
+            paragraph_spans(text, split_headings=document.structure_version == "text-structure.v2")
+        ):
+            value = text[start:end]
             heading = HEADINGS.match(value)
             numbered = re.match(r"^(\d+(?:\.\d+)*)\s+([^\n]{1,100})(?:\n|$)", value)
             if heading or numbered:
@@ -81,7 +102,7 @@ def structure_document(document) -> DocumentStructure:
                         "title": chapter,
                         "level": (number or "").count(".") + 1,
                         "page": page,
-                        "start": match.start(),
+                        "start": start,
                     }
                 )
             kind, reliable = "PARAGRAPH", True
@@ -105,8 +126,8 @@ def structure_document(document) -> DocumentStructure:
                 TextBlock(
                     f"p{page}-b{index}",
                     page,
-                    match.start(),
-                    match.end(),
+                    start,
+                    end,
                     value,
                     chapter,
                     kind,

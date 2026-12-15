@@ -1,5 +1,192 @@
 # Tatsächlich ausgeführte Validierung
 
+## Lesbarkeit der technischen Seitenleiste — 15.12.2026
+
+Die allgemeine weiße Expanderfläche in `frontend/design.py` überschrieb den
+dunklen Hintergrund der Seitenleiste, während deren Beschriftungen hell blieben.
+Die weiße Fläche gilt jetzt nur im Hauptbereich. Seitenleisten-Expander und
+Navigationsschaltflächen besitzen eigene Normal-, Hover- und Auswahlfarben.
+Der lokale Launcher aktiviert außerdem Frontend-Dateipolling und den
+30-MB-Uploadrahmen; der Import prüft weiterhin exakt 30.000.000 Bytes.
+Backendverträge, Freigaben und Fallhaltung wurden nicht geändert.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Gesamtlauf mit Coverage und Git im Prozess-PATH | **1608 bestanden, 0 Fehlschläge, 7 bestehende Linux-Skips unter Windows**, **85,79 %** Coverage; `reports/result-sidebar-contrast.xml`; 373,97 s |
+| Statische Reproduktion gegen `HEAD:frontend/design.py` und korrigiertes CSS | Rechnerischer Textkontrast des Seitenleisten-Expanders **1,05:1 → 14,31:1**; ursprüngliches CSS unterschreitet die Testgrenze 4,5:1 |
+| Ruff-Lint / Formatprüfung | bestanden; 456 Python-Dateien formatiert |
+| Dokumentationsprüfung | 111 Dateien, 502 lokale Links, 0 Probleme |
+| Lokale Vorschau | Eigener Launcher nach Prüfung auf **0 angelegte Begutachtungen** neu gestartet; Backend- und Streamlit-Healthcheck jeweils HTTP 200 |
+
+`tests/unit/test_sidebar_design.py` prüft den CSS-Geltungsbereich und den
+rechnerischen Kontrast einschließlich normaler, hervorgehobener und ausgewählter
+Navigation. Das ist keine Prüfung berechneter Browserstile. Bestehende
+Navigations-AppTests und Launcher-Tests ergänzen diese statische Regression.
+Die versuchte Browserprüfung blieb blockiert: Browser-Host nicht verfügbar,
+nativer Computer-Use-Kanal ebenfalls nicht verfügbar. Kein Screenshot nach der
+Korrektur, keine visuelle oder umfassende WCAG-Abnahme und keine Remote-/Linux-CI.
+
+## Anlegen ohne Modusauswahl — 15.12.2026
+
+Auf Nutzerwunsch wurde das Radiofeld für KI-gestützte/rein menschliche
+Begutachtung aus `frontend/pages.py` entfernt. Neue Fälle aus dem Assistenten
+verwenden fest `AI_ASSISTED`. Alte manuelle Formularentwürfe verlieren ihre
+finale Bestätigung, bevor sie im Standardablauf neu angelegt werden können.
+Bereits angelegte `MANUAL_ONLY`-Fälle sowie der Backend-/API-Vertrag bleiben
+unverändert. Kein Backendneustart, keine Migration und keine zusätzliche
+Abhängigkeit. Menschliche Erstbewertung, unveränderliche Snapshots und explizite
+KI-Freigabe gelten weiter; das Anlegen startet keine Modellaufrufe.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Gesamtlauf mit Coverage und Git im Prozess-PATH | **1603 bestanden, 0 Fehlschläge, 7 bestehende Linux-Skips unter Windows**, **85,79 %** Coverage; `reports/result-wizard-standard-mode.xml`; 364,77 s |
+| Gezielte Anlege-, Navigation-, PDF-UI- und Begutachtungs-AppTests | **17 bestanden**; einschließlich fehlender Modusauswahl, festem Modus bei echter Neuanlage/PDF-Übernahme, erneuter Bestätigung alter manueller Entwürfe und unverändertem manuellem Bestandsfall |
+| Ruff-Lint / Formatprüfung | bestanden; 455 Python-Dateien formatiert |
+| Dokumentationsprüfung | 111 Dateien, 502 lokale Links, 0 Probleme |
+
+Betroffene Regressionen: `tests/integration/test_wizard_navigation.py` und
+`test_pdf_import_frontend.py`. Bestehende manuelle Backend- und Human-First-Tests
+werden weiterhin ausgeführt. Nur synthetische Fixtures und gemockte Modelle;
+eine visuelle Browserabnahme oder Remote-/Linux-CI wurde nicht durchgeführt.
+
+## Anklickbare Anlegeschritte — 15.12.2026
+
+Die fünf Punkte im Anlegeassistenten sind native Streamlit-Schaltflächen.
+Vorwärtsnavigation benötigt vollständig erledigte Vorgänger; Rücksprünge
+bewahren den Sitzungsentwurf einschließlich Datei, Katalog, Datenschutz und Modus.
+Geänderte Kontext-/Dokumentangaben sperren die nachfolgenden Schritte erneut;
+der Moduswechsel entfernt eine zuvor erteilte finale Anlegebestätigung.
+Änderungen betreffen `frontend/pages.py`, `frontend/design.py` und den neuen
+reinen Formularhelfer `frontend/wizard.py`; Backend, Antwortmodelle,
+Bewertungs-/Freigabegates und Datenbankschema sind unverändert.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Gesamtlauf mit Coverage und Git im Prozess-PATH | **1603 bestanden, 0 Fehlschläge, 7 bestehende Linux-Skips unter Windows**, **85,79 %** Coverage; `reports/result-wizard-navigation.xml`; 353,46 s |
+| Neue AppTest-Regressionen mit realer API | **4 bestanden**: Vorgängerpflichten ohne Fallanlage, Rücksprünge/Arbeitstypwechsel, erhaltene PDF bis zum echten Worker-Import, Moduswechsel mit erneuter Bestätigung |
+| Bestehende Anlege-, PDF-UI- und Begutachtungs-AppTests | **13 bestanden** |
+| Ruff-Lint / Formatprüfung | bestanden; 455 Python-Dateien formatiert |
+| Dokumentationsprüfung | 111 Dateien, 502 lokale Links, 0 Probleme |
+
+Testdatei: `tests/integration/test_wizard_navigation.py`. Keine zusätzlichen
+Abhängigkeiten, kein zweiter Assessmentstore und kein Backendneustart erforderlich.
+Nur synthetische Fixtures; PDF-Dateiauswahl im AppTest injiziert, tatsächliche
+Bytes/Worker beim Import ausgeführt. Eine neue visuelle Browser- oder umfassende
+Tastatur-/Screenreaderabnahme wird daraus nicht abgeleitet. Remote-/Linux-CI
+wurde nicht gestartet.
+
+## PDF-Dateigröße 30 MB — 15.12.2026
+
+Auf ausdrücklichen Nutzerwunsch wurde das Dateigrößenlimit einer Arbeit von
+8 auf **30 MB (30.000.000 Bytes)** erhöht. Die gemeinsame Backendkonstante
+`services/pdf_limits.py` gilt für Settings, Base64-Anfragerahmen, Parser/Worker,
+Offline-Betreiberfreigabe, Originalregistrierung und Originalabruf. Der
+Frontendclient erlaubt 30 MB nur für binäre Original-PDF-Antworten; JSON- und
+Modellantworten behalten ihre bisherigen 8-MB-Grenzen. Der Dateiwähler zeigt
+30 MB und blockiert Dateien oberhalb der exakten Bytegrenze vor dem Kopieren
+in den Anlegeentwurf. CPU-/RAM-, Objekt-, Seiten-, Text- und Chunkgrenzen bleiben
+unverändert, ebenso ACL, Testdatenfreigabe, Embargo und flüchtige Fallhaltung.
+
+Die synthetische Grenzdatei enthält einen gültigen PDF-Text und passives
+Kommentar-Padding vor `startxref`; sie ersetzt keine repräsentative Layout- oder
+Lastprüfung. Die Tests verarbeiten echte Bytes über API, begrenzten Worker,
+bestätigte Übernahme und binären Frontendclient. Genau 30 MB werden akzeptiert;
+30 MB plus ein Byte werden vor Betreiberabfrage/Parserstart mit 413 abgewiesen,
+auch Betreiber-CLI und binärer Antwortclient lehnen Übergröße ab. Die weiterhin
+geltende JSON-Antwortgrenze wird separat geprüft.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Gesamtlauf mit Coverage und Git im Prozess-PATH | **1599 bestanden, 0 Fehlschläge, 7 bestehende Linux-Skips unter Windows**, **85,77 %** Coverage; `reports/result-pdf-30mb.xml`; 369,25 s |
+| Gezielte Import-, Frontend-, Pilot-, Parser- und Transportsuite | **94 bestanden**; einschließlich echter 30-MB-Grenzdatei und Ablehnung oberhalb des Limits |
+| Ergänzte Dateiwähler-/Binärclient-Grenzprüfungen separat | **2 bestanden**; ebenfalls im obigen Gesamtlauf enthalten |
+| Ruff-Lint / Formatprüfung | bestanden; 453 Python-Dateien formatiert |
+| Dokumentationsprüfung | 111 Dateien, 502 lokale Links, 0 Probleme |
+| Lokale Anwendung nach Neustart | Backend und Frontend jeweils HTTP 200; aktives OpenAPI-Importschema 40.008.192 Base64-Zeichen inklusive 8-KiB-Rahmen; vorher keine angelegten Begutachtungen |
+
+Zusätzlich wurden die binäre Übergrößenablehnung und die Vorschaltprüfung im
+Streamlit-Dateiwähler ergänzt. Der nachfolgende Gesamtnachweis umfasst diese
+Regressionen. Historische Zahlen und die damalige 8-MB-Grenze im ursprünglichen
+Importbericht unten beziehen sich auf dessen Prüfstand.
+
+## PDF-Import in den Begutachtungsworkflow — 15.12.2026
+
+Basiscommit `0a9a6e225d89383c32c2536db69ce3d715458a4d`, geänderte Arbeitskopie,
+Windows/Python 3.12.6. Nur erzeugte synthetische PDFs; keine Netzwerkrecherche,
+realen Arbeiten, externen Modelle oder neuen Abhängigkeiten.
+
+Implementiert: Dateiauswahl/Drag-and-drop im bestehenden Anlegeassistenten,
+PA1/PA2/BA mit Studiengang/Jahrgang/Katalog, genaue Dateigröße, asynchrone
+Validierung und seitenweise Extraktion im vorhandenen begrenzten PDF-Worker,
+reale Seitenzähler, Kapitel-/Unterkapitelkandidaten, vollständige Absatz-/Chunk-
+Aufbereitung mit Originaloffsets, Text-/Originalvorschau und ausdrücklich
+hashgebundene Übernahme. Abbruch, bis zu drei Versuche, idempotenter Upload und
+Übernahme sowie Aufräumen über ACL/TTL/Delete/Shutdown gehören zum selben Workflow.
+
+Die SHA-256-Betreiberfreigabe verwendet den vorhandenen `PilotApproval`-Vertrag
+und die ergänzte Offline-CLI `--approve-upload-only`; ein Clienthäkchen ist keine
+Freigabe. Rohbytes, Texte und Abschnitte bleiben im RAM. Bei Übernahme erhält
+der vorhandene Fall die Originalbytes, ohne zweite dauerhafte Kopie. Kein neuer
+Assessmentstore, Modelltransport, Grading-Executor, Broker oder Datenbankserver.
+**Keine Datenbankmigration** erforderlich; SQLite bleibt `:memory:`. Das additive
+Dokumentfeld `structure_version` erhält für bestehende Dokumente den bisherigen
+Standard v1; neue Uploads verwenden v2 für Überschriften ohne Leerzeilen. Menschliche
+Erstbewertung, unveränderliche Snapshots, MANUAL_ONLY und `released()` bleiben erhalten.
+
+Der erste Gesamtlauf zeigte eine bestehende Evaluationserwartung, deren
+Kontextauswahl durch die neue globale Überschriftenzerlegung verändert wurde.
+Die Korrektur versioniert diese Zerlegung für Uploads; die unveränderte
+Evaluationsregression besteht anschließend. Der zweite Fehler betraf fehlendes
+Git im PATH. Die vorhandene Git-Version aus GitHub Desktop wurde ausschließlich
+für die Prüfprozesse in deren PATH aufgenommen. Windows-Tempfixtures benötigen
+Ausführungsrechte außerhalb der Sandbox; die Quellablagegrenzen wurden nicht gelockert.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Gesamtlauf mit Coverage und Git im Prozess-PATH | **1595 bestanden, 0 Fehlschläge, 7 bestehende Linux-Skips unter Windows**, **85,62 %** Coverage; `reports/result-pdf-import-final.xml`; Laufzeit 370,82 s |
+| Abschließende gezielte Import-/UI-/Security-/Evaluationssuite | **42 bestanden**; einschließlich echter Parserprozesse, 200-Seiten-BA, exakter Chunks, Scan/Teilverlust, Passwort/aktive Inhalte, ungültiger/defekter Dateien, Größen-/Seitenlimits, Abbruch/Timeout/Retry, ACL/Hashkonflikten, konkurrierender Übernahme/Löschung, CLI-Freigabe, Lebenszyklus und Human-First; zusätzlich eindeutige Trennung von Metadaten- und Originallöschung nach Übernahme |
+| Ruff-Lint / Formatprüfung | bestanden; 452 Python-Dateien formatiert |
+| Dokumentationsprüfung mit Git-Inventar | **111 Dateien, 502 lokale Links, 0 Probleme** |
+| DLP des bestehenden Git-Index | 0 verbotene indexierte Pfade; ungestagte Inhalte werden dadurch nicht vollständig inhaltlich zertifiziert |
+
+Die gezielte 42er-Suite enthält zusätzlich eine nach Start des Gesamtlaufs
+ergänzte UI-Regression zur eindeutigen Metadatenlöschung nach Übernahme. Diese
+Regression ist nicht im JUnit-Gesamtbericht enthalten; die abschließende
+UI-Beschriftung wurde durch die gezielte Suite geprüft. Keine Testschwellen,
+bestehenden Erwartungen oder Skipregeln wurden zur Freigabe abgesenkt.
+
+AppTests verwenden echte API-/Worker-Pfade und injizieren nur die synthetische
+Dateiauswahl; Modelle bleiben wie vorgeschrieben gemockt. Eine neue tatsächliche
+Browser-/Canvas-/Tastatur-/Barrierefreiheitsabnahme und Linux-/Remote-CI wurden
+nicht durchgeführt. Ein zusätzlich gestarteter Bandit-Lauf wurde ohne Ergebnis
+abgebrochen; daraus wird kein Sicherheitsnachweis abgeleitet.
+
+Die [Akzeptanzmatrix](architecture/implementation_status.md#pdf-import-akzeptanzumfang)
+ordnet alle neun Kriterien dem tatsächlich gelieferten Umfang zu. Vollständigkeit
+bedeutet hier Textimport innerhalb der vorhandenen Grenzen (maximal 8 MB,
+200 Seiten, 2 MB UTF-8-Text, 4096 Abschnitte), keine vollständige semantische oder
+visuelle Prüfung. Nicht implementiert/freigegeben: OCR, verifizierte visuelle
+Extraktion und automatische PDF-Belegboxen, persistente Fall-/Job-Recovery,
+private Arbeiten und produktiver Hochschulbetrieb. Unvollständige Dokumente
+können nicht übernommen werden; diese Sperre benötigt für eine Änderung eine
+fachliche Teilfreigaberegel. Fehler führen niemals zur stillen Übernahme eines
+gekürzten Präfixes. Originaltext/Seitenreferenzen bleiben für die flüchtige
+Falllebensdauer verbunden. Kein Push, Deployment oder Publizieren durchgeführt.
+Der Windows-Uvicorn-Reloadmodus ist wegen seines Selector-Eventloops kein
+abgenommener PDF-Importbetrieb; regulär ohne `--reload` starten (siehe [Setup](setup.md#pdf-upload-für-freigegebene-testdateien)).
+Der Windows-Lauf ersetzt den verpflichtenden Linux-CI-Lauf nicht; ein Remote-CI-
+oder Produktionsgate wird hier nicht als bestanden behauptet.
+
+Geänderte und neue Dateien dieses Features:
+
+| Bereich | Dateien |
+|---|---|
+| Neu: Backend und Frontend | `backend/app/assessments/pdf_import.py`, `frontend/pdf_import.py` |
+| Neu: Testinfrastruktur | `tests/fixtures/pdf_import.py`, `tests/unit/test_pdf_import.py`, `tests/integration/test_pdf_import.py`, `tests/integration/test_pdf_import_frontend.py`, `tests/security/test_pdf_import_boundaries.py` |
+| Geändert: Backend | `backend/app/api/assessments.py`, `backend/app/assessments/record.py`, `backend/app/config.py`, `backend/app/llm/errors.py`, `backend/app/main.py`, `backend/app/security/request_limits.py`, `backend/app/services/context_management.py`, `backend/app/services/document_intelligence.py`, `backend/app/services/document_store.py`, `backend/app/services/pdf_security.py`, `backend/app/services/pdf_worker.py`, `backend/app/workflows/assessment_workflow.py` |
+| Geändert: Oberfläche und Konfiguration | `frontend/api_client.py`, `frontend/evidence.py`, `frontend/pages.py`, `frontend/viewmodels.py`, `.env.example`, `tests/fixtures/pilot.py` (explizite WinAnsi-Schriftkodierung für erzeugten deutschen Testtext) |
+| Geändert: Dokumentation | `README.md`, `Erklärungs.md`, `docs/README.md`, `docs/architecture.md`, `docs/architecture/implementation_status.md`, `docs/ci-cd.md`, `docs/frontend/api_integration.md`, `docs/frontend/review_workflow.md`, `docs/frontend/testing.md`, `docs/requirements/traceability.md`, `docs/security.md`, `docs/security/data_retention.md`, `docs/security/pdf_security.md`, `docs/setup.md`, `docs/stakeholders/open_questions.md`, `docs/validation.md` |
+
 ## Frontendüberarbeitung und lokaler Startbefehl — 14.12.2026
 
 Ausgangscommit `a4d55e1`, Arbeitskopie geändert. Umfang: Seitenköpfe,

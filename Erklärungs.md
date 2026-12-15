@@ -1,6 +1,6 @@
 # ThesisHounds einfach erklärt
 
-Stand: 13.12.2026. ThesisHounds unterstützt Menschen beim Prüfen wissenschaftlicher
+Stand: 15.12.2026. ThesisHounds unterstützt Menschen beim Prüfen wissenschaftlicher
 Arbeiten. Es ist eine lokale Entwicklungsdemo, kein freigegebenes Prüfungs- oder Notensystem.
 
 ## So arbeitet man damit
@@ -15,8 +15,9 @@ der Prüfung. Unterschiede zur eigenen Erstbewertung können bewusst eingeblende
 werden. Der Mensch entscheidet, welche Aussagen in den Gutachtenentwurf gehören,
 und schließt ihn selbst ab. Eine Note vergibt ausschließlich der Mensch.
 
-Bei `MANUAL_ONLY` entfallen KI-Aufträge und Modellaufrufe vollständig. Das ist ein
-gleichwertiger Weg zur menschlichen Schlussentscheidung und zum Entwurf.
+Bei neuen Begutachtungen entfällt die Modusauswahl: Die unabhängige
+KI-Zweitbewertung gehört zum regulären Ablauf. Bereits angelegte rein menschliche
+Fälle bleiben erhalten; bei ihnen entfallen KI-Aufträge und Modellaufrufe vollständig.
 
 ## Was ein Beleg bedeutet
 
@@ -30,6 +31,13 @@ Konflikte/Dubletten und eine Zusammenstellung bestehender Befunde. Die Stufen si
 keine Pflicht zu fünf Modellaufrufen und kein Mehrheitsvotum über wissenschaftliche Wahrheit.
 
 ## Was derzeit möglich ist
+
+Im Anlegeassistenten lassen sich vollständige Test-PDFs hochladen. Zuvor muss ein
+Betreiber die genaue Datei als synthetisches oder öffentliches Testmaterial
+freigegeben haben. Die Vorschau zeigt alle Seiten, extrahierten Text, erkannte
+Kapitel und Lücken. Erst die ausdrückliche Bestätigung legt den Bewertungsfall an.
+Scan-Seiten benötigen OCR außerhalb der Anwendung; unvollständige oder visuell
+nicht verifizierbare Extraktionen werden nicht als vollständig übernommen.
 
 Die Demo nutzt synthetische Daten und Mock-Inferenz. Gesonderte Piloten können
 geprüfte öffentliche Dokumente und lokale Modelle verwenden. Der DHBW-Katalog

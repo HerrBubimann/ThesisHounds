@@ -71,3 +71,4 @@ class Assessment:
     scientific_snapshot_hash: str = ""
     review_job_id: str = ""
     academic_context: dict = field(default_factory=dict)
+    original_pdf: bytes = field(default=b"", repr=False)

@@ -1,6 +1,6 @@
 # Begutachtungsworkflow
 
-Stand: 14.12.2026. Alle fachlichen Freigaben werden zusätzlich im Backend geprüft.
+Stand: 15.12.2026. Alle fachlichen Freigaben werden zusätzlich im Backend geprüft.
 
 Jeder geöffnete Fall beginnt mit demselben Kopf: Titel (Arbeitstyp, Studiengang,
 Jahrgang), Status, Fortschrittsleiste der Workflowschritte und „Ihr nächster
@@ -9,11 +9,31 @@ Ansicht; Fall und Sitzungsentwurf bleiben erhalten. Statusaktualisierung, neue
 Begutachtung, Betriebs-/Datenschutzangaben, Abbruch und Löschen stehen gebündelt
 unter „Fallverwaltung“ am Seitenende.
 
+Im Anlegeassistenten sind die fünf Schrittpunkte anklickbare Schaltflächen.
+Ein Schritt wird erreichbar, sobald alle vorherigen Schritte vollständig sind;
+der aktuelle Schritt ist hervorgehoben, erledigte Schritte tragen einen Haken.
+Rücksprünge bewahren Studiengang, Jahrgang, Dokument/PDF, Katalog und Datenschutz-
+bestätigung im flüchtigen Sitzungsentwurf. Änderungen an früheren
+Angaben sperren die nachfolgenden Schritte erneut. Bei geändertem Arbeitstyp oder
+Dokument müssen Datenschutz und Katalog erneut geprüft werden; der finale
+Anlegehaken wird zurückgesetzt. Ein Schrittwechsel allein legt keinen Fall an
+und startet keine KI. Neue Begutachtungen nutzen den regulären Ablauf mit
+unabhängiger KI-Zweitbewertung; eine Modusauswahl entfällt.
+
 1. PA1, PA2 oder BA sowie Studiengang/Jahrgang und ein zugelassenes Dokument wählen.
-   Zulässig sind die servereigene Fixture oder registrierte PUBLIC-Pilotdateien;
-   es gibt keinen freien privaten PDF-Upload.
-2. Tatsächlich angebotenes Beispiel-/Experimentprofil, Herkunft, Modus und
+   Zulässig sind die servereigene Fixture, registrierte PUBLIC-Pilotdateien oder
+   der neue PDF-Upload für exakt betreiberfreigegebene Testdateien. Es gibt keinen
+   freien privaten PDF-Upload.
+2. Tatsächlich angebotenes Beispiel-/Experimentprofil, Herkunft und
    Testdatengrenze in der Zusammenfassung prüfen und die Anlage bestätigen.
+   Beim Upload startet zunächst der begrenzte Worker. Die Oberfläche zeigt
+   Dateiname, Bytes, Status und tatsächlich bearbeitete Seiten. Anschließend
+   Original-PDF mit eigener Seitennavigation, Seitentext, Kapitel, Abschnittsreferenzen,
+   nicht auswertbare Seiten und Warnungen prüfen. Erst „PDF für Begutachtung
+   übernehmen“ legt den Fall an. Unvollständige Extraktion (auch erkannte visuelle
+   Objekte) bleibt gesperrt. Abbruch und Wiederholung (höchstens drei Versuche)
+   sowie das Verwerfen/Löschen des Imports sind möglich. Backendneustart verliert
+   laufende Imports; erneut hochladen statt einen wiederhergestellten Erfolg zu behaupten.
 3. Original lesen und unabhängig bewerten. Das Dokument steht standardmäßig neben
    dem Formular (abschaltbar für schmale Bildschirme); die Suche nennt Treffer auf
    allen Seiten. Jedes Kriterium hat Beurteilbarkeit, Einschätzung, Beobachtungen
@@ -50,13 +70,18 @@ unter „Fallverwaltung“ am Seitenende.
    Druckansicht (eigenständige HTML-Datei ohne externe Ressourcen, im Browser als PDF
    druckbar), TXT oder Markdown lokal herunterladen. Ein direkter DOCX-Export fehlt.
 
-## Rein menschliche Begutachtung
+## Bestehende rein menschliche Begutachtungen
 
-`MANUAL_ONLY` wird bei der Anlage gewählt. KI-Aufträge, Modellaufrufe, KI-Freigabe
-und -Vergleich entfallen. Nach der vollständigen Erstbewertung folgen direkt
+`MANUAL_ONLY` bleibt als Backend-/API-Fähigkeit und für bestehende Fälle erhalten;
+der Anlegeassistent bietet diese Auswahl nicht mehr an. In solchen Fällen
+entfallen KI-Aufträge, Modellaufrufe, KI-Freigabe und -Vergleich. Nach der
+vollständigen Erstbewertung folgen direkt
 menschliche Schlussentscheidungen, Entwurf und Finalisierung in den Registerkarten
 Schlussentscheidungen, Gutachtenentwurf und Weitere Prüfungen.
 Die Fortschrittsanzeige enthält in diesem Modus nur die menschlichen Schritte.
+Ein noch nicht angelegter manueller Sitzungsentwurf wechselt beim Öffnen des
+Anlegeassistenten zum Standardablauf und benötigt eine neue finale Bestätigung.
+Bereits angelegte Fälle und übernommene Importaufträge werden nicht umgestellt.
 
 ## Orientierung und Kontextlücken
 

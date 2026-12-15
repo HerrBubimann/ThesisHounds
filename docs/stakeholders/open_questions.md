@@ -1,6 +1,6 @@
 # Offene Entscheidungen und Freigaben
 
-Stand: 13.12.2026. Gemeinsame Liste für fachliche, organisatorische, rechtliche und
+Stand: 15.12.2026. Gemeinsame Liste für fachliche, organisatorische, rechtliche und
 technische Entscheidungen. **Keine der hier genannten Freigaben wurde erteilt.**
 Rollen sind vorgeschlagene Zuständigkeiten; eine UI-Bestätigung ersetzt keinen
 institutionellen Beschluss und keine Rechtsprüfung.
@@ -13,6 +13,7 @@ institutionellen Beschluss und keine Rechtsprüfung.
 | Jahrgangsgebundene Format-/Seitenzählungs-/Abstract-/Zitiervorgaben und widersprüchliche Quellenstände | Studiengang, Fakultät, Fachgutachter | Konflikte sichtbar, keine normative automatische Auswahl |
 | Freigabe der ML-/Interviewprofile und der neun weiteren Methodenentwürfe | Benannte Methodikexperten | Alle Profile DRAFT; keine universellen Mindeststichproben |
 | Umgang mit Teilresultaten, Freeze-Korrekturen, Gutachtenformat und Widersprüchen | Prüfungsverantwortliche | Teilfreigabe deaktiviert, ursprüngliche Snapshots unveränderlich |
+| OCR-/Layoutverfahren und fachlicher Umgang mit unvollständigen PDF-Extraktionen | Prüfungsverantwortliche, Informationssicherheit, Datenschutz | Uploadvorschau zeigt Lücken; keine OCR und keine Übernahme unvollständiger Dokumente |
 | Verantwortlicher, Verarbeitungszweck, Rechtsgrundlage, Informations-/Betroffenenrechte und Prüfungsprozess | Hochschule, Datenschutz, Rechtsstelle | Private Verarbeitung und Produktion bleiben gesperrt |
 | KI-rechtliche Einordnung und Erforderlichkeit einer DSFA | Verantwortlicher, Rechtsstelle, Datenschutz | Keine rechtliche Einstufung oder Ausnahme durch die Software |
 | Unternehmensautorisierung, NDA/Sperrvermerk, Personenkreis und Zugriffs-/Prüfrechte | Hochschule, Partnerunternehmen, Datenschutz | Fehlender Sperrvermerk oder Pseudonymisierung gilt nicht als Erlaubnis |

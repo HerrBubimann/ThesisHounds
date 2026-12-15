@@ -1,6 +1,6 @@
 # Systemarchitektur
 
-Stand: 13.12.2026. Modularer Python-Monolith mit FastAPI als Sicherheitsinstanz
+Stand: 15.12.2026. Modularer Python-Monolith mit FastAPI als Sicherheitsinstanz
 und Streamlit als Oberfläche. `AssessmentWorkflow` koordiniert unabhängige
 Bewertungen; die separate `/api/v1/runs`-Stufenkette dient Legacy-Experimenten.
 Beide nutzen denselben lokalen Modellgateway und dieselben Ressourcen-/Privacygrenzen.
@@ -40,6 +40,7 @@ Pfade in dieser Tabelle liegen unter `backend/app/`.
 |---|---|
 | `api/assessments.py` | Fallgebundene Routen und explizite Antwortverträge |
 | `workflows/assessment_workflow.py` | Anlage, ACL, Zustände, Freeze, Freigabe, Lebenszyklus und Finalisierung |
+| `assessments/pdf_import.py`, `services/pdf_worker.py` | Flüchtige Importjobs im bestehenden Workflow, begrenzte Extraktion mit Seitenfortschritt, Vorschau und explizite versionsgebundene Übernahme |
 | `assessments/record.py`, `state.py`, `integrity.py` | Kopierbare Falldaten, Übergänge, Bindungs- und Integritätsprüfung |
 | `services/document_intelligence.py`, `context_management.py` | Textstruktur, exakte Offsets und begrenzte Kontextauswahl |
 | `assessments/evidence_graph.py` | Strukturgraph und neue Version aus vorhandenen Claim-Ausgaben; keine zusätzliche Claim-Extraktion |
@@ -53,6 +54,15 @@ Pfade in dieser Tabelle liegen unter `backend/app/`.
 | `evaluation/` | Eigenständige synthetische Versuche, Referenzschnittstellen und Datensatzgrenzen |
 
 ## Prüfmodule und wissenschaftliche Aussage
+
+Der PDF-Eingang prüft vor dem Parser eine operatorseitige Freigabe der exakten
+Dateibytes. Er verwendet dieselbe ACL, Aufgabenverwaltung und Fallanlage wie der
+übrige Workflow; weder ein weiterer Assessmentstore noch ein Modelltransport
+wird eingeführt. Originalbytes liegen bis zur Übernahme im Importjob, danach
+im vorhandenen Fall. SQLite bleibt unverändert `:memory:`; keine Migration ist
+erforderlich. Die Operatorablage enthält für neue Uploads nur Freigabemetadaten.
+Eine vollständige Textextraktion garantiert keine vollständige semantische
+KI-Analyse: bestehende Kontext-, Budget- und Abdeckungsnachweise gelten weiterhin.
 
 Das Prüfbündel umfasst wissenschaftliche Bewertung, Formalien/Quellen, Sprache,
 Retrieval, Zitierformat und numerische Konsistenz. Wissenschaftliche Bewertung und

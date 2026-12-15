@@ -68,6 +68,8 @@ def frontend_command(python, port):
         f"--server.address={HOST}",
         f"--server.port={port}",
         "--server.headless=true",
+        "--server.fileWatcherType=poll",
+        "--server.maxUploadSize=30",
     ]
 
 

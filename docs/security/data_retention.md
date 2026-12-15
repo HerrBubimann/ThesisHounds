@@ -2,6 +2,16 @@
 
 ## Evidence lifecycle · 2026-12-12
 
+PDF-Upload, 15.12.2026: Importoriginale, Extraktion und Abschnittsreferenzen bleiben
+im RAM des bestehenden Workflows. Noch nicht übernommene Jobs folgen derselben TTL
+(ab Upload, nach Aufgabenende), ACL und Shutdownbereinigung. DELETE auf
+`/api/v1/assessments/pdf-imports/{id}` beendet zuerst den Worker und entfernt dann
+Original/Extraktion/Task/ACL. Nach bestätigter Übernahme besitzt allein der Fall die
+Originalbytes; Falllöschung entfernt auch seine Importmetadaten. Die externe,
+textfreie SHA-256-Betreiberfreigabe wird dadurch nicht widerrufen oder gelöscht.
+Eine beim Test zuvor registrierte öffentliche Pilotoriginaldatei bleibt Teil des
+gesonderten Operatorkatalogs; der Upload legt dort keine Originalkopie an.
+
 The workflow SQLite connection is in memory. Graph versions/spans/entities/relations,
 jobs, verification and mirrored decisions are erased with authorized case deletion
 or TTL cleanup; shutdown closes the connection. Public catalogs retain their separate

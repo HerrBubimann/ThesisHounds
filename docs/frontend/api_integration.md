@@ -23,7 +23,8 @@ entfernen keine Beleg-/Kontextprobleme aus dieser Übersicht.
 das Backendziel. HTTP nur für freigegebene interne/Loopbackhosts auf Port 8000;
 kein Proxy aus Umgebungsvariablen, keine Redirects, URL-Querys, Fremdhosts oder
 Browseraufrufe interner FastAPI-Adressen. GET-Timeout 15 s, POST konfiguriert und
-begrenzt; Antworten maximal 8 MB. Modellaufrufe bleiben ausschließlich im Backend.
+begrenzt; JSON-Antworten maximal 8 MB, binäre Original-PDFs maximal 30 MB.
+Modellaufrufe bleiben ausschließlich im Backend.
 
 Der PDF-Pfad prüft ACL, registrierten PUBLIC-Import, Dokumentversion, Sicherheitshinweise
 und SHA-256 erneut. Verdachtsindikatoren erlauben keine Browser-PDF-Vorschau. Die
@@ -31,6 +32,8 @@ Originalbytes laufen durch denselben gepinnten Client, MIME-/Signatur-/Größenp
 und den lokalen Viewer. Synthetische Textfixtures besitzen kein Original-PDF.
 
 Statuspolling nur für aktive Assessment-/Legacy-Läufe im 5-s-Fragment, ohne POST.
+PDF-Importjobs werden während aktiver Verarbeitung im 1-s-Fragment gelesen;
+nach Abschluss gibt es kein Hintergrundpolling der Vorschau.
 Im Ruhezustand kein Hintergrundpolling. Der Backendstatus liefert keine laufenden
 Teilbefunde. Ein nicht bestimmbarer Fortschritt bleibt als solcher beschriftet.
 Fehlertexte verwenden bekannte sichere Statusmeldungen, keine Rohantworten.
@@ -40,6 +43,21 @@ beliebigen Reportpfade und erfindet weder API-Endpunkte noch Messergebnisse.
 
 
 ## API-Verträge
+
+Der PDF-Eingang liegt unter `/api/v1/assessments/pdf-imports`. POST erwartet
+`assessment` (bestehender `AssessmentRequest`), `content_base64` und die bestätigte
+Testdatenerklärung. Die Erklärung ersetzt keine SHA-256-Betreiberfreigabe.
+Antwort 202 und `PDFImportResponse`; identische eigene Datei/Anlage ist idempotent.
+GET `/{import_id}` zeigt ausschließlich Importstatus, Seiten-/Abschnittsreferenzen
+und inhaltsfreie Verarbeitungsvorgänge; `/{import_id}/document` liefert die rohe
+Extraktion und `/{import_id}/original-pdf` die sicherheitsgeprüften Originalbytes.
+POST `/{import_id}/cancel`, `/retry` und `/adopt` (letzteres mit `confirmed: true`
+und `preview_sha256`) sowie DELETE `/{import_id}` verwenden dieselbe Objekt-ACL.
+Die Übernahme liefert den vorhandenen Assessmentstatus; menschliche Bewertung und
+KI-Freigabe bleiben eigenständige Schritte. Keine neuen Modellinhalt-Routen.
+Nur dieser Uploadpfad erhält ein größenbegrenztes Base64-Requestbudget; alle
+anderen Routen behalten die vorhandene 1-MiB-Grenze. Strikte Response-Modelle
+verhindern versehentliches Serialisieren des Importjobs oder Originalbytes als JSON.
 
 | Methode | Pfad unter `/api/v1` | Zweck |
 | --- | --- | --- |

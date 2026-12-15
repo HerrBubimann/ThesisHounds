@@ -75,11 +75,25 @@ def main():
         constrain()
         # Fixed local source directory, independent of caller PYTHONPATH / current directory.
         sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+        from app.services.pdf_limits import MAX_PDF_BYTES
         from app.services.pdf_security import inspect_pdf
 
         restrict_parser()
-        data = sys.stdin.buffer.read(8_000_001)
-        pages, inspection = inspect_pdf(data)
+        data = sys.stdin.buffer.read(MAX_PDF_BYTES + 1)
+        importing = sys.argv[1:2] == ["--assessment-import"]
+
+        def progress(processed, total):
+            print(
+                json.dumps({"event": "progress", "processed": processed, "total": total}),
+                flush=True,
+            )
+
+        pages, inspection = inspect_pdf(
+            data,
+            progress=progress if importing else None,
+            partial=importing,
+            max_pages=int(sys.argv[2]) if importing else 200,
+        )
         result = {
             "pages": pages,
             "text": "\n".join(pages.values()),
@@ -87,7 +101,11 @@ def main():
         }
         if (
             not result["pages"]
-            or (not result["text"].strip() and sys.argv[1:] != ["--allow-empty-candidate"])
+            or (
+                not result["text"].strip()
+                and not importing
+                and sys.argv[1:] != ["--allow-empty-candidate"]
+            )
             or len(result["text"].encode()) > 2_000_000
         ):
             raise ValueError("PARSER_NO_USABLE_BOUNDED_TEXT")
@@ -111,8 +129,14 @@ def main():
             if str(exc) in {"PDF_ACTIVE_OR_EMBEDDED_CONTENT_DENIED", "PDF_EMBEDDED_FILE_DENIED"}
             else "PUBLIC_PDF_EXTRACTION_REJECTED"
         )
-        if str(exc) == "PDF_ENCRYPTED":
-            code = "PDF_ENCRYPTED"
+        if str(exc) in {
+            "PDF_ENCRYPTED",
+            "PDF_PAGE_LIMIT",
+            "PDF_SIGNATURE_OR_TRAILER_DENIED",
+            "PDF_EXTRACTION_LIMIT",
+            "PDF_OPERATION_LIMIT",
+        }:
+            code = str(exc)
         sys.stdout.write(json.dumps({"error": code}))
         return 1
 
