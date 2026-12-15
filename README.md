@@ -113,7 +113,7 @@ zuständigen Dateien. Einstieg:
 - [DHBW-Quellen und Anwendbarkeit](docs/dhbw/mosbach_sources.md)
 - [Lokale wissenschaftliche Infrastruktur](docs/research/local_scientific_infrastructure.md)
 - [Offene Hochschulfragen](docs/stakeholders/open_questions.md)
-- [Frontendnachweise und verbleibende Grenzen](docs/frontend/limitations.md)
+- [Frontendnachweise und verbleibende Grenzen](docs/frontend/testing.md)
 - [Architektur](docs/architecture.md), [API](docs/frontend/api_integration.md), [Setup](docs/setup.md)
 - [Sicherheit](docs/security.md), [Produktionsvoraussetzungen](docs/security/production_readiness.md)
 - [Evaluation](docs/evaluation.md), [Anforderungen und Testzuordnung](docs/requirements/traceability.md)
