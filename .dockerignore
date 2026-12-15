@@ -35,6 +35,10 @@
 !config/model_capabilities.yaml
 !config/assessment_profiles/
 !config/assessment_profiles/*.yaml
+!config/method_profiles/
+!config/method_profiles/*.yaml
+!Prüffragen/
+!Prüffragen/thesishounds_kriterienkatalog.yaml
 !config/institutions/
 !config/institutions/dhbw/
 !config/institutions/dhbw/mosbach/

@@ -17,7 +17,7 @@ from app.security.classification import combine
 
 
 def add_note(
-    record: Assessment, note: ReviewerNote, questions: list[dict[str, Any]]
+    record: Assessment, note: ReviewerNote, questions: list[dict[str, Any]], *, store=None
 ) -> ReviewerNoteEntry:
     # Direct service calls and model_copy updates must obey the same input contract as HTTP.
     note = ReviewerNote.model_validate(note.model_dump())
@@ -56,7 +56,7 @@ def add_note(
         question_snapshot=deepcopy(by_id.get(note.question_id)) if note.question_id else None,
     )
     record.reviewer_notes.append(entry)
-    ledger(record, "HUMAN_REVIEWER_NOTE", entry)
+    ledger(record, "HUMAN_REVIEWER_NOTE", entry, store=store)
     record.classification = combine(record.classification, "RESTRICTED")
     event(record, "HUMAN_REVIEWER_NOTE")
     return deepcopy(entry)

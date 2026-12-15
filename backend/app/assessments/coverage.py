@@ -119,7 +119,12 @@ def assessment_coverage(record, citation_report):
                         {"criterion_id": f.criterion_id, "error_code": r["error_code"]}
                     )
         if f.context_trace.get("empty"):
-            limitations.append({"criterion_id": f.criterion_id, "reason": "NO_CONTEXT"})
+            limitations.append(
+                {
+                    "criterion_id": f.criterion_id,
+                    "reason": f.context_trace.get("empty_reason") or "NO_CONTEXT",
+                }
+            )
         if f.escalation.get("resources_available") is False:
             limitations.append({"criterion_id": f.criterion_id, "reason": "RESOURCE_LIMIT"})
     unverified = [
@@ -178,4 +183,60 @@ def assessment_coverage(record, citation_report):
         "classification": record.classification,
         "analysis_id": document.analysis_id,
         "document_id": document.document_id,
+    }
+
+
+def review_worklist(record, coverage):
+    """Released, deterministic review tasks; no grades, priorities or model instructions."""
+    decisions = {d["criterion_id"] for d in record.decisions}
+    flat = [f for primary in record.ai for f in [primary, *primary.supplemental]]
+    rows = []
+    for criterion in record.profile.criteria:
+        findings = [f for f in flat if f.criterion_id == criterion.id]
+        rows.append(
+            {
+                "criterion_id": criterion.id,
+                "decision_saved": criterion.id in decisions,
+                "finding_ids": [f.finding_id for f in findings],
+                "not_executed_finding_ids": [
+                    f.finding_id
+                    for f in findings
+                    if f.performance.get("semantic_execution") == "NOT_EXECUTED_NO_CONTEXT"
+                ],
+                "unverified_finding_ids": [
+                    f.finding_id for f in findings if f.evidence_status != "QUOTE_MATCHED"
+                ],
+                "conflicting_finding_ids": [f.finding_id for f in findings if f.conflict],
+                "context_issues": [
+                    {
+                        "finding_id": f.finding_id,
+                        "reason": f.context_trace.get("empty_reason")
+                        or (
+                            "EXTRACTION_INCOMPLETE"
+                            if f.context_trace.get("extraction_incomplete")
+                            else "MODEL_CONTEXT_LIMIT"
+                            if f.context_trace.get("model_budget_dropped_chunks")
+                            else "CONTEXT_BYTE_LIMIT"
+                            if f.context_trace.get("byte_budget_dropped_chunks")
+                            else "NO_CONTEXT"
+                        ),
+                        "evidence_availability": f.context_trace.get(
+                            "evidence_availability", "UNCLEAR"
+                        ),
+                    }
+                    for f in findings
+                    if f.context_trace.get("empty")
+                    or f.context_trace.get("extraction_incomplete")
+                    or f.context_trace.get("model_budget_dropped_chunks")
+                    or f.context_trace.get("byte_budget_dropped_chunks")
+                ],
+            }
+        )
+    return {
+        "criteria": rows,
+        "open_decisions": sum(not r["decision_saved"] for r in rows),
+        "extraction_incomplete": not record.document.complete
+        or bool(record.document.extraction_warnings),
+        "unverifiable_source_count": len(coverage["unverifiable_sources"]),
+        "scope": "RELEASED_REVIEW_TASKS_NOT_SCIENTIFIC_COMPLETENESS",
     }

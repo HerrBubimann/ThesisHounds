@@ -3,7 +3,9 @@
 from datetime import datetime
 from typing import Any, Literal
 
+from app.assessments.contracts import UnifiedFinding, VerificationEvent
 from app.assessments.diagnostics import ReviewFailure
+from app.assessments.evidence_graph import EvidenceGraph
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentFinding,
@@ -219,6 +221,36 @@ class CriterionComparisonResponse(StrictModel):
     open_questions: list[str]
 
 
+class ContextIssueResponse(StrictModel):
+    finding_id: str
+    reason: Literal[
+        "NO_RETRIEVAL_HITS",
+        "CONTEXT_BYTE_LIMIT",
+        "MODEL_CONTEXT_LIMIT",
+        "EXTRACTION_INCOMPLETE",
+        "NO_CONTEXT",
+    ]
+    evidence_availability: Literal["NOT_VERIFIABLE", "UNCLEAR", "LOCATED_NOT_VALIDATED"]
+
+
+class CriterionWorkResponse(StrictModel):
+    criterion_id: str
+    decision_saved: bool
+    finding_ids: list[str]
+    not_executed_finding_ids: list[str]
+    unverified_finding_ids: list[str]
+    conflicting_finding_ids: list[str]
+    context_issues: list[ContextIssueResponse]
+
+
+class ReviewWorklistResponse(StrictModel):
+    criteria: list[CriterionWorkResponse]
+    open_decisions: int
+    extraction_incomplete: bool
+    unverifiable_source_count: int
+    scope: Literal["RELEASED_REVIEW_TASKS_NOT_SCIENTIFIC_COMPLETENESS"]
+
+
 class ComparisonResponse(StrictModel):
     criteria: list[CriterionComparisonResponse]
     security_signals: list[str]
@@ -229,6 +261,7 @@ class ComparisonResponse(StrictModel):
     audit: list[AuditResponse]
     classification: Classification
     coverage: dict
+    review_worklist: ReviewWorklistResponse
     finding_feedback: list[FeedbackResponse]
     language_checks: list[dict]
     combined_result: dict
@@ -237,6 +270,7 @@ class ComparisonResponse(StrictModel):
     scientific_consistency: dict
     feedback_evaluation: dict
     reviewer_workspace: ReviewerWorkspaceResponse
+    scientific_evidence: "ScientificEvidenceResponse | None" = None
 
 
 class AcademicChecksResponse(StrictModel):
@@ -355,3 +389,25 @@ class ProvenanceResponse(StrictModel):
     dynamic_agent_count: int
     verification_round_count: int
     cross_assessment_aggregation: Literal["DISABLED_NO_ORGANIZATIONAL_APPROVAL"]
+
+
+class ScientificReviewResponse(StrictModel):
+    schema_version: Literal["scientific-review.v1"]
+    case_id: str
+    graph_id: str
+    findings: list[UnifiedFinding]
+    verification_events: list[VerificationEvent]
+    invalid_finding_ids: list[str]
+    groups: list[list[str]]
+    synthesis: list[dict]
+    semantic_truth_verified: Literal[False]
+    automatic_grade_effect: Literal[False]
+
+
+class ScientificEvidenceResponse(StrictModel):
+    graph: EvidenceGraph
+    review: ScientificReviewResponse
+    question_coverage: list[dict]
+    job_coverage: dict
+    catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
+    classification: Classification

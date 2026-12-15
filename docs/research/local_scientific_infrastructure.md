@@ -8,8 +8,8 @@
 Implementierungsabgleich 28.11.2026; datierte externe Recherche vom 27.11.2026. Bestehender AssessmentWorkflow, Citation Engine, Snapshot Store,
 LocalResearchCache, Evidence Validator und Model Gateway bleiben die Integrationspunkte.
 Keine zweite Providerhierarchie, kein zweiter Orchestrator und kein neuer
-Datenbankdienst. [Anbieterprüfung](scientific_sources_2026-11-27.md) und
-[Test-/Abnahmebericht](../evaluation/public_research_results.md) grenzen den Umfang ab.
+Datenbankdienst. [Anbieterprüfung](free_api_providers.md) und
+[Validierungsstand](../validation.md) grenzen den Umfang ab.
 
 ## Bestandsaufnahme
 
@@ -49,7 +49,7 @@ $env:PYTHONPATH='backend'
 Ohne einen unabhängig geprüften DBLP-Release-Selektor wird ein versionierter DBLP-Import
 abgewiesen. `selection.json` bindet Release-DOI, exakten Teilbestand-SHA-256,
 ausgewählte öffentliche DBLP-Schlüssel, Reviewer und Herkunftsprüfung.
-[Schema und Beispiel](parallel_scientific_checks.md#dblp-release-und-kontrollierte-auswahl).
+[Schema und Beispiel](../architecture/scientific_consistency.md).
 Ohne bekanntes Quelldatum bleibt Aktualität UNKNOWN. Importzeit wird nie als Beleg einer
 aktuellen Datenquelle ausgegeben. Alter über 90 Tage wird als STALE ausgewiesen;
 die Schwelle ist eine technische Diagnose, keine DHBW-Vorgabe.

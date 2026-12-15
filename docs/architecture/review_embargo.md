@@ -1,9 +1,13 @@
 # Review embargo
 
-<!-- documentation-review: 2026-12-10 -->
-> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
-> Der neue akademische Kontext-Leseendpunkt ist eine explizite Projektion von Bewertungsstandards. Er enthält weder unabhängige Urteile noch Ankerbeispiele und öffnet keinen Ergebniszugriff.
-<!-- /documentation-review -->
+## Additional protected surface · 2026-12-12
+
+`GET /api/v1/assessments/{id}/scientific-evidence` and comparison's scientific field
+call the same release policy. Graph text, coverage, V1–V5 events and invalid-finding
+audit IDs remain embargoed. Neutral status has no graph/finding counts or scientific
+relevance signals. Live integrity checks include the ledger chain and sealed graph/
+scientific projection. Partial AI release remains disabled. The synchronous one-process
+gate is not multi-worker recovery or protection against a malicious administrator.
 
 `AssessmentWorkflow.released()` remains the central content-disclosure policy.
 It rechecks object authorization, full document/catalog binding, both snapshot

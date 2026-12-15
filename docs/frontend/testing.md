@@ -1,51 +1,42 @@
-# Frontendtests und Sichtprüfung
+# Frontendtests und Abnahmegrenzen
 
-<!-- documentation-review: 2026-12-10 -->
-> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
-> Neue synthetische AppTests prüfen Formularwechsel mit erhaltenen Referenzen, explizite Enthaltung und ausschließlich lesende Kontextabfragen. Ein neuer visueller Browser-/Barrierefreiheitsnachweis wird daraus nicht abgeleitet.
-<!-- /documentation-review -->
+Stand: 14.12.2026. Frontendregressionen laufen in den vorhandenen pytest-Suiten;
+die kombinierte Coverage-Grenze bleibt 80 %. Aktuelle Gesamtzahlen werden nur
+in [validation.md](../validation.md) geführt.
 
-Die neuen Tests laufen in den bestehenden pytest-Suiten und damit im unveränderten
-`thesishounds-ci-gate`. Die kombinierte Coverage-Grenze bleibt 80 %. Kein neuer Code
-wird zur Umgehung dieser Grenze ausgenommen.
-
-| Prüfung | Nachweis |
+| Prüfthema | Automatisierter Nachweis |
 |---|---|
-| Vollständiger menschlicher Ablauf | `tests/integration/test_assessment_frontend.py` |
-| Hauptnavigation, Backendausfall | `tests/integration/test_frontend.py` |
-| Anlageassistent, Sitzungsspeicher, Fallliste, technische Seiten | `tests/integration/test_frontend_workspace.py` |
-| ACL-/Embargoprojektion, Regeln, Modellmatrix, Original-PDF-Integrität | `tests/integration/test_frontend_read_api.py` |
-| Kontrollierte PDF-Auswahl und Originalpipeline | `tests/integration/test_pilot_workflow.py` |
-| Notizen, Methode, Sitzungszeit | `tests/integration/test_reviewer_workspace_ui.py` |
-| Bestehende Sicherheitsgrenzen | vollständige `tests/security`-Suite und API-Regressionssuite |
+| Menschlicher Ablauf und Finalisierung | `tests/integration/test_assessment_frontend.py` |
+| Navigation und Backendausfall | `test_frontend.py`, `test_frontend_workspace.py` |
+| ACL-/Embargo-/Original-PDF-Projektionen | `test_frontend_read_api.py`, `test_evidence_explorer.py` |
+| Mehrere Tabs und veraltete Revisionen | `test_review_revisions.py` |
+| Befund-/Dokumentfragmente | `test_review_fragments.py` |
+| Freigegebene Arbeitsliste, aktuelle Schlussentscheidungen und Kontextfilter | `test_review_worklist.py` |
+| Wissenschaftliche Projektion und MANUAL_ONLY | `test_thesishounds2_workflow.py` |
+| Pflichtangaben vor Freigabe, Entwurfssicherung, Registerkarten, Befundauswahl je Kriterium, Fallkopf | `test_frontend_rework.py` |
+| Zeitformat, Fallreihenfolge, Lücken, JSON-Rundlauf über den Import, Druckansicht, Dokumentsuche | `tests/unit/test_frontend_viewmodels.py` |
+| Lokaler Startbefehl (Loopback, Mock, Prozessende) | `tests/unit/test_run_dev.py` |
+| Transport, Inhalte und Fehlermeldungen | bestehende Tests unter `tests/security/` |
 
-Alle Modellantworten dieser automatisierten Tests sind MOCK/SYNTHETIC. Sie sind
-kein Nachweis fachlicher Modellqualität oder menschlich validierter Evaluation.
+Dateinamen ohne Präfix liegen unter `tests/integration/`. Streamlit-AppTests und
+In-Process-API-Tests sind funktionale Softwareprüfungen, keine Browser-/GPU-Abnahmen.
 
-`scripts/frontend_browser_qa.py --stage after` startet ausschließlich temporäre
-Loopbackdienste mit Mock-Inferenz und synthetischen Daten, verwendet installiertes
-Chrome headless und beendet die eigenen Prozesse danach. Ausgabe:
-`reports/frontend/after-*.png` sowie `after-browser-checks.json`. Das Skript prüft
-zuvor belegte Ports und berührt keine bereits laufenden Dienste. Das `before`-
-Material wurde vor dem Umbau erfasst; ein erneuter before-Aufruf stellt keinen alten
-Quellstand wieder her.
+## Interaktiver HTML-Workflow
 
-Mit `--stage after --pdf-smoke` erzeugt das Skript eine lokale synthetische Test-PDF
-und ausschließlich temporäre Testkatalog-/Artefaktnachweise unter dem Testtempordner.
-Es verändert keine Repositoryfreigaben. Der echte UI-PDF-Schalter wird aktiviert;
-der Lauf verlangt mindestens einen tatsächlich gerenderten PDF-Canvas. Ein separater
-Screenshot und das Originprotokoll liegen unter `reports/frontend/pdf-smoke/`.
-Die Sichtprüfung bestätigte die gerenderte Originalseite und ausschließlich den
-lokalen Streamlit-Origin. Dies ist keine allgemeine PDF-Sicherheitsabnahme.
+Der aktuelle Atlas wurde auf eindeutige IDs, vorhandene Controls, externe Ressourcen
+und JavaScript-Syntax geprüft. Ein DOM-Testdouble prüft sechs Ansichten, Drilldown,
+Optionalfilter, Technikdetails, Pfeiltasten und Präsentationsmodus.
+Die tatsächliche Browser-Sichtprüfung war wegen nicht verfügbarem Browser-Host und
+abgelaufener nativer Sitzung blockiert. Dafür werden keine Screenshots oder
+bestandenen visuellen Abnahmen behauptet.
 
-Aktuelle Ergebnisse und verbleibende Einschränkungen stehen in
-[limitations.md](limitations.md). Ein lokaler grüner Lauf ist kein ausgeführter
-GitHub-Workflow, Docker-Image-Build oder Merge-Schutz-Nachweis.
+## Noch zu prüfen
 
-## Ergebnis vom 28.11.2026
+- Vollständiger Tastaturdurchlauf, sichtbarer Fokus und verständliche Feld-/Fehlerlabels.
+- Screenreader, Zoom, Kontrast, lange Inhalte sowie Desktop-/Tablet-/schmale Ansichten.
+- Bedienung der Original-PDF und eine bestätigte Geometrie für Belegmarkierungen.
+- Menschliche Evidenzprüfung vor Delta und ausdrückliche Übernahmeentscheidungen.
+- Zielhost, reale Modellartefakte, unterstützte Browser und Parsergrenzen.
 
-940 Tests bestanden, 87,05 % kombinierte Coverage. Die frühere Suite blieb erhalten;
-veraltete UI-Verträge wurden auf den neuen Anlageassistenten und auf tatsächliche
-geschützte Evidence-API-Antworten umgestellt. Neue Tests decken insbesondere
-Falllisten-ACL/Embargo, Original-PDF-Integrität, wiederherstellbaren Sitzungsentwurf,
-unveränderte Erstfreigabe sowie Snapshotherkunft und Originalspannen der Quellenansicht ab.
+Barrierefreiheit bleibt Entwicklungsziel, keine bestätigte WCAG-Konformität.
+[Frontendarchitektur](architecture.md) · [Funktionsstand](../architecture/implementation_status.md).

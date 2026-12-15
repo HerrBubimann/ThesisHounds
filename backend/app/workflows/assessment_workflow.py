@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import time
 from contextlib import suppress
 from copy import deepcopy
 from uuid import uuid4
@@ -9,6 +10,7 @@ from uuid import uuid4
 from app.agents.academic_review import AcademicReviewServices
 from app.assessments import integrity
 from app.assessments.ai_review import AISecondReviewer
+from app.assessments.catalog import ScientificCatalog
 from app.assessments.comparison_view import build_comparison
 from app.assessments.coverage import assessment_coverage, check_coverage
 from app.assessments.data import (
@@ -18,8 +20,11 @@ from app.assessments.data import (
     ReviewTimeSummary,
 )
 from app.assessments.diagnostics import review_failure
+from app.assessments.evidence_graph import build_graph, enrich_graph
+from app.assessments.evidence_store import EvidenceStore
 from app.assessments.evidence_view import build_evidence, finding_view
 from app.assessments.feedback import feedback_state
+from app.assessments.methods import MethodRegistry
 from app.assessments.profile_registry import AssessmentProfile, ProfileRegistry
 from app.assessments.provenance import content_digest, review_snapshot, snapshot
 from app.assessments.provenance_view import build_provenance
@@ -54,10 +59,12 @@ from app.assessments.state import (
     transition_ai,
 )
 from app.assessments.status import build_status
+from app.assessments.verification import scientific_review
 from app.assessments.workspace_view import build_workspace
 from app.config import Settings
 from app.core.configuration import RuntimeConfig
 from app.evaluation.metrics import feedback_codes
+from app.knowledge.reference_library import ReferenceLibrary
 from app.knowledge.registry import InstitutionalRegistry
 from app.llm.errors import APIErrorCode, LLMError
 from app.llm.gateway import CallBudget, LLMGateway
@@ -90,6 +97,10 @@ class AssessmentWorkflow:
             settings.config_dir / "institutions" / "dhbw" / "mosbach" / "academic_context"
         )
         self.records: dict[str, Assessment] = {}
+        self.evidence_store = EvidenceStore()
+        self.scientific_catalog = ScientificCatalog()
+        self.methods = MethodRegistry(settings.config_dir / "method_profiles")
+        self.reference_library = ReferenceLibrary.load(settings.config_dir / "reference_library")
         self.tasks: dict[str, asyncio.Task] = {}
         self.legacy_active = lambda: 0
         self.access = AccessControl()
@@ -122,6 +133,7 @@ class AssessmentWorkflow:
                     self.records.pop(key)
                     self.tasks.pop(key, None)
                     self.access.remove(key)
+                    self.evidence_store.delete_case(key)
 
     def get(self, assessment_id: str) -> Assessment:
         self.access.require(assessment_id)
@@ -149,7 +161,8 @@ class AssessmentWorkflow:
 
     validate_human = staticmethod(integrity.validate_human)
 
-    ledger = staticmethod(integrity.ledger)
+    def ledger(self, record, origin, content):
+        integrity.ledger(record, origin, content, store=self.evidence_store)
 
     event = staticmethod(integrity.event)
 
@@ -381,6 +394,20 @@ class AssessmentWorkflow:
         active = sum(not t.done() for t in self.tasks.values()) + self.legacy_active()
         if active >= self.config.limits.max_active_runs:
             raise LLMError(429, "Maximale Anzahl aktiver Analysen erreicht.")
+        record.review_job_id = self.evidence_store.enqueue(
+            record.id,
+            "independent-review",
+            {
+                "binding": record.confirmed_binding,
+                "models": self.config.agents.model_dump(),
+                "methods": self.methods.version,
+                "prompt": "criterion-review.v3",
+                "workflow": "scientific-review.v5",
+                "security_review": content_digest(record.security_decisions),
+            },
+            max_attempts=1,
+            deadline=time.time() + self.config.limits.run_timeout_seconds + 5,
+        )
         transition_ai(record, AIReviewState.RUNNING)
         self.event(record, "AI_STARTED")
         self.tasks[assessment_id] = asyncio.create_task(self._review(record))
@@ -388,6 +415,12 @@ class AssessmentWorkflow:
 
     async def _review(self, record: Assessment):
         limits = self.config.limits
+        claim = self.evidence_store.claim(
+            record.id, record.review_job_id, lease_seconds=min(3600, limits.run_timeout_seconds + 5)
+        )
+        if not claim:
+            record.ai_state, record.terminal = AIReviewState.FAILED, TerminalState.FAILED
+            return
         try:
             async with asyncio.timeout(limits.run_timeout_seconds):
                 if limits.semantic_injection_model_id and not record.semantic_security_checked:
@@ -416,9 +449,19 @@ class AssessmentWorkflow:
                         )
                         transition_ai(record, AIReviewState.PENDING)
                         self.event(record, "SECURITY_REVIEW_REQUIRED")
+                        self.evidence_store.finish(
+                            record.id,
+                            record.review_job_id,
+                            claim,
+                            "",
+                            error="SECURITY_REVIEW_REQUIRED",
+                        )
+                        record.review_job_id = ""
                         return
                 document = record.document.model_copy(deep=True)
                 profile = record.profile.model_copy(deep=True)
+                record.evidence_graph = build_graph(document)
+                self.evidence_store.put_graph(record.evidence_graph)
                 bundle = await self.academic.run_checks(
                     document,
                     profile,
@@ -429,6 +472,7 @@ class AssessmentWorkflow:
                         profile,
                         record.budget,
                         architecture=record.architecture,
+                        graph=record.evidence_graph,
                         academic_context=deepcopy(record.academic_context),
                     ),
                     slots=self.check_slots,
@@ -459,6 +503,32 @@ class AssessmentWorkflow:
             record.language_checks = language if isinstance(language, list) else [language]
             self.validate_binding(record)
             record.ai = result
+            record.evidence_graph = enrich_graph(document, record.evidence_graph, result)
+            self.evidence_store.put_graph(record.evidence_graph)
+            record.scientific_review = scientific_review(
+                document,
+                profile,
+                record.evidence_graph,
+                result,
+                method_version=self.methods.version,
+                reference_version=content_digest(
+                    [
+                        record.provenance_snapshot["bibliographic_snapshot"],
+                        self.reference_library.version,
+                    ]
+                ),
+            )
+            self.evidence_store.verification(
+                record.id,
+                record.evidence_graph.id,
+                record.scientific_review["verification_events"],
+            )
+            record.scientific_snapshot_hash = content_digest(
+                {
+                    "graph": record.evidence_graph.model_dump(),
+                    "review": record.scientific_review,
+                }
+            )
             transition_ai(record, AIReviewState.COMPLETED)
             record.ai_snapshot = review_snapshot(
                 record, "AI_INDEPENDENT_REVIEW", [f.model_dump() for f in record.ai]
@@ -469,8 +539,14 @@ class AssessmentWorkflow:
                 {"review_id": json.loads(record.ai_snapshot)["review_id"]},
             )
             self.event(record, "AI_COMPLETED")
+            self.evidence_store.finish(
+                record.id, record.review_job_id, claim, record.scientific_snapshot_hash
+            )
         except asyncio.CancelledError:
             transition_ai(record, AIReviewState.CANCELLED)
+            self.evidence_store.finish(
+                record.id, record.review_job_id, claim, "", error="CANCELLED"
+            )
             raise
         except Exception as exc:
             # Never expose partial findings or model/upstream exceptions.
@@ -478,6 +554,23 @@ class AssessmentWorkflow:
             record.terminal = TerminalState.FAILED
             record.failure = review_failure(exc)
             self.event(record, "AI_FAILED", failure=record.failure)
+            with suppress(LLMError):
+                self.evidence_store.finish(
+                    record.id, record.review_job_id, claim, "", error="INDEPENDENT_REVIEW_FAILED"
+                )
+
+    def scientific_evidence(self, assessment_id):
+        record = self.released(assessment_id)
+        if not record.evidence_graph:
+            raise LLMError(409, "LEGACY_EVIDENCE_GRAPH_UNAVAILABLE")
+        return {
+            "graph": record.evidence_graph.model_dump(),
+            "review": deepcopy(record.scientific_review),
+            "question_coverage": self.scientific_catalog.coverage(record.profile.work_type),
+            "job_coverage": self.evidence_store.coverage(record.id),
+            "catalog_status": "DRAFT_APPROVAL_REQUIRED",
+            "classification": record.classification,
+        }
 
     def release_ai(self, assessment_id: str) -> dict:
         self.access.require(assessment_id, "review")
@@ -589,7 +682,10 @@ class AssessmentWorkflow:
 
     def comparison(self, assessment_id: str) -> dict:
         record = self.released(assessment_id)
-        return build_comparison(record, self.local_checks(record)["citations"])
+        result = build_comparison(record, self.local_checks(record)["citations"])
+        if record.scientific_snapshot_hash:
+            result["scientific_evidence"] = self.scientific_evidence(assessment_id)
+        return result
 
     workspace = staticmethod(build_workspace)
 
@@ -597,7 +693,9 @@ class AssessmentWorkflow:
         self.access.require(assessment_id, "review")
         record = self.released(assessment_id)
         self.writable(record)
-        return add_note(record, note, self.workspace(record)["questions"])
+        return add_note(
+            record, note, self.workspace(record)["questions"], store=self.evidence_store
+        )
 
     def confirm_method(self, assessment_id: str, confirmation: MethodConfirmation):
         self.access.require(assessment_id, "review")
@@ -830,6 +928,14 @@ class AssessmentWorkflow:
                 "decision": entry,
                 "initial_human": human,
                 "ai_finding_ids": sorted(available),
+                "selected_finding_versions": [
+                    {
+                        "finding_id": fid,
+                        "version": 1,
+                        "scientific_snapshot": record.scientific_snapshot_hash or "legacy",
+                    }
+                    for fid in sorted(selected)
+                ],
                 "ai_snapshot_id": json.loads(record.ai_snapshot)["review_id"]
                 if record.ai_snapshot
                 else None,
@@ -975,6 +1081,7 @@ class AssessmentWorkflow:
         self.records.clear()
         self.tasks.clear()
         self.access.assignments.clear()
+        self.evidence_store.close()
 
     async def delete(self, assessment_id: str) -> None:
         self.access.require(assessment_id, "delete")
@@ -993,3 +1100,4 @@ class AssessmentWorkflow:
         self.records.pop(assessment_id, None)
         self.tasks.pop(assessment_id, None)
         self.access.remove(assessment_id)
+        self.evidence_store.delete_case(assessment_id)

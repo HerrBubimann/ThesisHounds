@@ -1,16 +1,14 @@
 # CI/CD-Pipeline und Merge-Schutz
 
-<!-- documentation-review: 2026-12-10 -->
-> Technischer Abgleich **10.12.2026** · [Projektstand](project_status.md) · [Aktuelle Prüfnachweise](validation.md).
-> Der bestehende Code-Quality-Job prüft zusätzlich sämtliche internen Markdown-Dateiziele und Abschnittsanker. Der Name thesishounds-ci-gate und die 80-Prozent-Coveragegrenze bleiben erhalten.
-<!-- /documentation-review -->
+## Evidenzfundament und Dependency-Bereinigung, 12.–13.12.2026
 
-Aktualisierung 10.12.2026: Der vorhandene Job `code-quality` führt zusätzlich
-`python infrastructure/scripts/check_documentation.py` aus. Die Prüfung verwendet
-ausschließlich das Git-Inventar projektverwalteter Markdown-Dateien und lokale Dateiziele/
-Abschnittsanker; keine externen Webseiten oder Pakete werden dafür abgerufen.
-Ein fehlendes Inventar oder ein kaputter Verweis führt zum Fehler. Über `run_ci.py lint`
-gilt derselbe Check lokal. Kein zusätzlicher optionaler Job und keine abgeschwächte Gatebedingung.
+Die neuen Vertrags-, SQL-Migrations-, Lease-, Datensatz-, Referenz- und
+Embargotests laufen in den vorhandenen Suiten; Jobs und Coverage-Grenze bleiben
+unverändert. Der feste Legacy-Workflow benötigt kein LangGraph mehr. Die
+gehashten Anwendungslocks enthalten weder orjson noch LangSmith/Remote-Graph-SDK;
+der strikte Dependency-Audit wurde nach der Bereinigung erneut ausgeführt.
+[ADR 012](decisions/012-remove-unused-langgraph-json-dependencies.md).
+Lokale Testergebnisse sind kein erfolgreicher Remote-CI- oder Image-Build-Nachweis.
 
 Ergänzung 27.11.2026: Mosbach-/Import-/Quellen-/Snapshot-/Parsertests laufen in den
 bestehenden Suiten. `privacy-security` führt zusätzlich die Offlinebenchmarks
@@ -26,6 +24,13 @@ Die Pipeline in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) prüft
 Stand der Implementierung: 29.11.2026. Acht Pflichtjobs plus Gate; letzte vorhandene lokale Nachweise unter [validation.md](validation.md). Der Remote-Status ist nicht durch diesen Text verifiziert. Die vLLM-Integration ergänzt nur Tests in den bestehenden Suiten und die statische vLLM-Composeprüfung; Jobs, Gate und Coverage-Grenze sind unverändert. CI startet keinen vLLM-Server und nutzt keine GPU.
 
 ## Auslöser
+
+JUnit-Berichte erfassen den Basiscommit und den Zustand der Arbeitskopie
+(`CLEAN`, `MODIFIED`, `UNKNOWN`). Die Zusammenfassung liest diese Reportwerte und
+nennt bis zu zwanzig betroffene Testfunktionen. Parameter-IDs, Fehlermeldungen,
+Tracebacks und aufgezeichnete Ausgaben werden nicht in die Zusammenfassung kopiert.
+Ein unbekannter Quellstand wird nicht aus einem anderen Lauf ergänzt. Fehlende,
+fehlgeschlagene oder übersprungene Tests lassen das bestehende Gate weiter scheitern.
 
 | Ereignis | Verhalten |
 | --- | --- |
@@ -292,7 +297,7 @@ in dieser lokalen Änderung nicht überprüft.
 Der Docker-Build-Job prüft zusätzlich eine kontrollierte öffentliche Mockadresse
 aus allen drei privaten Netzwerk-Namespaces. Dies ist eine CI-Prüfung, keine
 Hochschulnetzabnahme. Aktuelle Grenzen und lokale Ergebnisse:
-[historischer Privacy-Testbericht](security/privacy_test_results.md) und [aktuelle lokale Validierung](validation.md).
+[Validierungsstand](validation.md) und [aktuelle lokale Validierung](validation.md).
 
 ## Lokale Hilfsziele und vollständiger Workflow
 

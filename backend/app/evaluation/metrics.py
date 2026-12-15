@@ -350,6 +350,27 @@ def planning_metrics(planning, reference):
     }
 
 
+def execution_metrics(findings):
+    """Software accounting only; no substitute for independently adjudicated quality."""
+    flat = [value for finding in findings for value in [finding, *finding.supplemental]]
+    return {
+        "not_executed": sum(
+            f.performance.get("semantic_execution") == "NOT_EXECUTED_NO_CONTEXT" for f in flat
+        ),
+        "context_limited": sum(
+            bool(
+                f.context_trace.get("byte_budget_dropped_chunks")
+                or f.context_trace.get("model_budget_dropped_chunks")
+            )
+            for f in flat
+        ),
+        "unverified_findings": sum(f.evidence_status != "QUOTE_MATCHED" for f in flat),
+        "conflicting_findings": sum(f.conflict for f in flat),
+        "quality_established": False,
+        "scope": "SOFTWARE_EXECUTION_NOT_SCIENTIFIC_QUALITY",
+    }
+
+
 def quality_metrics(
     findings, reference: HumanReferenceSet | None, dataset_hash, profile_hash
 ) -> dict:

@@ -1,0 +1,24 @@
+id: MACHINE_LEARNING
+version: draft.v1
+approval_status: DRAFT
+detection_signals: [documented training procedure, fitted preprocessing, train/test split]
+exclusion_signals: [literature mention only, future work, hypothetical example]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: data_leakage
+    dimension: CONSISTENCY
+    required_evidence_types: [split, preprocessing, training]
+    trigger: applied supervised learning
+    rule_or_module: methodology
+    expected_output: evidence and counterevidence about fit order; no automatic error judgment
+  - id: reproducibility
+    dimension: QUALITY
+    required_evidence_types: [procedure, parameters]
+    trigger: applied empirical method
+    rule_or_module: methodology
+    expected_output: reproducibility questions with original anchors
+exceptions: [exploratory research need not claim predictive generalization]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '2.6']
+reference_ids: []
+test_cases: [ORCH-01, ORCH-02, EVAL-01]

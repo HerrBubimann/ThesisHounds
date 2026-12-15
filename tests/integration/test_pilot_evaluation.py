@@ -36,8 +36,11 @@ def test_generated_pdf_corpus_runs_a_and_e_without_cross_document_repeat_compari
             pilot_dir=corpus_dir,
         )
     )
-    assert report["mocked"] and report["complete"] and len(report["results"]) == 20
-    assert len(report["consistency"]) == 10
+    assert report["mocked"] and not report["complete"] and len(report["results"]) == 20
+    incomplete = [r for r in report["results"] if r["status"] == "ANALYSIS_INCOMPLETE"]
+    assert len(incomplete) == 4 and all(r["architecture"] == "E" for r in incomplete)
+    assert all(r["software_execution"]["not_executed"] > 0 for r in incomplete)
+    assert len(report["consistency"]) == 8
     assert all(len(c["comparisons"]) == 1 for c in report["consistency"])
     assert all(row["quality"]["precision"] is None for row in report["results"])
     assert len({row["source_pdf_sha256"] for row in report["results"]}) == 5

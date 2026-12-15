@@ -11,6 +11,7 @@ from app.agents.agent_registry import AgentRegistry
 from app.assessments.adversarial_verification import ground_finding, verify_finding
 from app.assessments.coverage import check_coverage
 from app.assessments.escalation import plan_escalation
+from app.assessments.evidence_graph import build_graph
 from app.assessments.independent_verification import blind_review
 from app.assessments.profile_registry import AssessmentProfile
 from app.assessments.provenance import content_digest
@@ -104,6 +105,7 @@ class AISecondReviewer:
         max_attempts=None,
         context_bytes=None,
         allowed_pages=None,
+        graph=None,
         rubric_context=None,
     ):
         index = index or LocalContextIndex(document)
@@ -146,6 +148,7 @@ class AISecondReviewer:
                             "context_is_complete": False,
                             "missing_hits_are_not_absence": True,
                             "scientific_aspects": list(ASPECTS),
+                            "evidence_graph_version": graph.id if graph else None,
                             "information_origins": {
                                 "untrusted_pages": "ORIGINAL_DOCUMENT",
                                 "supplemental_focus": "MODEL_INTERPRETATION",
@@ -153,6 +156,7 @@ class AISecondReviewer:
                             },
                         },
                         ensure_ascii=False,
+                        separators=(",", ":"),
                     ),
                 },
             ]
@@ -181,6 +185,7 @@ class AISecondReviewer:
             return (
                 AIObservation(
                     judgment="NOT_ASSESSABLE",
+                    abstention="INSUFFICIENT_EVIDENCE",
                     kind="UNVERIFIABLE",
                     description="Kein geeigneter Kontext im freigegebenen Kontextbudget.",
                     rationale=(
@@ -323,6 +328,7 @@ class AISecondReviewer:
         dynamic: bool = True,
         verification: bool = True,
         planning_mode: PlanningMode | None = None,
+        graph=None,
         academic_context: dict | None = None,
         include_anchors: bool = False,
         use_understanding: bool = True,
@@ -364,6 +370,8 @@ class AISecondReviewer:
         # No human review/store/runtime reference is accepted by this interface.
         available = await self.gateway.available_models(document.classification, "specialist")
         structure = structure_document(document)
+        graph = graph or build_graph(document, structure=structure)
+        graph.require_document(document)
         index = LocalContextIndex(document)
         assignments = {s.id: s.model_id for s in self.config.agents.supervisors}
         findings = []
@@ -456,6 +464,7 @@ class AISecondReviewer:
                     route,
                     index=index,
                     retrieval=retrieval,
+                    graph=graph,
                     rubric_context=rubric_contexts.get(criterion.id),
                 )
                 findings.append(
@@ -602,6 +611,7 @@ class AISecondReviewer:
                         allowed_pages={r["page"] for r in template["resolved_evidence"]}
                         if "resolved_evidence" in template
                         else None,
+                        graph=graph,
                         rubric_context=rubric_contexts.get(criterion.id),
                     )
 
@@ -627,7 +637,15 @@ class AISecondReviewer:
                         - supplement_started
                     )
                     continue
-                execution.update(status="COMPLETED")
+                executed = performance.get("model_calls", 0) > 0
+                execution.update(
+                    status="COMPLETED" if executed else "NOT_EXECUTED_NO_CONTEXT",
+                    model_calls=performance.get("model_calls", 0),
+                    context_reason=trace.get("empty_reason"),
+                )
+                if not executed:
+                    primary.open_questions.append("SUPPLEMENT_NOT_EXECUTED_REQUIRES_HUMAN")
+                    primary.escalation.update(level=4, human_required=True)
                 extra = self._finding(
                     observation,
                     criterion,

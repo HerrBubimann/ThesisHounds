@@ -65,9 +65,9 @@ def run_widget_fragment(ui, widget):
     "field,denied",
     [
         ("Befunde durchsuchen", False),
-        ("Auf dieser Seite suchen", False),
+        ("Im Dokument suchen", False),
         ("Befunde durchsuchen", True),
-        ("Auf dieser Seite suchen", True),
+        ("Im Dokument suchen", True),
         ("Original-PDF anzeigen", False),
         ("Original-PDF anzeigen", True),
     ],
@@ -114,7 +114,7 @@ def test_text_and_finding_filters_do_not_reload_pdf_and_recheck_current_access(f
         assert not ui.exception
         expected = {
             "Befunde durchsuchen": "/comparison",
-            "Auf dieser Seite suchen": "/document",
+            "Im Dokument suchen": "/document",
             "Original-PDF anzeigen": "/original-pdf",
         }[field]
         assert calls == [PATH + expected]

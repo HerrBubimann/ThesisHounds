@@ -7,6 +7,11 @@
 
 Date: 2026-11-26. Status: accepted for synthetic MVP; production authorization pending.
 
+Update 2026-12-13: the independent workflow boundary remains accepted. The fixed
+legacy LangGraph wrapper described below is historical and was replaced by the
+same local Python operation sequence to remove unused vulnerable dependencies;
+see [ADR 012](012-remove-unused-langgraph-json-dependencies.md).
+
 The baseline LangGraph implements AI-only experiments A–D and exposes their results
 through `/runs`. It cannot safely hold a hidden second review without changing those
 experiments and their API contracts.
@@ -51,4 +56,4 @@ The current API also admits registered reviewed-public/synthetic pilot PDFs unde
 strict operator/catalog/model gates. Optional AI criteria have explicit execution states.
 Durable storage, real university identities and private work remain blocked.
 [Current delivery](../architecture/implementation_status.md) ·
-[Supported workflow](../architecture/assessment_mvp.md).
+[Supported workflow](../architecture/human_first_assessment.md).

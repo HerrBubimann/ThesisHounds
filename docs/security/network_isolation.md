@@ -11,7 +11,7 @@ lokale Hosts/Ports sind erlaubt; Redirects, Proxyumgebung, Query-/Fragment-Trick
 und beliebige Clientoptionen werden abgewiesen. Das eigenständige Online-Projekt
 `compose.provision.yaml` enthält keine Verarbeitungsdienste/-netze. Es darf nur mit
 einem nicht aktiven Modell-Volume verwendet werden. Die tatsächliche lokale
-Prüfung und deren Grenzen stehen im [Hardening-Bericht](hardening_results.md).
+Prüfung und deren Grenzen stehen im [Validierungsstand](../validation.md).
 
 Ergänzung 27.11.2026: `compose.grobid.yaml` definiert ein zusätzliches internes
 Parsernetz ohne IPv6, öffentliche DNS-Auflösung, Hostports oder Dokumentenmount.
@@ -86,5 +86,5 @@ privaten Arbeiten abgeleiteten Abfragen. Der Transport benötigt eine getrennte
 Zielhost-/Egressabnahme; die inzwischen acht Composevarianten sind statisch geprüft.
 
 Aktueller vorhandener lokaler Nachweis: [validation.md](../validation.md).
-Historische Netzproben stehen in `privacy_test_results.md`.
+Aktuelle Nachweise und Grenzen stehen in [validation.md](../validation.md).
 Eine Config-Prüfung oder CI-Probe ersetzt keine Hochschulnetzabnahme.

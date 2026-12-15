@@ -1,0 +1,95 @@
+"""Read the existing 4/18/126 draft without activating its scoring/threshold rules."""
+
+from collections import Counter
+from pathlib import Path
+
+import yaml
+from app.assessments.contracts import Answer, QuestionResult
+from app.assessments.provenance import content_digest
+
+CATALOG_PATH = Path(__file__).resolve().parents[3] / "Prüffragen/thesishounds_kriterienkatalog.yaml"
+if not CATALOG_PATH.exists():
+    # The container copies app/ without the repository's backend/ parent.
+    CATALOG_PATH = (
+        Path(__file__).resolve().parents[2] / "Prüffragen/thesishounds_kriterienkatalog.yaml"
+    )
+
+
+class ScientificCatalog:
+    def __init__(self, path=CATALOG_PATH):
+        self.data = yaml.safe_load(Path(path).read_text("utf-8"))
+        self.version = self.data["meta"]["version"]
+        self.digest = content_digest(self.data)
+        self.criteria = {str(c["id"]): c for b in self.data["bloecke"] for c in b["kriterien"]}
+        rows = [(c["id"], q) for c in self.criteria.values() for q in c["pruefragen"]]
+        self.questions = {q["id"]: {**q, "criterion_id": str(cid)} for cid, q in rows}
+        if (len(self.data["bloecke"]), len(self.criteria), len(rows), len(self.questions)) != (
+            4,
+            18,
+            126,
+            126,
+        ):
+            raise ValueError("Scientific catalog identity/count mismatch")
+        if Counter(q["methode"] for q in self.questions.values()) != {
+            "REGEL": 20,
+            "KI+REGEL": 18,
+            "KI": 75,
+            "MENSCH": 13,
+        }:
+            raise ValueError("Scientific catalog method allocation changed")
+
+    def coverage(self, work_type, results=()):
+        if work_type not in self.data["meta"]["arbeitstypen"]:
+            raise ValueError("Unsupported work type")
+        values = {}
+        for result in results:
+            self.validate_result(result)
+            if result.question_id in values:
+                raise ValueError("Duplicate question result")
+            values[result.question_id] = result
+        return [
+            {
+                "question_id": qid,
+                "criterion_id": q["criterion_id"],
+                "method": q["methode"],
+                "work_type": work_type,
+                "requirement_type": q["typ"].get(work_type)
+                if isinstance(q["typ"], dict)
+                else q["typ"],
+                "disposition": "HUMAN_REQUIRED"
+                if q["methode"] == "MENSCH"
+                else "REVIEWED"
+                if qid in values
+                else "BLOCKED_APPROVAL",
+                "reason": "Independent human judgment"
+                if q["methode"] == "MENSCH"
+                else "Validated question result"
+                if qid in values
+                else "Draft catalog; no approved per-question execution rules",
+                "answer": values[qid].answer if qid in values else None,
+            }
+            for qid, q in self.questions.items()
+        ]
+
+    def validate_result(self, value):
+        value = QuestionResult.model_validate(value.model_dump())
+        question = self.questions.get(value.question_id)
+        if not question or question["methode"] == "MENSCH":
+            raise ValueError("Unknown or human-only question")
+        if value.profile_version != self.version:
+            raise ValueError("Question catalog version mismatch")
+        if value.answer == Answer.NOT_APPLICABLE and not question.get("nicht_anwendbar_wenn"):
+            raise ValueError("Question has no N/A exception")
+        return value
+
+
+def migrate_legacy_answer(answer):
+    """Never promote an old yes/no answer to verified scientific evidence."""
+    if answer not in {"ja", "nein", "unklar", "nicht_anwendbar"}:
+        raise ValueError("Unknown legacy answer")
+    return {
+        "answer": Answer.UNCLEAR,
+        "legacy_answer": answer,
+        "provenance": "legacy",
+        "reason": "Revalidation against seven-state contract required",
+    }

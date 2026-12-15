@@ -6,12 +6,24 @@ import json
 import streamlit as st
 
 from frontend.api_client import BackendError, request_backend
-from frontend.design import assessment_phase
-from frontend.evidence import review_explorer
-from frontend.navigation import PILOT_ENGINES
+from frontend.design import assessment_phase, empty_state, label, meta_line, next_step
+from frontend.design import status_badges as badges
+from frontend.evidence import document_reader, review_explorer
+from frontend.navigation import PILOT_ENGINES, close_assessment
+from frontend.report_export import draft_html
 from frontend.retention import render_retention
 from frontend.revision_editor import revision_editor, submit_change
-from frontend.viewmodels import review_failure_message
+from frontend.viewmodels import (
+    HUMAN_FIELD_LIMITS,
+    case_title,
+    criterion_complete,
+    document_label,
+    format_timestamp,
+    human_draft_export,
+    human_review_gaps,
+    next_review_step,
+    review_failure_message,
+)
 
 BASE = "/api/v1/assessments"
 ASSESSABILITY_LABELS = {
@@ -19,13 +31,25 @@ ASSESSABILITY_LABELS = {
     "NOT_APPLICABLE": "Nicht anwendbar",
     "INSUFFICIENT_INFORMATION": "Nicht ausreichend beurteilbar",
 }
+HUMAN_FIELDS = (
+    ("judgment", "judgment"),
+    ("observations", "observations"),
+    ("strengths", "strengths"),
+    ("weaknesses", "weaknesses"),
+    ("rationale", "rationale"),
+    ("open_questions", "questions"),
+    ("references", "references"),
+    ("assessability", "assessability"),
+)
+AI_STATE_MESSAGES = {
+    "PENDING": "KI-Analyse noch nicht gestartet.",
+    "COMPLETED": "KI-Analyse abgeschlossen. Ergebnisse bleiben bis zur "
+    "vollständigen Erstbewertung und Ihrer Freigabe gesperrt.",
+    "FAILED": "KI-Analyse fehlgeschlagen.",
+}
 
 
 def render_assessment_review():
-    st.subheader("Unabhängige Begutachtung")
-    st.caption(
-        "Beispielprofile, keine offiziellen DHBW-Kriterien. Keine echten Arbeiten hochladen."
-    )
     try:
         if "assessment_id" not in st.session_state:
             from frontend.pages import creation_wizard
@@ -34,153 +58,211 @@ def render_assessment_review():
             return
         path = f"{BASE}/{st.session_state.assessment_id}"
         record = request_backend("GET", path)
-        assessment_phase(record)
-        if record.get("expires_at"):
-            render_retention(record["expires_at"])
+        render_case_header(path, record)
+        if record["state"] == "CANCELLED":
+            st.info("Begutachtung abgebrochen.")
+        else:
+            try:
+                render_workflow_stage(path, record)
+            except BackendError as exc:
+                st.error(str(exc))
+        render_case_admin(path, record)
+    except BackendError as exc:
+        st.error(str(exc))
+
+
+def render_case_header(path, record):
+    title, back = st.columns([5, 1], vertical_alignment="bottom")
+    with title:
+        st.markdown('<p class="th-eyebrow">Begutachtung</p>', unsafe_allow_html=True)
+        st.title(case_title(record), anchor=False)
+    back.button("Zur Fallübersicht", on_click=close_assessment, width="stretch")
+    badges(record["state"], record.get("classification", "RESTRICTED"))
+    meta_line(
+        "Fall " + str(record.get("id", path.rsplit("/", 1)[-1]))[:8],
+        document_label(record.get("document_id")),
+        label(record.get("mode", "AI_ASSISTED")),
+        "Zuletzt geändert " + format_timestamp(record.get("updated_at")),
+    )
+    assessment_phase(record)
+    next_step(next_review_step(record))
+    if record.get("expires_at"):
+        render_retention(record["expires_at"])
+
+
+def render_ai_status(path, record):
+    """Workflow status only; generated content stays behind the release gate."""
+    if record.get("mode") == "MANUAL_ONLY":
+        st.info("Rein menschliche Begutachtung ohne KI-Unterstützung.")
+        return
+    if record["ai_state"] == "RUNNING":
+        render_active_status(path)
+        return
+    if record.get("ai_released"):
         st.caption(
-            "Bewertungen liegen nur im flüchtigen RAM. Ein Neustart verliert den Fall; "
-            "Hashes sind kein Nachweis revisionssicherer Archivierung."
+            f"Abgeschlossene KI-Kriterien: {record['criteria_completed']} "
+            f"von {record['criteria_total']}. Ausführungsstand, keine Qualitätsbewertung."
         )
-        pilot_document = record.get("document_id", "synthetic-demo") != "synthetic-demo"
-        inference = record.get("security", {}).get("inference")
-        real_mode = inference in PILOT_ENGINES
-        with st.expander("Betriebsmodus, Dokument und Datenschutz"):
-            st.caption(f"{record['state']} · Infrastruktur: {record['deployment_mode']}")
-            st.caption(
-                f"Schutzklasse: {record.get('classification', 'RESTRICTED')} · "
-                f"Sperrvermerk erkannt: {record.get('sperrvermerk_detected', False)} · "
-                "Zugriff: gemeinsame synthetische Demo-Identität · Speicherung: zeitlich begrenzt"
+        return
+    message, action = st.columns([4, 2], vertical_alignment="center")
+    message.info(AI_STATE_MESSAGES.get(record["ai_state"], "KI-Analyse abgebrochen."))
+    if record["ai_state"] == "PENDING":
+        action.caption(
+            "Die KI erhält keine menschlichen Bewertungsdaten und darf parallel "
+            "zu Ihrer Erstbewertung laufen."
+        )
+        if action.button("Unabhängige KI-Bewertung starten", width="stretch"):
+            request_backend("POST", path + "/ai-review")
+            st.rerun()
+
+
+def render_workflow_stage(path, record):
+    render_ai_status(path, record)
+    if record["ai_state"] == "FAILED":
+        failure = record.get("failure") or {}
+        st.error(review_failure_message(failure.get("code")))
+        st.caption("Nach Klärung der Ursache eine neue Begutachtung anlegen.")
+        if failure.get("id"):
+            st.caption("Fehlerreferenz: " + failure["id"])
+        return
+    if not record["human_completed"]:
+        if record.get("human_import_pending") and path + "_import_preview" not in st.session_state:
+            st.session_state[path + "_import_preview"] = request_backend(
+                "GET", path + "/human-review/import-preview"
             )
-            st.caption(
-                f"Dokument: {record.get('document_classification', 'PUBLIC')} "
-                + (
-                    "(operatorgeprüfte Pilot-PDF)"
-                    if pilot_document
-                    else "(servereigene synthetische Fixture)"
-                )
+        render_human_stage(path, record)
+    elif record.get("mode") == "MANUAL_ONLY":
+        render_manual_final(path, record)
+    elif not record["ai_released"]:
+        st.success(
+            "Menschliche Erstbewertung unveränderlich freigegeben. KI-Inhalte noch gesperrt."
+        )
+        if record["ai_state"] == "COMPLETED":
+            st.write(
+                "Beide unabhängigen Bewertungen liegen vor. Erst mit Ihrer ausdrücklichen "
+                "Freigabe werden KI-Befunde, Belege und Abweichungen sichtbar."
             )
-            st.write("Öffentliche Recherche: deaktiviert · KI-Punktevergabe: deaktiviert")
-            security = record.get("security", {})
-            st.caption(
-                (
-                    "Autorisierte lokale Modellkennungen: "
-                    if real_mode
-                    else "Autorisierte Mock-Modellkennungen: "
-                )
-                + ", ".join(security.get("authorized_demo_models", []))
+            if st.button("Beide Bewertungen zum Vergleich öffnen", type="primary"):
+                request_backend("POST", path + "/release", json={"confirmed": True})
+                st.rerun()
+        render_document_security(path)
+        with st.expander("Dokument erneut lesen"):
+            document_reader(path, record)
+    else:
+        render_comparison(path, record)
+
+
+def render_human_stage(path, record):
+    if record.get("cohort"):
+        render_rules(record.get("institutional_rules", {}))
+    if record.get("human_state") == "HUMAN_REVIEW_PENDING" and st.button(
+        "Bearbeitungsbeginn dokumentieren",
+        help="Optional. Protokolliert nur den Beginn der Erstbewertung; startet keine KI-Prüfung.",
+    ):
+        request_backend("POST", path + "/human-review/start")
+        st.rerun()
+    side_by_side = st.toggle(
+        "Dokument neben der Bewertung anzeigen",
+        value=True,
+        key=path + "_side_by_side",
+        help="Auf schmalen Bildschirmen ausschalten; das Dokument erscheint dann darüber.",
+    )
+    if side_by_side:
+        reader, form = st.columns([5, 6], gap="large")
+        with reader:
+            document_reader(path, record, height=720)
+        with form:
+            render_human(path, record["profile"]["criteria"])
+    else:
+        with st.expander("Dokument lesen"):
+            document_reader(path, record)
+        render_human(path, record["profile"]["criteria"])
+
+
+def render_case_admin(path, record):
+    pilot_document = record.get("document_id", "synthetic-demo") != "synthetic-demo"
+    inference = record.get("security", {}).get("inference")
+    real_mode = inference in PILOT_ENGINES
+    st.divider()
+    st.markdown('<p class="th-eyebrow">Fallverwaltung</p>', unsafe_allow_html=True)
+    refresh, another = st.columns(2)
+    if refresh.button("Begutachtungsstatus aktualisieren", width="stretch"):
+        st.rerun()
+    if another.button(
+        "Weitere Pilotbegutachtung" if pilot_document else "Weitere synthetische Begutachtung",
+        width="stretch",
+    ):
+        del st.session_state.assessment_id
+        st.session_state.pop("evidence_finding", None)
+        st.session_state.page = "Neue Begutachtung"
+        st.rerun()
+    with st.expander("Betriebsmodus, Dokument und Datenschutz"):
+        st.caption(
+            "Beispielprofile, keine offiziellen DHBW-Kriterien. Keine echten Arbeiten hochladen."
+        )
+        st.caption(f"{record['state']} · Infrastruktur: {record.get('deployment_mode')}")
+        st.caption(
+            f"Schutzklasse: {record.get('classification', 'RESTRICTED')} · "
+            f"Sperrvermerk erkannt: {record.get('sperrvermerk_detected', False)} · "
+            "Zugriff: gemeinsame synthetische Demo-Identität · Speicherung: zeitlich begrenzt"
+        )
+        st.caption(
+            f"Dokument: {record.get('document_classification', 'PUBLIC')} "
+            + (
+                "(operatorgeprüfte Pilot-PDF)"
+                if pilot_document
+                else "(servereigene synthetische Fixture)"
             )
-            st.caption(
-                f"Modus: {security.get('mode', 'DEVELOPMENT')} · "
-                f"Inferenz: {security.get('endpoint', 'in-process://demo')} · "
-                "Lokal importierte öffentliche Metadaten · Hochschulfreigabe ausstehend"
+        )
+        st.write("Öffentliche Recherche: deaktiviert · KI-Punktevergabe: deaktiviert")
+        security = record.get("security", {})
+        st.caption(
+            (
+                "Autorisierte lokale Modellkennungen: "
+                if real_mode
+                else "Autorisierte Mock-Modellkennungen: "
             )
-        if record.get("cohort"):
-            render_rules(record.get("institutional_rules", {}))
-        if record.get("human_completed"):
-            render_document_security(path)
+            + ", ".join(security.get("authorized_demo_models", []))
+        )
+        st.caption(
+            f"Modus: {security.get('mode', 'DEVELOPMENT')} · "
+            f"Inferenz: {security.get('endpoint', 'in-process://demo')} · "
+            "Lokal importierte öffentliche Metadaten · Hochschulfreigabe ausstehend"
+        )
         st.caption(
             f"Inferenzmodus: Lokaler {PILOT_ENGINES[inference]}-Pilot; Laufstatus separat prüfen."
             if real_mode
             else "Inferenzmodus: Mock; keine reale Modellinferenz."
         )
-        if not record.get("ai_released"):
-            from frontend.evidence import document_reader
-
-            with st.expander("Dokument vor der unabhängigen Erstbewertung lesen"):
-                document_reader(path, record)
-        if st.button("Begutachtungsstatus aktualisieren"):
-            st.rerun()
-        if st.button(
-            "Weitere Pilotbegutachtung" if pilot_document else "Weitere synthetische Begutachtung"
-        ):
-            del st.session_state.assessment_id
+        st.caption(
+            "Bewertungen liegen nur im flüchtigen RAM. Ein Neustart verliert den Fall; "
+            "Hashes sind kein Nachweis revisionssicherer Archivierung."
+        )
+    if record["state"] not in {"FINALIZED", "FAILED", "CANCELLED"}:
+        with st.expander("Begutachtung abbrechen"):
+            confirmed_cancel = st.checkbox(
+                "Die laufende Begutachtung wirklich abbrechen", key=path + "_cancel"
+            )
+            if st.button("Begutachtung abbrechen", disabled=not confirmed_cancel):
+                request_backend("POST", path + "/cancel")
+                st.rerun()
+    with st.expander("Begutachtung aus dem Backend löschen"):
+        st.caption(
+            "Entfernt diesen flüchtigen Fall und seine Bewertungen. "
+            "Der separat verwaltete öffentliche Pilotkatalog bleibt bestehen."
+        )
+        delete_confirmed = st.checkbox(
+            "Diesen Fall einschließlich Bewertungen löschen", key=path + "_delete"
+        )
+        if st.button("Begutachtung endgültig löschen", disabled=not delete_confirmed):
+            request_backend("DELETE", path)
+            for name in list(st.session_state):
+                if name.startswith(path):
+                    del st.session_state[name]
+            st.session_state.pop("assessment_id", None)
             st.session_state.pop("evidence_finding", None)
+            st.session_state.page = "Dashboard"
             st.rerun()
-        with st.expander("Begutachtung aus dem Backend löschen"):
-            st.caption(
-                "Entfernt diesen flüchtigen Fall und seine Bewertungen. "
-                "Der separat verwaltete öffentliche Pilotkatalog bleibt bestehen."
-            )
-            delete_confirmed = st.checkbox(
-                "Diesen Fall einschließlich Bewertungen löschen", key=path + "_delete"
-            )
-            if st.button("Begutachtung endgültig löschen", disabled=not delete_confirmed):
-                request_backend("DELETE", path)
-                for name in list(st.session_state):
-                    if name.startswith(path):
-                        del st.session_state[name]
-                st.session_state.pop("assessment_id", None)
-                st.session_state.pop("evidence_finding", None)
-                st.session_state.page = "Dashboard"
-                st.rerun()
-        if record["state"] == "CANCELLED":
-            st.info("Begutachtung abgebrochen.")
-            return
-        if record["state"] not in {"FINALIZED", "FAILED"}:
-            with st.expander("Begutachtung abbrechen"):
-                confirmed_cancel = st.checkbox(
-                    "Die laufende Begutachtung wirklich abbrechen", key=path + "_cancel"
-                )
-                if st.button("Begutachtung abbrechen", disabled=not confirmed_cancel):
-                    request_backend("POST", path + "/cancel")
-                    st.rerun()
-        if record["ai_state"] == "RUNNING":
-            render_active_status(path)
-        elif record.get("ai_released"):
-            st.caption(
-                f"Abgeschlossene KI-Kriterien: {record['criteria_completed']} "
-                f"von {record['criteria_total']}. Ausführungsstand, keine Qualitätsbewertung."
-            )
-        else:
-            st.info(
-                {
-                    "PENDING": "KI-Analyse noch nicht gestartet.",
-                    "COMPLETED": "KI-Analyse abgeschlossen. Ergebnisse bleiben bis zur "
-                    "vollständigen Erstbewertung und Ihrer Freigabe gesperrt.",
-                    "FAILED": "KI-Analyse fehlgeschlagen.",
-                }.get(record["ai_state"], "KI-Analyse abgebrochen.")
-            )
-        manual = record.get("mode") == "MANUAL_ONLY"
-        if manual:
-            st.info("Rein menschliche Begutachtung ohne KI-Unterstützung.")
-        if (
-            not manual
-            and record["ai_state"] == "PENDING"
-            and st.button("Unabhängige KI-Bewertung starten")
-        ):
-            request_backend("POST", path + "/ai-review")
-            st.rerun()
-        if record["ai_state"] == "FAILED":
-            failure = record.get("failure") or {}
-            st.error(review_failure_message(failure.get("code")))
-            st.caption("Nach Klärung der Ursache eine neue Begutachtung anlegen.")
-            if failure.get("id"):
-                st.caption("Fehlerreferenz: " + failure["id"])
-            return
-        if not record["human_completed"]:
-            if (
-                record.get("human_import_pending")
-                and path + "_import_preview" not in st.session_state
-            ):
-                st.session_state[path + "_import_preview"] = request_backend(
-                    "GET", path + "/human-review/import-preview"
-                )
-            render_human(path, record["profile"]["criteria"])
-        elif manual:
-            render_manual_final(path, record)
-        elif not record["ai_released"]:
-            st.info(
-                "Menschliche Erstbewertung unveränderlich freigegeben. KI-Inhalte noch gesperrt."
-            )
-            if record["ai_state"] == "COMPLETED" and st.button(
-                "Beide Bewertungen zum Vergleich öffnen"
-            ):
-                request_backend("POST", path + "/release", json={"confirmed": True})
-                st.rerun()
-        else:
-            render_comparison(path, record)
-    except BackendError as exc:
-        st.error(str(exc))
 
 
 def render_academic_context(path):
@@ -223,12 +305,38 @@ def render_academic_context(path):
                     st.caption("Quelle: " + expectation["source"])
 
 
+def human_row(path, criterion):
+    """Current form values of one criterion, as committed to the session state."""
+    key = f"{path}_{criterion['id']}"
+    assessability = st.session_state.get(key + "assessability") or "APPLICABLE"
+    judgment = st.session_state.get(key + "judgment")
+    return {
+        "criterion_id": criterion["id"],
+        "judgment": judgment if assessability == "APPLICABLE" else "NOT_ASSESSABLE",
+        "assessability": assessability,
+        "observations": st.session_state.get(key + "observations") or "",
+        "strengths": st.session_state.get(key + "strengths") or "",
+        "weaknesses": st.session_state.get(key + "weaknesses") or "",
+        "rationale": st.session_state.get(key + "rationale") or "",
+        "open_questions": st.session_state.get(key + "questions") or "",
+        "references": st.session_state.get(key + "references") or "",
+    }
+
+
+def render_human_progress(path, criteria):
+    required = [c for c in criteria if c.get("required", True)]
+    if not required:
+        return
+    done = sum(criterion_complete(human_row(path, c)) for c in required)
+    st.progress(
+        done / len(required),
+        text=f"{done} von {len(required)} Pflichtkriterien vollständig · Stand der letzten "
+        "Speicherung",
+    )
+
+
 def render_human(path, criteria):
-    st.write("Menschliche Erstbewertung")
-    if st.button("Eigene Erstbewertung beginnen"):
-        request_backend("POST", path + "/human-review/start")
-        st.rerun()
-    st.caption("Alle Kriterien bearbeiten; bei fehlenden Informationen NOT_ASSESSABLE wählen.")
+    st.subheader("Ihre unabhängige Erstbewertung")
     st.caption(
         "Nur Pflichtkriterien sind erforderlich. Keine Kritik erfinden: 'Keine wesentlichen "
         "Schwächen festgestellt' ist zulässig. Nicht anwendbare oder nicht ausreichend "
@@ -236,63 +344,97 @@ def render_human(path, criteria):
         "beweist weder das Lesen noch das Verständnis der Arbeit."
     )
     render_academic_context(path)
-    preview = render_human_import(path)
+    preview = st.session_state.get(path + "_import_preview")
+    with st.expander(
+        "Vorhandene Bewertung importieren (JSON, YAML, PDF, DOCX)", expanded=bool(preview)
+    ):
+        preview = render_human_import(path)
     saved = st.session_state.get(path + "_human_draft", {})
-    st.caption(
-        "Entwurf nur in dieser Sitzung. Vor einem Seitenwechsel speichern;"
-        " kein automatischer Backend-Speicher. Beim Sitzungsverlust geht "
-        "der Entwurf verloren."
-    )
+    for criterion in criteria:
+        key = f"{path}_{criterion['id']}"
+        previous = saved.get(criterion["id"], {})
+        for field, suffix in HUMAN_FIELDS:
+            if key + suffix not in st.session_state and previous.get(field) is not None:
+                st.session_state[key + suffix] = previous[field]
+    render_human_progress(path, criteria)
     with st.form(path + "_independent_human_review"):
         rows = []
-        for criterion in criteria:
-            st.write(
-                criterion["description"]
-                + (" · Pflicht" if criterion.get("required", True) else " · Optional")
-            )
+        for index, criterion in enumerate(criteria, 1):
             key = f"{path}_{criterion['id']}"
-            previous = saved.get(criterion["id"], {})
-            for field, suffix in (
-                ("judgment", "judgment"),
-                ("observations", "observations"),
-                ("strengths", "strengths"),
-                ("weaknesses", "weaknesses"),
-                ("rationale", "rationale"),
-                ("open_questions", "questions"),
-                ("references", "references"),
-                ("assessability", "assessability"),
-            ):
-                if key + suffix not in st.session_state and previous.get(field) is not None:
-                    st.session_state[key + suffix] = previous[field]
-            assessability = st.selectbox(
-                "Beurteilbarkeit",
-                list(ASSESSABILITY_LABELS),
-                format_func=ASSESSABILITY_LABELS.get,
-                key=key + "assessability",
-            )
-            judgment = st.selectbox(
-                "Einschätzung",
-                ["POSITIVE", "MIXED", "NEGATIVE", "NOT_ASSESSABLE"],
-                index=None,
-                key=key + "judgment",
-            )
+            required = criterion.get("required", True)
+            with st.container(border=True):
+                st.markdown(f"**{index}. {criterion['description']}**")
+                st.caption(
+                    ("Pflichtkriterium" if required else "Optional") + " · " + criterion["id"]
+                )
+                left, right = st.columns(2)
+                assessability = left.selectbox(
+                    "Beurteilbarkeit",
+                    list(ASSESSABILITY_LABELS),
+                    format_func=ASSESSABILITY_LABELS.get,
+                    key=key + "assessability",
+                )
+                judgment = right.selectbox(
+                    "Einschätzung",
+                    ["POSITIVE", "MIXED", "NEGATIVE", "NOT_ASSESSABLE"],
+                    index=None,
+                    format_func=label,
+                    placeholder="Bitte bewusst wählen",
+                    help="Bei nicht anwendbaren Kriterien wird automatisch "
+                    "'Nicht bewertbar' gespeichert.",
+                    key=key + "judgment",
+                )
+                left, right = st.columns(2)
+                observations = left.text_area(
+                    "Beobachtungen",
+                    max_chars=HUMAN_FIELD_LIMITS["observations"],
+                    help="Pflichtfeld: Was haben Sie in der Arbeit beobachtet?",
+                    key=key + "observations",
+                )
+                rationale = right.text_area(
+                    "Begründung",
+                    max_chars=HUMAN_FIELD_LIMITS["rationale"],
+                    help="Pflichtfeld: Warum kommen Sie zu dieser Einschätzung?",
+                    key=key + "rationale",
+                )
+                with st.expander("Stärken, Kritikpunkte, offene Fragen, Fundstellen (optional)"):
+                    left, right = st.columns(2)
+                    strengths = left.text_area(
+                        "Stärken", max_chars=HUMAN_FIELD_LIMITS["strengths"], key=key + "strengths"
+                    )
+                    weaknesses = right.text_area(
+                        "Kritikpunkte",
+                        max_chars=HUMAN_FIELD_LIMITS["weaknesses"],
+                        key=key + "weaknesses",
+                    )
+                    questions = left.text_area(
+                        "Offene Fragen",
+                        max_chars=HUMAN_FIELD_LIMITS["open_questions"],
+                        key=key + "questions",
+                    )
+                    references = right.text_input(
+                        "Relevante Seiten oder Kapitel",
+                        max_chars=HUMAN_FIELD_LIMITS["references"],
+                        key=key + "references",
+                    )
             row = {
                 "criterion_id": criterion["id"],
                 "judgment": judgment if assessability == "APPLICABLE" else "NOT_ASSESSABLE",
                 "assessability": assessability,
-                "observations": st.text_area("Beobachtungen", key=key + "observations"),
-                "strengths": st.text_area("Stärken", key=key + "strengths"),
-                "weaknesses": st.text_area("Kritikpunkte", key=key + "weaknesses"),
-                "rationale": st.text_area("Begründung", key=key + "rationale"),
-                "open_questions": st.text_area("Offene Fragen", key=key + "questions"),
-                "references": st.text_input(
-                    "Relevante Seiten oder Kapitel", key=key + "references"
-                ),
+                "observations": observations,
+                "strengths": strengths,
+                "weaknesses": weaknesses,
+                "rationale": rationale,
+                "open_questions": questions,
+                "references": references,
             }
-            if criterion.get("required", True) or any(
-                row[field] for field in ("judgment", "observations", "rationale")
-            ):
+            if required or any(row[field] for field in ("judgment", "observations", "rationale")):
                 rows.append(row)
+        st.caption(
+            "Entwurf nur in dieser Sitzung. Vor einem Seitenwechsel speichern;"
+            " kein automatischer Backend-Speicher. Beim Sitzungsverlust geht "
+            "der Entwurf verloren, sofern Sie ihn nicht als Datei sichern."
+        )
         confirmed = st.checkbox(
             "Ich schließe meine unabhängige Erstbewertung ausdrücklich ab.",
             key=path + "_human_confirm",
@@ -305,14 +447,25 @@ def render_human(path, criteria):
             if preview
             else False
         )
-        if st.form_submit_button("Entwurf in Sitzung speichern"):
+        save, release = st.columns(2)
+        if save.form_submit_button("Entwurf in Sitzung speichern", width="stretch"):
             st.session_state[path + "_human_draft"] = {row["criterion_id"]: row for row in rows}
             st.success(
                 "Entwurf in dieser Sitzung gespeichert. Noch keine Erstbewertung freigegeben."
             )
-        if st.form_submit_button("Erstbewertung unveränderlich freigeben"):
+        if release.form_submit_button(
+            "Erstbewertung unveränderlich freigeben", type="primary", width="stretch"
+        ):
             if not confirmed:
                 st.warning("Ausdrückliche Freigabe erforderlich.")
+                return
+            gaps = human_review_gaps(rows)
+            if gaps:
+                st.warning(
+                    "Vor der Freigabe fehlen noch Angaben: "
+                    + "; ".join(f"{criterion}: {', '.join(items)}" for criterion, items in gaps)
+                    + ". Es werden keine Angaben ergänzt oder vorbelegt."
+                )
                 return
             payload = {"criteria": rows, "release": True}
             if preview:
@@ -323,6 +476,28 @@ def render_human(path, criteria):
             request_backend("POST", path + "/human-review", json=payload)
             st.session_state.pop(path + "_human_draft", None)
             st.rerun()
+    render_draft_backup(path)
+
+
+def render_draft_backup(path):
+    saved = st.session_state.get(path + "_human_draft")
+    if not saved:
+        return
+    st.download_button(
+        "Entwurf als JSON-Datei sichern",
+        human_draft_export(saved.values()),
+        file_name=f"erstbewertung-entwurf-{path.rsplit('/', 1)[-1][:8]}.json",
+        mime="application/json",
+        on_click="ignore",
+        key=path + "_draft_backup",
+    )
+    st.caption(
+        "Lokale Sicherung Ihres Sitzungsentwurfs (Schutzklasse RESTRICTED, nicht freigegeben). "
+        "Nach einem Neustart über 'Vorhandene Bewertung importieren' wieder einlesen. "
+        "Vollständig ausgefüllte Kriterien werden ins Formular übernommen; unvollständige "
+        "bleiben aus Sicherheitsgründen leer und stehen im Originaltext der Vorschau. Der "
+        "Import muss erneut geprüft und bestätigt werden."
+    )
 
 
 def render_human_import(path):
@@ -349,22 +524,14 @@ def render_human_import(path):
         st.session_state[path + "_import_confirmed"] = False
         for entry in preview["mapped"]:
             row = entry.get("form_values", {})
-            for field, suffix in (
-                ("judgment", "judgment"),
-                ("observations", "observations"),
-                ("rationale", "rationale"),
-                ("strengths", "strengths"),
-                ("weaknesses", "weaknesses"),
-                ("open_questions", "questions"),
-                ("references", "references"),
-                ("assessability", "assessability"),
-            ):
-                if field in row:
+            for field, suffix in HUMAN_FIELDS:
+                if field in row and row[field] is not None:
                     st.session_state[f"{path}_{entry['criterion_id']}{suffix}"] = row[field]
         st.rerun()
     preview = st.session_state.get(path + "_import_preview")
     if preview:
-        with st.expander("Originaltext, Extraktion und Kriterienzuordnung", expanded=True):
+        render_import_summary(preview)
+        with st.expander("Originaltext und technische Zuordnung"):
             st.text(preview["original_text"])
             st.json(
                 {
@@ -387,43 +554,114 @@ def render_human_import(path):
     return preview
 
 
-def render_manual_final(path, record):
-    if record["state"] == "FINALIZED":
-        render_draft(path)
-        return
-    ids = [c["id"] for c in record["profile"]["criteria"]]
-    decisions = request_backend("GET", path + "/decisions")
-    state = revision_editor(
-        path,
-        "decision",
-        {d["criterion_id"]: d for d in decisions},
-        ids,
-        ["conclusion", "rationale"],
-    )
-    with st.form(path + "_manual_final"):
-        criterion = st.selectbox("Menschliche Entscheidung für", ids)
-        conclusion = st.text_area("Menschliche Schlussfolgerung")
-        rationale = st.text_area("Begründung der Entscheidung")
-        if st.form_submit_button("Entscheidung versioniert speichern") and submit_change(
-            request_backend,
-            path,
-            "/decisions",
+RESOLUTION_LABELS = {
+    "KEEP_HUMAN": "Menschliche Einschätzung beibehalten",
+    "ADOPT_AI": "KI-Befund übernehmen",
+    "MERGE": "Beide Perspektiven zusammenführen",
+    "CORRECT_AI": "KI-Befund korrigieren",
+    "REJECT_AI": "KI-Befund verwerfen",
+    "FURTHER_REVIEW": "Weitere Prüfung erforderlich",
+    "LEAVE_OPEN": "Bewusst offen lassen",
+}
+
+
+def criterion_names(record):
+    return {c["id"]: c.get("description", c["id"]) for c in record["profile"]["criteria"]}
+
+
+def render_saved_decisions(decisions, ids, names):
+    saved = {d["criterion_id"]: d for d in decisions}
+    st.dataframe(
+        [
             {
-                "criterion_id": criterion,
-                "include_ai_finding": False,
-                "conclusion": conclusion,
-                "rationale": rationale,
-                "resolution": "KEEP_HUMAN",
-            },
-            state,
-            criterion,
-        ):
-            st.rerun()
-    if record["state"] == "READY_FOR_FINALIZATION":
-        render_draft(path)
-        if st.button("Gutachtenentwurf abschließend menschlich freigeben"):
-            request_backend("POST", path + "/finalize", json={"confirmed": True})
-            st.rerun()
+                "Kriterium": names.get(key, key),
+                "Status": "Gespeichert" if key in saved else "Offen",
+                "Version": saved.get(key, {}).get("revision") or "–",
+                "Schlussfolgerung": saved.get(key, {}).get("conclusion") or "",
+            }
+            for key in ids
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+    open_count = sum(key not in saved for key in ids)
+    st.caption(
+        f"{len(ids) - open_count} von {len(ids)} Schlussentscheidungen gespeichert. "
+        "Gespeicherte Entscheidungen bestätigen keine wissenschaftliche Richtigkeit."
+    )
+
+
+def render_finalization(path, record):
+    if record["state"] == "FINALIZED":
+        render_draft(path, record)
+        return
+    if record["state"] != "READY_FOR_FINALIZATION":
+        empty_state(
+            "Gutachtenentwurf noch nicht verfügbar",
+            "Zuerst für jedes Kriterium eine eigene Schlussentscheidung speichern. "
+            "Danach entsteht der deterministische Entwurf aus Ihren Entscheidungen.",
+        )
+        return
+    render_draft(path, record)
+    st.info(
+        "Mit der Freigabe wird der Entwurf menschlich abgeschlossen. Danach sind keine "
+        "weiteren Entscheidungen in diesem Fall möglich."
+    )
+    if st.button("Gutachtenentwurf abschließend menschlich freigeben", type="primary"):
+        request_backend("POST", path + "/finalize", json={"confirmed": True})
+        st.rerun()
+
+
+def render_manual_final(path, record):
+    names = criterion_names(record)
+    ids = list(names)
+    if record["state"] == "FINALIZED":
+        render_draft(path, record)
+        return
+    decisions = request_backend("GET", path + "/decisions")
+    decision_tab, report_tab, more_tab = st.tabs(
+        ["Schlussentscheidungen", "Gutachtenentwurf", "Weitere Prüfungen"]
+    )
+    with decision_tab:
+        render_saved_decisions(decisions, ids, names)
+        state = revision_editor(
+            path,
+            "decision",
+            {d["criterion_id"]: d for d in decisions},
+            ids,
+            ["conclusion", "rationale"],
+        )
+        with st.form(path + "_manual_final"):
+            criterion = st.selectbox(
+                "Menschliche Entscheidung für",
+                ids,
+                format_func=lambda key: f"{key} · {names.get(key, key)}",
+            )
+            conclusion = st.text_area("Menschliche Schlussfolgerung", max_chars=1000)
+            rationale = st.text_area("Begründung der Entscheidung", max_chars=1000)
+            if st.form_submit_button(
+                "Entscheidung versioniert speichern", type="primary"
+            ) and submit_change(
+                request_backend,
+                path,
+                "/decisions",
+                {
+                    "criterion_id": criterion,
+                    "include_ai_finding": False,
+                    "conclusion": conclusion,
+                    "rationale": rationale,
+                    "resolution": "KEEP_HUMAN",
+                },
+                state,
+                criterion,
+            ):
+                st.rerun()
+    with report_tab:
+        render_finalization(path, record)
+    with more_tab:
+        render_document_security(path)
+        if record.get("cohort"):
+            render_rules(record.get("institutional_rules", {}))
 
 
 @st.fragment(run_every="5s")
@@ -438,177 +676,385 @@ def render_active_status(path):
         st.rerun()
 
 
-def render_comparison(path, record):
-    comparison = request_backend("GET", path + "/comparison")
-    combined = comparison.get("combined_result", {})
-    if combined:
-        with st.expander("Gemeinsames Ergebnis aller Prüfungen"):
-            st.write("Status:", combined.get("status"))
-            st.write("Prüfungen:", combined.get("checks", {}))
-            st.write("Widersprüchliche Befunde:", combined.get("conflicting_finding_ids", []))
-            st.write(
-                "Nicht bewertbare Kriterien:", combined.get("not_assessable_criterion_ids", [])
-            )
-            st.write("Quellenstatus:", combined.get("source_status_counts", {}))
-            st.write("Einschränkungen:", combined.get("limitations", []))
-            st.caption(
-                "Die fachliche Gesamtbewertung bleibt beim Menschen. "
-                "Übereinstimmende Verfahren bestätigen keine wissenschaftliche Richtigkeit."
-            )
-        with st.expander("Fundstellenvergleich und Zitierformat"):
-            st.json(comparison.get("retrieval_comparison", {}))
-            st.json(comparison.get("citation_style", {}))
+def readable(value):
+    if isinstance(value, dict):
+        return ", ".join(f"{key}: {readable(item)}" for key, item in value.items()) or "keine"
+    if isinstance(value, list | tuple | set):
+        return ", ".join(readable(item) for item in value) or "keine"
+    if value is None or value == "":
+        return "keine"
+    return str(value)
+
+
+def fact_table(rows):
+    st.dataframe(
+        [{"Aspekt": title, "Stand": readable(value)} for title, value in rows],
+        hide_index=True,
+        width="stretch",
+    )
+
+
+def render_coverage(comparison):
     coverage = comparison.get("coverage", {})
     if coverage.get("status") == "INCOMPLETE":
         st.warning("Analyse unvollständig: Abdeckung und offene menschliche Prüfungen beachten.")
-    if coverage.get("status"):
-        with st.expander("Abdeckung und offene Prüfungen"):
-            st.write("Bearbeitete Pflichtkriterien:", coverage.get("required_reviewed", []))
-            st.write("Bearbeitete optionale Kriterien:", coverage.get("optional_reviewed", []))
-            st.write("Nicht bewertbar:", coverage.get("not_assessable", []))
-            st.write("Offene menschliche Entscheidungen:", coverage.get("open_human_decisions", []))
-            st.write("Lokal nicht überprüfbare Quellen:", coverage.get("unverifiable_sources", []))
-            st.write("Teilanalysen mit Fehlern:", coverage.get("failed_subanalyses", []))
-            st.write("Unverarbeitete Textbereiche:", coverage.get("unprocessed_regions", []))
-            st.caption("Ausgewählter Textkontext belegt keine wissenschaftliche Vollständigkeit.")
-    if record.get("cohort"):
-        render_academic(path, record)
-    review_explorer(path, record, comparison)
-    render_finding_feedback(path, comparison, writable=record["state"] != "FINALIZED")
-    with st.expander("Analyseherkunft und Ressourcen"):
-        if st.button("Geschützte Provenance anzeigen"):
-            provenance = request_backend("GET", path + "/provenance")
-            render_adaptive_planning(provenance.get("adaptive_planning"))
-            st.text(json.dumps(provenance, ensure_ascii=False, indent=2))
-        if st.button("Menschlichen Entscheidungsverlauf anzeigen"):
-            st.json(request_backend("GET", path + "/decision-ledger"))
-    for entry in comparison["discussion"]:
-        st.text(f"Frage: {entry['question']}\nPrüfung: {entry['answer']}")
-    if record["state"] == "FINALIZED":
-        render_draft(path)
+    if not coverage.get("status"):
         return
+    with st.expander("Abdeckung und offene Prüfungen"):
+        fact_table(
+            [
+                ("Bearbeitete Pflichtkriterien", coverage.get("required_reviewed", [])),
+                ("Bearbeitete optionale Kriterien", coverage.get("optional_reviewed", [])),
+                ("Nicht bewertbar", coverage.get("not_assessable", [])),
+                ("Offene menschliche Entscheidungen", coverage.get("open_human_decisions", [])),
+                ("Lokal nicht überprüfbare Quellen", coverage.get("unverifiable_sources", [])),
+                ("Teilanalysen mit Fehlern", coverage.get("failed_subanalyses", [])),
+                ("Unverarbeitete Textbereiche", coverage.get("unprocessed_regions", [])),
+            ]
+        )
+        st.caption("Ausgewählter Textkontext belegt keine wissenschaftliche Vollständigkeit.")
+
+
+def render_combined(comparison):
+    combined = comparison.get("combined_result", {})
+    if not combined:
+        return
+    with st.expander("Gemeinsames Ergebnis aller Prüfungen"):
+        fact_table(
+            [
+                ("Status", combined.get("status")),
+                ("Prüfungen", combined.get("checks", {})),
+                ("Widersprüchliche Befunde", combined.get("conflicting_finding_ids", [])),
+                ("Nicht bewertbare Kriterien", combined.get("not_assessable_criterion_ids", [])),
+                ("Quellenstatus", combined.get("source_status_counts", {})),
+                ("Einschränkungen", combined.get("limitations", [])),
+            ]
+        )
+        st.caption(
+            "Die fachliche Gesamtbewertung bleibt beim Menschen. "
+            "Übereinstimmende Verfahren bestätigen keine wissenschaftliche Richtigkeit."
+        )
+    with st.expander("Fundstellenvergleich und Zitierformat"):
+        st.json(comparison.get("retrieval_comparison", {}))
+        st.json(comparison.get("citation_style", {}))
+
+
+def render_decision_workspace(path, record, comparison):
+    names = criterion_names(record)
     ids = [row["criterion_id"] for row in comparison["criteria"]]
-    with st.form(path + "_criterion_discussion"):
-        criterion = st.selectbox("Kriterium für die Diskussion", ids)
-        question = st.text_area("Frage / Gegenargument")
-        if st.form_submit_button("Diskutieren"):
-            try:
-                request_backend(
-                    "POST",
-                    path + "/discussion",
-                    json={"criterion_id": criterion, "question": question},
-                )
-            except BackendError as exc:
-                st.error(str(exc))
-            else:
-                st.rerun()
+    st.subheader("Schlussentscheidungen")
+    render_saved_decisions(comparison.get("decisions", []), ids, names)
+    for entry in comparison["discussion"]:
+        with st.container(border=True):
+            st.text(f"Frage: {entry['question']}\nPrüfung: {entry['answer']}")
+    if record["state"] == "FINALIZED":
+        return
+    with st.expander("Frage oder Gegenargument festhalten", expanded=not comparison["discussion"]):
+        with st.form(path + "_criterion_discussion"):
+            criterion = st.selectbox(
+                "Kriterium für die Diskussion",
+                ids,
+                format_func=lambda key: f"{key} · {names.get(key, key)}",
+            )
+            question = st.text_area("Frage / Gegenargument", max_chars=1000)
+            if st.form_submit_button("Diskutieren"):
+                try:
+                    request_backend(
+                        "POST",
+                        path + "/discussion",
+                        json={"criterion_id": criterion, "question": question},
+                    )
+                except BackendError as exc:
+                    st.error(str(exc))
+                else:
+                    st.rerun()
     if not comparison["discussion"]:
         st.info(
             "Freie Diskussionsfragen und menschliche Bewertungen sind RESTRICTED. "
-            "Im Entwicklungsmodus ist die Weitergabe an Modelle gesperrt."
+            "Im Entwicklungsmodus ist die Weitergabe an Modelle gesperrt. Schlussentscheidungen "
+            "werden nach einer dokumentierten Prüfung freigeschaltet."
         )
-        if st.button("Ohne KI-Diskussion menschlich prüfen"):
+        if st.button("Ohne KI-Diskussion menschlich prüfen", type="primary"):
             request_backend("POST", path + "/manual-review", json={"confirmed": True})
             st.rerun()
-
-    if comparison["discussion"]:
-        decision_state = revision_editor(
-            path,
-            "decision",
-            {d["criterion_id"]: d for d in comparison["decisions"]},
-            ids,
-            ["conclusion", "rationale", "include_ai_finding", "resolution", "include_finding_ids"],
+        return
+    decision_state = revision_editor(
+        path,
+        "decision",
+        {d["criterion_id"]: d for d in comparison["decisions"]},
+        ids,
+        ["conclusion", "rationale", "include_ai_finding", "resolution", "include_finding_ids"],
+    )
+    # Outside the form: the supplemental findings below depend on the chosen criterion.
+    criterion = st.selectbox(
+        "Menschliche Entscheidung für",
+        ids,
+        format_func=lambda key: f"{key} · {names.get(key, key)}",
+        key=path + "_decision_criterion",
+    )
+    extras = [
+        f
+        for row in comparison["criteria"]
+        for f in (row.get("ai") or {}).get("supplemental", [])
+        if f["criterion_id"] == criterion
+    ]
+    with st.form(path + "_criterion_decision"):
+        left, right = st.columns(2)
+        include = left.selectbox(
+            "KI-Befund übernehmen?",
+            ["Ja", "Nein"],
+            index=None,
+            placeholder="Bitte bewusst wählen",
         )
-        with st.form(path + "_criterion_decision"):
-            criterion = st.selectbox("Menschliche Entscheidung für", ids)
-            include = st.selectbox("KI-Befund übernehmen?", ["Ja", "Nein"], index=None)
-            resolution = st.selectbox(
-                "Fachliche Konfliktentscheidung (optional)",
-                [
-                    "KEEP_HUMAN",
-                    "ADOPT_AI",
-                    "MERGE",
-                    "CORRECT_AI",
-                    "REJECT_AI",
-                    "FURTHER_REVIEW",
-                    "LEAVE_OPEN",
-                ],
-                index=None,
-            )
-            extras = [
-                f
-                for row in comparison["criteria"]
-                for f in (row.get("ai") or {}).get("supplemental", [])
-            ]
-            selected_extras = st.multiselect(
-                "Zusätzliche Befunde des gewählten Kriteriums übernehmen",
-                [f["finding_id"] for f in extras if f["criterion_id"] == criterion],
-                format_func=lambda key: next(
-                    f["criterion_id"] + ": " + f["description"]
-                    for f in extras
-                    if f["finding_id"] == key
-                ),
-            )
-            conclusion = st.text_area("Menschliche Schlussfolgerung")
-            rationale = st.text_area("Begründung der Entscheidung")
-            if st.form_submit_button("Entscheidung versioniert speichern"):
-                if include is None:
-                    st.warning("Übernahmeentscheidung ausdrücklich auswählen.")
-                else:
-                    if submit_change(
-                        request_backend,
-                        path,
-                        "/decisions",
-                        {
-                            "criterion_id": criterion,
-                            "include_ai_finding": include == "Ja",
-                            "conclusion": conclusion,
-                            "rationale": rationale,
-                            "include_finding_ids": selected_extras,
-                            "resolution": resolution,
-                        },
-                        decision_state,
-                        criterion,
-                    ):
-                        st.rerun()
-    if record["state"] == "READY_FOR_FINALIZATION":
-        render_draft(path)
-        if st.button("Gutachtenentwurf abschließend menschlich freigeben"):
-            request_backend("POST", path + "/finalize", json={"confirmed": True})
-            st.rerun()
-    if comparison.get("reviewer_workspace"):
-        render_reviewer_workspace(path, comparison, writable=record["state"] != "FINALIZED")
+        resolution = right.selectbox(
+            "Fachliche Konfliktentscheidung (optional)",
+            list(RESOLUTION_LABELS),
+            index=None,
+            format_func=RESOLUTION_LABELS.get,
+            placeholder="Keine Angabe",
+        )
+        selected_extras = st.multiselect(
+            "Zusätzliche Befunde des gewählten Kriteriums übernehmen",
+            [f["finding_id"] for f in extras],
+            format_func=lambda key: next(
+                f["criterion_id"] + ": " + f["description"]
+                for f in extras
+                if f["finding_id"] == key
+            ),
+            placeholder="Keine zusätzlichen Befunde",
+        )
+        conclusion = st.text_area("Menschliche Schlussfolgerung", max_chars=1000)
+        rationale = st.text_area("Begründung der Entscheidung", max_chars=1000)
+        if st.form_submit_button("Entscheidung versioniert speichern", type="primary"):
+            if include is None:
+                st.warning("Übernahmeentscheidung ausdrücklich auswählen.")
+            elif submit_change(
+                request_backend,
+                path,
+                "/decisions",
+                {
+                    "criterion_id": criterion,
+                    "include_ai_finding": include == "Ja",
+                    "conclusion": conclusion,
+                    "rationale": rationale,
+                    "include_finding_ids": selected_extras,
+                    "resolution": resolution,
+                },
+                decision_state,
+                criterion,
+            ):
+                st.rerun()
 
 
-def render_draft(path):
+def render_comparison(path, record):
+    comparison = request_backend("GET", path + "/comparison")
+    writable = record["state"] != "FINALIZED"
+    overview, evidence, decisions, report, more = st.tabs(
+        [
+            "Übersicht",
+            "Belege & Befunde",
+            "Entscheidungen",
+            "Gutachten",
+            "Weitere Prüfungen",
+        ]
+    )
+    with overview:
+        render_review_overview(comparison)
+        render_coverage(comparison)
+        render_combined(comparison)
+    with evidence:
+        review_explorer(path, record, comparison)
+        render_finding_feedback(path, comparison, writable=writable)
+    with decisions:
+        render_decision_workspace(path, record, comparison)
+        if comparison.get("reviewer_workspace"):
+            render_reviewer_workspace(path, comparison, writable=writable)
+    with report:
+        render_finalization(path, record)
+    with more:
+        scientific = comparison.get("scientific_evidence")
+        if scientific:
+            with st.expander("Wissenschaftliche Evidenz, Katalogabdeckung und Prüfprotokoll"):
+                render_scientific_evidence(scientific)
+        if record.get("cohort"):
+            render_academic(path, record)
+            render_rules(record.get("institutional_rules", {}))
+        render_document_security(path)
+        with st.expander("Analyseherkunft und Ressourcen"):
+            if st.button("Geschützte Provenance anzeigen"):
+                provenance = request_backend("GET", path + "/provenance")
+                render_adaptive_planning(provenance.get("adaptive_planning"))
+                st.text(json.dumps(provenance, ensure_ascii=False, indent=2))
+            if st.button("Menschlichen Entscheidungsverlauf anzeigen"):
+                st.json(request_backend("GET", path + "/decision-ledger"))
+
+
+def render_review_overview(comparison):
+    work = comparison.get("review_worklist")
+    if not work:
+        return
+    st.subheader("Was noch zu prüfen ist")
+    rows = work["criteria"]
+    metrics = {
+        "Schlussentscheidungen offen": work["open_decisions"],
+        "Belege zu prüfen": sum(len(r["unverified_finding_ids"]) for r in rows),
+        "Konfliktbefunde": sum(len(r["conflicting_finding_ids"]) for r in rows),
+        "Prüfschritte ohne Modellaufruf": sum(len(r["not_executed_finding_ids"]) for r in rows),
+    }
+    for column, (title, value) in zip(st.columns(4), metrics.items(), strict=True):
+        column.metric(title, value)
+    st.caption(
+        "Arbeitsstand nach Freigabe. Gespeicherte Entscheidungen bestätigen "
+        "keine wissenschaftliche Richtigkeit."
+    )
+    failed = comparison.get("coverage", {}).get("failed_subanalyses", [])
+    if failed:
+        st.warning(
+            f"{len(failed)} Hinweise auf ausgefallene Teilprüfungen. "
+            "Die betroffenen Kriterien unter Abdeckung und offene Prüfungen nachsehen."
+        )
+    if work["extraction_incomplete"]:
+        st.warning("Extraktionslücken vorhanden. Betroffene Stellen am Original prüfen.")
+    if work["unverifiable_source_count"]:
+        st.info(
+            f"{work['unverifiable_source_count']} Quellen sind lokal nicht verifizierbar. "
+            "Originalquellen manuell prüfen."
+        )
+    with st.expander("Arbeitsliste je Kriterium", expanded=True):
+        st.dataframe(
+            [
+                {
+                    "Kriterium": r["criterion_id"],
+                    "Schlussentscheidung": "Gespeichert" if r["decision_saved"] else "Offen",
+                    "Belege prüfen": len(r["unverified_finding_ids"]),
+                    "Konflikte": len(r["conflicting_finding_ids"]),
+                    "Nicht ausgeführt": len(r["not_executed_finding_ids"]),
+                    "Kontextlücken": len(r["context_issues"]),
+                }
+                for r in rows
+            ],
+            hide_index=True,
+            width="stretch",
+        )
+
+
+def render_scientific_evidence(payload):
+    """Evidence precedes optional coarse differences; no model judgment is preselected."""
+    st.subheader("Evidenz und offene wissenschaftliche Fragen")
+    graph, review = payload["graph"], payload["review"]
+    spans = {s["id"]: s for s in graph["spans"]}
+    st.caption(
+        "Originaltext und Gegenbelege zuerst. Relevanz und Belegsicherheit sind getrennt. "
+        "Modellübereinstimmung bestätigt keine wissenschaftliche Wahrheit."
+    )
+    for finding in review["findings"]:
+        with st.expander("Offene Prüfung · " + finding["description"]):
+            for role, key in (("Beleg", "evidence_ids"), ("Gegenbeleg", "counter_evidence_ids")):
+                for sid in finding[key]:
+                    span = spans[sid]
+                    st.caption(
+                        f"{role} · PDF-Seite {span['page_index'] + 1} · "
+                        f"Zeichen {span['start']}–{span['end']}"
+                    )
+                    st.text(span["exact_text"])
+            st.text(finding["rationale"])
+            st.caption(
+                f"Relevanz: {finding['relevance']} · Belegsicherheit: "
+                f"{finding['evidence_certainty']} · {finding['verification_status']}"
+            )
+            for uncertainty in finding["uncertainties"]:
+                st.text(uncertainty)
+    with st.expander("Katalogabdeckung und Extraktionslücken"):
+        st.caption(
+            "DHBW-Entwurf: 126 Fragen, davon 13 ausschließlich menschlich. "
+            "BLOCKED_APPROVAL bedeutet keine ausgeführte Prüfung."
+        )
+        st.dataframe(payload["question_coverage"], hide_index=True)
+        st.json(graph["quality_report"])
+        st.json(payload["job_coverage"])
+    with st.expander("Wissenschaftliche Beziehungsstruktur und Prüfprotokoll"):
+        st.caption("INFERRED bezeichnet Kandidaten; PRECEDES nur die Dokumentreihenfolge.")
+        st.json(graph["relations"])
+        st.json(review["verification_events"])
+
+
+def render_draft(path, record=None):
+    record = record or {}
     draft = request_backend("GET", path + "/draft")
-    st.subheader("Gutachtenentwurf · Vorschau")
+    finalized = record.get("state") == "FINALIZED"
+    st.subheader("Gutachtenentwurf" + (" · menschlich freigegeben" if finalized else " · Vorschau"))
     st.caption(
         "Gliederung aus dem aktiven Bewertungskatalog. Nur menschliche "
         "Entscheidungen und ausdrücklich übernommene Befunde/Anmerkungen. "
         "Überarbeitungen über die versionierten Kriterienentscheidungen "
         "speichern."
     )
-    st.text(draft["text"])
-    left, right = st.columns(2)
-    left.download_button(
+    with st.container(border=True, height=520):
+        st.text(draft["text"])
+    stem = "gutachtenentwurf-" + path.rsplit("/", 1)[-1][:8]
+    title = "Gutachtenentwurf · " + (
+        case_title(record) if record.get("work_type") else "ThesisHounds"
+    )
+    html, text_file, markdown = st.columns(3)
+    html.download_button(
+        "Druckansicht (HTML) herunterladen",
+        draft_html(draft["text"], title=title, finalized=finalized),
+        file_name=stem + ".html",
+        mime="text/html",
+        on_click="ignore",
+        type="primary",
+        width="stretch",
+        help="Im Browser öffnen und über Drucken als PDF speichern.",
+    )
+    text_file.download_button(
         "Text (TXT) herunterladen",
         draft["text"],
-        file_name="gutachtenentwurf.txt",
+        file_name=stem + ".txt",
         mime="text/plain",
         on_click="ignore",
+        width="stretch",
     )
-    right.download_button(
+    markdown.download_button(
         "Markdown herunterladen",
         draft["text"],
-        file_name="gutachtenentwurf.md",
+        file_name=stem + ".md",
         mime="text/markdown",
         on_click="ignore",
+        width="stretch",
     )
     st.caption(
-        "Lokaler Export in Ihren Downloadordner. Keine Übermittlung an "
-        "externe Systeme. PDF-/DOCX-Export ist nicht angebunden."
+        "Lokaler Export in Ihren Downloadordner. Keine Übermittlung an externe Systeme. "
+        "PDF über die Druckfunktion des Browsers aus der Druckansicht; ein direkter "
+        "DOCX-Export ist nicht angebunden."
     )
+
+
+def render_import_summary(preview):
+    mapped = [entry["criterion_id"] for entry in preview.get("mapped", [])]
+    incomplete = [
+        entry["criterion_id"]
+        for entry in preview.get("mapped", [])
+        if entry.get("requires_manual_completion")
+    ]
+    if mapped:
+        st.success(
+            f"{len(mapped)} Kriterien zugeordnet und ins Formular übernommen: " + ", ".join(mapped)
+        )
+    if incomplete:
+        st.warning(
+            "Unvollständig übernommen, bitte im Formular selbst ergänzen: " + ", ".join(incomplete)
+        )
+    if preview.get("missing_required"):
+        st.warning(
+            "Pflichtkriterien ohne gültige Übernahme: " + ", ".join(preview["missing_required"])
+        )
+    if preview.get("unrecognized") or preview.get("ambiguous"):
+        st.info(
+            f"{len(preview.get('unrecognized', []))} nicht erkannte und "
+            f"{len(preview.get('ambiguous', []))} mehrdeutige Abschnitte wurden nicht übernommen."
+        )
+    for warning in preview.get("warnings", []):
+        st.caption("Extraktionshinweis: " + str(warning))
 
 
 def render_reviewer_workspace(path, comparison, *, writable=True):
@@ -853,7 +1299,7 @@ def render_adaptive_planning(plan):
         st.text(plan.get("rationale", "Keine zusätzlichen Prüfaufträge erstellt."))
     for proposal in plan.get("proposals", []):
         st.text(proposal["name"])
-        st.text("Kriterium: " + proposal.get("criterion_id", proposal["category"]))
+        st.text("Kriterium: " + proposal.get("criterion_id", proposal.get("category", "offen")))
         st.text(
             proposal.get("rationale", "Regelbasierter Vergleich; keine semantische Begründung.")
         )
@@ -861,6 +1307,13 @@ def render_adaptive_planning(plan):
             st.text("Prüfauftrag: " + proposal["task"])
         for ref in proposal.get("resolved_evidence", []):
             st.text(f"Seite {ref['page']}, Zeichen {ref['start']}–{ref['end']}: {ref['quote']}")
+    for execution in plan.get("execution", []):
+        st.text("Ausführung: " + execution.get("status", "UNKNOWN"))
+        if execution.get("status") == "NOT_EXECUTED_NO_CONTEXT":
+            st.warning(
+                "Zusatzprüfung ohne nutzbaren Kontext nicht ausgeführt. "
+                "Manuelle Belegprüfung erforderlich."
+            )
     st.caption("Belegtreffer und Methodeneinordnung beweisen keine fachliche Notwendigkeit.")
 
 

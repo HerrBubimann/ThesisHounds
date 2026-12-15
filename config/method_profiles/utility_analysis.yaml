@@ -1,0 +1,34 @@
+id: UTILITY_ANALYSIS
+version: draft.v1
+approval_status: DRAFT
+detection_signals:
+- criteria
+- weights
+- alternatives
+exclusion_signals:
+- mention only
+- planned without applied procedure
+prerequisites:
+- research objective
+- original procedure evidence
+checks:
+- id: sensitivity
+  dimension: CONSISTENCY
+  required_evidence_types:
+  - decision matrix and weight rationale
+  trigger: expert confirmed applied method
+  rule_or_module: methodology
+  expected_output: anchored questions with uncertainty and counterevidence; no automatic
+    judgment
+exceptions:
+- preferences must be explicit; no universal weighting
+applicable_work_types:
+- PA1
+- PA2
+- BA
+criterion_ids:
+- '2.2'
+- '2.6'
+reference_ids: []
+test_cases:
+- ORCH-01

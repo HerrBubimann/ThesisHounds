@@ -2,7 +2,6 @@ import asyncio
 from typing import TypedDict
 from uuid import uuid4
 
-from langgraph.graph import END, START, StateGraph
 from pydantic import Field
 
 from app.agents.agent_factory import AgentFactory
@@ -40,7 +39,7 @@ class SynthesisOutput(StrictModel):
 
 
 class MasterOrchestrator:
-    """A fixed LangGraph controls all stages; models can propose data, never graph edges."""
+    """A fixed local sequence controls stages; models propose data, never control flow."""
 
     def __init__(
         self,
@@ -376,7 +375,6 @@ class MasterOrchestrator:
             stage("human_review", 1.0)
             return {"stage": "human_review"}
 
-        graph = StateGraph(WorkflowState)
         nodes = {
             "plan": planning,
             "delegate": delegation,
@@ -386,13 +384,6 @@ class MasterOrchestrator:
             "conflicts": conflicts,
             "synthesis": synthesis,
         }
-        previous = START
-        for name, operation in nodes.items():
-            graph.add_node(name, operation)
-            graph.add_edge(previous, name)
-            previous = name
-        graph.add_edge(previous, END)
-        await graph.compile().ainvoke(
-            {"run_id": run.run_id, "stage": "queued"},
-            config={"recursion_limit": 20, "callbacks": []},
-        )
+        state: WorkflowState = {"run_id": run.run_id, "stage": "queued"}
+        for operation in nodes.values():
+            state.update(await operation(state))

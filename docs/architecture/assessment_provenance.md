@@ -1,9 +1,14 @@
 # Herkunft und Konfiguration jeder Begutachtung
 
-<!-- documentation-review: 2026-12-10 -->
-> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
-> Der vollständige Kriterien-/Erwartungskontext ist Teil der Fallbindung. Die lesende Vorabansicht zeigt Standards; die vollständige Ergebnisprovenienz bleibt dem Review-Gate unterworfen.
-<!-- /documentation-review -->
+## Scientific manifest · 2026-12-12
+
+Unified Findings bind document, catalog, graph, extractor, model, prompt, rules,
+method registry and local reference-library versions. Unknown historical provenance
+is `legacy:unknown`. The scientific projection has its own graph/review digest.
+Human final ledger entries bind selected finding IDs/version 1 and this scientific
+snapshot. The ledger chain is checked live and SQL-mirrored. Hashes detect mutation;
+they are not keyed signatures or archival guarantees. Human review never enters
+independent AI module context.
 
 OFF-2/3/4/5: provenancegebundene Analyse und nachvollziehbare menschliche Entscheidungen.
 `GET /api/v1/assessments/{id}/provenance` verlangt dieselbe Zuweisung und gemeinsame

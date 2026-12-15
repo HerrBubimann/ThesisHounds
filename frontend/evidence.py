@@ -5,15 +5,28 @@ import streamlit as st
 from frontend import api_client
 from frontend.api_client import BackendError
 from frontend.design import details, empty_state, label, status_badges
+from frontend.viewmodels import context_issue_message
 
 
-def document_reader(path, record):
-    render_document_text(path, record)
+def document_reader(path, record, *, height=440):
+    render_document_text(path, record, height=height)
     render_original_pdf(path, record.get("source_sha256"))
 
 
+def search_hits(pages, query):
+    """Pages containing the query, case-insensitive; a miss proves no absence."""
+    needle = query.casefold().strip()
+    if not needle:
+        return {}
+    return {
+        page: text.casefold().count(needle)
+        for page, text in pages.items()
+        if needle in text.casefold()
+    }
+
+
 @st.fragment
-def render_document_text(path, record):
+def render_document_text(path, record, height=440):
     try:
         document = api_client.request_backend("GET", path + "/document")
     except BackendError as exc:
@@ -22,13 +35,25 @@ def render_document_text(path, record):
     pages = document["pages"]
     st.subheader("Dokument")
     st.caption("Verifizierter extrahierter Text · kein Layout- oder OCR-Nachweis")
-    page = st.selectbox("Dokumentseite", list(pages), key=path + "_page")
-    search = st.text_input("Auf dieser Seite suchen", key=path + "_document_search", max_chars=200)
+    selector, finder = st.columns([1, 2])
+    page = selector.selectbox(
+        "Dokumentseite",
+        list(pages),
+        key=path + "_page",
+        format_func=lambda key: f"Seite {key} von {len(pages)}",
+    )
+    search = finder.text_input("Im Dokument suchen", key=path + "_document_search", max_chars=200)
     text = pages[page]
     if search:
-        count = text.casefold().count(search.casefold())
-        st.caption(f"{count} Texttreffer auf dieser Seite")
-    with st.container(height=440, border=True):
+        hits = search_hits(pages, search)
+        count = hits.get(page, 0)
+        elsewhere = ", ".join(f"S. {key} ({n})" for key, n in hits.items() if key != page)
+        st.caption(
+            f"{count} Texttreffer auf dieser Seite"
+            + (f" · weitere Treffer: {elsewhere}" if elsewhere else "")
+            + ". Kein Treffer beweist keine Abwesenheit."
+        )
+    with st.container(height=height, border=True):
         st.text(text)
     if document.get("extraction_warnings"):
         st.warning("Extraktionshinweise vorhanden; das Original manuell prüfen.")
@@ -160,6 +185,12 @@ def finding_card(path, finding, feedback):
         status_badges(finding.get("kind"), finding.get("evidence_status"))
         st.text(finding.get("description", "Befund ohne Beschreibung"))
         st.text(finding.get("rationale", "Keine Begründung vorhanden"))
+        issue = context_issue_message(finding.get("context_trace", {}))
+        if issue:
+            st.warning(issue)
+        if finding.get("performance", {}).get("semantic_execution") == "NOT_EXECUTED_NO_CONTEXT":
+            st.warning("Dieser Prüfschritt wurde ohne Modellaufruf zurückgestellt.")
+        st.caption("Unsicherheit: " + label(finding.get("uncertainty", "UNKNOWN")))
         if finding.get("conflict"):
             st.warning("Widersprechende Perspektive vorhanden. Menschliche Klärung erforderlich.")
         st.caption(
@@ -178,6 +209,19 @@ def finding_card(path, finding, feedback):
         if st.button("Textbeleg öffnen", key="evidence_" + finding["finding_id"]):
             st.session_state.evidence_finding = finding["finding_id"]
         render_quality_gate(finding)
+        support, counter = st.columns(2)
+        with support:
+            st.markdown("**Beleg**")
+            st.text(finding.get("quote") or "Keine Originaltextstelle hinterlegt.")
+        with counter:
+            st.markdown("**Gegenbelege**")
+            passages = finding.get("contradicting_evidence") or finding.get("counterevidence") or []
+            if not passages:
+                st.caption(
+                    "Keine Gegenbelege hinterlegt. Das bestätigt keine Widerspruchsfreiheit."
+                )
+            for passage in passages:
+                st.text(str(passage))
         with st.expander("Gegenbelege, Modellherkunft und Verifikation"):
             for key in (
                 "strengths",
@@ -223,6 +267,11 @@ def review_explorer(path, record, comparison):
             st.error(str(exc))
             return
         rows = current["criteria"]
+        show_delta = st.checkbox(
+            "Abweichungen zur menschlichen Erstbewertung anzeigen",
+            value=False,
+            key=path + "_show_delta",
+        )
         focus = st.selectbox(
             "Kriterium anzeigen",
             ["Alle", *[r["criterion_id"] for r in rows]],
@@ -240,18 +289,38 @@ def review_explorer(path, record, comparison):
         kind = st.selectbox("Befundkategorie", ["Alle", *kinds], format_func=label)
         order = st.selectbox("Sortierung", ["Bewertungskatalog", "Seitenfolge"])
         feedback = {f["finding_id"]: f for f in current.get("finding_feedback", [])}
+        task = st.selectbox(
+            "Arbeitsvorrat",
+            [
+                "Alle Befunde",
+                "Ohne Befundfeedback",
+                "Beleg prüfen",
+                "Widersprüche",
+                "Nicht ausgeführt",
+            ],
+            key=path + "_review_task",
+        )
+        undecided_only = st.checkbox(
+            "Nur Kriterien ohne Schlussentscheidung", key=path + "_undecided"
+        )
+        decided = {d["criterion_id"] for d in current.get("decisions", [])}
         visible = []
         for row in rows:
+            if undecided_only and row["criterion_id"] in decided:
+                continue
             if focus != "Alle" and row["criterion_id"] != focus:
                 continue
             with st.expander(
-                row["criterion_id"] + " · " + label(row["status"]), expanded=focus != "Alle"
+                row["criterion_id"]
+                + (" · " + label(row["status"]) if show_delta else " · Evidenz"),
+                expanded=focus != "Alle",
             ):
                 left, right = st.columns(2)
                 with left:
                     st.write("**Menschliche Erstbewertung**")
                     human = row.get("human") or {}
-                    status_badges(human.get("judgment", "NOT_ASSESSABLE"))
+                    if show_delta:
+                        status_badges(human.get("judgment", "NOT_ASSESSABLE"))
                     for key in (
                         "observations",
                         "strengths",
@@ -268,7 +337,8 @@ def review_explorer(path, record, comparison):
                 with right:
                     st.write("**Unabhängige KI-Zweitbewertung**")
                     if row.get("ai"):
-                        status_badges(row["ai"]["judgment"])
+                        if show_delta:
+                            status_badges(row["ai"]["judgment"])
                         st.text(row["ai"]["description"])
                         st.text(row["ai"]["rationale"])
                     else:
@@ -284,6 +354,25 @@ def review_explorer(path, record, comparison):
                 or query.casefold() in (f["description"] + " " + f["rationale"]).casefold()
             )
         ]
+        visible = [
+            f
+            for f in visible
+            if (
+                task == "Alle Befunde"
+                or task == "Ohne Befundfeedback"
+                and f["finding_id"] not in feedback
+                or task == "Beleg prüfen"
+                and f.get("evidence_status") != "QUOTE_MATCHED"
+                or task == "Widersprüche"
+                and f.get("conflict")
+                or task == "Nicht ausgeführt"
+                and f.get("performance", {}).get("semantic_execution") == "NOT_EXECUTED_NO_CONTEXT"
+            )
+        ]
+        st.caption(
+            f"{len(visible)} Befunde im gewählten Arbeitsvorrat. "
+            "Filter beeinflussen keine Bewertung."
+        )
         if order == "Seitenfolge":
             visible.sort(key=lambda f: (f.get("page") or 10**9, f["criterion_id"]))
         if not visible:

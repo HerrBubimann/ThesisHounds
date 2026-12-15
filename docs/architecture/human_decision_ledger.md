@@ -1,9 +1,13 @@
 # Human decision ledger
 
-<!-- documentation-review: 2026-12-10 -->
-> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
-> Die Kriterienvorabansicht verändert keine Erstbewertung oder Entscheidungshistorie. Auch explizite Enthaltung bleibt menschlich begründet und im gebundenen Reviewstand nachvollziehbar.
-<!-- /documentation-review -->
+## Transactional mirror and integrity · 2026-12-12
+
+The existing hash-linked ledger remains authoritative. Each workflow append inserts
+a `decision_event` in the scoped in-memory EvidenceStore with expected previous
+revision/hash, actor, time and decision content. UPDATE is rejected; authorized
+case erasure removes the lifecycle. Live chain validation protects subsequent reads.
+Final decisions bind finding versions and scientific snapshot. Runtime data remain
+volatile; no tamper-proof archive or verified university identity is implied.
 
 The ledger is part of the existing assessment record, with the same ACL, retention
 and authorized deletion lifecycle. It is never an application log, telemetry stream,

@@ -101,6 +101,7 @@ class LocalContextIndex:
             raise LLMError(413, "CONTEXT_DOCUMENT_TOO_LARGE")
         self.analysis_id, self.document_id = document.analysis_id, document.document_id
         self.classification = classify(document.classification)
+        self.extraction_incomplete = not document.complete or bool(document.extraction_warnings)
         working, self.masked_spans = (
             pseudonymize_identity_headers(document) if pseudonymize else (document, [])
         )
@@ -294,6 +295,8 @@ class LocalContextIndex:
             if used + cost <= max_bytes:
                 selected.append(row)
                 used += cost
+        byte_dropped = len(ranked) - len(selected)
+        model_dropped = 0
         while True:
             pages = {}
             for chunk, _, _ in sorted(selected, key=lambda row: (row[0].page, row[0].start)):
@@ -305,6 +308,21 @@ class LocalContextIndex:
             if not selected:
                 raise LLMError(422, "CONTEXT_FIXED_PROMPT_EXCEEDS_MODEL")
             selected.pop()
+            model_dropped += 1
+        empty_reason = (
+            (
+                "MODEL_CONTEXT_LIMIT"
+                if model_dropped
+                else "CONTEXT_BYTE_LIMIT"
+                if ranked
+                else "NO_RETRIEVAL_HITS"
+            )
+            if not selected
+            else None
+        )
+        extraction_incomplete = self.extraction_incomplete or any(
+            not chunk.reliable for chunk, _, _ in selected
+        )
         trace = {
             "version": VERSION,
             "retrieval_seconds": time.monotonic() - started,
@@ -317,6 +335,15 @@ class LocalContextIndex:
             "expanded": expanded,
             "retrieval": retrieval,
             "empty": not selected,
+            "empty_reason": empty_reason,
+            "candidate_chunks": len(ranked),
+            "byte_budget_dropped_chunks": byte_dropped,
+            "model_budget_dropped_chunks": model_dropped,
+            "selected_chunks": len(selected),
+            "extraction_incomplete": extraction_incomplete,
+            "evidence_availability": "NOT_VERIFIABLE"
+            if extraction_incomplete
+            else ("UNCLEAR" if not selected else "LOCATED_NOT_VALIDATED"),
             "document_complete": False,
             "absence_proven": False,
             "selected_bytes": sum(len(c.text.encode("utf-8")) for c, _, _ in selected),

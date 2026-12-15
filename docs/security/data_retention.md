@@ -1,9 +1,12 @@
 # Data retention and deletion
 
-<!-- documentation-review: 2026-12-10 -->
-> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
-> Kriterienkonfigurationen sind getrennte Operatorartefakte; Fallkopien und menschliche Entwürfe behalten ihren bisherigen RAM-/Sitzungslebenszyklus. Kein stilles dauerhaftes Speichern von Gutachten.
-<!-- /documentation-review -->
+## Evidence lifecycle · 2026-12-12
+
+The workflow SQLite connection is in memory. Graph versions/spans/entities/relations,
+jobs, verification and mirrored decisions are erased with authorized case deletion
+or TTL cleanup; shutdown closes the connection. Public catalogs retain their separate
+lifecycle. File stores in synthetic tests are not production persistence or an
+authorized backup plan. Append-only decisions do not prohibit authorized erasure.
 
 Ergänzung 27.11.2026: Formalien-/Quellenbefunde und versionierte menschliche
 Prüfentscheidungen liegen im selben Assessment-Record und unterliegen dessen TTL,

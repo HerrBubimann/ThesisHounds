@@ -43,6 +43,13 @@ def select_assessment(key):
     navigate("Meine Begutachtungen")
 
 
+def close_assessment():
+    """Return to the case list; session drafts of the case stay in this browser session."""
+    for name in ("assessment_id", "evidence_finding", "review_workspace_focus"):
+        st.session_state.pop(name, None)
+    navigate("Meine Begutachtungen")
+
+
 def sidebar(security):
     page = st.session_state.get("page", "Dashboard")
     if page not in (*WORK_PAGES, *TECH_PAGES):
@@ -61,6 +68,8 @@ def sidebar(security):
                 on_click=navigate,
                 args=(item,),
             )
+        if st.session_state.get("assessment_id"):
+            st.caption("Geöffneter Fall · " + str(st.session_state.assessment_id)[:8])
         st.divider()
         with st.expander("Technik & Verwaltung", expanded=page in TECH_PAGES):
             for item in TECH_PAGES:
