@@ -1,5 +1,10 @@
 # Prompt Injection und Bewertungsintegrität
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Dokumenttexte dürfen Kriterien und Erwartungen weiterhin nicht verändern. Fachlich freigegebene Anker werden nur im vorgesehenen Kalibrierungspfad eingeblendet; die Vorabansicht führt keine Dokumentanweisungen aus.
+<!-- /documentation-review -->
+
 ## Aktueller Stand, 27.11.2026
 
 Der bestehende PDF-/Assessmentpfad, die Agent Factory, die ExecutionEngine und das
@@ -11,8 +16,8 @@ Rechte; eine fachlich manipulierte, formal gültige Antwort bleibt trotzdem mög
 Implementierung: `backend/app/security/document_security.py`,
 `injection_detection.py`, `tool_permissions.py`, `backend/app/llm/gateway.py`,
 `backend/app/workflows/assessment_workflow.py`. [PDF-Grenzen](pdf_security.md),
-[Agentengrenzen](agent_security.md), [Benchmarks](../evaluation/prompt_injection_benchmark.md),
-[tatsächliche Prüfergebnisse](../evaluation/security_results.md).
+[Agentengrenzen](agent_security.md), [Benchmarks](../evaluation/evaluation_plan.md),
+[Validierungsstand](../validation.md).
 
 ### Erkennung und Entscheidung
 

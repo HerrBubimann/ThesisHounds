@@ -5,7 +5,7 @@ from __future__ import annotations
 from copy import deepcopy
 
 from app.assessments.comparison import compare
-from app.assessments.coverage import assessment_coverage, criterion_states
+from app.assessments.coverage import assessment_coverage, criterion_states, review_worklist
 from app.assessments.evidence_view import finding_view
 from app.assessments.record import Assessment
 from app.assessments.report import combined_view
@@ -21,6 +21,7 @@ def build_comparison(record: Assessment, citations: dict) -> dict:
     human = {c.criterion_id: c for c in record.human.criteria}
     ai = {f.criterion_id: f for f in record.ai}
     states = criterion_states(record.profile, record.ai, record.ai_state)
+    coverage = assessment_coverage(record, citations)
     return {
         "criteria": [
             {
@@ -51,7 +52,8 @@ def build_comparison(record: Assessment, citations: dict) -> dict:
         "discussion": list(record.discussion),
         "audit": list(record.audit),
         "classification": record.classification,
-        "coverage": assessment_coverage(record, citations),
+        "coverage": coverage,
+        "review_worklist": review_worklist(record, coverage),
         "finding_feedback": list(record.finding_feedback),
         "language_checks": list(record.language_checks),
         "combined_result": combined_view(record),

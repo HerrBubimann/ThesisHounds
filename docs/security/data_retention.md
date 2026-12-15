@@ -1,5 +1,13 @@
 # Data retention and deletion
 
+## Evidence lifecycle · 2026-12-12
+
+The workflow SQLite connection is in memory. Graph versions/spans/entities/relations,
+jobs, verification and mirrored decisions are erased with authorized case deletion
+or TTL cleanup; shutdown closes the connection. Public catalogs retain their separate
+lifecycle. File stores in synthetic tests are not production persistence or an
+authorized backup plan. Append-only decisions do not prohibit authorized erasure.
+
 Ergänzung 27.11.2026: Formalien-/Quellenbefunde und versionierte menschliche
 Prüfentscheidungen liegen im selben Assessment-Record und unterliegen dessen TTL,
 DELETE und Shutdown. Das Löschen eines Records entfernt nur seinen Task; andere

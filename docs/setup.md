@@ -1,41 +1,20 @@
-# Einrichtung, API und Serverbetrieb
+# Einrichtung und Serverbetrieb
 
-Stand: 29.11.2026. Standard: `SECURITY_MODE=DEVELOPMENT`, `INFERENCE_MODE=mock`.
-Einsteigerfreundliche Gesamterklärung: [Erklärungs.md](../Erklärungs.md).
+Stand: 13.12.2026. Standard ist `SECURITY_MODE=DEVELOPMENT` mit
+`INFERENCE_MODE=mock`. Die Demo benötigt keine Modellgewichte. Vertrauliche
+Arbeiten bleiben gesperrt; `compose.university.yaml` ist keine Startfreigabe.
 
-Optionaler experimenteller vLLM-PUBLIC-Pilot als eigener Stack (`compose.vllm.yaml`,
-eigene geprüfte Konfigurationskopie, eine NVIDIA-GPU, Architektur A):
-[Betrieb und Grenzen](infrastructure/vllm.md), [GPU](infrastructure/gpu_requirements.md).
-Magnitude ist als optionaler PUBLIC-Pilot integriert: [Konfiguration und offene Abnahme](infrastructure/magnitude.md).
+Es wird kein zusätzlicher Datenbankserver oder Broker benötigt. SQLite wendet
+`backend/app/assessments/migrations/001_evidence.sql` im flüchtigen Store an.
+Keine Einstellung aktiviert dauerhafte Gutachtenhaltung. Ein Backendworker;
+kein Multiworker-/Replikatbetrieb. Öffentliche Dokument-/Modell-/Snapshotstores
+müssen außerhalb des Quellrepositorys liegen.
 
-Neue Begutachtungsoberfläche:
-[Navigation, Anlageassistent und Reviewablauf](frontend/review_workflow.md),
-[Architektur und Gap Analysis](frontend/architecture.md),
-[Tests und Grenzen](frontend/limitations.md).
-Die bestehenden Start-/Sicherheitsvorgaben bleiben erhalten. Nach Änderungen am
-Frontend inklusive PDF-Viewer die Images mit `docker compose up --build` neu bauen;
-hierfür muss die Docker-Engine laufen. Kein Modell-Download für die Mock-Demo nötig.
-
-Zusätzliche Gutachterwerkzeuge, Mosbacher Exportwege und lokale Messungen:
-[Betrieb, wissenschaftlicher Prüfumfang und Grenzen](research/reviewer_productivity_tools_2026-11-28.md),
-[Checkpoint vor dem Frontendumbau](evaluation/reviewer_productivity_results.md).
-
-Parallele Prüfungen, gemeinsames Ergebnis sowie optionale Embedding-/CSL-Manifests:
-[Betrieb und Grenzen](research/parallel_scientific_checks.md),
-[Prüfergebnisse vom 28.11.2026](evaluation/parallel_review_results.md).
-
-Öffentliche wissenschaftliche Metadaten und lokale Zusatzwerkzeuge:
-[kontrollierter Import, SQLite-Versionen, Sync und Retrieval](research/local_scientific_infrastructure.md).
-Der [Prüfbericht vom 27.11.2026](evaluation/public_research_results.md) trennt
-implementierte Adapter von noch fehlenden echten Modell-/Serviceabnahmen.
-
-Sicherheitsänderung 2026-11-26: `docker compose up` startet ausschließlich die
-synthetische Mock-Demo. Modell-Provisioning ist dafür nicht erforderlich.
-`compose.university.yaml` verweigert derzeit den Start (UNIVERSITY_SECURE).
-Freier Chat ist gesperrt, der Testprompt lautet exakt `Test`. Maßgeblich sind
-[Produktionsblocker](security/production_readiness.md) und
-[Privacy-Architektur](security/privacy_architecture.md). Folgende ältere
-Inferenz-/Hochschulbeispiele sind keine Freigabe echter Arbeiten.
+[Überblick](../README.md) · [Bedienung](frontend/review_workflow.md) ·
+[API](frontend/api_integration.md) · [Produktionsvoraussetzungen](security/production_readiness.md).
+Optionale echte Piloten: [vLLM](infrastructure/vllm.md),
+[Magnitude](infrastructure/magnitude.md). Offline-Daten und Zusatzdienste:
+[lokale wissenschaftliche Infrastruktur](research/local_scientific_infrastructure.md).
 
 ## Betriebssysteme
 
@@ -52,7 +31,10 @@ Compose muss die verwendeten
 Python/CI-Basis: 3.12.16; unterstützte native Minorversion: 3.12. Direkte Pins stehen
 in `backend/requirements.txt` und `frontend/requirements.txt`, aufgelöste Pakete in
 vier Hash-Locks. Aktuell: FastAPI 0.165.0, Streamlit 1.67.0, streamlit-pdf 2.1.0,
-LangGraph 1.2.24, HTTPX 0.28.1, Pydantic 2.14.4 und pypdf 7.2.0.
+HTTPX 0.28.1, Pydantic 2.14.4 und pypdf 7.2.0. Das zuvor verwendete LangGraph-Paket
+entfällt; für eine bereinigte Umgebung aus den aktualisierten Hash-Locks neu aufbauen
+([ADR 012](decisions/012-remove-unused-langgraph-json-dependencies.md)). Bestehende
+Umgebungen wurden nicht zurückgesetzt und können ungenutzte Alt-Pakete enthalten.
 
 Alle Befehle aus dem Repository-Stamm ausführen. `.env` einmal aus `.env.example` kopieren. Bei einer vorhandenen Foundation die Datei erhalten und die neuen Ressourcenvariablen bei Bedarf ergänzen; Compose besitzt Standardwerte.
 
@@ -140,90 +122,28 @@ Smoke-Test mit `--gpu --analysis --mode D` ausführen. Das gleiche Modell-Volume
 
 ## API-Verträge
 
-| Methode | Pfad unter `/api/v1` | Zweck |
-| --- | --- | --- |
-| GET | `/status` | Backend-/Provider-/Standardmodellstatus inklusive `inference_engine` und `provider_status`; unter vLLM meldet das Altfeld `ollama` `not_configured` |
-| GET | `/models` | Bestehende lokale Modellliste mit Name, Größe und Digest |
-| GET | `/models/status` | Registry-Einträge, providergebundene Discovery, registrierte/aktive Engine und `engine_comparison` (Ollama/vLLM/Magnitude ohne Messwerte); unter Mock keine echte Artefaktverfügbarkeit |
-| GET | `/models/capabilities` | Vorhandene Fähigkeitsnachweise (derzeit leere Matrix) und `engine_results` je Routingdatensatz |
-| GET | `/security/status` | Betriebsmodus, Produktionsblocker und Freigabestatus |
-| POST | `/chat` | Fester synthetischer Verbindungstest, ausschließlich `{ "prompt": "Test" }` |
-| GET | `/agents` | Konfigurierte statische Definitionen und erstellte Agenteninstanzen |
-| GET | `/agents/{agent_id}` | Laufzeitstatus eines Agenten |
-| GET / POST | `/runs` | Läufe auflisten / neue synthetische Analyse starten |
-| GET | `/runs/{run_id}` | Status, Fortschritt, Metriken, Snapshots und Ausgabe |
-| GET | `/runs/{run_id}/graph` | Agentenknoten und Parent-Child-Kanten |
-| GET | `/runs/{run_id}/findings` | Befunde, Belege, Reviews, Konflikte und Human-Status |
-| POST | `/runs/{run_id}/cancel` | Lauf kontrolliert abbrechen |
-| DELETE | `/runs/{run_id}` | Lauf einschließlich Dokument, Agenten und Befunden löschen |
-| POST | `/runs/{run_id}/findings/{finding_id}/review` | Menschliche Entscheidung und optionale Bearbeitung innerhalb des angegebenen Runs |
-| GET | `/system/resources` | Lokale Ressourcen, aktive Ausführungen und aktive Engine; unter vLLM bleiben Aktivitätsmetriken während eines offenen Embargos `null` |
-
-Zusätzlich `GET /health` für Backend-Liveness. Fehlender Modellbestand macht den Backend-Prozess nicht unhealthy. Ein verfügbarer Modelltag bestätigt noch keine erfolgreiche Inferenz.
-
-Zulässiger Run-Body: `{ "document_id": "synthetic-demo", "mode": "D" }`. Freie Aufgaben oder abweichende Kriterien sind im Entwicklungsmodus gesperrt; die Defaults aus `RunRequest` beibehalten. Klassifizierung, beliebige Dokumentpfade und Provider lassen sich nicht über den Body setzen. Review-Body: `{ "decision": "ACCEPTED", "note": "Beleg geprüft", "edited_statement": "Optional bearbeiteter Befund" }`; `REJECTED` ist ebenfalls möglich. Ohne Bearbeitung `edited_statement` weglassen.
-
-Der Review-Endpoint validiert beide IDs und sucht ausschließlich im angegebenen Run. Ein Befund aus einem anderen Run liefert 404; der frühere globale `/findings/{finding_id}/review`-Endpoint ist entfernt. Die Run-ID ist keine Benutzerberechtigung: Objektzuweisung und read/process/review/delete-Prüfungen sind implementiert, aber alle DEVELOPMENT-Anfragen erhalten dieselbe Demo-Identität; eine echte Anmeldung/Mandantentrennung fehlt. Mehrbenutzerbetrieb benötigt Authentifizierung und Autorisierung für alle Run-Endpunkte (Backlog PROD-1).
-
-Fehler enthalten `detail` und bei zentral behandelten Fehlern zusätzlich `code`. 403 bedeutet Policy-Sperre, 404 fehlendes/bereinigtes Objekt, 409 unpassenden Zustand, 422 Schema-/Planfehler, 429 Budget-/Kapazitätslimit, 502 fehlerhafte Providerantwort, 503 fehlenden Provider/Modell, 504 Zeitlimit. Kein Fehler spiegelt vertrauliche Eingabewerte zurück. Hintergrundfehler stehen im Run-Status statt als nachträglicher HTTP-Fehler des Startaufrufs.
-
-Backend und Ollama bleiben intern. Ohne zusätzliche Portfreigaben in PowerShell oder POSIX-Shell prüfen:
-
-```bash
-docker compose exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/api/v1/models/status').read().decode())"
-docker compose exec backend python -c "import urllib.request; print(urllib.request.urlopen('http://localhost:8000/api/v1/runs').read().decode())"
-```
-
-Für Start, Review und Abbruch das Dashboard oder den Smoke-Test nutzen. Im nativen Backend-Entwicklungsmodus stehen OpenAPI und interaktive API-Tests unter `http://localhost:8000/docs` bereit.
+Endpunkte, Payloadgrenzen, Fehlercodes und Revisionen stehen zentral in der
+[API-Dokumentation](frontend/api_integration.md). Im nativen Entwicklungsmodus
+liefert `http://localhost:8000/docs` die tatsächliche OpenAPI-Spezifikation.
 
 ### Assessment-API
 
-Alle fallbezogenen Pfade beginnen mit `/api/v1/assessments/{assessment_id}`.
-Die genaue OpenAPI-Spezifikation entsteht aus `backend/app/api/assessments.py`;
-UUID, Schemata, Scope, Zustand und Freigabe werden serverseitig geprüft.
-
-| Methode / Suffix | Zweck / Grenze |
-|---|---|
-| GET / POST `/api/v1/assessments` | ACL-gefilterte Metadatenliste / zugelassenen Fall anlegen |
-| GET `/api/v1/assessments/profiles`, `/api/v1/assessments/pilot-documents` | tatsächlich angebotene öffentliche Kataloge / registrierte Pilotdateien |
-| POST `/api/v1/assessments/rules-preview` | validierte Mosbach-Richtlinienvorschau ohne Freigabe |
-| GET `/{id}`, `/{id}/document` | sichere Statusprojektion / zugewiesener Dokumenttext |
-| GET `/original-pdf` | erneut geprüftes registriertes PUBLIC-Original; kein Ersatz-PDF für Textfixtures |
-| POST `/human-review/start`; POST / GET `/human-review` | idempotenter Bearbeitungsbeginn; vollständige Erstfreigabe / eigener eingefrorener Stand |
-| POST / GET / DELETE `/human-review/import-preview` | lokale JSON-/YAML-/PDF-/DOCX-Importvorschau ohne KI anlegen / anzeigen / verwerfen |
-| POST `/ai-review`, `/release` | KI-Start (HTTP 202) / ausdrückliche Vergleichsfreigabe |
-| GET `/decision-ledger` | versionierter menschlicher Entscheidungsverlauf |
-| GET `/comparison`, `/provenance`, `/findings/{finding_id}/evidence` | freigegebene Ergebnisse, Herkunft und Originalbelege |
-| GET `/academic-checks`; POST `/academic-decisions` | lokale Formalien-/Quellenprüfung und menschliche Entscheidungen |
-| GET `/document-security`; POST `/document-security/review` | menschliche Klärung von Sicherheitshinweisen nach Erstbewertung |
-| POST `/finding-feedback`, `/reviewer-notes`, `/review-methods`, `/reviewer-time` | versioniertes Feedback/Notizen, belegte Methodenbestätigung, explizite Sitzungszeit |
-| POST `/discussion` | RESTRICTED-Modellweitergabe aktuell durch Privacy-Gate gesperrt |
-| POST `/manual-review`, `/decisions` | menschliche Prüfung ohne KI-Diskussion / Kriterienentscheidung |
-| GET `/decisions` | eigene Kriterienentscheidungen nach Freigabe; auch nach menschlicher Erstbewertung in MANUAL_ONLY |
-| GET `/draft`; POST `/finalize` | menschlich zusammengestellter Entwurf / endgültige Freigabe |
-| POST `/cancel`; DELETE Basispfad | abbrechen / zugewiesenen Fall löschen |
-
-Keine HTTP-Schnittstelle importiert beliebige PDFs oder erteilt Modell-/Hochschulfreigaben.
-Bewertungen, Diskussionsdaten und Notizen bleiben flüchtig. TXT/Markdown werden im
-Frontend aus dem autorisierten Entwurf heruntergeladen; keine automatische externe Abgabe.
-Alle übrigen Suffixe der Tabelle sind fallbezogen. Kein Backend-/Ollama-Port wird
-im Standard nach außen veröffentlicht.
-
-Entscheidungen und Notizänderungen verwenden `expected_revision`. Für die erste
-Version ist der Wert `0` (auch der Standard bei fehlendem Feld); weitere Änderungen
-müssen die zuletzt gelesene `revision` desselben Kriteriums beziehungsweise derselben
-Notiz-ID mitsenden. Ein veralteter Stand erhält HTTP 409 und den Fehlercode
-`REVIEW_REVISION_CONFLICT`, ohne neue Historieneinträge. Die Oberfläche behält den
-Entwurf und verlangt vor einem erneuten Versuch einen ausdrücklichen Versionsabgleich.
-
-Der Fallstatus liefert `expires_at` für die bestehende Aufbewahrungsfrist ab Anlage.
-Die Oberfläche zeigt die Frist in Europe/Berlin, aktualisiert die Restzeit lokal alle
-30 Sekunden und warnt in den letzten fünf Minuten. Das Lesen und Bearbeiten eines
-Falls verlängert die Frist nicht; laufende Verarbeitung kann die Bereinigung verzögern.
+Der bisherige Abschnitt ist in die
+[fallbezogenen Endpunkte](frontend/api_integration.md#fallbezogene-endpunkte) integriert.
 
 ## Native Entwicklung
 
-Nur für synthetische beziehungsweise unabhängig geprüfte öffentliche Testdaten; native Prozesse besitzen keine Docker-Netzisolation. Im Mockstandard sind weder ein laufender Ollama-Server noch Modellgewichte nötig. Zwei Terminals im Repository-Stamm:
+Nur für synthetische beziehungsweise unabhängig geprüfte öffentliche Testdaten; native Prozesse besitzen keine Docker-Netzisolation. Im Mockstandard sind weder ein laufender Ollama-Server noch Modellgewichte nötig.
+
+Ein Befehl startet Backend und Frontend im Mock-Entwicklungsmodus auf `127.0.0.1`, wartet auf beide Healthchecks und beendet beim Abbruch mit Strg+C beide Prozessbäume:
+
+```powershell
+.\.venv\Scripts\python.exe infrastructure/scripts/run_dev.py --open
+```
+
+Optionen: `--reload` (Backend bei Codeänderungen neu laden), `--frontend-port 8502`, `--timeout 120`. Das Skript setzt `SECURITY_MODE=DEVELOPMENT` und `INFERENCE_MODE=mock` unabhängig von `.env`; das Backend bleibt auf Port 8000, weil der gepinnte Frontendtransport nur diesen Port akzeptiert. Sind Ports belegt, startet es nichts. Linux/macOS: `.venv/bin/python infrastructure/scripts/run_dev.py`.
+
+Gleichwertig von Hand in zwei Terminals im Repository-Stamm:
 
 ```powershell
 $env:SECURITY_MODE='DEVELOPMENT'

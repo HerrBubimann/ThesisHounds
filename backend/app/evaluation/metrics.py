@@ -350,6 +350,27 @@ def planning_metrics(planning, reference):
     }
 
 
+def execution_metrics(findings):
+    """Software accounting only; no substitute for independently adjudicated quality."""
+    flat = [value for finding in findings for value in [finding, *finding.supplemental]]
+    return {
+        "not_executed": sum(
+            f.performance.get("semantic_execution") == "NOT_EXECUTED_NO_CONTEXT" for f in flat
+        ),
+        "context_limited": sum(
+            bool(
+                f.context_trace.get("byte_budget_dropped_chunks")
+                or f.context_trace.get("model_budget_dropped_chunks")
+            )
+            for f in flat
+        ),
+        "unverified_findings": sum(f.evidence_status != "QUOTE_MATCHED" for f in flat),
+        "conflicting_findings": sum(f.conflict for f in flat),
+        "quality_established": False,
+        "scope": "SOFTWARE_EXECUTION_NOT_SCIENTIFIC_QUALITY",
+    }
+
+
 def quality_metrics(
     findings, reference: HumanReferenceSet | None, dataset_hash, profile_hash
 ) -> dict:
@@ -423,13 +444,20 @@ def consistency(rows: list[dict]) -> list[dict]:
             r.get("dataset_sha256", "UNKNOWN"),
             r.get("profile_sha256", "UNKNOWN"),
             r.get("planning_variant") or "DEFAULT",
+            r.get("methodology_condition", "catalog"),
         )
         for r in rows
         if r["status"] == "COMPLETED"
     }
-    for architecture, variation, ablation, dataset_hash, profile_hash, planning_variant in sorted(
-        groups
-    ):
+    for (
+        architecture,
+        variation,
+        ablation,
+        dataset_hash,
+        profile_hash,
+        planning_variant,
+        methodology,
+    ) in sorted(groups):
         selected = [
             r
             for r in rows
@@ -439,6 +467,7 @@ def consistency(rows: list[dict]) -> list[dict]:
             and r.get("dataset_sha256", "UNKNOWN") == dataset_hash
             and r.get("profile_sha256", "UNKNOWN") == profile_hash
             and (r.get("planning_variant") or "DEFAULT") == planning_variant
+            and r.get("methodology_condition", "catalog") == methodology
         ]
         pairs = []
         for first, second in combinations(selected, 2):
@@ -462,6 +491,7 @@ def consistency(rows: list[dict]) -> list[dict]:
             {
                 "architecture": architecture,
                 "planning_variant": planning_variant,
+                "methodology_condition": methodology,
                 "dataset_sha256": dataset_hash,
                 "profile_sha256": profile_hash,
                 "variation": variation,
@@ -484,6 +514,8 @@ def variation_comparisons(rows: list[dict]) -> list[dict]:
                 for b in rows
                 if b["architecture"] == row["architecture"]
                 and b.get("planning_variant") == row.get("planning_variant")
+                and b.get("methodology_condition", "catalog")
+                == row.get("methodology_condition", "catalog")
                 and b.get("document_id") == row.get("document_id")
                 and b["variation"] == "baseline"
                 and b["repeat"] == row["repeat"]
@@ -559,6 +591,8 @@ def ablation_comparisons(rows):
                 )
                 == (row["architecture"], row["variation"], row["repeat"], "baseline", "COMPLETED")
                 and b.get("planning_variant") == row.get("planning_variant")
+                and b.get("methodology_condition", "catalog")
+                == row.get("methodology_condition", "catalog")
                 and b.get("document_id") == row.get("document_id")
                 and b["dataset_sha256"] == row["dataset_sha256"]
                 and b["profile_sha256"] == row["profile_sha256"]

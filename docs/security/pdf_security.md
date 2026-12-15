@@ -1,5 +1,10 @@
 # Lokaler PDF-Eingang und Originalansicht
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Technische Geltung: Kriterienkontext, unabhängige Bewertungen und Kalibrierungsbeispiele bleiben getrennte Datenflüsse. Der Dokumentationsabgleich erteilt keine neue Rechts-, Hochschul- oder Produktionsfreigabe.
+<!-- /documentation-review -->
+
 Implementierungsabgleich 28.11.2026. Die ursprünglichen Worker-/Parsergrenzen vom
 27.11.2026 bleiben bestehen; die neue Browseransicht ersetzt keine Sicherheitsprüfung.
 
@@ -87,7 +92,7 @@ Verarbeitung, stellt selbst aber keinen projektspezifischen Sicherheitsnachweis 
 
 Tests: `tests/security/test_secure_document_gateway.py`,
 `tests/security/test_pilot_boundaries.py`, `tests/unit/test_knowledge_import.py`.
-Die historischen Worker-Suitezahlen stehen im [Prüfprotokoll](../evaluation/security_results.md),
+Die historischen Worker-Suitezahlen stehen im [Validierungsstand](../validation.md),
 der aktuelle vorhandene Gesamtnachweis in [validation.md](../validation.md).
 
 ## Geschützter Browserviewer

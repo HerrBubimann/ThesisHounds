@@ -1,0 +1,34 @@
+id: MIXED_METHODS
+version: draft.v1
+approval_status: DRAFT
+detection_signals:
+- sequence
+- integration
+- divergent results
+exclusion_signals:
+- mention only
+- planned without applied procedure
+prerequisites:
+- research objective
+- original procedure evidence
+checks:
+- id: method_integration
+  dimension: CONSISTENCY
+  required_evidence_types:
+  - integration table and design rationale
+  trigger: expert confirmed applied method
+  rule_or_module: methodology
+  expected_output: anchored questions with uncertainty and counterevidence; no automatic
+    judgment
+exceptions:
+- retain divergent findings; do not force agreement
+applicable_work_types:
+- PA1
+- PA2
+- BA
+criterion_ids:
+- '2.2'
+- '2.6'
+reference_ids: []
+test_cases:
+- ORCH-01

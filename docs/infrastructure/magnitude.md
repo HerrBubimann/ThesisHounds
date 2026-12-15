@@ -1,5 +1,10 @@
 # Magnitude: optionaler lokaler PUBLIC-Pilot
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Betriebshinweis: Die aktuellen Kriterien-/Formularverbesserungen ändern keine Engine-, GPU- oder Clusterfreigabe. Die unten dokumentierte Konfiguration bleibt von echter Zielhost- und Modellabnahme getrennt.
+<!-- /documentation-review -->
+
 Stand **29.11.2026**: `MagnitudeProvider`, Pilotbindung, HTTP-/SSE-Vertragstests und
 `compose.magnitude.yaml` sind implementiert. Ollama bleibt Standardinfrastruktur,
 Mock der Entwicklungsstandard. Realer Engine-/GPU-Betrieb, Engine-Egress,

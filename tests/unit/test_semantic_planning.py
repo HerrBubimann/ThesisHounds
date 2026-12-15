@@ -52,6 +52,8 @@ def test_applied_procedure_without_template_keywords_creates_dynamic_grounded_sp
     assert plan["status"] == "VALIDATED_PROPOSAL" and plan["mocked"]
     assert len(provider.planning_calls) == len(provider.supplement_calls) == 1
     extra = next(f for f in findings if f.criterion_id == "methodology").supplemental[0]
+    assert extra.performance["model_calls"] == 1
+    assert not extra.context_trace["empty"] and extra.context_trace["selection"]
     spec = extra.provenance["specialist_specification"]
     assert spec["name"] == "Prüfung der Vergleichbarkeit von Prüfkörpern"
     assert spec["role"] == "specialist" and not spec["can_delegate"]
@@ -160,6 +162,25 @@ def test_global_budget_and_proposed_retry_cap_are_both_enforced():
     assert len(provider.supplement_calls) == 1 and budget.calls == 3
     assert check_coverage(profile, findings).complete
     assert findings[0].provenance["adaptive_planning"]["execution"][0]["status"] == "FAILED"
+
+
+def test_specialist_without_fitting_context_is_not_counted_as_executed():
+    from app.evaluation.metrics import execution_metrics, planning_metrics
+
+    provider = SemanticProvider(
+        mutate=lambda p: p["agents"][0].update(budget={"max_context_bytes": 256})
+    )
+    text = NO_BUZZWORDS + " Zusätzlicher synthetischer Kontext ohne weitere Methodenaussage." * 8
+    findings, _, _, profile = review(provider, text=text)
+    plan = findings[0].provenance["adaptive_planning"]
+    assert plan["execution"][0]["status"] == "NOT_EXECUTED_NO_CONTEXT"
+    assert plan["execution"][0]["model_calls"] == 0
+    assert planning_metrics(plan, None)["completed_specialists"] == 0
+    assert not provider.supplement_calls and check_coverage(profile, findings).complete
+    extra = next(f for f in findings if f.criterion_id == "methodology").supplemental[0]
+    assert extra.context_trace["empty_reason"] == "CONTEXT_BYTE_LIMIT"
+    assert extra.abstention == "INSUFFICIENT_EVIDENCE"
+    assert execution_metrics(findings)["not_executed"] >= 1
 
 
 def test_planning_cannot_read_private_or_foreign_context():

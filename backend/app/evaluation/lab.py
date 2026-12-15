@@ -18,32 +18,40 @@ from typing import Literal
 from uuid import uuid4
 
 import httpx
-from app.agents.adaptive_assessment import PLANNING_SYSTEM
-from app.assessments.adversarial_verification import ADVERSARIAL_SYSTEM
-from app.assessments.ai_review import SIMPLE_SYSTEM, SYSTEM, AISecondReviewer
-from app.assessments.coverage import check_coverage
-from app.assessments.profile_registry import ProfileRegistry
-from app.config import Settings
-from app.core.configuration import RuntimeConfig
-from app.evaluation.metrics import (
+from pydantic import Field, model_validator
+
+from ..agents.adaptive_assessment import PLANNING_SYSTEM
+from ..assessments.adversarial_verification import ADVERSARIAL_SYSTEM
+from ..assessments.ai_review import SIMPLE_SYSTEM, SYSTEM, AISecondReviewer
+from ..assessments.coverage import check_coverage
+from ..assessments.evidence_graph import build_graph, enrich_graph
+from ..assessments.methods import MethodRegistry
+from ..assessments.profile_registry import ProfileRegistry
+from ..assessments.rubric_understanding import AcademicContextRegistry
+from ..assessments.verification import scientific_review
+from ..config import Settings
+from ..core.configuration import RuntimeConfig
+from ..evaluation.academic_calibration import CalibrationPartition, validate_calibration
+from ..evaluation.datasets import DatasetManifest
+from ..evaluation.metrics import (
     HumanReferenceSet,
     ablation_comparisons,
     consistency,
     digest,
+    execution_metrics,
     fingerprint,
     planning_metrics,
     quality_metrics,
     review_tool_metrics,
     variation_comparisons,
 )
-from app.llm.errors import LLMError
-from app.llm.gateway import CallBudget, LLMGateway
-from app.llm.providers.demo import DemoProvider
-from app.monitoring.resources import sample_resources
-from app.schemas.domain import StrictModel, now
-from app.security.egress_policy import PinnedInferenceTransport
-from app.services.document_store import SYNTHETIC_PAGES, Document, load_pilot_document
-from pydantic import Field, model_validator
+from ..llm.errors import LLMError
+from ..llm.gateway import CallBudget, LLMGateway
+from ..llm.providers.demo import DemoProvider
+from ..monitoring.resources import sample_resources
+from ..schemas.domain import StrictModel, now
+from ..security.egress_policy import PinnedInferenceTransport
+from ..services.document_store import SYNTHETIC_PAGES, Document, load_pilot_document
 
 Variation = Literal[
     "baseline",
@@ -60,6 +68,10 @@ Variation = Literal[
 
 
 class ExperimentRequest(StrictModel):
+    calibration_partition: CalibrationPartition | None = None
+    methodology_conditions: list[Literal["catalog", "rubiscot", "anchors"]] = Field(
+        default_factory=lambda: ["catalog"], min_length=1, max_length=3
+    )
     document_ids: list[str] = Field(default_factory=list, max_length=20)
     planning_variants: list[Literal["A", "B", "C"]] = Field(default_factory=list, max_length=3)
     architectures: list[Literal["A", "B", "C", "D", "E"]] = Field(
@@ -82,12 +94,20 @@ class ExperimentRequest(StrictModel):
             or len(set(self.ablations)) != len(self.ablations)
             or len(set(self.document_ids)) != len(self.document_ids)
             or len(set(self.planning_variants)) != len(self.planning_variants)
+            or len(set(self.methodology_conditions)) != len(self.methodology_conditions)
         ):
             raise ValueError("Duplicate experiment conditions")
         if self.planning_variants and (
             self.architectures != ["D"] or self.ablations != ["baseline"]
         ):
             raise ValueError("PLANNING_COMPARISON_REQUIRES_SAME_FIXED_D_CORE_AND_BASELINE")
+        if self.methodology_conditions != ["catalog"] and (
+            self.architectures != ["D"]
+            or self.planning_variants
+            or self.ablations != ["baseline"]
+            or self.variations != ["baseline"]
+        ):
+            raise ValueError("CALIBRATION_COMPARISON_REQUIRES_IDENTICAL_FIXED_D_CORE")
         return self
 
 
@@ -158,7 +178,14 @@ async def run_experiment(
     hardware_id="UNSPECIFIED",
     pilot_dir: Path | None = None,
     profile_id="pa1-example",
+    dataset_manifest: DatasetManifest | None = None,
 ) -> dict:
+    if dataset_manifest:
+        dataset_manifest.require_use(
+            request.document_ids or ["synthetic-evaluation"], purpose="EVALUATION"
+        )
+        if request.variations != ["baseline"]:
+            raise ValueError("Frozen dataset evaluation requires baseline content")
     profile = ProfileRegistry(config.directory / "assessment_profiles").get(profile_id, "PA1")
     if profile.status not in {"EXAMPLE", "EXPERIMENT"} or profile.data_classification != "PUBLIC":
         raise ValueError("Evaluation export is restricted to the public synthetic example catalog")
@@ -169,16 +196,23 @@ async def run_experiment(
     if not gateway.is_mocked() and profile.status != "EXPERIMENT":
         raise ValueError("REAL_EVALUATION_REQUIRES_CONFIRMED_CATALOG")
     rows, calls = [], 0
+    methods = MethodRegistry(config.directory / "method_profiles")
     for document_id, variation, ablation in product(
         request.document_ids or [None], request.variations, request.ablations
     ):
         base = load_pilot_document(pilot_dir, document_id, "") if document_id else None
-        for architecture, planning_variant in product(
-            request.architectures, request.planning_variants or [None]
+        for architecture, planning_variant, methodology in product(
+            request.architectures,
+            request.planning_variants or [None],
+            request.methodology_conditions,
         ):
             for repeat in range(request.repeats):
                 document, catalog, local, order = condition(config, profile, variation, base)
                 dataset_hash, profile_hash = digest(document.pages), digest(catalog.model_dump())
+                if dataset_manifest and dataset_hash != next(
+                    c.content_sha256 for c in dataset_manifest.cases if c.id == document.document_id
+                ):
+                    raise ValueError("Frozen dataset content hash mismatch")
                 remaining = request.max_total_model_calls - calls
                 if remaining <= 0:
                     break
@@ -189,6 +223,7 @@ async def run_experiment(
                 row = {
                     "architecture": architecture,
                     "planning_variant": planning_variant,
+                    "methodology_condition": methodology,
                     "document_id": document.document_id,
                     "source_pdf_sha256": base.source_sha256 if base else None,
                     "variation": variation,
@@ -215,6 +250,34 @@ async def run_experiment(
                 # Same provider, policy and semaphore for every condition; only reviewed server
                 # assignments vary. No additional provider or network connection is introduced.
                 try:
+                    graph = build_graph(document)
+                    try:
+                        context = AcademicContextRegistry(
+                            local.directory
+                            / "institutions"
+                            / "dhbw"
+                            / "mosbach"
+                            / "academic_context"
+                        ).resolve(catalog, "data_science_ai", None)
+                    except (OSError, ValueError, KeyError, TypeError):
+                        raise LLMError(409, "ACADEMIC_CONTEXT_NOT_APPROVED_OR_CHANGED") from None
+                    if methodology != "catalog" and (
+                        context["status"] != "HUMAN_APPROVED"
+                        or not context["context"]["expectations"]
+                    ):
+                        raise LLMError(409, "APPROVED_EXPECTATIONS_REQUIRED_FOR_CALIBRATION")
+                    row["academic_context_sha256"] = digest(context)
+                    if methodology == "anchors":
+                        if request.calibration_partition is None:
+                            raise LLMError(409, "FROZEN_CALIBRATION_PARTITION_REQUIRED")
+                        try:
+                            validate_calibration(
+                                request.calibration_partition, context, [dataset_hash]
+                            )
+                        except ValueError:
+                            raise LLMError(
+                                409, "CALIBRATION_PARTITION_OR_ANCHORS_CHANGED"
+                            ) from None
                     findings = await AISecondReviewer(gateway, local).review(
                         document.analysis_id,
                         document,
@@ -228,7 +291,21 @@ async def run_experiment(
                         planning_mode={"A": "off", "B": "regex_baseline", "C": "semantic"}.get(
                             planning_variant
                         ),
+                        graph=graph,
+                        academic_context=context,
+                        use_understanding=methodology != "catalog",
+                        include_anchors=methodology == "anchors",
                     )
+                    graph = enrich_graph(document, graph, findings)
+                    row["scientific_review"] = scientific_review(
+                        document,
+                        catalog,
+                        graph,
+                        findings,
+                        method_version=methods.version,
+                        reference_version="NOT_USED_IN_EXPERIMENT",
+                    )
+                    row["graph_version"] = graph.id
                     flat = [v for f in findings for v in [f, *f.supplemental]]
                     coverage = check_coverage(catalog, findings)
                     scoped_reference = (
@@ -277,8 +354,15 @@ async def run_experiment(
                             planning, scoped_reference if compatible else None
                         ),
                         planning_execution_complete=planning_complete if planning_variant else None,
+                        software_execution=execution_metrics(findings),
                     )
                     if planning_variant and not planning_complete:
+                        row["status"] = "PLANNING_INCOMPLETE"
+                    elif row["software_execution"]["not_executed"]:
+                        row["status"] = "ANALYSIS_INCOMPLETE"
+                    elif len(planning.get("proposals", [])) != len(
+                        planning.get("execution", [])
+                    ) or any(e["status"] != "COMPLETED" for e in planning.get("execution", [])):
                         row["status"] = "PLANNING_INCOMPLETE"
                 except LLMError as exc:
                     row["error_code"] = exc.status_code
@@ -302,6 +386,9 @@ async def run_experiment(
         "data_classification": "PUBLIC",
         "version": "evaluation-lab.v1",
         "finding_fingerprint_version": "scientific-evidence.v2",
+        "dataset_manifest_sha256": digest(dataset_manifest.model_dump())
+        if dataset_manifest
+        else None,
         "run_at": now().isoformat(),
         "mocked": gateway.is_mocked(),
         "hardware": {
@@ -326,6 +413,7 @@ async def run_experiment(
         * request.repeats
         * max(1, len(request.document_ids))
         * max(1, len(request.planning_variants))
+        * len(request.methodology_conditions)
         and all(row["status"] == "COMPLETED" for row in rows),
         "total_model_calls": calls,
         "results": rows,
@@ -353,6 +441,7 @@ def export_results(report: dict, directory: Path) -> tuple[Path, Path]:
     fields = [
         "document_id",
         "planning_variant",
+        "methodology_condition",
         "source_pdf_sha256",
         "architecture",
         "ablation",
@@ -410,7 +499,7 @@ def export_results(report: dict, directory: Path) -> tuple[Path, Path]:
 
 
 async def main():
-    from app.security.access_control import DEMO_PRINCIPAL, current_principal
+    from ..security.access_control import DEMO_PRINCIPAL, current_principal
 
     current_principal.set(
         DEMO_PRINCIPAL
@@ -427,6 +516,13 @@ async def main():
     parser.add_argument("--document-ids", nargs="*", default=[])
     parser.add_argument("--architectures", nargs="+", choices=list("ABCDE"), default=list("ABCDE"))
     parser.add_argument("--planning-variants", nargs="+", choices=list("ABC"), default=[])
+    parser.add_argument(
+        "--methodology-conditions",
+        nargs="+",
+        choices=["catalog", "rubiscot", "anchors"],
+        default=["catalog"],
+    )
+    parser.add_argument("--calibration-partition", type=Path)
     args = parser.parse_args()
     if args.planning_variants:
         args.architectures = ["D"]
@@ -461,7 +557,7 @@ async def main():
         if args.provider == "mock":
             provider = DemoProvider()
         else:
-            from app.main import create_provider
+            from ..main import create_provider
 
             provider = create_provider(settings, client)
         gateway = LLMGateway(
@@ -493,6 +589,12 @@ async def main():
                 document_ids=args.document_ids,
                 architectures=args.architectures,
                 planning_variants=args.planning_variants,
+                methodology_conditions=args.methodology_conditions,
+                calibration_partition=CalibrationPartition.model_validate_json(
+                    args.calibration_partition.read_text("utf-8")
+                )
+                if args.calibration_partition
+                else None,
                 repeats=args.repeats,
                 variations=variations,
                 ablations=["baseline", "no_retrieval", "no_dynamic", "no_verification"]

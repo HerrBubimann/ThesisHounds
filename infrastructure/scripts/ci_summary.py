@@ -11,6 +11,7 @@ Reports never contain document contents: tests use synthetic data only and scann
 
 import json
 import os
+import re
 import sys
 import xml.etree.ElementTree as ET  # nosec B405 - parses CI-generated reports only
 from pathlib import Path
@@ -58,6 +59,44 @@ def cmd_junit(title: str, report: str) -> int:
         )
     for problem in problems:
         emit(f"- :x: {problem}")
+    if counts:
+        root = ET.parse(report).getroot()  # nosec B314 - trusted CI report
+        revisions = {
+            p.get("value", "")
+            for p in root.findall(".//property[@name='source_revision']")
+            if re.fullmatch(r"[0-9a-f]{40,64}", p.get("value", ""))
+        }
+        emit(
+            "Basiscommit der geprüften Quellen: "
+            + (", ".join(sorted(revisions)) or "nicht im Report erfasst")
+        )
+        states = {
+            p.get("value")
+            for p in root.findall(".//property[@name='source_tree_state']")
+            if p.get("value") in {"CLEAN", "MODIFIED", "UNKNOWN"}
+        }
+        emit("Arbeitskopie: " + (", ".join(sorted(states)) or "UNKNOWN"))
+        names = []
+        for case in root.iter("testcase"):
+            if not any(case.find(tag) is not None for tag in ("failure", "error", "skipped")):
+                continue
+            # Parameter IDs, failure messages and captured output may contain source content.
+            # Emit only Python test identifiers; never exception bodies or parameter values.
+            name = case.get("name", "").split("[", 1)[0]
+            module = case.get("classname", "")
+            if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_.]*", module) and re.fullmatch(
+                r"test_[A-Za-z0-9_]+", name
+            ):
+                identifier = module + "::" + name
+                if identifier not in names:
+                    names.append(identifier)
+        if names:
+            emit(
+                "Betroffene Tests (ohne Parameter oder Fehlerinhalt):\n"
+                + "\n".join("- `" + name + "`" for name in names[:20])
+            )
+            if len(names) > 20:
+                emit("Weitere betroffene Tests: " + str(len(names) - 20))
     return 1 if problems else 0
 
 

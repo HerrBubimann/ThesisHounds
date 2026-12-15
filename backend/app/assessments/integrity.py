@@ -17,6 +17,7 @@ def binding_data(record):
         "document": record.document.model_dump(mode="json"),
         "catalog": record.profile.model_dump(),
         "rules": record.institutional_rules,
+        "academic_context": record.academic_context,
         "mode": record.mode,
     }
 
@@ -29,6 +30,30 @@ def validate_binding(record):
     binding = binding_data(record)
     if not record.confirmed_binding or content_digest(binding) != record.confirmed_binding:
         raise LLMError(409, "REVIEW_DOCUMENT_OR_PROFILE_CHANGED")
+    previous = None
+    for sequence, entry in enumerate(record.decision_ledger, 1):
+        value = {k: v for k, v in entry.items() if k != "integrity_sha256"}
+        if (
+            entry["sequence"] != sequence
+            or entry["previous_sha256"] != previous
+            or entry["binding"] != record.confirmed_binding
+            or content_digest(value) != entry["integrity_sha256"]
+        ):
+            raise LLMError(409, "LEDGER_INTEGRITY_FAILED")
+        previous = entry["integrity_sha256"]
+    if record.evidence_graph:
+        record.evidence_graph.require_document(record.document)
+    if (
+        record.scientific_snapshot_hash
+        and content_digest(
+            {
+                "graph": record.evidence_graph.model_dump() if record.evidence_graph else None,
+                "review": record.scientific_review,
+            }
+        )
+        != record.scientific_snapshot_hash
+    ):
+        raise LLMError(409, "SCIENTIFIC_SNAPSHOT_INTEGRITY_FAILED")
     if not (record.human_snapshot or record.ai_snapshot):
         return
     # Reuse hashes only within this synchronous check; every request rechecks live content.
@@ -73,7 +98,7 @@ def validate_human(record, submission):
     return submission
 
 
-def ledger(record, origin, content):
+def ledger(record, origin, content, *, store=None):
     previous = record.decision_ledger[-1]["integrity_sha256"] if record.decision_ledger else None
     entry = {
         "sequence": len(record.decision_ledger) + 1,
@@ -86,6 +111,8 @@ def ledger(record, origin, content):
         "content": deepcopy(content),
     }
     entry["integrity_sha256"] = content_digest(entry)
+    if store:
+        store.append_decision(record.id, entry, len(record.decision_ledger))
     record.decision_ledger.append(entry)
 
 

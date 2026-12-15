@@ -29,7 +29,9 @@ def test_dashboard_and_system_navigation() -> None:
     with patch("frontend.api_client.request_backend", side_effect=backend):
         app = AppTest.from_file(APP_PATH, default_timeout=10).run()
         assert not app.exception
-        assert app.title[0].value == "ThesisHounds"
+        # Each page owns its H1; the test-mode notice stays visible on every page.
+        assert app.title[0].value == "Dashboard"
+        assert any("Testbetrieb" in m.value for m in app.markdown)
         assert len(app.metric) == 4 and all(m.value == "0" for m in app.metric)
         assert not app.text_area
         next(b for b in app.button if b.label == "Systemstatus").click().run()

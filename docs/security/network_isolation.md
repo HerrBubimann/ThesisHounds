@@ -1,12 +1,17 @@
 # Network isolation
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Technische Geltung: Kriterienkontext, unabhängige Bewertungen und Kalibrierungsbeispiele bleiben getrennte Datenflüsse. Der Dokumentationsabgleich erteilt keine neue Rechts-, Hochschul- oder Produktionsfreigabe.
+<!-- /documentation-review -->
+
 Security-Folgeaudit: Auch der synchrone Frontendclient prüft alle DNS-Antworten und
 verbindet sich anschließend mit der geprüften numerischen Backend-IP. Nur feste
 lokale Hosts/Ports sind erlaubt; Redirects, Proxyumgebung, Query-/Fragment-Tricks
 und beliebige Clientoptionen werden abgewiesen. Das eigenständige Online-Projekt
 `compose.provision.yaml` enthält keine Verarbeitungsdienste/-netze. Es darf nur mit
 einem nicht aktiven Modell-Volume verwendet werden. Die tatsächliche lokale
-Prüfung und deren Grenzen stehen im [Hardening-Bericht](hardening_results.md).
+Prüfung und deren Grenzen stehen im [Validierungsstand](../validation.md).
 
 Ergänzung 27.11.2026: `compose.grobid.yaml` definiert ein zusätzliches internes
 Parsernetz ohne IPv6, öffentliche DNS-Auflösung, Hostports oder Dokumentenmount.
@@ -81,5 +86,5 @@ privaten Arbeiten abgeleiteten Abfragen. Der Transport benötigt eine getrennte
 Zielhost-/Egressabnahme; die inzwischen acht Composevarianten sind statisch geprüft.
 
 Aktueller vorhandener lokaler Nachweis: [validation.md](../validation.md).
-Historische Netzproben stehen in `privacy_test_results.md`.
+Aktuelle Nachweise und Grenzen stehen in [validation.md](../validation.md).
 Eine Config-Prüfung oder CI-Probe ersetzt keine Hochschulnetzabnahme.

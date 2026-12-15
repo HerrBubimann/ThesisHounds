@@ -1,18 +1,45 @@
-# Semantische adaptive Prüfplanung vom 27. November 2026
+# Adaptive Prüfplanung und Methodenprofile
 
-Die Zusatzplanung im bestehenden AssessmentWorkflow verwendet jetzt strukturierte
-LLM-Vorschläge statt thematischer Regex-Treffer als Standardentscheidung. Das ist
-eine implementierte technische Integration mit kontrollierten Mocknachweisen.
-**Eine tatsächlich ausgeführte, freigegebene lokale Modellinferenz und ein fachlicher
-Qualitätsgewinn sind nicht nachgewiesen.** Modellartefakte, bestätigter
-PA1-Experimentkatalog und Referenzbewertungen fehlen weiterhin. Die bestehenden
-[Produktionssperren](../security/production_readiness.md) bleiben gültig.
+Stand: 13.12.2026. `AISecondReviewer` verarbeitet verbindliche Beispielkriterien
+und prüft deren Abdeckung, bevor kontrollierte Zusatzmandate ausgeführt werden.
+Die vorhandene Factory/Registry/ExecutionEngine und derselbe Gateway bleiben zuständig.
+Die fachliche Qualität der Methodenerkennung ist nicht durch Mocktests nachgewiesen.
+
+## Methodenvertrag und Aktivierung
+
+Methodengebrauch wird als MENTIONED, PLANNED, APPLIED, PARTIAL, COMBINED, IMPLICIT
+oder legacy UNCLEAR beschrieben. Der bestehende Vorschlagspfad verlangt APPLIED
+mit exakter Originalreferenz; ein Zitat allein beweist jedoch keine tatsächliche Anwendung.
+
+Unter `config/method_profiles/` stehen elf versionierte Profile mit Merkmalen,
+Ausschlüssen, Voraussetzungen, Checks, benötigten Belegen, Ausnahmen, Arbeitstypen,
+Kriterien- und Referenzzuordnung sowie Testfällen. Alle sind DRAFT. ML/DS und
+Experteninterviews sind Pilotentwürfe, die übrigen neun bleiben ebenfalls deaktiviert.
+
+`MethodRegistry.checks` verlangt Fachfreigabe, bestätigte Methodenverwendung und
+Belege. Gemeinsame Checks werden dedupliziert, alle aktivierenden Profilversionen
+bleiben nachvollziehbar. Bestehende Spezialistenvorschläge sind nichtnormative
+Prüffragen und aktivieren keine offiziellen Kriterien, Mindeststichproben oder Noten.
+
+## Kontrollierte Eskalation
+
+Deterministische Struktur-/Quote-/Formalchecks, kriteriumsbezogener Review,
+befundabhängige unabhängige Gegenprüfung und menschliche Klärung bleiben getrennt.
+`plan_escalation` berücksichtigt Befund, Belegqualität, Konflikt und Ressourcen,
+nicht allein LLM-Uncertainty. Ein Pflichtausfall verhindert erfolgreiche Freigabe;
+optionale Ausfälle erzeugen sichtbare Einschränkungen. Zusatzbefunde ersetzen oder
+überschreiben keine Pflichtbefunde und erweitern keine Tool-/Modell-/Netzrechte.
+COMPLETED bedeutet technischen Abschluss, keine wissenschaftliche Vollständigkeit.
+Eine Spezialistenprüfung ohne nutzbaren Kontext wird als `NOT_EXECUTED_NO_CONTEXT`
+ausgewiesen, erhält keine abgeschlossene Modellprüfung zugerechnet und erfordert
+menschliche Klärung. Die Arbeitsliste und Kontextgründe sind erst nach der
+bestehenden Vergleichsfreigabe sichtbar.
 
 ## Bestehender Ausführungspfad
 
 `AISecondReviewer.review` bearbeitet und validiert zuerst sämtliche Pflichtkriterien.
 Erst danach ergänzt `agents/adaptive_assessment.py::plan_specialists` die Planung
-für Architektur D/E. Es entsteht kein weiterer Orchestrator. Die Legacy-LangGraph-
+für Architektur D/E. Es entsteht kein weiterer Orchestrator. Die feste Legacy-
 Demo bleibt ein eigener historischer Forschungs-/Demopfad und wird dadurch nicht
 zum primären Assessment umgebaut. Der lokale Pilot sperrt ihre Run-Erstellung weiter.
 
@@ -34,7 +61,7 @@ aus einem begrenzten Kontextfenster abgeleitet.
 
 `SemanticPlan` enthält `understanding`, `agents` und eine Begründung. Die Einordnung
 umfasst Forschungsfrage, Zielsetzung, Fachgebiet, Methodik, Verfahren mit
-APPLIED/MENTIONED/UNCLEAR, Datengrundlage, Versuchsaufbau, Herausforderungen und
+Methodenstatus, Datengrundlage, Versuchsaufbau, Herausforderungen und
 relevante Kriterien-IDs. Nicht verfügbare Angaben bleiben UNKNOWN. Es werden keine
 neuen amtlichen DHBW-Kriterien aus Modellantworten erzeugt.
 
@@ -58,7 +85,7 @@ delegieren. Die Registry hält Quoten und Parent-/Kind-Scope ein.
 
 | Kontrolle | Tatsächlicher Vertrag |
 |---|---|
-| Methodengebrauch | Ein Agent muss auf ein vorhandenes APPLIED-Verfahren verweisen; MENTIONED/UNCLEAR rechtfertigen keinen Zusatzagenten |
+| Methodengebrauch | Ein Agent muss auf ein vorhandenes APPLIED-Verfahren verweisen; andere Zustände rechtfertigen keinen automatischen Zusatzagenten |
 | Kriterienbindung | Vorschlagskriterium muss im verwendeten Profil stehen; Kategorie wird daraus abgeleitet |
 | Quellenbindung | Referenzspanne muss im tatsächlich ausgewählten Kontext liegen, zuverlässig sein und ein eindeutiges, exaktes Originalzitat enthalten |
 | Nachvollziehbare Position | Seite, Start/Ende und Analyse-/Dokument-ID werden aus Originaltext und Kontextindex abgeleitet; keine erfundenen Modelloffsets |
@@ -167,6 +194,14 @@ zwei Wiederholungen. Antworten sind ein expliziter Fixture-Lookup. Unterschiedli
 Agentenzahlen zeigen damit lediglich, dass die drei Pfade technisch getrennt und
 bewusst gesteuert ausgeführt werden können. Sie belegen keine bessere semantische
 Erkennung, Genauigkeit oder Wirtschaftlichkeit eines realen Modells.
+Die kurzen Methodenfixtures liefern nicht für jedes Pflichtkriterium einen
+Suchtreffer. Bei vollständig ausgeführter Planung erhalten solche Zeilen
+`ANALYSIS_INCOMPLETE`. Passt auch der angelegte semantische Spezialistenauftrag
+nicht ins Modellfenster, hat `PLANNING_INCOMPLETE` Vorrang. Der Vorschlag bleibt
+als angelegt nachvollziehbar, zählt mit `NOT_EXECUTED_NO_CONTEXT` aber nicht als
+abgeschlossene Spezialistenprüfung. Beide Fälle bleiben aus erfolgreichen
+Wiederholungsmessungen ausgeschlossen; der Planungsvergleich behält dieselben
+Dokumente, Kataloge, Modelle und Budgetgrenzen bei.
 
 Für einen Realvergleich müssen Modell-/Lizenz-/Digest- und Katalogbelege vorliegen.
 `config/models.yaml` verlangt tatsächliche Einsatz-, Lizenz- und Securityentscheidungen,

@@ -1,10 +1,15 @@
 # Lokale wissenschaftliche Daten und Werkzeuge
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Datierter Forschungs-/Betriebsstand: Frühere Quellenabrufe und Fremdwerkzeugbeschreibungen bleiben historische Nachweise. Der neue lokale Kriterien-/Formularpfad führt keine externe Recherche oder Paketintegration ein.
+<!-- /documentation-review -->
+
 Implementierungsabgleich 28.11.2026; datierte externe Recherche vom 27.11.2026. Bestehender AssessmentWorkflow, Citation Engine, Snapshot Store,
 LocalResearchCache, Evidence Validator und Model Gateway bleiben die Integrationspunkte.
 Keine zweite Providerhierarchie, kein zweiter Orchestrator und kein neuer
-Datenbankdienst. [Anbieterprüfung](scientific_sources_2026-11-27.md) und
-[Test-/Abnahmebericht](../evaluation/public_research_results.md) grenzen den Umfang ab.
+Datenbankdienst. [Anbieterprüfung](free_api_providers.md) und
+[Validierungsstand](../validation.md) grenzen den Umfang ab.
 
 ## Bestandsaufnahme
 
@@ -44,7 +49,7 @@ $env:PYTHONPATH='backend'
 Ohne einen unabhängig geprüften DBLP-Release-Selektor wird ein versionierter DBLP-Import
 abgewiesen. `selection.json` bindet Release-DOI, exakten Teilbestand-SHA-256,
 ausgewählte öffentliche DBLP-Schlüssel, Reviewer und Herkunftsprüfung.
-[Schema und Beispiel](parallel_scientific_checks.md#dblp-release-und-kontrollierte-auswahl).
+[Schema und Beispiel](../architecture/scientific_consistency.md).
 Ohne bekanntes Quelldatum bleibt Aktualität UNKNOWN. Importzeit wird nie als Beleg einer
 aktuellen Datenquelle ausgegeben. Alter über 90 Tage wird als STALE ausgewiesen;
 die Schwelle ist eine technische Diagnose, keine DHBW-Vorgabe.

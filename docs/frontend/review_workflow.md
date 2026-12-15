@@ -1,38 +1,85 @@
 # Begutachtungsworkflow
 
-1. Arbeitstyp PA1 / PA2 / BA, Studiengang und Jahrgang auswählen.
-2. Synthetisches Dokument oder vom Operator registrierte PUBLIC-Pilotdatei wählen.
-   Keine freie PDF-Einlieferung. Local-Pilot benötigt den passenden Dokument-/Katalogpfad.
-3. Testdatengrenze und Datenschutzhinweise ausdrücklich bestätigen.
-4. Tatsächlich angebotenen Bewertungs-/Experimentkatalog mit Kriterien und Herkunft prüfen.
-5. Modus wählen („Mit unabhängiger KI-Zweitbewertung“ = `AI_ASSISTED` oder „Rein
-   menschlich ohne KI“ = `MANUAL_ONLY`), Zusammenfassung bestätigen und genau einen
-   Backendfall anlegen. `MANUAL_ONLY` überspringt die Schritte 7 bis 10 ohne Modellaufruf.
-6. Originaltext lesen und unabhängige Erstbewertung je Kriterium verfassen oder eine
-   lokale JSON-/YAML-/PDF-/DOCX-Importvorschau prüfen, ergänzen und ausdrücklich bestätigen.
-   „Entwurf in Sitzung speichern“ gibt noch nichts frei. Unveränderliche Erstfreigabe
-   benötigt eine eigene Bestätigung; die API validiert alle Kriterien.
-   Details: [Human-First-Oberfläche](human_review_workflow.md).
-7. Unabhängige KI-Prüfung starten. Sie darf parallel zur Erstbewertung laufen,
-   erhält aber keine menschlichen Bewertungen. Solange sie läuft, wird nur der echte
-   Ausführungsstatus abgefragt; keine erfundenen Prozentwerte/Restzeiten.
-8. Nach beiden Abschlüssen ausdrücklich zum Vergleich öffnen. Lokale Sicherheits-
-   verdachtsfälle können zuvor eine menschliche Dokumentprüfung erforderlich machen.
-9. Einschätzungen neutral vergleichen, Befunde suchen/filtern und Originalbelege prüfen.
-   Der Arbeitsbereich bietet Tabs oder drei Spalten. Die Kriterien stammen aus dem
-   aktiven Katalog; Kapitelhinweise stammen nur aus extrahierter Textstruktur.
-10. Befundfeedback, eigene Notizen, Methodenbestätigung und Gegenargumente dokumentieren.
-    RESTRICTED-Diskussion bleibt im aktuellen Modus für Modelle gesperrt; eine
-    dokumentierte menschliche Prüfung ersetzt keine erfolgreiche KI-Diskussion.
-11. Eigene Schlussfolgerung und Begründung pro Kriterium versioniert speichern;
-    ausdrücklich übernommene Befunde und Notizen bestimmen den Entwurf. Vorschau und
-    TXT-/Markdown-Download sind lokal. Endgültiger Abschluss bleibt eine menschliche Aktion.
+Stand: 14.12.2026. Alle fachlichen Freigaben werden zusätzlich im Backend geprüft.
 
-Menschliche Bewertung ist RESTRICTED, auch wenn das Testdokument PUBLIC ist.
-Eine Modellmehrheit, ein bestätigtes Zitat oder ein lokaler Metadatentreffer beweisen
-keine wissenschaftliche Richtigkeit. Es gibt keine automatische Notenvergabe.
+Jeder geöffnete Fall beginnt mit demselben Kopf: Titel (Arbeitstyp, Studiengang,
+Jahrgang), Status, Fortschrittsleiste der Workflowschritte und „Ihr nächster
+Schritt“ aus dem öffentlichen Workflowstatus. „Zur Fallübersicht“ schließt nur die
+Ansicht; Fall und Sitzungsentwurf bleiben erhalten. Statusaktualisierung, neue
+Begutachtung, Betriebs-/Datenschutzangaben, Abbruch und Löschen stehen gebündelt
+unter „Fallverwaltung“ am Seitenende.
 
-Entwürfe sind flüchtig; bei unklarer Antwort nach einem POST zuerst den Status prüfen,
-statt eine schreibende Anfrage automatisch zu wiederholen. Abbruch wartet im Backend
-auf die Beendigung untergeordneter Arbeit. Löschen entfernt den Fall, nicht den separat
-verwalteten öffentlichen Referenzkatalog.
+1. PA1, PA2 oder BA sowie Studiengang/Jahrgang und ein zugelassenes Dokument wählen.
+   Zulässig sind die servereigene Fixture oder registrierte PUBLIC-Pilotdateien;
+   es gibt keinen freien privaten PDF-Upload.
+2. Tatsächlich angebotenes Beispiel-/Experimentprofil, Herkunft, Modus und
+   Testdatengrenze in der Zusammenfassung prüfen und die Anlage bestätigen.
+3. Original lesen und unabhängig bewerten. Das Dokument steht standardmäßig neben
+   dem Formular (abschaltbar für schmale Bildschirme); die Suche nennt Treffer auf
+   allen Seiten. Jedes Kriterium hat Beurteilbarkeit, Einschätzung, Beobachtungen
+   und Begründung als Pflichtangaben; Stärken, Kritikpunkte, offene Fragen und
+   Fundstellen sind aufklappbar. Zeichenlimits entsprechen dem Backendvertrag.
+   Eine lokale JSON-/YAML-/PDF-/DOCX-Vorschau kann übernommen, geprüft und ergänzt
+   werden; keine fehlenden Urteile werden generiert.
+   „Entwurf in Sitzung speichern“ veröffentlicht keine Bewertung. Danach lässt sich
+   der Entwurf als JSON-Datei lokal sichern und nach einem Neustart über den Import
+   wieder einlesen; vollständig ausgefüllte Kriterien werden übernommen, unvollständige
+   bleiben nach der bestehenden Importregel leer und stehen im Originaltext.
+4. Die vollständige Erstbewertung ausdrücklich einfrieren. Fehlende Pflichtangaben
+   werden vorher je Kriterium benannt, ohne Werte zu ergänzen. Im assistierten Modus
+   darf die unabhängige KI bereits parallel laufen; sie erhält keine menschlichen Bewertungsdaten.
+5. Nach Abschluss beider Zweige und nötiger Dokumentsicherheitsprüfung den Vergleich
+   ausdrücklich öffnen. Vorher bleiben Befunde, Pläne, Zahlen und Teilergebnisse gesperrt.
+6. Nach der Freigabe gliedern fünf Registerkarten die Arbeit: Übersicht
+   (Arbeitsliste, Abdeckung, gemeinsames Ergebnis), Belege & Befunde, Entscheidungen,
+   Gutachten und Weitere Prüfungen (Evidenzgraph, Formalien/Quellen, Richtlinien,
+   Dokumentsicherheit, Herkunft). Originalbelege, Gegenbelege, Extraktionslücken und
+   offene Fragen prüfen. Abweichungen zur menschlichen Erstbewertung nur bei Bedarf
+   bewusst einblenden. Die Übersicht zeigt offene Schlussentscheidungen, ungeprüfte
+   Belege, Konflikte und Prüfschritte ohne Modellaufruf. Die Arbeitsliste bleibt auch
+   nach einer gespeicherten Entscheidung sichtbar; Speichern bestätigt keine Belegqualität.
+   Im Befundbereich lassen sich Kriterien ohne Schlussentscheidung sowie Befunde
+   ohne Feedback, mit ungeprüftem Beleg, Widerspruch oder fehlender Ausführung filtern.
+7. Eigenes Feedback, Notizen und Gegenargumente festhalten. Die freie RESTRICTED-
+   KI-Diskussion bleibt gesperrt; eine dokumentierte menschliche Prüfung ist möglich.
+8. Pro Kriterium eigene Schlussfolgerung und Begründung versioniert speichern. Eine
+   Tabelle zeigt gespeicherte und offene Entscheidungen. Zusätzliche Befunde werden
+   nur für das gewählte Kriterium angeboten. Übernommene Befunde/Notizen ausdrücklich
+   auswählen; nichts ist voreingestellt.
+9. Den deterministischen Entwurf prüfen, menschlich finalisieren und bei Bedarf als
+   Druckansicht (eigenständige HTML-Datei ohne externe Ressourcen, im Browser als PDF
+   druckbar), TXT oder Markdown lokal herunterladen. Ein direkter DOCX-Export fehlt.
+
+## Rein menschliche Begutachtung
+
+`MANUAL_ONLY` wird bei der Anlage gewählt. KI-Aufträge, Modellaufrufe, KI-Freigabe
+und -Vergleich entfallen. Nach der vollständigen Erstbewertung folgen direkt
+menschliche Schlussentscheidungen, Entwurf und Finalisierung in den Registerkarten
+Schlussentscheidungen, Gutachtenentwurf und Weitere Prüfungen.
+Die Fortschrittsanzeige enthält in diesem Modus nur die menschlichen Schritte.
+
+## Orientierung und Kontextlücken
+
+Der nächste Handlungsschritt wird aus dem öffentlichen Workflowstatus angezeigt.
+Vor der ausdrücklichen KI-Freigabe werden keine Arbeitslisten oder generierten
+Befundzahlen abgerufen. Danach stehen Beleg, Gegenbelege und Unsicherheit direkt
+am Befund. Ein Texttreffer bestätigt ausschließlich die Fundstelle.
+
+Kontexthinweise unterscheiden fehlende Suchtreffer, entfernte Passagen wegen des
+Byte-/Modelllimits und bekannte Extraktionslücken. Sie fordern zur manuellen
+Originalprüfung auf. Fehlende Gegenbelege bestätigen keine Widerspruchsfreiheit.
+Wissenschaftliche Graphdaten und Herkunft bleiben bei Bedarf aufklappbar.
+
+## Versionen und Aufbewahrung
+
+Eigene Entwürfe bleiben bei Versionskonflikten erhalten; die neue Vergleichsbasis
+wird erst nach ausdrücklichem Abgleich übernommen. Wenn das Ergebnis eines POST
+unklar ist, zuerst den Zustand lesen und keine Schreibanfrage blind wiederholen.
+
+Menschliche Bewertungen sind RESTRICTED, auch bei öffentlichem Testdokument.
+Fälle und Sitzungsentwürfe sind flüchtig. Backendneustart oder Ablauf kann sie
+entfernen. Löschen eines Falls entfernt nicht den separat kuratierten Pilotkatalog.
+Zitatfund, Metadatentreffer oder Modellübereinstimmung belegen keine fachliche Richtigkeit.
+
+[Zustandsmodell](../architecture/human_first_assessment.md) ·
+[API](api_integration.md) · [Aufbewahrung](../security/data_retention.md).

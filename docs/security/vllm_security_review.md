@@ -1,5 +1,10 @@
 # vLLM Security Review
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Technische Geltung: Kriterienkontext, unabhängige Bewertungen und Kalibrierungsbeispiele bleiben getrennte Datenflüsse. Der Dokumentationsabgleich erteilt keine neue Rechts-, Hochschul- oder Produktionsfreigabe.
+<!-- /documentation-review -->
+
 Stand 29.11.2026: experimenteller **PUBLIC-Pilot** implementiert. Hochschul-,
 Produktions- und Privatdatenfreigabe bleiben **BLOCKED**.
 [Bestehende Produktionsblocker](production_readiness.md) gelten unverändert.

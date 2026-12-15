@@ -17,97 +17,78 @@ TOKENS = {
 
 CSS = """
 <style>
-:root { --th-accent:#9f2338;
- --th-ink:#202735;
- --th-muted:#526071;
-
- --th-border:#d5dae2;
- --th-surface:#fff;
- --th-focus:#245fcc;
- }
-.stApp {background:#f6f7f9;
-color:var(--th-ink);
-}
-.block-container {max-width:1540px;
-padding:2rem 2.8rem 4rem;
-}
-h1 {font-size:1.9rem!important;
-letter-spacing:-.04em;
-font-weight:700!important;
-}
-h2 {font-size:1.5rem!important;
-letter-spacing:-.02em;
-}
-h3 {font-size:1.1rem!important;
-}
-p, li {line-height:1.6;
-}
-[data-testid="stSidebar"] {background:#202735;
-color:#f8fafc;
-}
-[data-testid="stSidebar"] .stCaption {color:#c9d0dc;
-}
-[data-testid="stSidebar"] button {justify-content:flex-start;
-min-height:42px;
-}
-[data-testid="stMetric"] {background:#fff;
-border:1px solid var(--th-border);
-
- padding:1.15rem 1.3rem;
-border-radius:10px;
-}
-[data-testid="stMetricLabel"] {color:var(--th-muted);
-}
-[data-testid="stVerticalBlockBorderWrapper"] {border-radius:10px;
-}
-button, input, textarea, select {border-radius:6px!important;
-}
+:root {--th-accent:#9f2338; --th-accent-soft:#f8e9ec; --th-ink:#202735; --th-muted:#526071;
+ --th-border:#d5dae2; --th-surface:#fff; --th-focus:#245fcc; --th-ok:#1d6b45;
+ --th-ok-soft:#e5f3ec; --th-warn:#8a5a00; --th-warn-soft:#fdf3dc; --th-bad:#9f2338;
+ --th-bad-soft:#f8e9ec; --th-info:#1f4f99; --th-info-soft:#e8effb;}
+.stApp {background:#f6f7f9; color:var(--th-ink);}
+.block-container {max-width:1540px; padding:1.4rem 2.8rem 4rem;}
+h1 {font-size:1.75rem!important; letter-spacing:-.03em; font-weight:700!important;
+ padding-top:.1rem!important;}
+h2 {font-size:1.35rem!important; letter-spacing:-.02em;}
+h3 {font-size:1.08rem!important;}
+p, li {line-height:1.6;}
+[data-testid="stSidebar"] {background:#202735; color:#f8fafc;}
+[data-testid="stSidebar"] .stCaption {color:#c9d0dc;}
+[data-testid="stSidebar"] button {justify-content:flex-start; min-height:40px;}
+[data-testid="stMetric"] {background:#fff; border:1px solid var(--th-border);
+ padding:1rem 1.2rem; border-radius:10px;}
+[data-testid="stMetricLabel"] {color:var(--th-muted);}
+[data-testid="stVerticalBlockBorderWrapper"] {border-radius:10px;}
+[data-testid="stTabs"] [role="tablist"] {gap:.25rem; border-bottom:1px solid var(--th-border);}
+[data-testid="stTabs"] [role="tab"] {padding:.55rem .9rem; font-weight:600;}
+[data-testid="stExpander"] details {border-radius:10px; background:#fff;}
+button, input, textarea, select {border-radius:6px!important;}
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
-[role="combobox"]:focus-visible {outline:3px solid var(--th-focus)!important;
-outline-offset:3px!important;
-}
-button {min-height:40px!important;
-}
-.th-eyebrow {font-size:.75rem;
-font-weight:700;
-letter-spacing:.12em;
-text-transform:uppercase;
-color:#526071;
-margin-bottom:.35rem;
-}
-.th-status {display:inline-block;
-border:1px solid #bdc7d3;
-border-radius:5px;
-
- padding:.18rem .55rem;
-background:#edf0f4;
-color:#243145;
-font-size:.8rem;
-margin-right:.45rem;
-}
-.th-empty {padding:2rem;
-border:1px dashed #aab5c3;
-border-radius:10px;
-background:#fff;
-}
-.th-brand {font-weight:750;
-font-size:1.45rem;
-letter-spacing:-.04em;
-color:#fff;
-margin-bottom:.3rem;
-}
-.th-brand span {color:#ee96a4;
-}
-[data-testid="stAppDeployButton"] {display:none;
-}
-@media(max-width:1000px) {.block-container {padding:1.5rem 1.2rem 3rem;
-}}
-@media(max-width:700px) {h1 {font-size:1.55rem!important;
-} .block-container {padding:3.5rem .8rem 2rem;
-}}
+[role="combobox"]:focus-visible, [role="tab"]:focus-visible {
+ outline:3px solid var(--th-focus)!important; outline-offset:3px!important;}
+button {min-height:40px!important;}
+.th-eyebrow {font-size:.72rem; font-weight:700; letter-spacing:.12em; text-transform:uppercase;
+ color:#526071; margin:0 0 .1rem;}
+.th-subtitle {color:var(--th-muted); margin:-.4rem 0 1rem; font-size:.98rem;}
+.th-banner {display:flex; flex-wrap:wrap; gap:.4rem 1rem; align-items:center;
+ background:var(--th-warn-soft); border:1px solid #ecd9a6; color:#5c4100; border-radius:8px;
+ padding:.45rem .9rem; font-size:.84rem; margin-bottom:1rem;}
+.th-banner strong {color:#3d2b00;}
+.th-status {display:inline-block; border:1px solid #bdc7d3; border-radius:999px;
+ padding:.12rem .6rem; background:#edf0f4; color:#243145; font-size:.78rem; font-weight:600;
+ margin:0 .4rem .3rem 0;}
+.th-status.ok {background:var(--th-ok-soft); border-color:#a9d3bd; color:var(--th-ok);}
+.th-status.warn {background:var(--th-warn-soft); border-color:#ecd9a6; color:var(--th-warn);}
+.th-status.bad {background:var(--th-bad-soft); border-color:#e5b5be; color:var(--th-bad);}
+.th-status.info {background:var(--th-info-soft); border-color:#b6c9ec; color:var(--th-info);}
+.th-empty {padding:1.6rem 2rem; border:1px dashed #aab5c3; border-radius:10px; background:#fff;}
+.th-empty p {margin:.3rem 0 0; color:var(--th-muted);}
+.th-brand {font-weight:750; font-size:1.45rem; letter-spacing:-.04em; color:#fff;
+ margin-bottom:.3rem;}
+.th-brand span {color:#ee96a4;}
+.th-steps {display:flex; flex-wrap:wrap; gap:.35rem; list-style:none; padding:0;
+ margin:.2rem 0 1rem;}
+.th-steps li {display:flex; align-items:center; gap:.45rem; padding:.38rem .8rem .38rem .45rem;
+ border-radius:999px; border:1px solid var(--th-border); background:#fff; font-size:.85rem;
+ color:var(--th-muted); margin:0;}
+.th-steps li .n {display:inline-flex; width:1.45rem; height:1.45rem; border-radius:50%;
+ align-items:center; justify-content:center; font-size:.75rem; font-weight:700;
+ background:#edf0f4; color:#526071;}
+.th-steps li.done {color:var(--th-ok); border-color:#a9d3bd; background:var(--th-ok-soft);}
+.th-steps li.done .n {background:var(--th-ok); color:#fff;}
+.th-steps li.current {color:var(--th-ink); border-color:var(--th-accent); font-weight:650;
+ box-shadow:0 0 0 1px var(--th-accent) inset;}
+.th-steps li.current .n {background:var(--th-accent); color:#fff;}
+.th-next {border-left:4px solid var(--th-accent); background:#fff; border-radius:8px;
+ padding:.8rem 1.1rem; margin:.2rem 0 .8rem; border-top:1px solid var(--th-border);
+ border-right:1px solid var(--th-border); border-bottom:1px solid var(--th-border);}
+.th-next .label {font-size:.72rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase;
+ color:var(--th-accent);}
+.th-next .text {font-size:1rem; margin-top:.15rem;}
+.th-meta {color:var(--th-muted); font-size:.86rem; margin:-.3rem 0 .7rem;}
+.th-meta span + span::before {content:"·"; margin:0 .45rem; color:#9aa5b4;}
+[data-testid="stAppDeployButton"] {display:none;}
+@media(max-width:1000px) {.block-container {padding:1.2rem 1.2rem 3rem;}}
+@media(max-width:700px) {h1 {font-size:1.45rem!important;}
+ .block-container {padding:3.5rem .8rem 2rem;}}
 @media(prefers-reduced-motion:reduce) {*,*::before,*::after {animation:none!important;
-transition:none!important;
-}}
+ transition:none!important;}}
 </style>
 """
 
@@ -149,6 +130,32 @@ LABELS = {
     "PROVIDER_CONFLICT": "Widersprüchliche Metadatenbestände",
     "FUZZY_MATCH_CANDIDATE": "Ähnlicher Eintrag · unbestätigter Kandidat",
     "PARTIAL_METADATA": "Metadaten nur teilweise überprüfbar",
+    "LOW": "Niedrig",
+    "HIGH": "Hoch",
+    "UNKNOWN": "Nicht ausgewiesen",
+    "AI_ASSISTED": "Mit unabhängiger KI-Zweitbewertung",
+    "MANUAL_ONLY": "Rein menschlich ohne KI",
+}
+
+# Tone is presentation only: it never ranks the quality of a thesis.
+TONES = {
+    "FINALIZED": "ok",
+    "READY_FOR_FINALIZATION": "info",
+    "READY_FOR_COMPARISON": "info",
+    "DISCUSSION_IN_PROGRESS": "info",
+    "INDEPENDENT_REVIEWS_RUNNING": "info",
+    "QUOTE_MATCHED": "ok",
+    "VERIFIED_METADATA": "ok",
+    "CANCELLED": "warn",
+    "FAILED": "bad",
+    "DISAGREEMENT": "warn",
+    "PARTIAL_AGREEMENT": "warn",
+    "UNVERIFIABLE": "warn",
+    "METADATA_MISMATCH": "warn",
+    "MANUAL_REVIEW_REQUIRED": "warn",
+    "RETRACTED": "bad",
+    "SECURITY_INCIDENT": "bad",
+    "RESTRICTED": "warn",
 }
 
 
@@ -160,15 +167,37 @@ def install_design():
     st.markdown(CSS, unsafe_allow_html=True)
 
 
+def test_mode_banner():
+    st.markdown(
+        '<div class="th-banner" role="note"><strong>Testbetrieb</strong>'
+        "<span>Nur synthetische oder operatorgeprüfte öffentliche Dokumente</span>"
+        "<span>Keine vertraulichen Arbeiten</span>"
+        "<span>Hochschulfreigabe ausstehend</span></div>",
+        unsafe_allow_html=True,
+    )
+
+
 def page_header(title, subtitle, *, area="Begutachtung"):
-    st.caption(f"ThesisHounds / {area} / {title}")
-    st.subheader(title)
-    st.write(subtitle)
+    st.markdown(f'<p class="th-eyebrow">{escape(area)}</p>', unsafe_allow_html=True)
+    st.title(title, anchor=False)
+    st.markdown(f'<p class="th-subtitle">{escape(subtitle)}</p>', unsafe_allow_html=True)
+
+
+def meta_line(*parts):
+    st.markdown(
+        '<p class="th-meta">'
+        + "".join(f"<span>{escape(str(part))}</span>" for part in parts if part)
+        + "</p>",
+        unsafe_allow_html=True,
+    )
 
 
 def status_badges(*values):
     st.markdown(
-        "".join(f'<span class="th-status">{escape(str(label(v)))}</span>' for v in values),
+        "".join(
+            f'<span class="th-status {TONES.get(v, "")}">{escape(str(label(v)))}</span>'
+            for v in values
+        ),
         unsafe_allow_html=True,
     )
 
@@ -185,19 +214,53 @@ def details(data, *, title="Technische Details"):
         st.json(data)
 
 
-def assessment_phase(record):
+def stepper(stages):
+    """Render (title, done) pairs; the first open stage is marked as current."""
+    current = next((index for index, (_, done) in enumerate(stages) if not done), None)
+    items = []
+    for index, (title, done) in enumerate(stages):
+        state = "done" if done else "current" if index == current else ""
+        mark = "✓" if done else str(index + 1)
+        aria = ' aria-current="step"' if state == "current" else ""
+        items.append(
+            f'<li class="{state}"{aria}><span class="n" aria-hidden="true">{mark}</span>'
+            f"{escape(title)}</li>"
+        )
+    st.markdown(
+        '<ol class="th-steps" aria-label="Fortschritt">' + "".join(items) + "</ol>",
+        unsafe_allow_html=True,
+    )
+    # Screen readers and text assertions get the same progress as plain text.
+    st.caption(
+        "Fortschritt: " + "   /   ".join(("✓ " if done else "○ ") + title for title, done in stages)
+    )
+
+
+def next_step(text, *, heading="Ihr nächster Schritt"):
+    st.markdown(
+        f'<div class="th-next" role="status"><div class="label">{escape(heading)}</div>'
+        f'<div class="text">{escape(text)}</div></div>',
+        unsafe_allow_html=True,
+    )
+
+
+def review_stages(record):
     stages = [
         ("Angelegt", True),
-        ("Menschliche Erstbewertung", record["human_completed"]),
-        ("Unabhängige KI-Prüfung", record["ai_state"] == "COMPLETED"),
-        ("Vergleich freigegeben", record["ai_released"]),
-        ("Menschlicher Abschluss", record["state"] == "FINALIZED"),
+        ("Menschliche Erstbewertung", bool(record.get("human_completed"))),
+        ("Unabhängige KI-Prüfung", record.get("ai_state") == "COMPLETED"),
+        ("Vergleich freigegeben", bool(record.get("ai_released"))),
+        ("Menschlicher Abschluss", record.get("state") == "FINALIZED"),
     ]
-    st.caption("   /   ".join(("✓ " if done else "○ ") + title for title, done in stages))
+    if record.get("mode") == "MANUAL_ONLY":
+        stages = [stages[0], stages[1], stages[-1]]
+    return stages
+
+
+def assessment_phase(record):
+    stepper(review_stages(record))
     if record["ai_state"] == "RUNNING":
         st.info(
             "KI-Prüfung läuft. Dauer und Zwischenschritte sind noch nicht "
             "bestimmbar. Inhalte bleiben bis zur Freigabe gesperrt."
         )
-    else:
-        status_badges(record["state"])

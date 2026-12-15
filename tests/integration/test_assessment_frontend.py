@@ -113,7 +113,9 @@ def test_synthetic_human_first_review_through_ui(tmp_path):
             assert not any("AI_EMBARGO_MARKER" in text.value for text in app.text)
             click(app, "Beide Bewertungen zum Vergleich öffnen")
             assert any("AI_EMBARGO_MARKER" in text.value for text in app.text)
-            app.text_area[0].set_value("Welche Gegenargumente sprechen gegen den Befund?")
+            next(area for area in app.text_area if area.label == "Frage / Gegenargument").set_value(
+                "Welche Gegenargumente sprechen gegen den Befund?"
+            )
             click(app, "Diskutieren")
             assert app.error  # Confidential discussion cannot reach an unapproved model.
             click(app, "Ohne KI-Diskussion menschlich prüfen")

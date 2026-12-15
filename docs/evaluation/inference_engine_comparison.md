@@ -1,11 +1,16 @@
 # Vergleichsprotokoll: Ollama, vLLM und Magnitude
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Versuchs-/Messgrenze: Die unten genannten Studienbedingungen und Zahlen behalten ihren jeweiligen Erhebungszeitpunkt. Neue Kriterien-/Formularregressionen sind Softwaretests und keine reale Inferenz- oder Expertenstudie.
+<!-- /documentation-review -->
+
 ## Erweiterung um vLLM, 29.11.2026
 
 Der optionale vLLM-0.34.0-Adapter ist im bestehenden Gateway implementiert.
 Echte Engine-/GPU-/Fachqualitätsmessungen liegen weiterhin **nicht vor**.
-[vLLM-Protokoll](vllm_performance.md), [Parallelität](concurrent_agent_benchmark.md)
-und [Quantisierung](quantization_benchmark.md) ergänzen reproduzierbare Versuche.
+vLLM-Protokoll, [Parallelität](benchmark_metrics.md)
+und Quantisierung ergänzen reproduzierbare Versuche.
 Magnitude ist ebenfalls als optionaler PUBLIC-Pilot implementiert; reale
 Engine-/Hardware-/Qualitätsmessungen fehlen weiterhin.
 

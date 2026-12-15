@@ -1,5 +1,14 @@
 # Review embargo
 
+## Additional protected surface · 2026-12-12
+
+`GET /api/v1/assessments/{id}/scientific-evidence` and comparison's scientific field
+call the same release policy. Graph text, coverage, V1–V5 events and invalid-finding
+audit IDs remain embargoed. Neutral status has no graph/finding counts or scientific
+relevance signals. Live integrity checks include the ledger chain and sealed graph/
+scientific projection. Partial AI release remains disabled. The synchronous one-process
+gate is not multi-worker recovery or protection against a malicious administrator.
+
 `AssessmentWorkflow.released()` remains the central content-disclosure policy.
 It rechecks object authorization, full document/catalog binding, both snapshot
 integrities, human completeness, AI completion/coverage, nonfailed/noncancelled

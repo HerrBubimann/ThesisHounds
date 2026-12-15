@@ -3,11 +3,49 @@
 import streamlit as st
 
 from frontend import api_client
-from frontend.design import details, empty_state, label, page_header, status_badges
+from frontend.design import details, empty_state, label, page_header, status_badges, stepper
 from frontend.navigation import navigate, select_assessment
-from frontend.viewmodels import dashboard_counts, filter_assessments
+from frontend.viewmodels import (
+    TERMINAL_STATES,
+    case_title,
+    dashboard_counts,
+    document_label,
+    filter_assessments,
+    format_timestamp,
+    next_review_step,
+    program_label,
+    worklist_order,
+)
 
 BASE = "/api/v1/assessments"
+WIZARD_STEPS = (
+    "Arbeit & Studiengang",
+    "Dokument",
+    "Datenschutz",
+    "Bewertungskatalog",
+    "Prüfen & anlegen",
+)
+
+
+def case_card(row, *, key_prefix="open_"):
+    with st.container(border=True):
+        main, action = st.columns([5, 1], vertical_alignment="center")
+        with main:
+            st.markdown(f"**{case_title(row)}** · Fall `{row['id'][:8]}`")
+            status_badges(row["state"], row["classification"])
+            st.caption("Nächster Schritt: " + next_review_step(row))
+            st.caption(
+                f"Zuletzt geändert: {format_timestamp(row.get('updated_at'))} · "
+                + document_label(row["document_id"])
+            )
+        action.button(
+            "Öffnen",
+            key=key_prefix + row["id"],
+            type="primary" if row["state"] not in TERMINAL_STATES else "secondary",
+            width="stretch",
+            on_click=select_assessment,
+            args=(row["id"],),
+        )
 
 
 def assessment_list(rows):
@@ -25,36 +63,15 @@ def assessment_list(rows):
         "Bearbeitungsstatus", ["Alle", *sorted({r["state"] for r in rows})], format_func=label
     )
     work_type = right.selectbox("Arbeitstyp filtern", ["Alle", "PA1", "PA2", "BA"])
-    filtered = filter_assessments(rows, search, state, work_type)
+    filtered = worklist_order(filter_assessments(rows, search, state, work_type))
     st.caption(
-        f"{len(filtered)} von {len(rows)} sichtbaren Begutachtungen · gemeinsamer Demo-Bestand"
+        f"{len(filtered)} von {len(rows)} sichtbaren Begutachtungen · aktive zuerst · "
+        "gemeinsamer Demo-Bestand"
     )
     if not filtered:
         empty_state("Keine passenden Fälle", "Suche verkürzen oder Filter zurücksetzen.")
     for row in filtered:
-        with st.container(border=True):
-            main, action = st.columns([5, 1])
-            with main:
-                st.write(
-                    f"**{row['work_type']} · {row.get('cohort') or 'Jahrgang offen'} "
-                    f"· {row['id'][:8]}**"
-                )
-                status_badges(row["state"], row["classification"])
-                st.caption(
-                    f"Zuletzt geändert: {row['updated_at']} · "
-                    + (
-                        "synthetisches Testdokument"
-                        if row["document_id"] == "synthetic-demo"
-                        else "registrierte Pilotdatei"
-                    )
-                )
-            action.button(
-                "Öffnen",
-                key="open_" + row["id"],
-                width="stretch",
-                on_click=select_assessment,
-                args=(row["id"],),
-            )
+        case_card(row)
 
 
 def dashboard():
@@ -73,35 +90,28 @@ def dashboard():
         on_click=navigate,
         args=("Neue Begutachtung",),
     )
-    st.divider()
     st.subheader("Begutachtungen")
     assessment_list(rows)
     if rows:
         with st.expander("Letzte Statusänderungen"):
             for row in sorted(rows, key=lambda r: r["updated_at"], reverse=True)[:5]:
-                st.text(f"{row['updated_at']} · {row['id'][:8]} · {label(row['state'])}")
+                st.text(
+                    f"{format_timestamp(row['updated_at'])} · {row['id'][:8]} · "
+                    f"{label(row['state'])}"
+                )
             st.caption("Zeitpunkte aus dem Workflow; kein vollständiges Auditprotokoll.")
 
 
 def creation_wizard():
     page_header("Neue Begutachtung", "Schrittweise zur unabhängigen Erst- und Zweitbewertung.")
     step = st.session_state.get("wizard_step", 1)
-    steps = [
-        "Arbeit & Studiengang",
-        "Dokument",
-        "Datenschutz",
-        "Bewertungskatalog",
-        "Prüfen & anlegen",
-    ]
-    st.caption(
-        "  /  ".join(("✓ " if index < step else "") + title for index, title in enumerate(steps, 1))
-    )
-    st.progress((step - 1) / len(steps), text=f"Anlage · Schritt {step} von {len(steps)}")
+    steps = list(WIZARD_STEPS)
+    stepper([(title, index < step) for index, title in enumerate(steps, 1)])
     profiles = api_client.request_backend("GET", BASE + "/profiles")
     payload = dict(st.session_state.get("wizard_payload", {}))
     valid = True
     with st.container(border=True):
-        st.subheader(steps[step - 1])
+        st.subheader(f"Schritt {step} von {len(steps)} · {steps[step - 1]}")
         if step == 1:
             payload["work_type"] = st.selectbox(
                 "Arbeitstyp",
@@ -115,9 +125,7 @@ def creation_wizard():
                 index=["data_science_ai", "wirtschaftsinformatik"].index(
                     payload.get("program", "data_science_ai")
                 ),
-                format_func=lambda v: (
-                    "Data Science und KI" if v == "data_science_ai" else "Wirtschaftsinformatik"
-                ),
+                format_func=program_label,
                 key="wizard_program",
             )
             prefix = "DS" if payload["program"] == "data_science_ai" else "WI"
@@ -212,27 +220,41 @@ def creation_wizard():
                     st.text(criterion["id"] + " · " + criterion["description"])
                 details(profile, title="Katalogversion, Herkunft und Prüfumfang")
         else:
-            payload["mode"] = st.selectbox(
+            payload["mode"] = st.radio(
                 "Begutachtungsmodus",
                 ["AI_ASSISTED", "MANUAL_ONLY"],
-                format_func=lambda mode: (
-                    "Mit unabhängiger KI-Zweitbewertung"
-                    if mode == "AI_ASSISTED"
-                    else "Rein menschlich ohne KI"
-                ),
+                index=["AI_ASSISTED", "MANUAL_ONLY"].index(payload.get("mode", "AI_ASSISTED")),
+                format_func=label,
+                captions=[
+                    "Die KI prüft unabhängig und ohne Ihre Bewertung. Ergebnisse bleiben "
+                    "gesperrt, bis Sie den Vergleich ausdrücklich öffnen.",
+                    "Keine Modellaufrufe. Nach der Erstbewertung folgen direkt Ihre "
+                    "Schlussentscheidungen und der Gutachtenentwurf.",
+                ],
+                key="wizard_mode",
             )
-            for key, title in (
-                ("work_type", "Arbeitstyp"),
-                ("program", "Studiengang"),
-                ("cohort", "Jahrgang"),
-                ("document_id", "Dokument"),
-                ("profile_id", "Katalog"),
-            ):
-                st.text(f"{title}: {payload.get(key, 'Nicht gewählt')}")
+            summary = {
+                "Arbeitstyp": payload.get("work_type"),
+                "Studiengang": program_label(payload.get("program")),
+                "Jahrgang": payload.get("cohort"),
+                "Dokument": document_label(payload.get("document_id")),
+                "Bewertungskatalog": payload.get("profile_id"),
+            }
+            st.dataframe(
+                [
+                    {"Angabe": key, "Auswahl": value or "Nicht gewählt"}
+                    for key, value in summary.items()
+                ],
+                hide_index=True,
+                width="stretch",
+            )
             st.info(
                 "Danach: menschliche Erstbewertung abschließen, unabhängige "
                 "KI-Prüfung ausführen, Vergleich ausdrücklich öffnen und "
                 "menschlich entscheiden."
+                if payload["mode"] == "AI_ASSISTED"
+                else "Danach: menschliche Erstbewertung abschließen, Schlussentscheidungen "
+                "speichern und den Gutachtenentwurf menschlich freigeben."
             )
             valid = st.checkbox(
                 "Diese Auswahl prüfen und Begutachtung anlegen", key="wizard_confirm"
@@ -423,6 +445,26 @@ def evaluation():
     )
     engine_results = api_client.request_backend("GET", "/api/v1/models/capabilities").get(
         "engine_results", []
+    )
+    st.subheader("Was die Nachweise aussagen")
+    st.dataframe(
+        [
+            {
+                "Nachweis": "Softwaretests und synthetische Fälle",
+                "Aussage": "Ausführung, Grenzen und Fehlerverhalten",
+            },
+            {
+                "Nachweis": "Referenzbewertungen unabhängiger Fachgutachter",
+                "Aussage": "Belegqualität, Gegenargumente und unbelegte Aussagen; "
+                "Nachweise ausstehend",
+            },
+            {
+                "Nachweis": "Studie mit definierten Bedingungen",
+                "Aussage": "Nutzen und Zeitersparnis; nicht aus Modellkonsens ableitbar",
+            },
+        ],
+        hide_index=True,
+        width="stretch",
     )
     st.subheader("Inference Engines und Quantisierung")
     if engine_results:

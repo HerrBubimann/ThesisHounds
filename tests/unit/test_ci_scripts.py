@@ -47,6 +47,22 @@ def test_gate_passes_only_when_everything_succeeded(reports, monkeypatch):
     assert ci_summary.cmd_gate() == 0
 
 
+def test_junit_summary_shows_revision_and_test_ids_without_failure_content(tmp_path, capsys):
+    report = tmp_path / "junit.xml"
+    report.write_text(
+        '<testsuites><testsuite tests="1" failures="1">'
+        '<properties><property name="source_revision" value="' + "a" * 40 + '"/></properties>'
+        '<testcase classname="tests.unit.test_synthetic" name="test_budget[PRIVATE_PARAMETER]">'
+        '<failure message="PRIVATE_ERROR">PRIVATE_TRACEBACK</failure>'
+        "<system-out>PRIVATE_OUTPUT</system-out></testcase></testsuite></testsuites>",
+        encoding="utf-8",
+    )
+    assert ci_summary.cmd_junit("Unit tests", str(report)) == 1
+    output = capsys.readouterr().out
+    assert "tests.unit.test_synthetic::test_budget" in output and "a" * 40 in output
+    assert "PRIVATE" not in output
+
+
 @pytest.mark.parametrize("result", ["failure", "cancelled", "skipped", ""])
 def test_gate_fails_for_any_non_success_result(reports, monkeypatch, result):
     set_needs(monkeypatch, **{"unit-tests": result})

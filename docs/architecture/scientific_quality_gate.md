@@ -1,4 +1,9 @@
-﻿# Scientific Finding Quality Gate, NLI, Counter-Evidence und Mehrschicht-Schutz
+# Scientific Finding Quality Gate, NLI, Counter-Evidence und Mehrschicht-Schutz
+
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Das Befundgate beurteilt technische Beleg-/Kriterienqualität. Kriterienkontext, NLI oder Modellkonsens erteilen weiterhin keine fachliche Bestätigung oder automatische Note.
+<!-- /documentation-review -->
 
 Stand: 2026-12-02. Alle Aussagen beschreiben den implementierten Code. Nicht gemessene Größen sind
 als "nicht erhoben" gekennzeichnet. Ein bestandenes Gate ist keine Garantie für die Wahrheit eines

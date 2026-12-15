@@ -1,5 +1,10 @@
 # ADR 006: Shared A-E experiment inputs and explicit missing human references
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Entscheidungshistorie: Datum, Annahmescope und damalige Alternativen bleiben erhalten. Die aktuellen Änderungen integrieren Kriterien, Oberfläche und Evaluation in dieselben bestehenden Vertrauensgrenzen.
+<!-- /documentation-review -->
+
 Status: accepted for synthetic engineering MVP, 2026-11-26. OFF-5.
 
 Problem: legacy A-D modes differ in several controls, so their results cannot be

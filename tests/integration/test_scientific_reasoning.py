@@ -29,7 +29,7 @@ class ScientificProvider(AssessmentProvider):
 
 
 def test_claims_flow_from_mock_inference_to_released_scoped_review_without_becoming_facts(tmp_path):
-    with patch("tests.integration.test_finding_feedback.AssessmentProvider", ScientificProvider):
+    with patch("tests.fixtures.assessments.AssessmentProvider", ScientificProvider):
         with assessment(tmp_path, release=False) as (app, client, path, key, provider):
             assert client.get(path).json()["ai_execution_complete"]
             assert "SCIENTIFIC_EMBARGO_CANDIDATE" not in client.get(path).text

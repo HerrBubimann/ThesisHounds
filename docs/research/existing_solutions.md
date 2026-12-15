@@ -1,5 +1,10 @@
 # Existing solutions and selection
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Die neue detaillierte Frameworkmatrix ergänzt diesen früheren Überblick. Es wird kein fremder Workflowkern übernommen; ausgewählte Methoden bleiben im vorhandenen Assessment-/Gatewaypfad.
+<!-- /documentation-review -->
+
 Original research review: 2026-11-26. Implementation follow-up: 2026-11-28. See [source register T1–T8/P1–P4](references.md) for authors,
 dates, URLs, inspection limits and findings. Comparisons are engineering judgments,
 not benchmark results. No new framework dependency was installed for this review.

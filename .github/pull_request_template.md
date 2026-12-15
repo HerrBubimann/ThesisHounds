@@ -22,7 +22,9 @@
 
 ## Dokumentation
 
-- [ ] README / `docs/` aktualisiert oder nicht erforderlich
+- [ ] README / `docs/` fachlich aktualisiert; historische Messwerte behalten ihren Zeitpunkt
+- [ ] `python infrastructure/scripts/check_documentation.py` bestanden
+- [ ] Mocktests, reale Inferenz und Fachfreigaben getrennt ausgewiesen
 
 ## Breaking Changes
 

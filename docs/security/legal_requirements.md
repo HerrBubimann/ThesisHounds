@@ -1,5 +1,10 @@
 # Rechtliche Prüfgrundlage – keine Freigabe
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Nur der technische Implementierungsabgleich wurde aktualisiert. Der unten genannte Rechtsquellen-/Recherchestand wurde nicht neu verifiziert; zuständige Hochschulstellen müssen die geltende Fassung prüfen.
+<!-- /documentation-review -->
+
 Stand 27.11.2026. Technische Vorprüfung anhand offizieller Quellen; die Hochschule
 muss konkrete Rechtsgrundlage, aktuelle Originalfassung, Übergangsrecht und Anwendung
 auf den beabsichtigten Prüfungsprozess bewerten. Lokaler Betrieb und menschliche
@@ -24,3 +29,16 @@ Keine offiziellen Aufbewahrungsfristen, Einwilligungen, Datenschutzfreigaben ode
 unterzeichneten Verträge werden erfunden. Technische TTLs sind Demo-Limits,
 keine Prüfungsarchivfristen. Verarbeitung echter Arbeiten bleibt bis zur gemeinsamen
 Freigabe von Prüfungsamt/Rechtsstelle/Datenschutz/Informationssicherheit/Hochschul-IT gesperrt.
+
+
+## Vertrauliche Hochschul- und Unternehmensarbeiten
+
+Das öffentliche DHBW-Vertraulichkeitsblatt und Website-Datenschutzerklärungen
+werden nicht als Erlaubnis für diesen KI-Begutachtungsprozess oder externe
+Recherche interpretiert. Ein fehlender/abgelaufener Sperrvermerk ist keine Freigabe;
+unbekannte Originale bleiben RESTRICTED. Dauer, Unternehmen und zulässiger
+Personenkreis werden nicht zuverlässig aus beliebigen PDFs erfasst.
+Originalquelle und gültige jahrgangsgebundene Regel müssen bestätigt sein;
+andere Standorte ersetzen das WI-/Palleduhn-Original nicht.
+[Quellenstände](../dhbw/mosbach_sources.md),
+[offene institutionelle Entscheidungen](../stakeholders/open_questions.md).

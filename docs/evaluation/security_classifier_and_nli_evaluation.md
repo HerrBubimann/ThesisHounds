@@ -1,5 +1,10 @@
 # Evaluation lokaler NLI- und Security-Classifier-Kandidaten
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Versuchs-/Messgrenze: Die unten genannten Studienbedingungen und Zahlen behalten ihren jeweiligen Erhebungszeitpunkt. Neue Kriterien-/Formularregressionen sind Softwaretests und keine reale Inferenz- oder Expertenstudie.
+<!-- /documentation-review -->
+
 Stand: 2026-12-02. Quelle sind die jeweiligen Hugging-Face-Modellkarten, am selben Tag gelesen.
 Revision, Artefakt-Digest, Latenz und Erkennungsqualität im Projektkontext sind **nicht erhoben**.
 Keines der Modelle ist heruntergeladen, freigegeben oder aktiv. Es gelten die bestehenden Artefakt-

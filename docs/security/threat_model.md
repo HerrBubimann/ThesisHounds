@@ -1,5 +1,10 @@
 # Threat model and trust boundaries
 
+<!-- documentation-review: 2026-12-10 -->
+> Technischer Abgleich **10.12.2026** · [Projektstand](../project_status.md) · [Aktuelle Prüfnachweise](../validation.md).
+> Zusätzliche geprüfte Grenze: Kalibrierungsinformationen dürfen nicht durch Interpretationsfelder in Kontrollbedingungen gelangen. Beschädigte Konfiguration scheitert geschlossen, ohne rohe Fehlertexte im Labreport.
+<!-- /documentation-review -->
+
 ## Optionaler Magnitude-Pilot: Ergänzung 29.11.2026
 
 Der optionale PUBLIC-Adapter übernimmt die vorhandenen Pilot-/ACL-/Human-First-
@@ -84,7 +89,7 @@ Eingängen werden durch den aktuellen kontrollierten PUBLIC-Pilot präzisiert.
 
 Bibliografische Metadaten können fehlerhaft oder manipuliert sein; ein bestätigter
 DOI-Treffer ist kein Wahrheitsbeweis. Ergebnisse sind menschlich zu prüfen. Weitere
-Vertrauensgrenzen und Datenfluss siehe [Research Privacy](../research/research_privacy.md).
+Vertrauensgrenzen und Datenfluss siehe [Research Privacy](research_privacy.md).
 
 Stand: 2026-11-26. Assets: Unternehmensgeheimnisse, Arbeiten, Identitäten,
 Bewertungen, Gutachten, Kontexte, Zugangsdaten und geschützte technische Audits.
@@ -116,4 +121,4 @@ Sicherheitsentscheidungen sind keine akademischen Entscheidungen. Ein erkannter
 Manipulationshinweis darf nur zur menschlichen Sicherheitsprüfung führen. Freigaben
 für Datenzweck, Verarbeitung, Infrastruktur und konkrete Sperrvermerke bleiben
 getrennte organisatorische Nachweise. Tests und offene Punkte siehe
-[Ergebnisse](privacy_test_results.md) und [Readiness](production_readiness.md).
+[Validierungsstand](../validation.md) und [Readiness](production_readiness.md).
