@@ -1,7 +1,8 @@
 # ThesisHounds development rules
 
-Read `docs/contributing.md` and the current status in
-`docs/architecture/implementation_status.md` before changing the workflow.
+Read `docs/entwicklung_und_ci.md`, `docs/status_und_validierung.md`,
+`docs/gesamtkonzept.md` (Florian v1.3 Ground Truth) and `docs/dokumentationskonzept.md`
+before changing the workflow or documentation.
 
 - Extend `AssessmentWorkflow`, its ACL/embargo gate and `LLMGateway`; do not create
   another assessment store, model transport, agent framework or grading engine.
@@ -17,13 +18,18 @@ Read `docs/contributing.md` and the current status in
   remain volatile; the SQLite evidence library is not a production persistence grant.
 - Code, response models, targeted regression/security tests and affected existing
   documentation belong in the same change. Report actual tests and blocked gates.
-- Use `docs/README.md` to find the canonical document for each topic. Update it
-  instead of adding another iteration report; keep measured results in `docs/validation.md`
-  and remove superseded duplicate plans with their references updated.
+- Documentation follows `docs/dokumentationskonzept.md` and the 12 fixed slots in
+  `docs/README.md`: update the matching canonical file instead of creating new
+  `.md`/`.html` files, iteration reports or competing concept variants (only create
+  a new doc file when explicitly instructed by the user or approved by ADR). Keep
+  SOLL (`docs/gesamtkonzept.md`), IST & measured tests (`docs/status_und_validierung.md`)
+  and decisions/open questions (`docs/entscheidungen_und_offene_fragen.md`) strictly
+  separate, and remove superseded duplicates with updated links.
 - Additive migrations must preserve existing rows and roll back on failure. Do not
   reset user data, push, deploy or publish without a corresponding user instruction.
 
 Validation: `.venv/Scripts/python.exe -m pytest -p no:cacheprovider --cov`,
-`.venv/Scripts/python.exe -m ruff check .` and `-m ruff format --check .`.
+`.venv/Scripts/python.exe -m ruff check .`, `-m ruff format --check .`,
+`infrastructure/scripts/check_documentation.py` and `infrastructure/scripts/privacy_dlp.py`.
 On Linux use `.venv/bin/python`. Windows test fixtures require writable OS temp
 directories outside the repository; do not weaken source-storage restrictions.

@@ -20,10 +20,11 @@
 - [ ] Keine externen KI-APIs, Policies unverändert, oder Änderung unten begründet
 - [ ] Datenschutzrelevante Änderung? Wenn ja, hier beschreiben:
 
-## Dokumentation
+## Dokumentation (gemäß `docs/dokumentationskonzept.md`)
 
-- [ ] README / `docs/` fachlich aktualisiert; historische Messwerte behalten ihren Zeitpunkt
+- [ ] Nur die zuständigen Slots der 12 kanonischen Dateien in `docs/` aktualisiert — **keine** neuen `.md`- oder `.html`-Dateien ohne Team-Beschluss + ADR
 - [ ] `python infrastructure/scripts/check_documentation.py` bestanden
+- [ ] SOLL (`docs/gesamtkonzept.md`), IST (`docs/status_und_validierung.md`), echte Prüfnachweise und offene Freigaben sauber getrennt ausgewiesen
 - [ ] Mocktests, reale Inferenz und Fachfreigaben getrennt ausgewiesen
 
 ## Breaking Changes
