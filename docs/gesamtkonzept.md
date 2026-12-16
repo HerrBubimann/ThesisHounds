@@ -1,7 +1,7 @@
 # ThesisHounds – Gesamtkonzept (Ground Truth)
 
-> **Status:** Konsens-Entwurf **v1.3 (Florian-Version)** · Konzeptstand **11.12.2026** · Dokumentationsabgleich **16.12.2026** · **nicht stakeholder-freigegeben**.
-> Dieses Dokument ist die verbindliche konzeptionelle **Ground Truth (SOLL)** für ThesisHounds. Die zugehörige einzige interaktive Prozesskarte liegt offline-fähig unter [gesamtkonzept_workflow.html](gesamtkonzept_workflow.html). Der tatsächliche Code- und Prüfstand (**IST**) wird in [Abschnitt 5](#5-ist-vs-soll-abgleich-florian-v13-vs-aktueller-code-stand), in [architektur_und_vertraege.md](architektur_und_vertraege.md) und in [status_und_validierung.md](status_und_validierung.md) strikt getrennt ausgewiesen.
+> **Status:** Konsolidiertes Gesamtkonzept **v1.3 (Konsens-Entwurf)** · Konzeptstand **11.12.2026** · Dokumentationsabgleich **16.12.2026** · **nicht stakeholder-freigegeben**.
+> Dieses Dokument ist die verbindliche konzeptionelle **Ground Truth (SOLL)** für ThesisHounds. Die zugehörige einzige interaktive Prozesskarte liegt offline-fähig unter [gesamtkonzept_workflow.html](gesamtkonzept_workflow.html). Der tatsächliche Code- und Prüfstand (**IST**) wird in [Abschnitt 5](#5-ist-vs-soll-abgleich-gesamtkonzept-v13-vs-aktueller-code-stand), in [architektur_und_vertraege.md](architektur_und_vertraege.md) und in [status_und_validierung.md](status_und_validierung.md) strikt getrennt ausgewiesen.
 
 *Leitbild (v1.3): Ein System statt drei getrennter Ansätze — **Shared Evidence Model** als Fundament, **Schicht 1** (DHBW-Gutachtenbogen + Palleduhn) als reproduzierbarer Maßstab, **Schicht 2** (qualitative KI-Agenten) für die fachliche Tiefe, **3 Gates** für die Belegsicherheit – entscheiden, bewerten und finalisieren tut allein der Mensch.*
 
@@ -21,7 +21,7 @@ ThesisHounds unterstützt Gutachter:innen beim strukturierten Prüfen wissenscha
 
 ---
 
-## 2. Architektur-Kern (Florian v1.3 — 6 Phasen + `MANUAL_ONLY`)
+## 2. Architektur-Kern (Gesamtkonzept v1.3 — 6 Phasen + `MANUAL_ONLY`)
 
 Die folgende Übersicht zeigt den verbindlichen sechsphasigen End-to-End-Ablauf (interaktive Detailansichten L0–L3 und 5 Zoom-Ebenen in [gesamtkonzept_workflow.html](gesamtkonzept_workflow.html)):
 
@@ -149,7 +149,7 @@ Das FastAPI-Backend sperrt alle generierten Inhalte verbindlich im Zustand **`CO
 - **6a. Gutachter-Cockpit (`cp_delta` + `cp_views`):** Zeigt nach Freigabe **Evidenz & Gegenbelege zuerst** (`UI-01` — der Delta-Vergleich Mensch vs. KI ist zur Minimierung von Automation Bias standardmäßig opt-in; erst nachrangig ggf. freigegebene Tendenzen nach `OF-10`). Bei harten Hinweisen öffnet sich die Original-Belegstelle automatisch; unsichere, `CHALLENGED` oder `NOT_VERIFIABLE` markierte Punkte erscheinen klar getrennt und eingeklappt; das gewählte Betreuer-Preset und `Preset-Abweichungen` sind sichtbar; keine KI-Übernahme ist vorausgewählt. Neben den **4 Blöcken** stehen **4 Spezial-Tabs** bereit: **Belegkarte**, **Literatur**, **Kolloquiums-Fragen** und **Prüfprotokoll** (inkl. verworfener Befunde, deaktivierter Module und G10-Sicherheitsmeldungen).
 - **6b. Entscheiden (`cp_ledger`):** Das **Human Decision Ledger** protokolliert jede Einzelentscheidung append-only in einer Hash-Kette (gespiegelt in SQLite `decision_event`): `ADOPT_AI`, `MERGE`, `CORRECT_AI`, `REJECT_AI`, `KEEP_HUMAN`, `FURTHER_REVIEW` oder `LEAVE_OPEN`, abgesichert per `expected_revision` (HTTP `409` bei Nebenläufigkeitskonflikt). Die eingefrorene Erstbewertung wird niemals überschrieben.
 - **6c. Fließtext-Entwurf (`report_text`):**
-  - **SOLL (Florian v1.3):** Ein lokales Texter-Modell erzeugt *erst nach den menschlichen Entscheidungen* lesbaren Fließtext je Block und eine zusammenfassende Beurteilung (Palleduhn Kap. 3.5: verständlich ohne Korrekturexemplar) ausschließlich aus übernommenen Befunden (`ADOPT`/`MERGE`/`CORRECT`). Jeder Satz führt seine **Befund-IDs** mit (unverknüpfte Sätze werden markiert); alle Zitate und Seitenangaben durchlaufen erneut **Gate 1**. Keine neuen Urteile, keine Note, keine Punkte.
+  - **SOLL (Gesamtkonzept v1.3):** Ein lokales Texter-Modell erzeugt *erst nach den menschlichen Entscheidungen* lesbaren Fließtext je Block und eine zusammenfassende Beurteilung (Palleduhn Kap. 3.5: verständlich ohne Korrekturexemplar) ausschließlich aus übernommenen Befunden (`ADOPT`/`MERGE`/`CORRECT`). Jeder Satz führt seine **Befund-IDs** mit (unverknüpfte Sätze werden markiert); alle Zitate und Seitenangaben durchlaufen erneut **Gate 1**. Keine neuen Urteile, keine Note, keine Punkte.
   - **IST & `MANUAL_ONLY`:** 100 % deterministischer Entwurf aus Textbausteinen (`backend/app/assessments/report.py`, 0 LLM-Aufrufe).
 - **6d. Finalisieren & Export (`finalize`):** 100 % menschliche freie Überarbeitung (Änderungen landen im Ledger), allein der Mensch vergibt Note bzw. Tendenz und erteilt die ausdrückliche Schlussfreigabe (`FINALIZED`). Export als **TXT / Markdown** sowie **HTML-Druckansicht (Browser-PDF, bereits im IST)** plus Kolloquiums-Fragen (direkter Server-PDF-/DOCX-Export später). Ein sauberer Abschluss bleibt auch möglich, wenn 100 % der KI-Befunde verworfen wurden.
 
@@ -159,7 +159,7 @@ Das FastAPI-Backend sperrt alle generierten Inhalte verbindlich im Zustand **`CO
 
 ## 3. Verbindliche Leitplanken (G1–G12)
 
-Die zwölf Grundregeln aus [thesishounds_kriterienkatalog.yaml](../Prüffragen/thesishounds_kriterienkatalog.yaml) und Florians Gesamtkonzept v1.3 gelten verbindlich für alle Schichten:
+Die zwölf Grundregeln aus [thesishounds_kriterienkatalog.yaml](../Prüffragen/thesishounds_kriterienkatalog.yaml) und dem Gesamtkonzept v1.3 gelten verbindlich für alle Schichten:
 
 | ID | Titel | Verbindliche Leitplanke |
 |---|---|---|
@@ -190,9 +190,9 @@ Die zwölf Grundregeln aus [thesishounds_kriterienkatalog.yaml](../Prüffragen/t
 | **Schicht 2 · Tiefenmodell** | `qwen3:32b (Thinking)` | Claim-Tracing, Roter Faden, Sachliche Analyse, Methodik-Planner, Advocatus-Diaboli, Stärken, Literatur-Konzepte. |
 | **Gate 2 · Skeptiker & Fließtext-Texter** | `mistral-small3.2:24b` | Herstellerverschiedene Gegenprüfung (`exclude_manufacturers` gegen `qwen`) in Gate 2a/2b sowie nachgelagerte Fließtext-Formulierung nach menschlicher Entscheidung (Parallellauf zweier Modelle auf Uni-Ollama per `SCRUM-21` noch zu messen). |
 
-### 4.2 Explizites Out-of-Scope (Florian v1.3 — 9 Abgrenzungen)
+### 4.2 Explizites Out-of-Scope (Gesamtkonzept v1.3 — 9 Abgrenzungen)
 
-Folgende Bausteine sind in Florians Gesamtkonzept v1.3 ausdrücklich **nicht** Zielbestandteil von ThesisHounds:
+Folgende Bausteine sind im Gesamtkonzept v1.3 ausdrücklich **nicht** Zielbestandteil von ThesisHounds:
 
 1. **Kein Palleduhn-Volltext-RAG:** Statt unkontrollierter Textsuche in einer urheberrechtlich geschützten Richtlinie werden kuratierte Regeln, Parameter und Presets genutzt (Option B, `SCRUM-20`; Original-PDF nie im Repo, `SCRUM-32`).
 2. **Kein freier KI-Chat / keine offene Diskussionsfunktion (`TH-13`):** Begrenzt Halluzinations-, Überredungs- und Automation-Bias-Risiken.
@@ -206,11 +206,11 @@ Folgende Bausteine sind in Florians Gesamtkonzept v1.3 ausdrücklich **nicht** Z
 
 ---
 
-## 5. IST-vs.-SOLL-Abgleich (Florian v1.3 vs. aktueller Code-Stand)
+## 5. IST-vs.-SOLL-Abgleich (Gesamtkonzept v1.3 vs. aktueller Code-Stand)
 
-Die folgende Tabelle trennt das konzeptionelle **Zielbild (Florian v1.3, Stand 11.12.2026)** eindeutig vom tatsächlich implementierten **Code-Stand (IST, Stand 14.12.2026, v0.2.0)**:
+Die folgende Tabelle trennt das konzeptionelle **Zielbild (Gesamtkonzept v1.3, Stand 11.12.2026)** eindeutig vom tatsächlich implementierten **Code-Stand (IST, Stand 14.12.2026, v0.2.0)**:
 
-| # | Dimension | Zielbild (Florian v1.3 SOLL) | Aktueller Code-Stand (IST, 14.12.2026) | Abgleich & Zielrichtung |
+| # | Dimension | Zielbild (Gesamtkonzept v1.3 SOLL) | Aktueller Code-Stand (IST, 14.12.2026) | Abgleich & Zielrichtung |
 |---|---|---|---|---|
 | 1 | **Qualitätsfilter / Verifikation** | **3 Gates:** Gate 1 Hard Gate (Python + Regel-Relevanz) → Gate 2 Skeptiker-Gate (2a Semantik + 2b Gegenbeleg, anderer Hersteller, nur kritisch) → Gate 3 Synthese-Gate (Cross-Finding, Block-Karten, Panel, Kolloquiums-Fragen; neue Zitate → Gate 1). | 10-stufiges `quality_gate.py` (Stufen 1–3 blockierend, 4–10 hinweisend; NLI `NOT_RUN`) + `verification.py`-Projektion **V1–V5** (V1 Anker, V2/V3 bestehende begrenzte Gegenprüfung, V4 exakte Dubletten + Konflikte, V5 rein extraktive Synthese; kein Panel). | 3-Gate-Modell als SOLL behalten; IST-Zuordnung: V1 → Gate 1, V2/V3 + Blind Review → Gate 2a/2b (`quote_supports_claim` & S1-`nein`-Routing ausbauen), V4/V5 → Gate 3. |
 | 2 | **Orchestrierung (kein LangGraph)** | Historische L3-Techniknotizen in v1.3 nannten noch `LangGraph` (aus Vorläufer `agent_concept`). | **ADR-012 (12.12.2026):** `langgraph`, `langgraph-sdk`, `langsmith` und verwundbares `orjson 3.13.0` (4 CVEs `PYSEC-2026-4403..4406`) **vollständig entfernt**. `AssessmentWorkflow` und `core/orchestrator.py` laufen rein in Python. | **ADR-012 ist verbindlich:** Das gesamte v1.3-Konzept wird rein in Python innerhalb von `AssessmentWorkflow` + `LLMGateway` + SQLite-Job-Leases umgesetzt — kein LangGraph. |
@@ -231,7 +231,7 @@ Die folgende Tabelle trennt das konzeptionelle **Zielbild (Florian v1.3, Stand 1
 
 ## 6. Weiterführende kanonische Dokumente
 
-- Interaktive Prozesskarte (Florian v1.3, offline): [gesamtkonzept_workflow.html](gesamtkonzept_workflow.html)
+- Interaktive Prozesskarte (Gesamtkonzept v1.3, offline): [gesamtkonzept_workflow.html](gesamtkonzept_workflow.html)
 - Technische Architektur, Datenverträge, API & Cockpit: [architektur_und_vertraege.md](architektur_und_vertraege.md)
 - DHBW-Mosbach-Quellen, Profile & 4/18/126-Katalog: [dhbw_und_katalog.md](dhbw_und_katalog.md)
 - Sicherheit, Datenschutz, 6-Layer-Abwehr & Risikoregister: [sicherheit_und_datenschutz.md](sicherheit_und_datenschutz.md)

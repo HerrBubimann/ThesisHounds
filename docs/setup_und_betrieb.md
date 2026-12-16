@@ -216,13 +216,13 @@ Nativ erfordert ein Ollama-Pilot `INFERENCE_MODE=local_pilot`, `PILOT_MODEL_ID`,
 - **Laufbudgets (Standard in `config/execution.yaml`):** `max_supervisors: 3`, `adaptive_planning_mode: semantic`, `adaptive_planning_fallback: none`, `max_planned_specialists: 2`, `max_dynamic_agents: 6`, `max_delegation_depth: 2`, `max_iterations: 3`, `agent_timeout_seconds: 600`, `run_timeout_seconds: 3600`, `max_model_calls: 32`, `max_tokens: 100000`, `max_output_tokens: 2048`, `max_retries: 1`, `max_conflict_reviews: 2`, `max_context_bytes: 12000`, `max_active_runs: 1`, `max_retained_runs: 20`, `retention_seconds: 3600`.
 - **Topologie & Monitoring-Grenzen:** Implementiert sind Einzel-vLLM (1 GPU, Arch A) bzw. Einzel-Magnitude (CPU, Arch A); Multi-vLLM, gemischte Ollama+vLLM-Stacks und Multi-GPU (`TP`/`PP > 1`) sind unimplementiert/unfreigegeben. Container-RAM-Limits begrenzen **keinen** GPU-VRAM; VRAM darf nie überbucht werden. `/api/v1/system/resources` unterdrückt vLLM-Aktivitätsmetriken (`active_requests`, `waiting_requests`, KV-Anteil) sowie Run-/Agentenzähler (`null`), solange ein Assessment-Embargo offen ist.
 
-### 4.4 Hardware-Inventar & Sizing-Abgleich (IST vs. Florian v1.3 SCRUM-21 SOLL)
+### 4.4 Hardware-Inventar & Sizing-Abgleich (IST vs. Gesamtkonzept v1.3 SCRUM-21 SOLL)
 
 - **Beobachtete Entwickler-Workstation (29.11.2026 via `infrastructure/scripts/inspect_inference_hardware.py`):** Windows 11 AMD64, 32 logische CPUs, ~61,4 GiB RAM (`65.938.980.864 B`), 1× **NVIDIA RTX 3080 (10.240 MiB VRAM**, Snapshot 6.894 MiB frei, Compute Capability **8.6**, Treiber 621.40, CUDA UMD 13.5), ~175,7 GB freier Speicher. **FP16-Grenze:** Ein 8B-Modell in unquantisiertem FP16 (vLLM-Pilotpflicht) benötigt bereits ~16 GB Rohgewichte + KV-Cache + Workspace und **passt nicht in 10 GiB VRAM**.
 - **DHBW-Mosbach-HPC-Cluster (nur Batch, nur `PUBLIC`/synthetisch):** `volta01` (1×/4× Tesla V100) und `epyc01` (`amdcpu`, 1× **NVIDIA A100 80 GB PCIe**).
 - **Hochschul-Produktionshardware:** **Unbekannt und unabgenommen** (offene IT-Lieferungen siehe Abschnitt 5).
 
-| Rolle / Stufe | Repo-IST (`config/models.yaml`) | Florian v1.3 SOLL (`SCRUM-21`, unbestätigt) | Hardware-, Engine- & Freigabe-Lücke |
+| Rolle / Stufe | Repo-IST (`config/models.yaml`) | Gesamtkonzept v1.3 SOLL (`SCRUM-21`, unbestätigt) | Hardware-, Engine- & Freigabe-Lücke |
 |---|---|---|---|
 | **Schicht 1 (Arbeitsmodell: 75 KI + 18 KI+REGEL)** | `qwen` → **`qwen3:8b`** (Alibaba, Ollama, `8192` ctx, geschätzt 8 GiB RAM / 6 GiB VRAM) | **`qwen3:14b`** oder **`gemma4:26b`** | Nicht in `models.yaml`. 14B Q4 ≈ 9–11 GB VRAM (grenzwertig auf 10-GB-RTX-3080); 26B Q4 ≈ 16–20 GB (benötigt ≥ 24 GB GPU oder A100 80 GB). Kein Gemma-Modell implizit freigegeben. |
 | **Schicht 2 (Tiefenmodell: 4 Spuren / 9 Agenten)** | `qwen3:8b`, `mistral:7b`, `llama3.1:8b` | **`qwen3:32b` (Thinking)** | Nicht in `models.yaml`. 32B Q4 ≈ 20–24 GB VRAM + langer Thinking-Kontext; FP16 ≈ 64+ GB (passt auf A100 80 GB, nicht auf 10–16-GB-Consumer-GPUs). |

@@ -7,7 +7,7 @@ unter `docs/`. Als einziges nicht-normatives Ventil für Meeting-Notizen, Analys
 Zwischenberichte existiert zusätzlich [`docs/berichte/`](berichte/README.md) — dort liegen
 **keine** verbindlichen Konzepte oder Freigaben.
 
-**Zentraler konzeptioneller Anker** ist **Florians Gesamtkonzept v1.3**
+**Zentraler konzeptioneller Anker** ist das **einheitliche Gesamtkonzept (v1.3)**
 ([gesamtkonzept.md](gesamtkonzept.md) · [interaktiver Workflow](gesamtkonzept_workflow.html)).
 Zielbild (SOLL), tatsächlich laufender Code (IST), ausgeführte Prüfnachweise (BELEG) sowie
 Architekturentscheidungen und offene Freigaben werden strikt getrennt geführt.
@@ -17,8 +17,8 @@ Architekturentscheidungen und offene Freigaben werden strikt getrennt geführt.
 | # | Datei | Ebene | Zuständigkeit (Single Source of Truth) |
 |---|---|---|---|
 | 1 | [README.md](README.md) | Index | Einstiegspunkt und Navigationskarte aller 12 Slots |
-| 2 | [gesamtkonzept.md](gesamtkonzept.md) | **SOLL** | Zentrales Gesamtkonzept auf Basis von **Florian v1.3** (6 Phasen, Shared Evidence Model, Schicht 1 & 2, 3 Gates, Cockpit, G1–G12, Out-of-Scope) + verbindlicher IST-vs.-SOLL-Abgleich |
-| 3 | [gesamtkonzept_workflow.html](gesamtkonzept_workflow.html) | **SOLL (Visuell)** | Einziger interaktiver Multi-Level-Workflow (Florians v1.3, offline- & CSP-gehärtet, L0–L3, 5 Zoom-Ansichten, DS/WI-Beispiele, Präsentationsmodus) |
+| 2 | [gesamtkonzept.md](gesamtkonzept.md) | **SOLL** | Konsolidiertes **Gesamtkonzept v1.3** (6 Phasen, Shared Evidence Model, Schicht 1 & 2, 3 Gates, Cockpit, G1–G12, Out-of-Scope) + verbindlicher IST-vs.-SOLL-Abgleich |
+| 3 | [gesamtkonzept_workflow.html](gesamtkonzept_workflow.html) | **SOLL (Visuell)** | Einziger interaktiver Multi-Level-Workflow (Gesamtkonzept v1.3, offline- & CSP-gehärtet, L0–L3, 5 Zoom-Ansichten, DS/WI-Beispiele, Präsentationsmodus) |
 | 4 | [architektur_und_vertraege.md](architektur_und_vertraege.md) | **IST / Technik** | Laufzeitarchitektur (`AssessmentWorkflow`, SQLite-`EvidenceStore`, Human-First, `released()`-Embargo, Ledger, Provenienz, Kontext, Rubric, Quality Gate / V1–V5, Planung), Streamlit-Frontend & alle 65 REST-Endpunkte |
 | 5 | [dhbw_und_katalog.md](dhbw_und_katalog.md) | **Fach / DHBW** | 7-Stufen-Quellenhierarchie DHBW Mosbach, SHA-256-Provenienz (26.11.2026), Quellenkonflikte, Operator-Importgrenzen & Prüffragen-Katalog (`4 / 18 / 126`, `Prüffragen/thesishounds_kriterienkatalog.yaml`) |
 | 6 | [sicherheit_und_datenschutz.md](sicherheit_und_datenschutz.md) | **Sicherheit / Recht** | Datenklassifikation (`PUBLIC`–`RESTRICTED`), RAM/`:memory:`-Retention, Sperrvermerk, DSGVO/DSFA/TOMs/EU-AI-Act, Defense in Depth (PDF, G10 6-Layer, ACL, Egress/Literatur-DB, Cache, Supply Chain), Threat Model, Risikoregister (`DOC`/`SEC`/`MOS`/`OPS`), Engine-Reviews, Incident Response & 9 Go-Live-Blocker |

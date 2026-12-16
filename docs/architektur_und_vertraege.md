@@ -1,10 +1,10 @@
 # Technische Architektur, Verträge, Frontend und REST-API
 
 > **Dokumentstatus:** Kanonische technische Referenz (**IST-Codebestand Stand 14.12.2026**, App-Version `0.2.0`, 2.0-Basis `bfa9505c9e4024e336db65117742a72cf3a0bc9c`).
-> Konzeptionelles Zielbild (**SOLL**, Florians Konsens-Entwurf v1.3, 11.12.2026): [Gesamtkonzept](gesamtkonzept.md) · [Interaktiver Workflow](gesamtkonzept_workflow.html).
+> Konzeptionelles Zielbild (**SOLL**, Gesamtkonzept v1.3, 11.12.2026): [Gesamtkonzept](gesamtkonzept.md) · [Interaktiver Workflow](gesamtkonzept_workflow.html).
 > Laufender Liefer- und Messstand: [Status & Validierung](status_und_validierung.md) · [Sicherheit & Datenschutz](sicherheit_und_datenschutz.md) · [Setup & Betrieb](setup_und_betrieb.md) · [Entscheidungen & Offene Fragen](entscheidungen_und_offene_fragen.md).
 
-Dieses Dokument konsolidiert die technische Systemarchitektur, alle serverseitigen Zustands-, Embargo-, Ledger-, Kontext-, Verifikations- und Planungsverträge sowie die Streamlit-Oberfläche und den vollständigen REST-API-Vertrag. Alle Aussagen trennen strikt zwischen tatsächlich implementiertem **IST-Code** und dem **SOLL-Zielbild (Florian v1.3)**.
+Dieses Dokument konsolidiert die technische Systemarchitektur, alle serverseitigen Zustands-, Embargo-, Ledger-, Kontext-, Verifikations- und Planungsverträge sowie die Streamlit-Oberfläche und den vollständigen REST-API-Vertrag. Alle Aussagen trennen strikt zwischen tatsächlich implementiertem **IST-Code** und dem **SOLL-Zielbild (Gesamtkonzept v1.3)**.
 
 ---
 
@@ -15,7 +15,7 @@ ThesisHounds ist ein modularer Python-Monolith (Python 3.12) mit **FastAPI** als
 ### 1.1 Kernprinzipien & Verbindliche Grenzen
 
 - **Ein Workflow, ein Gateway:** `AssessmentWorkflow` koordiniert alle unabhängigen Begutachtungen; `LLMGateway` bündelt Policy, Routing, Budget-/Tokenreservierung, Admission-Queue und Provider-Transport. Es existieren kein zweiter Fallstore, kein zweiter Modelltransport, kein externes Agenten-Framework und keine Bewertungs-/Noten-Engine (siehe [AGENTS.md](../AGENTS.md)).
-- **Reine Python-Ausführung ohne LangGraph (ADR-012):** Die 7 Legacy-Operationen in `backend/app/core/orchestrator.py` laufen seit 12.12.2026 direkt in Python. `langgraph`, `langgraph-sdk`, `langsmith` und das davon gezogene `orjson 3.13.0` (4 ungepatchte Advisories `PYSEC-2026-4403..4406`) wurden vollständig entfernt (siehe [Entscheidungen & Offene Fragen](entscheidungen_und_offene_fragen.md)). Auch das Zielbild Florian v1.3 wird ausschließlich in reinem Python innerhalb von `AssessmentWorkflow` + `LLMGateway` umgesetzt.
+- **Reine Python-Ausführung ohne LangGraph (ADR-012):** Die 7 Legacy-Operationen in `backend/app/core/orchestrator.py` laufen seit 12.12.2026 direkt in Python. `langgraph`, `langgraph-sdk`, `langsmith` und das davon gezogene `orjson 3.13.0` (4 ungepatchte Advisories `PYSEC-2026-4403..4406`) wurden vollständig entfernt (siehe [Entscheidungen & Offene Fragen](entscheidungen_und_offene_fragen.md)). Auch das Zielbild (Gesamtkonzept v1.3) wird ausschließlich in reinem Python innerhalb von `AssessmentWorkflow` + `LLMGateway` umgesetzt.
 - **Shared Evidence Graph (ohne Neo4j / ohne Broker):** `backend/app/assessments/evidence_graph.py` erzeugt per `build_graph` aus dem extrahierten Originaltext exakte versionierte Textspannen und Strukturkandidaten (`OBSERVED`). `enrich_graph` verarbeitet bereits vorhandene wissenschaftliche Claim-Ausgaben in einer neuen Graphversion ohne erneute Extraktion und ohne zusätzliche LLM-Aufrufe; semantische Kanten bleiben stets `INFERRED`.
 - **SQLite `EvidenceStore` (`:memory:` flüchtig, Einzelprozess):** `backend/app/assessments/evidence_store.py` wendet beim Start die additive, transaktionale Migration `backend/app/assessments/migrations/001_evidence.sql` im flüchtigen In-Memory-SQLite-Store an:
   - **7 Tabellen:** `graph_version`, `source_span`, `entity` (mit Index `entity_type`), `relation`, `review_job`, `verification_event`, `decision_event`.
@@ -44,7 +44,7 @@ flowchart LR
   Intake -->|"MANUAL_ONLY (0 KI-Jobs/-Calls)"| Human
 ```
 
-*Abgrenzung zum Zielbild:* Die Zielarchitektur nach Florian v1.3 (Schicht 1 über alle 126 DHBW-Prüffragen + Palleduhn/Betreuer-Preset, Schicht 2 mit 4 Spuren / 9 Agenten, 3 Gates inkl. Gate-2a-Semantikprüfung und Gate-3-Panel/Kolloquium sowie KI-Fließtext-Entwurf nach Entscheidung) ist im [Gesamtkonzept](gesamtkonzept.md) inkl. vollständiger 14-Punkte-IST/SOLL-Abgleichtabelle dokumentiert.
+*Abgrenzung zum Zielbild:* Die Zielarchitektur nach Gesamtkonzept v1.3 (Schicht 1 über alle 126 DHBW-Prüffragen + Palleduhn/Betreuer-Preset, Schicht 2 mit 4 Spuren / 9 Agenten, 3 Gates inkl. Gate-2a-Semantikprüfung und Gate-3-Panel/Kolloquium sowie KI-Fließtext-Entwurf nach Entscheidung) ist im [Gesamtkonzept](gesamtkonzept.md) inkl. vollständiger 14-Punkte-IST/SOLL-Abgleichtabelle dokumentiert.
 
 ### 1.3 Backend-Komponentenübersicht (`backend/app/`)
 
@@ -129,7 +129,7 @@ Jede erfolgreiche und fehlgeschlagene HTTP-Antwort setzt verbindlich `Cache-Cont
   - `include_ai_finding` hat keine Vorauswahl. Befunde mit offenem Ablehnungs- oder `INSUFFICIENT_EVIDENCE`-Feedback bzw. `BLOCKED`-Quality-Gate dürfen nicht übernommen werden (`FINDING_QUALITY_GATE_BLOCKED`).
   - Begründeter Dissens darf offenbleiben; auch bei **100 % Ablehnung aller KI-Vorschläge** bleibt die saubere Finalisierung möglich.
   - Jede inhaltliche Kriterienentscheidung verlangt eine Begründung und bindet ausgewählte Befund-IDs/Version 1 sowie den versiegelten Wissenschafts-Snapshot.
-  - `GET /draft` erzeugt im IST einen **100 % deterministischen** Entwurf (`human-confirmed-report.v1`) ohne LLM-Aufruf (im Zielbild Florian v1.3 folgt nach dem Ledger ein optionaler KI-Fließtext-Entwurf mit Befund-ID je Satz und Gate-1-Nachprüfung; siehe [Gesamtkonzept](gesamtkonzept.md)).
+  - `GET /draft` erzeugt im IST einen **100 % deterministischen** Entwurf (`human-confirmed-report.v1`) ohne LLM-Aufruf (im Zielbild Gesamtkonzept v1.3 folgt nach dem Ledger ein optionaler KI-Fließtext-Entwurf mit Befund-ID je Satz und Gate-1-Nachprüfung; siehe [Gesamtkonzept](gesamtkonzept.md)).
 - **Identitäts- und Nachweisgrenze:** Entwicklungs-Akteure tragen ausdrücklich `identity_verified: false` (`synthetic-demo` ist **kein** Hochschul-SSO). Die Hashkette erkennt lokale In-Memory-Mutationen, ersetzt aber weder kryptografisch signierte Authentizität noch ein revisionssicheres Langzeitarchiv.
 
 ### 3.2 Provenienz (`GET /api/v1/assessments/{id}/provenance`)
@@ -209,11 +209,11 @@ Jede erfolgreiche und fehlgeschlagene HTTP-Antwort setzt verbindlich `Cache-Cont
   - `security/pdf_consistency.py`: `unicode_anomalies` (gemischte Schriften, Bidi-Steuerzeichen, Tag-Zeichen) ist in `inspect_document` aktiv; `compare_text_layers` meldet mangels OCR-Engine `OCR_NOT_AVAILABLE`.
   - Optionale Dienste (**GROBID**, **LanguageTool**, **citeproc**, gelernte Embeddings) benötigen gesonderte Freigaben; fehlende Dienste werden niemals als bestandene Fachprüfung ausgewiesen.
 
-### 5.2 10-Stufen Quality Gate, V1–V5 & Abgleich zu Florian v1.3 (3 Gates)
+### 5.2 10-Stufen Quality Gate, V1–V5 & Abgleich zum Gesamtkonzept v1.3 (3 Gates)
 
 `assessments/quality_gate.py` läuft nach `update_evidence` für jeden Haupt- und Zusatzbefund (`scientific_truth_verified` ist immer `False`; Gesamtstatus: `BLOCKED`, `HUMAN_ATTENTION` oder `TECHNICAL_CHECKS_PASSED` — es existiert kein Status „freigegeben“; `decide` verweigert `BLOCKED`/fehlende Gate-Befunde mit `FINDING_QUALITY_GATE_BLOCKED`):
 
-| Schritt | Prüfung im `quality_gate.py` (IST) | Charakter | Mapping zu Florian v1.3 (3 Gates SOLL) |
+| Schritt | Prüfung im `quality_gate.py` (IST) | Charakter | Mapping zu Gesamtkonzept v1.3 (3 Gates SOLL) |
 |---:|---|---|---|
 | **1–3** | Kriterium im Profil (1), Dokumenthash (2), neu berechnetes Originalzitat (3) | Deterministisch, **blockierend** (`BLOCKED`) | **Gate 1 (Hard Gate · Python)** + `verification.py` **V1** *(SOLL ergänzt deterministische `relevance_rules`-Tabelle & Re-Check neuer Zitate aus Gate 3 / Fließtext)* |
 | **4** | Semantische Stütze via lokalem NLI (`validation/nli.py`) | Zusatz-Evidenz (`NOT_RUN` ohne Artefakt; 4 deterministische Flags aktiv) | **Gate 2a (Skeptiker · Semantik `quote_supports_claim`)** + **V2** |
@@ -239,7 +239,7 @@ Jede erfolgreiche und fehlgeschlagene HTTP-Antwort setzt verbindlich `Cache-Cont
 - **Drei-Wege-Drift bei Methodenprofilen (IST vs. UI vs. SOLL):**
   - **Repository-IST (`config/method_profiles/`):** **11 versionierte `DRAFT`-YAML-Dateien** (`machine_learning`, `expert_interviews` [Pilotentwürfe], `case_study`, `content_analysis`, `design_science`, `experiment`, `mixed_methods`, `quantitative_survey`, `software_prototype`, `systematic_review`, `utility_analysis`). Alle 11 sind deaktiviert; `MethodRegistry.checks` verlangt Fachfreigabe, bestätigte Verwendung und Belege (gemeinsame Checks werden unter Erhalt aller Profilprovenienzen dedupliziert).
   - **Frontend-IST (`frontend/assessment_review.py`):** Hardcodiert **9** Methodenfamilien im Formular zur Methodenbestätigung (muss auf die konfigurationsgetriebene Profilliste umgestellt werden).
-  - **Zielbild Florian v1.3 (SOLL):** **13 versionierte Profile** (5 DS/Tech + 8 WI/Empirie), die in den `Methoden-Advocatus-Diaboli` speisen (noch nicht implementiert).
+  - **Zielbild Gesamtkonzept v1.3 (SOLL):** **13 versionierte Profile** (5 DS/Tech + 8 WI/Empirie), die in den `Methoden-Advocatus-Diaboli` speisen (noch nicht implementiert).
 - **Serverseitige Kontrollen für `SemanticPlan` / `SpecialistProposal`:**
   - Ein Modell darf weder Modell-ID, Supervisor, Python-Code, Tool-Schema, Netzziel noch Delegationsrechte angeben (unbekannte Felder werden abgewiesen).
   - Der Server leitet daraus eine reguläre `AgentSpec` ab (Sicherheitsrolle `specialist`, ausschließlich Tool `document.read`, Kategorie aus dem Katalog, geroutetes Modell, Parent-Scope, kein Delegationsrecht) und prüft sie erneut in Factory und Registry.
@@ -283,11 +283,11 @@ Jede erfolgreiche und fehlgeschlagene HTTP-Antwort setzt verbindlich `Cache-Cont
   - *1-s-Fragment auf `Systemstatus`:* `pages.py::render_system_status` pollt `/health` und `/api/v1/system/resources` per `@st.fragment(run_every="1s")`, solange die Seite geöffnet ist.
   - *Blockierendes 5-s-Polling in `hpc.py`:* `frontend/hpc.py` verwendet bei aktiven HPC-Jobs (`PENDING`..`RUNNING`) ein blockierendes `time.sleep(5)` + `st.rerun()` (kein `@st.fragment`).
 
-### 6.2 Human-First UI-Workflow: IST (14.12.2026) vs. Florian v1.3 Cockpit (SOLL)
+### 6.2 Human-First UI-Workflow: IST (14.12.2026) vs. Gesamtkonzept v1.3 Cockpit (SOLL)
 
 Im **IST** bietet jeder geöffnete Fall einen einheitlichen Kopf (Titel, Klassifikations-/Zustands-Badges, visueller + Screenreader-Stepper, `Ihr nächster Schritt`, lokaler `expires_at`-Countdown) sowie die `Fallverwaltung` am Seitenende. Die Anlage läuft über einen 5-Schritte-Assistenten (Typ/Studiengang/Jahrgang → serverseitiges Dokument, kein freier Privat-Upload → Datenschutz-/RAM-Bestätigung → `PUBLIC`-Beispiel-/Experimentkatalog → Modus `AI_ASSISTED`/`MANUAL_ONLY`). Nach der Erstbewertung (Dokument & Kriterien nebeneinander, optional `academic-context`, Importvorschau, lokales JSON-Backup `DRAFT_NOT_RELEASED`, Pflichtfeldprüfung vor Freeze) und expliziter Freigabe öffnet sich der 5-Tab-Arbeitsbereich (`Übersicht`, `Belege & Befunde`, `Entscheidungen`, `Gutachten`, `Weitere Prüfungen`); in `MANUAL_ONLY` verkürzt sich die Oberfläche auf 3 Tabs (`Schlussentscheidungen`, `Gutachtenentwurf`, `Weitere Prüfungen`).
 
-| Dimension | Live-Frontend IST (14.12.2026) | Florian v1.3 Cockpit SOLL ([Gesamtkonzept](gesamtkonzept.md)) | Gap / Abgleich |
+| Dimension | Live-Frontend IST (14.12.2026) | Gesamtkonzept v1.3 Cockpit SOLL ([Gesamtkonzept](gesamtkonzept.md)) | Gap / Abgleich |
 |---|---|---|---|
 | **Anlage & Betreuer-Preset** | 5-Schritte-Assistent (`PA1`/`PA2`/`BA`, `DS-AI`/`WI`, Jahrgang, Server-Dokument, Beispiel-/Experimentprofil, Modus). | Ergänzt **`supervisor_preset`** (Default `"Neutral"`) für Palleduhn-„?“-Regeln, hash-gebunden und als Preset-Badge sichtbar. | `supervisor_preset` fehlt in Wizard, Schema und Cockpit. |
 | **Erstbewertung** | Beispielprofile (3 Kriterien) bzw. PA1-Experimentprofil; volles Kriterienformular. | **4 Blöcke · 18 DHBW-Kriterien** + kompakte Checkliste der **13 `MENSCH`-Fragen** (`1.2-M1`, `2.5`, `4.4-M1` etc.). | 126-Fragen-Katalog derzeit nur lesend unter `scientific_evidence` (`113 BLOCKED_APPROVAL`, `13 HUMAN_REQUIRED`). |

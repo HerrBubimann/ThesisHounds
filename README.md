@@ -4,7 +4,7 @@
 
 Lokale Entwicklungsbasis für die unabhängige, evidenzbasierte Zweitbegutachtung von
 Praxis- und Bachelorarbeiten (PA1, PA2, BA) an der DHBW Mosbach. Softwareversion **0.2.0**,
-Dokumentations-Ground-Truth **16.12.2026** (zentrales Zielkonzept: **Florians Gesamtkonzept v1.3**).
+Dokumentations-Ground-Truth **16.12.2026** (konsolidiertes Zielkonzept: **Gesamtkonzept v1.3**).
 
 Standard sind synthetische Dokumente und Mock-Inferenz. Ein gesondert konfigurierter Pilot
 kann geprüfte öffentliche PDFs und freigegebene lokale Modellartefakte nutzen. Vertrauliche
@@ -26,7 +26,7 @@ wissenschaftlichen Arbeit systematisch zu prüfen — **ohne dass die KI das Urt
    bearbeiten den Gutachtenentwurf, vergeben Noten und finalisieren. Im Modus `MANUAL_ONLY`
    läuft der gesamte Ablauf komplett ohne KI-Jobs und Modellaufrufe.
 
-## Zielbild (Florian v1.3) vs. aktueller Lieferstand (IST)
+## Zielbild (Gesamtkonzept v1.3) vs. aktueller Lieferstand (IST)
 
 ```mermaid
 flowchart LR
@@ -43,7 +43,7 @@ flowchart LR
   WF -->|MANUAL_ONLY| Dec
 ```
 
-| Bereich | Aktueller Code-Stand (IST · 14.12.2026) | Zielbild (Florian v1.3 SOLL) |
+| Bereich | Aktueller Code-Stand (IST · 14.12.2026) | Zielbild (Gesamtkonzept v1.3 SOLL) |
 |---|---|---|
 | **Workflow & Schutz** | Human-First, unveränderliche Snapshots, `released()`-Embargo, `MANUAL_ONLY`, 6-Layer-Injection-Abwehr | Identischer Kern + Betreuer-Preset & vollständige Entitäts-Schutzschicht |
 | **Evidenz & Katalog** | Versionierter Evidenzgraph in SQLite `:memory:`, 4/18/126-Katalog (`13 HUMAN_REQUIRED`, `113 BLOCKED_APPROVAL`), 11 `DRAFT`-Methodenprofile | Shared Evidence Model + `research_core`, Palleduhn-v0.2.0-Overlay (`!`/Stil/`?`), 13 Methodenprofile |
@@ -51,7 +51,7 @@ flowchart LR
 | **Entscheidung & Export** | Neutral-Evidence-First-Cockpit, opt-in Delta, Hash-Ledger, deterministischer Entwurf (HTML-Druck/PDF, TXT, MD) | Zusätzlich 4 Spezial-Tabs, PDF-Box-Sync & optionaler KI-Fließtext nach menschlicher Entscheidung |
 | **Inferenz & Betrieb** | In-Process-Mock (Default); optionale PUBLIC-Piloten für Ollama, vLLM & Magnitude; flüchtiges `:memory:` | Lokale SCRUM-21-Kandidaten (noch ungemessen/unbestätigt); persistente Hochschul-IT-Abnahme offen |
 
-Vollständiger Abgleich und Grenzen: [Gesamtkonzept (Florian v1.3)](docs/gesamtkonzept.md) ·
+Vollständiger Abgleich und Grenzen: [Gesamtkonzept v1.3](docs/gesamtkonzept.md) ·
 [Interaktiver Workflow](docs/gesamtkonzept_workflow.html) ·
 [Status, Validierung & Traceability](docs/status_und_validierung.md).
 
@@ -88,7 +88,7 @@ Jede Frage hat genau **eine** zuständige Ground-Truth-Datei im [Dokumentationsi
 
 | Thema | Zuständige Datei |
 |---|---|
-| Zentrales Gesamtkonzept (**Florian v1.3**) & IST/SOLL-Abgleich | [docs/gesamtkonzept.md](docs/gesamtkonzept.md) · [interaktiver Workflow](docs/gesamtkonzept_workflow.html) |
+| Zentrales **Gesamtkonzept v1.3** & IST/SOLL-Abgleich | [docs/gesamtkonzept.md](docs/gesamtkonzept.md) · [interaktiver Workflow](docs/gesamtkonzept_workflow.html) |
 | Technische Architektur, Verträge, Frontend & REST-API | [docs/architektur_und_vertraege.md](docs/architektur_und_vertraege.md) |
 | DHBW Mosbach Quellen, Profile & 4/18/126-Katalog | [docs/dhbw_und_katalog.md](docs/dhbw_und_katalog.md) |
 | Sicherheit, Datenschutz, Recht, Risiken & Go-Live-Blocker | [docs/sicherheit_und_datenschutz.md](docs/sicherheit_und_datenschutz.md) |

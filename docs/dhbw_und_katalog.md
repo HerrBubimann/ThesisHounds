@@ -182,7 +182,7 @@ python Prüffragen/validate_katalog.py Prüffragen/thesishounds_kriterienkatalog
 
 Ohne das Original-PDF wird kein erfolgreicher Bogenabgleich behauptet. Automatisierte Vertragstests (`tests/unit/test_institutional_rules.py`, `tests/security/test_academic_privacy.py`, `CAT-01` / `CAT-02`) sichern Identität, Frageanzahl, Methodenverteilung, Arbeitstypen und Sperrzustände ab (siehe [status_und_validierung.md](status_und_validierung.md)).
 
-### 5.3 Palleduhn-v0.2.0-Roadmap (Florian v1.3 · `SCRUM-20` / `SCRUM-32`)
+### 5.3 Palleduhn-v0.2.0-Roadmap (Gesamtkonzept v1.3 · `SCRUM-20` / `SCRUM-32`)
 
 Im Zielbild ([gesamtkonzept.md](gesamtkonzept.md)) wird der Katalog nach offizieller Bereitstellung und Freigabe um das kuratierte **Palleduhn-2026-Overlay (Option B)** erweitert:
 

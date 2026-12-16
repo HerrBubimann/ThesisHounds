@@ -184,7 +184,7 @@ Bewahrt **rohe, unabhängige menschliche Einzelurteile vor der Adjudikation** (D
 
 ### 3.1 Automation Bias & Human-First-Begründung
 
-Die Human-First-Architektur in Florian v1.3 ([gesamtkonzept.md](gesamtkonzept.md): serverseitiges Embargo **G11**, unabhängige Erstbewertung, **Evidenz-vor-Tendenz**, Gegenbelege und explizites Ablehnungsrecht) stützt sich auf vier Primärsäulen (geprüft 28.11.2026):
+Die Human-First-Architektur im Gesamtkonzept v1.3 ([gesamtkonzept.md](gesamtkonzept.md): serverseitiges Embargo **G11**, unabhängige Erstbewertung, **Evidenz-vor-Tendenz**, Gegenbelege und explizites Ablehnungsrecht) stützt sich auf vier Primärsäulen (geprüft 28.11.2026):
 
 1. **Buçinca, Malaya & Gajos (2021, n = 199):** *Cognitive Forcing* reduziert unkritische KI-Übernahme stärker als bloße Erklärungen, wird jedoch subjektiv schlechter bewertet und wirkt je nach kognitiver Motivation unterschiedlich → begründet die verbindliche Erstbewertung vor KI-Freigabe **und** die gezielte Messung von Usability und ungleichen Effekten.
 2. **Bansal et al. (2021):** Über 3 Datensätze erzeugten KI-Erklärungen keine komplementäre Teamleistung, sondern erhöhten die Übernahme sowohl korrekter als auch falscher KI-Empfehlungen → begründet Evidenz-First-Darstellung mit Gegenbelegen statt überredender Erklärtexte.
@@ -225,7 +225,7 @@ Die Human-First-Architektur in Florian v1.3 ([gesamtkonzept.md](gesamtkonzept.md
 
 ### 3.3 Übersicht der 15 Free-API-Metadaten-Provider (Stand 27.11.2026 · strikt `LOCAL_IMPORT_ONLY`)
 
-> **Policy- & Aktualitätshinweis:** Alle Provider-Angaben entstammen den offiziellen Dokumentationen vom **27.11.2026** (vor Beschaffung neu prüfen). **Die aktuelle Egress-Policy erlaubt ausschließlich `LOCAL_IMPORT_ONLY` (Offline-Snapshots, $0, keine API-Keys, keine aus Arbeiten abgeleiteten Online-Abfragen).** Metadaten-Lizenzen (z. B. CC0) gelten **nie** automatisch für Abstracts, Volltexte, Datensätze oder Software. Das optionale `OpenAlex`/`Crossref`-Live-Flag aus Florian v1.3 ([gesamtkonzept.md](gesamtkonzept.md)) ist **standardmäßig AUS und bis zur expliziten Stakeholder- & Datenschutzfreigabe gesperrt** (Sicherheitsbegründung in [sicherheit_und_datenschutz.md](sicherheit_und_datenschutz.md)).
+> **Policy- & Aktualitätshinweis:** Alle Provider-Angaben entstammen den offiziellen Dokumentationen vom **27.11.2026** (vor Beschaffung neu prüfen). **Die aktuelle Egress-Policy erlaubt ausschließlich `LOCAL_IMPORT_ONLY` (Offline-Snapshots, $0, keine API-Keys, keine aus Arbeiten abgeleiteten Online-Abfragen).** Metadaten-Lizenzen (z. B. CC0) gelten **nie** automatisch für Abstracts, Volltexte, Datensätze oder Software. Das optionale `OpenAlex`/`Crossref`-Live-Flag aus dem Gesamtkonzept v1.3 ([gesamtkonzept.md](gesamtkonzept.md)) ist **standardmäßig AUS und bis zur expliziten Stakeholder- & Datenschutzfreigabe gesperrt** (Sicherheitsbegründung in [sicherheit_und_datenschutz.md](sicherheit_und_datenschutz.md)).
 
 | # | Provider | Umfang & Lizenz | Free-Limits / datierte Befunde (27.11.2026) | Datenschutzrisiko bei Online-Aufruf | ThesisHounds-Status |
 |---|---|---|---|---|---|

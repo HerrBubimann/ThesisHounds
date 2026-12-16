@@ -68,7 +68,7 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 ### 2.0 Aktueller Validierungslauf — Ground-Truth-Dokumentationskonsolidierung (16.12.2026)
 
 - **Branch / Ausgangspunkt:** `docs/ground-truth-consolidation` abgezweigt von `main` (`0a9a6e2`) · **Umgebung:** Windows, System-Python `3.12.10` (keine `.venv` mit `pytest`/`ruff` in diesem lokalen Checkout vorhanden).
-- **Geänderter Umfang:** 119 getrackte Dokumentationsdateien (`111 .md`, `7 .html`, `1` statisches Manifest) über 15 Verzeichnisse inventarisiert; 112 überholte/redundante Dateien entfernt; 12 kanonische Ground-Truth-Dateien flach unter `docs/` auf Basis von **Florians Gesamtkonzept v1.3** erstellt; 7 bestehende Kern-/Config-Dateien aktualisiert; 9 rein dokumentarische Pfadhinweise in 6 Code-/Konfigurationsdateien (`.github/workflows/ci.yml`, `frontend/pages.py`, `infrastructure/scripts/hpc_run.py`, `Makefile`, `.env.example`, `pyproject.toml`) angepasst. **Keine Anwendungs- oder Sicherheitslogik geändert.**
+- **Geänderter Umfang:** 119 getrackte Dokumentationsdateien (`111 .md`, `7 .html`, `1` statisches Manifest) über 15 Verzeichnisse inventarisiert; 112 überholte/redundante Dateien entfernt; 12 kanonische Ground-Truth-Dateien flach unter `docs/` (konsolidiertes **Gesamtkonzept v1.3**) erstellt; 7 bestehende Kern-/Config-Dateien aktualisiert; 9 rein dokumentarische Pfadhinweise in 6 Code-/Konfigurationsdateien (`.github/workflows/ci.yml`, `frontend/pages.py`, `infrastructure/scripts/hpc_run.py`, `Makefile`, `.env.example`, `pyproject.toml`) angepasst. **Keine Anwendungs- oder Sicherheitslogik geändert.**
 
 | Prüfung | Tatsächliches Ergebnis |
 |---|---|
@@ -145,7 +145,7 @@ Die folgenden Prüfungen sind durch die oben dokumentierten Läufe **ausdrückli
 Statuscodes: **`I`** = Softwarevertrag implementiert · **`P`** = teilweise implementiert · **`F`** = fachliche/organisatorische Freigabe offen · **`O`** = optional.
 Symbole ohne Paketpräfix liegen unter `backend/app/assessments/`. Keine Zeile behauptet Stakeholder-Freigabe oder wissenschaftliche Validität.
 
-| # | Anforderung | Tatsächliche Implementierung / Wiederverwendung (IST) | Status & verbleibende Lücke | Testnachweis | Florian-v1.3-Zielkomponente (SOLL) |
+| # | Anforderung | Tatsächliche Implementierung / Wiederverwendung (IST) | Status & verbleibende Lücke | Testnachweis | Zielkomponente Gesamtkonzept v1.3 (SOLL) |
 |---:|---|---|---|---|---|
 | **1** | Evidence Graph | `evidence_graph.py:build_graph/enrich_graph` | **I** Textgraph; **P** semantische/Layout-Vollständigkeit | `test_thesishounds2_contracts.py` | Phase 2.4 `Shared Evidence Model` |
 | **2** | Gemeinsame Evidenz | Bestehende Extraktion + `LocalContextIndex`; Graph an unabhängigen Reviewer übergeben | **I** gemeinsame Version & Claim-Wiederverwendung (keine doppelte Modellextraktion) | Contracts, Scientific-Workflow | Phase 2 (`prep_model` → S1 ‖ S2) |

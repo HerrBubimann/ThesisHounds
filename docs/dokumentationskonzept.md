@@ -11,7 +11,7 @@
 Vor der Konsolidierung vom 16.12.2026 war die Dokumentation auf über 150 (nach erster Bereinigung noch 109) Markdown-Dateien und 7 konkurrierende HTML-Dateien angewachsen. Die Analyse zeigte fünf konkrete strukturelle Ursachen:
 
 1. **Iterations- und Chat-Berichte statt Pflege bestehender Dateien:** Für nahezu jeden Sprint, jedes Audit und jedes Refactoring wurden neue Einzeldateien angelegt (z. B. separate Status-, Gap- und Zwischenberichte). Ältere Stände blieben liegen, während neue Änderungen an anderer Stelle dokumentiert wurden.
-2. **Parallele Konzept-Varianten ohne verbindlichen Master:** Neben dem abgestimmten Zielkonzept (Florian v1.3) entstanden konkurrierende Entwürfe (u. a. ein ohne Repo-Zugriff geschriebener 2.0-Blind-Entwurf und ältere 10-Agenten-Skizzen). Dadurch widersprachen sich Dateien bei Verifikation (3 Gates vs. V1–V5), Methodenzahl (13 vs. 11) und Orchestrierung.
+2. **Parallele Konzept-Varianten ohne verbindlichen Master:** Neben dem konsolidierten Gesamtkonzept (v1.3) entstanden konkurrierende Entwürfe (u. a. ein ohne Repo-Zugriff geschriebener 2.0-Blind-Entwurf und ältere 10-Agenten-Skizzen). Dadurch widersprachen sich Dateien bei Verifikation (3 Gates vs. V1–V5), Methodenzahl (13 vs. 11) und Orchestrierung.
 3. **HTML-Wildwuchs (7 konkurrierende Dateien):** Pitch-Decks, veraltete Flowcharts, ein defekter Index mit Links auf bereits gelöschte Dateien und zwei konkurrierende Workflow-Atlanten lagen gleichzeitig im Repository.
 4. **Vermischung von SOLL, IST, Messbeleg und Freigabe:** Zielvorstellungen, tatsächlicher Code-Stand, veraltete Testzahlen (940 vs. 1.351 vs. 1.551 Tests in verschiedenen Dateien) und offene Stakeholder-Wünsche standen gemischt in denselben Dokumenten — so überlebte z. B. die falsche Aussage eines aktiven LangGraph-Pfads nach dessen Entfernung durch ADR-012.
 5. **Ungebremstes Anlegen neuer Dateien durch KI-Agenten:** Ohne feste Dateistruktur und explizite Verbote erzeugten Coding-Assistenten für Analysen, Pläne und Zusammenfassungen immer wieder neue Markdown- und HTML-Dateien im Repository.
@@ -27,7 +27,7 @@ Alle Projektdokumentation liegt **flach** im Verzeichnis `docs/` in genau **12 k
 | # | Kanonischer Slot (`docs/`) | Einzige verbindliche Zuständigkeit | Ebene |
 |---:|---|---|---|
 | **1** | [`README.md`](README.md) | Master-Index und Wegweiser über alle 12 Slots | Navigation |
-| **2** | [`gesamtkonzept.md`](gesamtkonzept.md) | Verbindliches Zielbild (SOLL, verankert auf Florian v1.3) inkl. IST-vs.-SOLL-Abgleich | **SOLL** |
+| **2** | [`gesamtkonzept.md`](gesamtkonzept.md) | Verbindliches Zielbild (SOLL, Gesamtkonzept v1.3) inkl. IST-vs.-SOLL-Abgleich | **SOLL** |
 | **3** | [`gesamtkonzept_workflow.html`](gesamtkonzept_workflow.html) | Einzige interaktive Workflow-Visualisierung (offline- & CSP-konform) | **SOLL** |
 | **4** | [`architektur_und_vertraege.md`](architektur_und_vertraege.md) | Implementierte Systemarchitektur, API-/Datenverträge, Embargo, Ledger, Kontext & Methoden | **IST** |
 | **5** | [`dhbw_und_katalog.md`](dhbw_und_katalog.md) | DHBW-Mosbach-Quellenstände (SHA-256), Profile und 4/18/126-Prüffragenkatalog | **IST / Fach** |

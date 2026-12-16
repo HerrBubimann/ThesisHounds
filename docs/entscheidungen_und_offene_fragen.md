@@ -143,7 +143,7 @@ Direkte Übernahme aus [`Prüffragen/thesishounds_kriterienkatalog.yaml`](../Pr�
 | **OF-04** | Was gilt je Block als „extremer Mangel“ (K.o.)? Reichen vorgeschlagene K.o.-Auslöser und Halb-Regel (G8 b)? Führt ein einzelnes `--` stets oder nur „in der Regel“ zur Ablehnung? | Nur Hinweis „Kandidat extremer Mangel“ mit menschlicher Prüfpflicht; niemals automatische Ablehnung. |
 | **OF-05** | Stimmen die Niveau-Unterschiede zwischen `PA1`, `PA2` und `BA` (welche `V`-Fragen je Arbeitstyp Kern- oder Exzellenzfragen sind)? | Vorschlag im YAML; keine aktive Ausführung vor Bestätigung. |
 | **OF-06** | Wie viele wissenschaftliche Quellen sind je Arbeitstyp mindestens zu erwarten (`min_anzahl_wiss_quellen`)? | Wert `{PA1: null, PA2: null, BA: null}`; Prüffrage `3.1-K1` liefert bis dahin `unklar`. |
-| **OF-07** | Was zählt zum Seitenumfang in Kriterium 4.4 (`textteil_definition` — mit/ohne Abbildungen, Verzeichnisse, Anhang)? | Wert `null`; Florian-v1.3-Palleduhn-Vorschlag (reiner Text ohne Abbildungen) unbestätigt (`E2`). |
+| **OF-07** | Was zählt zum Seitenumfang in Kriterium 4.4 (`textteil_definition` — mit/ohne Abbildungen, Verzeichnisse, Anhang)? | Wert `null`; Palleduhn-Vorschlag im Gesamtkonzept v1.3 (reiner Text ohne Abbildungen) unbestätigt (`E2`). |
 | **OF-08** | Welche Deckblatt-Pflichtangaben und Formatvorgaben (Ränder, Schriftgröße, Zeilenabstand) gelten je Studiengangsrichtlinie? | `formatvorgaben: null`; Palleduhn-Vorschlag (2,5 cm, Times New Roman, 16 Felder, keine Matrikelnummer) unbestätigt (`E2`). |
 | **OF-09** | Bleibt Kriterium 2.5 (Eigenständigkeit) vollständig beim Menschen (`nur_befunde`) — ebenso wie die übrigen `MENSCH`-Fragen? | Alle 13 `MENSCH`-Fragen und Kriterium 2.5 bleiben strikt menschlich. |
 | **OF-10** | Zeigt die KI nach Freigabe nur Befunde, Belege und Formulierungshilfen oder zusätzlich einen Tendenzvorschlag je Kriterium? | `tendenzvorschlag_anzeigen: null` (Empfehlung: Standard AUS; Evidenz & Gegenbelege stets zuerst). |
@@ -152,11 +152,11 @@ Direkte Übernahme aus [`Prüffragen/thesishounds_kriterienkatalog.yaml`](../Pr�
 | **OF-13** | Bestätigt, dass die Plagiatsprüfung extern über das Hochschulwerkzeug erfolgt (`4.5-M1`)? | ThesisHounds leistet lokal keine Plagiatsprüfung. |
 | **OF-14** | Werden vorgeschlagene numerische Schwellenwerte (`status: vorschlag`, z. B. `aktualitaet_jahre=5`, `max_anteil_hauptkapitel=0.5`, `fehler_je_seite_grenze=1.0`) vorab bestätigt oder erst im Pilot kalibriert? | Parameter bleiben `vorschlag` ohne normative Aktivierung. |
 
-### 2.3 Teil C — Konzept-, Claim-Tracing- und Palleduhn-Offene Punkte (Florian v1.3)
+### 2.3 Teil C — Konzept-, Claim-Tracing- und Palleduhn-Offene Punkte (Gesamtkonzept v1.3)
 
 #### Claim-Tracing-Entscheidungen (`CT-01` bis `CT-06`)
 
-| ID | Fragestellung | Status & Einordnung (Florian v1.3) |
+| ID | Fragestellung | Status & Einordnung (Gesamtkonzept v1.3) |
 |---|---|---|
 | **CT-01** | Höchstzahl atomarer Claims je Arbeitstyp? | **OFFEN** — Vorschlag: `PA1`/`PA2` max. 10, `BA` max. 15. |
 | **CT-02** | Nur Fazit & Handlungsempfehlungen als Startpunkt oder auch Ergebniskapitel? | **OFFEN** — Vorschlag: zunächst Fazit und Handlungsempfehlungen. |

@@ -4,7 +4,7 @@
 > Dateien in diesem Ordner sind **nicht verbindliche Arbeitsartefakte** (Meeting-Notizen,
 > Brainstorming-Auswertungen, einmalige Analysen, Zwischenberichte).
 > Bei jedem Widerspruch gelten ausschließlich die **12 kanonischen Ground-Truth-Dateien**
-> direkt in [`docs/`](../README.md) — zentral [Florians Gesamtkonzept v1.3](../gesamtkonzept.md).
+> direkt in [`docs/`](../README.md) — zentral das [einheitliche Gesamtkonzept v1.3](../gesamtkonzept.md).
 
 ## Die 4 verbindlichen Regeln für `docs/berichte/`
 

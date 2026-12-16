@@ -1,7 +1,7 @@
 # ThesisHounds development rules
 
 Read `docs/entwicklung_und_ci.md`, `docs/status_und_validierung.md`,
-`docs/gesamtkonzept.md` (Florian v1.3 Ground Truth) and `docs/dokumentationskonzept.md`
+`docs/gesamtkonzept.md` (v1.3 Ground Truth) and `docs/dokumentationskonzept.md`
 before changing the workflow or documentation.
 
 - Extend `AssessmentWorkflow`, its ACL/embargo gate and `LLMGateway`; do not create
