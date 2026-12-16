@@ -20,9 +20,10 @@ before changing the workflow or documentation.
   documentation belong in the same change. Report actual tests and blocked gates.
 - Documentation follows `docs/dokumentationskonzept.md` and the 12 fixed slots in
   `docs/README.md`: update the matching canonical file instead of creating new
-  `.md`/`.html` files, iteration reports or competing concept variants (only create
-  a new doc file when explicitly instructed by the user or approved by ADR). Keep
-  SOLL (`docs/gesamtkonzept.md`), IST & measured tests (`docs/status_und_validierung.md`)
+  `.md`/`.html` files or competing concept variants. Temporary meeting notes or
+  one-off reports (only when requested) go exclusively into `docs/berichte/` as
+  `YYYY-MM-DD_kurztitel.md` (non-normative, no HTML). Keep SOLL
+  (`docs/gesamtkonzept.md`), IST & measured tests (`docs/status_und_validierung.md`)
   and decisions/open questions (`docs/entscheidungen_und_offene_fragen.md`) strictly
   separate, and remove superseded duplicates with updated links.
 - Additive migrations must preserve existing rows and roll back on failure. Do not

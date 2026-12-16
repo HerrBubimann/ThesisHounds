@@ -39,10 +39,11 @@ Alle Projektdokumentation liegt **flach** im Verzeichnis `docs/` in genau **12 k
 | **11** | [`evaluation_und_forschung.md`](evaluation_und_forschung.md) | Evaluationsmethodik, Metriken, Benchmark-/Studienplan, Literatur- & Framework-Vergleich | **IST / Methode** |
 | **12** | [`dokumentationskonzept.md`](dokumentationskonzept.md) | Diese Dokumentations-Governance (Anti-Chaos-Regeln, Pflege-Workflow, CI-Absicherung) | **Governance** |
 
-**Strikte Verbote:**
-- Keine neuen Unterordner unter `docs/` (kein `docs/architecture/`, `docs/decisions/`, `docs/reports/`, `docs/sprint_XY/`).
+**Strikte Verbote & einzige erlaubte Ausnahme (`docs/berichte/`):**
+- Genau **ein** nicht-normativer Arbeitsordner ist erlaubt: [`docs/berichte/`](berichte/README.md) für temporäre Meeting-Notizen, Brainstorming-Auswertungen, einmalige Analysen und Zwischenberichte (Pflicht-Schema `YYYY-MM-DD_kurztitel.md`, 2-Zeilen-Statuskopf, **kein Ground-Truth-Status**, keine HTML-Workflows, keine Unterordner, Aufräumpflicht nach Meilenstein).
+- Keine weiteren Unterordner unter `docs/` (kein `docs/architecture/`, `docs/decisions/`, `docs/sprint_XY/`).
 - Keine neuen Top-Level-Doku-Ordner im Repository (wie frühere Entwurfsordner).
-- Keine Versions- oder Berichtsnamen wie `*_v2.md`, `*_neu.md`, `*_alt.md`, `*_bericht.md`, `*_analyse.md`, `*_audit.md`, `*_2026-12-XX.md`.
+- In den 12 Ground-Truth-Slots direkt in `docs/`: keine Versions- oder Berichtsnamen wie `*_v2.md`, `*_neu.md`, `*_alt.md`, `*_bericht.md`, `*_analyse.md`, `*_audit.md`.
 
 ### Regel 2 — Update statt Neu-Anlage („Modify, Never Proliferate“)
 
@@ -78,7 +79,7 @@ Jeder dokumentierte Inhalt befindet sich eindeutig in einem von drei Zuständen:
 ### Regel 6 — KI-Agenten-Leitplanken (`AGENTS.md`) & Definition of Done
 
 KI-Coding-Assistenten unterliegen denselben harten Grenzen wie Entwickler — und zusätzlich einer expliziten **Dateianlage-Sperre**:
-1. **Keine neuen `.md`- oder `.html`-Dateien** im Repository erzeugen, sofern der Nutzer dies nicht ausdrücklich anfordert.
+1. **Keine neuen `.md`- oder `.html`-Dateien** im Repository erzeugen, sofern der Nutzer dies nicht ausdrücklich anfordert (selbst bei ausdrücklichem Berichtswunsch: ausschließlich als `docs/berichte/YYYY-MM-DD_kurztitel.md`, niemals als neuer Ground-Truth-Slot oder HTML-Datei).
 2. **Vor jeder Doku-Änderung** [`AGENTS.md`](../AGENTS.md) und [`docs/README.md`](README.md) lesen und den exakt zuständigen Slot bestimmen.
 3. **Definition of Done („Code + Test + Doku-Slot = 1 PR“):** Jede funktionale, sicherheitsrelevante oder operative Code-Änderung aktualisiert den betroffenen Slot **im selben PR** und trägt tatsächlich ausgeführte Prüfungen in [`status_und_validierung.md`](status_und_validierung.md) ein.
 4. **Geschwister-Links ohne Anker-Raten:** Verweise zwischen den 12 Slots verwenden stets relative Dateipfade innerhalb von `docs/` (z. B. `[Sicherheit & Datenschutz](sicherheit_und_datenschutz.md)`) und werden vor Commit lokal mit `check_documentation.py` geprüft.
@@ -103,12 +104,13 @@ KI-Coding-Assistenten unterliegen denselben harten Grenzen wie Entwickler — un
 | **Änderung an Evaluation-Lab, Metriken, Benchmarks oder Literaturstand** | [`evaluation_und_forschung.md`](evaluation_und_forschung.md) | [`status_und_validierung.md`](status_und_validierung.md) (`EVAL-*`) |
 | **Abgestimmte Änderung am fachlichen Gesamtkonzept (SOLL)** | [`gesamtkonzept.md`](gesamtkonzept.md) + [`gesamtkonzept_workflow.html`](gesamtkonzept_workflow.html) | [`entscheidungen_und_offene_fragen.md`](entscheidungen_und_offene_fragen.md) |
 | **Größerer Meilenstein / Release-fähige Änderung** | Betroffener Fach-Slot + [`../CHANGELOG.md`](../CHANGELOG.md) (2–4 Zeilen) | [`../README.md`](../README.md) |
+| **Meeting-Notiz, Brainstorming-Auswertung oder einmaliger Zwischenbericht** | [`docs/berichte/`](berichte/README.md) (`YYYY-MM-DD_kurztitel.md`, nicht normativ) | Relevante Ergebnisse später in den Fach-Slot übernehmen & Bericht bereinigen |
 
 ### 3.2 Verbindliche PR-Review-Checkliste für Dokumentation
 
 Autor:innen und Reviewer prüfen in jedem PR (ergänzend zu [`.github/pull_request_template.md`](../.github/pull_request_template.md)):
 
-- [ ] **Kein Wildwuchs:** Wurden keine neuen `.md`- oder `.html`-Dateien außerhalb der 12 kanonischen `docs/`-Slots angelegt?
+- [ ] **Kein Wildwuchs:** Wurden keine neuen `.md`- oder `.html`-Dateien außerhalb der 12 kanonischen `docs/`-Slots angelegt (Ausnahme: datierte Arbeitsberichte unter `docs/berichte/YYYY-MM-DD_*.md` mit Statuskopf)?
 - [ ] **Link- & Ankerprüfung grün:** Läuft `python infrastructure/scripts/check_documentation.py` mit `0 problems` durch?
 - [ ] **IST vs. SOLL sauber getrennt:** Wird kein Entwurf als implementiert und kein Mocktest als reale Modell-, GPU- oder Hochschulabnahme dargestellt?
 - [ ] **Ehrliche Messwerte:** Stehen neue Testergebnisse ausschließlich mit Datum, Basiscommit, Befehl und Grenzen in [`status_und_validierung.md`](status_und_validierung.md)?
@@ -136,5 +138,5 @@ Autor:innen und Reviewer prüfen in jedem PR (ergänzend zu [`.github/pull_reque
 
 Um die 12-Slot- und Single-HTML-Regel künftig nicht nur per Review, sondern auch technisch abzusichern, empfiehlt sich eine kleine, gezielte Erweiterung von [`check_documentation.py`](../infrastructure/scripts/check_documentation.py) in einem eigenen PR:
 
-1. **Slot-Allowlist für `docs/`:** Eine explizite Liste der genau 12 erlaubten Dateien unter `docs/` (plus definierte Wurzeldateien und Live-Konfig-READMEs). Jede ungeplante neue `*.md`- oder `*.html`-Datei im Repository erzeugt einen CI-Fehler — erst eine bewusste, im PR begründete Anpassung der Allowlist schaltet eine neue Datei frei.
+1. **Slot-Allowlist für `docs/`:** Eine explizite Liste der genau 12 erlaubten Ground-Truth-Dateien unter `docs/` (plus `docs/berichte/README.md` und `docs/berichte/YYYY-MM-DD_*.md`, definierte Wurzeldateien und Live-Konfig-READMEs). Jede ungeplante neue `*.md`- oder `*.html`-Datei erzeugt einen CI-Fehler — erst eine bewusste, im PR begründete Anpassung der Allowlist schaltet eine neue Datei frei.
 2. **Offline-HTML-Check für `docs/gesamtkonzept_workflow.html`:** Ein statischer Check prüft, dass die einzige HTML-Datei keine externen URLs in `<link>`, `<script>`, `<img>` oder `@import` einbindet (Schutz vor versehentlichen CDN-/Google-Fonts-Referenzen).

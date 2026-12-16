@@ -22,7 +22,7 @@
 
 ## Dokumentation (gemäß `docs/dokumentationskonzept.md`)
 
-- [ ] Nur die zuständigen Slots der 12 kanonischen Dateien in `docs/` aktualisiert — **keine** neuen `.md`- oder `.html`-Dateien ohne Team-Beschluss + ADR
+- [ ] Nur die zuständigen Slots der 12 kanonischen Dateien in `docs/` aktualisiert — keine neuen `.md`/`.html`-Dateien (Ausnahme: nicht-normative Berichte unter `docs/berichte/YYYY-MM-DD_*.md`)
 - [ ] `python infrastructure/scripts/check_documentation.py` bestanden
 - [ ] SOLL (`docs/gesamtkonzept.md`), IST (`docs/status_und_validierung.md`), echte Prüfnachweise und offene Freigaben sauber getrennt ausgewiesen
 - [ ] Mocktests, reale Inferenz und Fachfreigaben getrennt ausgewiesen

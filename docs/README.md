@@ -2,9 +2,10 @@
 
 Stand: **16.12.2026** · Softwareversion **0.2.0**
 
-Alle Projektdokumentation liegt zentral und flach in genau **12 kanonischen Dateien** unter `docs/`.
-Es gibt keine verteilten Unterordner, keine parallelen Konzeptvarianten und keine separaten
-Iterationsberichte mehr.
+Alle verbindliche Projektdokumentation liegt zentral und flach in genau **12 kanonischen Dateien**
+unter `docs/`. Als einziges nicht-normatives Ventil für Meeting-Notizen, Analysen und
+Zwischenberichte existiert zusätzlich [`docs/berichte/`](berichte/README.md) — dort liegen
+**keine** verbindlichen Konzepte oder Freigaben.
 
 **Zentraler konzeptioneller Anker** ist **Florians Gesamtkonzept v1.3**
 ([gesamtkonzept.md](gesamtkonzept.md) · [interaktiver Workflow](gesamtkonzept_workflow.html)).
@@ -27,6 +28,12 @@ Architekturentscheidungen und offene Freigaben werden strikt getrennt geführt.
 | 10 | [entscheidungen_und_offene_fragen.md](entscheidungen_und_offene_fragen.md) | **Entscheidungen** | Vollständiges ADR-Register (`ADR-001` bis `ADR-012`) sowie konsolidierte offene Stakeholder-, Katalog- (`OF-01`–`OF-14`), Claim-Tracing- (`CT-01`–`CT-06`) & Palleduhn-Fragen (`E1`–`E6`, `SCRUM-20/21/32`) |
 | 11 | [evaluation_und_forschung.md](evaluation_und_forschung.md) | **Evaluation / Forschung** | A–E-Evaluationslabor, 5-Namensraum-Disambiguierung, Metriken & ehrlicher `NOT_MEASURED`-Status, Studienpläne, Automation Bias, lokale Zitationsprüfung, RubiSCoT, Framework-Vergleich & Master-Bibliographie |
 | 12 | [dokumentationskonzept.md](dokumentationskonzept.md) | **Governance** | Verbindliches Anti-Chaos-Dokumentationskonzept: 6 Eiserne Regeln, Änderungs-Routing („Was ändert welche Datei?“), PR-/CI-Prüfungen & Leitplanken für Team und KI-Agenten |
+
+## Arbeitsberichte & Notizen (nicht normativ)
+
+- [`docs/berichte/`](berichte/README.md) — einziger erlaubter Ablageort für temporäre Berichte,
+  Meeting-Notizen und Analysen (`YYYY-MM-DD_kurztitel.md`, kein Ground-Truth-Status, keine HTMLs,
+  Aufräumpflicht nach Meilenstein).
 
 ## Dateien außerhalb von `docs/`
 
