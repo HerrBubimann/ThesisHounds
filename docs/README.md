@@ -26,6 +26,7 @@ eingearbeitet oder entfernt; Architekturentscheidungen bleiben als datierte Begr
 | Versionen und Entscheidungen | [Provenienz](architecture/assessment_provenance.md), [Ledger](architecture/human_decision_ledger.md) |
 | Kontext, Methoden und Modelle | [Kontext](architecture/context_management.md), [adaptive Planung](architecture/semantic_adaptive_planning.md), [Routing](architecture/model_routing.md) |
 | Frontend | [Architektur](frontend/architecture.md), [Bedienablauf](frontend/review_workflow.md), [API](frontend/api_integration.md), [Tests](frontend/testing.md) |
+| PDF-Upload und Extraktionsvorschau | [PDF-Grenzen](security/pdf_security.md), [Einrichtung](setup.md#pdf-upload-für-freigegebene-testdateien), [Bedienung](frontend/review_workflow.md) |
 | Entscheidungsbegründungen | [ADR-Verzeichnis](decisions/README.md) |
 
 ## Wissenschaft, Sicherheit und Freigaben

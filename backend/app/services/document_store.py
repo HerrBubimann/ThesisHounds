@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_serializer, field_valid
 
 from app.security.classification import Classification, classify
 from app.security.sperrvermerk_detector import detect_sperrvermerk
+from app.services.pdf_limits import MAX_PDF_BYTES
 from app.services.pdf_security import extract_pdf_subprocess
 
 
@@ -27,6 +28,7 @@ class Document(BaseModel):
     security_inspection: dict = Field(default_factory=dict)
     imported_at: datetime | None = None
     parser_version: str | None = None
+    structure_version: Literal["text-structure.v1", "text-structure.v2"] = "text-structure.v1"
 
     @field_validator("classification", mode="before")
     @classmethod
@@ -126,7 +128,7 @@ def register_pilot_pdf(root: Path, data: bytes, approval: PilotApproval) -> str:
     """Offline operator registration; a browser cannot assert public provenance."""
     root = checked_pilot_root(root)
     approval = PilotApproval.model_validate(approval.model_dump())
-    if not data.startswith(b"%PDF-") or not 0 < len(data) <= 8_000_000:
+    if not data.startswith(b"%PDF-") or not 0 < len(data) <= MAX_PDF_BYTES:
         raise ValueError("PILOT_PDF_TYPE_OR_SIZE_DENIED")
     try:
         extracted = extract_pdf_subprocess(data)
@@ -136,6 +138,10 @@ def register_pilot_pdf(root: Path, data: bytes, approval: PilotApproval) -> str:
     except (OSError, KeyError, TypeError, json.JSONDecodeError):
         raise ValueError("PILOT_PARSER_UNAVAILABLE_OR_REJECTED") from None
     sha = hashlib.sha256(data).hexdigest()
+    if any(not text.strip() for text in pages.values()) or extracted.get(
+        "security_inspection", {}
+    ).get("page_warnings"):
+        raise ValueError("PILOT_DOCUMENT_EXTRACTION_INCOMPLETE")
     document = Document(
         document_id="pilot-" + sha,
         pages=pages,
@@ -174,6 +180,41 @@ def load_pilot_document(root: Path, document_id: str, analysis_id: str) -> Docum
     return document
 
 
+def approve_test_upload(root: Path, data: bytes, approval: PilotApproval) -> str:
+    """Offline operator provenance approval only. Does not assert extraction success."""
+    root = checked_pilot_root(root) / "upload-approvals"
+    checked_pilot_root(root)
+    if not 0 < len(data) <= MAX_PDF_BYTES:
+        raise ValueError("PILOT_INPUT_DENIED")
+    approval = PilotApproval.model_validate(approval.model_dump())
+    sha = hashlib.sha256(data).hexdigest()
+    root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+    with os.fdopen(os.open(root / (sha + ".json"), flags, 0o600), "w", encoding="utf-8") as f:
+        f.write(approval.model_dump_json())
+    return sha
+
+
+def require_test_upload_approval(root: Path | None, sha: str) -> PilotApproval:
+    """Client declarations never authorize document ingress; exact bytes need operator approval."""
+    import re
+
+    if root is None or not re.fullmatch(r"[0-9a-f]{64}", sha):
+        raise ValueError("PDF_OPERATOR_APPROVAL_REQUIRED")
+    root = checked_pilot_root(root)
+    approval_root = checked_pilot_root(root / "upload-approvals")
+    path = approval_root / (sha + ".json")
+    if path.exists():
+        if path.is_symlink() or path.stat().st_size > 65536:
+            raise ValueError("PDF_OPERATOR_APPROVAL_REQUIRED")
+        return PilotApproval.model_validate_json(path.read_bytes())
+    # Existing operator-registered originals remain valid provenance approvals.
+    path = root / (sha + ".json")
+    if path.is_symlink() or path.stat().st_size > 4_000_000:
+        raise ValueError("PDF_OPERATOR_APPROVAL_REQUIRED")
+    return PilotApproval.model_validate(json.loads(path.read_bytes())["approval"])
+
+
 def load_pilot_preview(root: Path, expected: Document) -> bytes:
     """Return the exact bytes verified against the registered document and preview policy."""
     document, data = _load_pilot_document(root, expected.document_id, expected.analysis_id)
@@ -192,11 +233,11 @@ def _load_pilot_document(root: Path, document_id: str, analysis_id: str) -> tupl
     path, pdf = root / (sha + ".json"), root / (sha + ".pdf")
     if any(p.is_symlink() or not p.is_file() for p in (path, pdf)):
         raise ValueError("PILOT_DOCUMENT_NOT_REGISTERED")
-    if path.stat().st_size > 4_000_000 or pdf.stat().st_size > 8_000_000:
+    if path.stat().st_size > 4_000_000 or pdf.stat().st_size > MAX_PDF_BYTES:
         raise ValueError("PILOT_DOCUMENT_SIZE_DENIED")
     wrapper = json.loads(path.read_bytes())
     data = pdf.read_bytes()
-    if len(data) > 8_000_000:
+    if len(data) > MAX_PDF_BYTES:
         raise ValueError("PILOT_DOCUMENT_SIZE_DENIED")
     PilotApproval.model_validate(wrapper["approval"])
     document = Document.model_validate(wrapper["document"])
@@ -242,18 +283,23 @@ def main():
     parser.add_argument("source", type=Path)
     parser.add_argument("--store", type=Path, required=True)
     parser.add_argument("--approval", type=Path, required=True)
+    parser.add_argument("--approve-upload-only", action="store_true")
     args = parser.parse_args()
     try:
         if (
             args.source.is_symlink()
             or args.approval.is_symlink()
-            or args.source.stat().st_size > 8_000_000
+            or args.source.stat().st_size > MAX_PDF_BYTES
             or args.approval.stat().st_size > 65536
         ):
             raise ValueError("PILOT_INPUT_DENIED")
         approval = PilotApproval.model_validate_json(args.approval.read_bytes())
-        key = register_pilot_pdf(args.store, args.source.read_bytes(), approval)
-        print(json.dumps({"status": "PUBLIC_PILOT_REGISTERED", "document_id": key}))
+        if args.approve_upload_only:
+            key = approve_test_upload(args.store, args.source.read_bytes(), approval)
+            print(json.dumps({"status": "TEST_UPLOAD_APPROVED", "source_sha256": key}))
+        else:
+            key = register_pilot_pdf(args.store, args.source.read_bytes(), approval)
+            print(json.dumps({"status": "PUBLIC_PILOT_REGISTERED", "document_id": key}))
         return 0
     except (OSError, ValueError, KeyError, TypeError):
         print('{"status":"PUBLIC_PILOT_REJECTED"}')

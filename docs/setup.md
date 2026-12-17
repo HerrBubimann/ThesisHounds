@@ -1,6 +1,6 @@
 # Einrichtung und Serverbetrieb
 
-Stand: 13.12.2026. Standard ist `SECURITY_MODE=DEVELOPMENT` mit
+Stand: 15.12.2026. Standard ist `SECURITY_MODE=DEVELOPMENT` mit
 `INFERENCE_MODE=mock`. Die Demo benötigt keine Modellgewichte. Vertrauliche
 Arbeiten bleiben gesperrt; `compose.university.yaml` ist keine Startfreigabe.
 
@@ -15,6 +15,52 @@ müssen außerhalb des Quellrepositorys liegen.
 Optionale echte Piloten: [vLLM](infrastructure/vllm.md),
 [Magnitude](infrastructure/magnitude.md). Offline-Daten und Zusatzdienste:
 [lokale wissenschaftliche Infrastruktur](research/local_scientific_infrastructure.md).
+
+## PDF-Upload für freigegebene Testdateien
+
+Der Anlegeassistent unterstützt PA1/PA2/BA im Mock-Entwicklungsbetrieb. Ein echter
+`local_pilot` bleibt auf das konfigurierte PA1-Experimentprofil und den freigegebenen
+Studiengang begrenzt. Keine Einstellung erlaubt vertrauliche Uploads.
+
+Vor dem Upload muss ein verantwortlicher Betreiber die **exakten Bytes** anhand
+der vorhandenen `PilotApproval`-Metadaten als `SYNTHETIC` oder `REVIEWED_PUBLIC`
+freigeben. `PILOT_DOCUMENT_DIR` zeigt auf eine geprüfte Ablage außerhalb des
+Repositorys. Die bestehende Offline-CLI kann ausschließlich den Dateihash
+freigeben, ohne vorab Text zu extrahieren oder das Original abzulegen:
+
+```powershell
+$env:PYTHONPATH = "backend"
+.\.venv\Scripts\python.exe -m app.services.document_store C:\ApprovedTests\synthetic.pdf --store C:\ApprovedTests\catalog --approval C:\ApprovedTests\approval.json --approve-upload-only
+$env:PILOT_DOCUMENT_DIR = "C:\ApprovedTests\catalog"
+```
+
+Die UTF-8-Freigabedatei hat das bestehende Schema, beispielsweise für selbst
+generiertes Testmaterial:
+
+```json
+{"kind":"SYNTHETIC","reviewed_by":"accountable-test-operator","reviewed_at":"2026-12-15T10:00:00Z","provenance":"locally generated test PDF; no real thesis"}
+```
+
+Die CLI schreibt exklusiv `upload-approvals/<sha256>.json`. Sie erklärt weder die
+PDF für technisch sicher noch die Extraktion für erfolgreich. Bereits registrierte
+PUBLIC-Pilotdateien behalten ihre bestehenden Freigaben. Der Upload prüft den
+Digest vor Parserstart und die Freigabe nochmals vor Fallanlage; ein UI-Häkchen
+allein genügt nicht. Die Freigabe verändert keine Katalog-/Methodenfreigaben.
+
+`PDF_IMPORT_MAX_BYTES` (Standard und Maximum 30.000.000 Bytes = 30 MB), `PDF_IMPORT_MAX_PAGES` (200) und
+`PDF_IMPORT_TIMEOUT_SECONDS` (20) sind absenkbar, ihre vorhandenen technischen
+Obergrenzen werden nicht erhöht. Weitere harte Grenzen: 2 MB extrahierter
+UTF-8-Text, 4096 Textblöcke/Analyseabschnitte, bestehende CPU-/RAM-Grenzen.
+Überschreitungen schlagen ausdrücklich fehl; es wird kein Präfix importiert.
+Ein Backendprozess hält die Importjobs flüchtig. Abbruch beendet/reapt den
+Unterprozess; Wiederholung verwendet dieselbe Datei, höchstens drei Versuche.
+Neustart verliert Imports und Fälle; danach ist erneuter Upload nötig. Eine
+automatische Crash-Recovery oder dauerhafte Datenbankmigration wird nicht aktiviert.
+Unter Windows den PDF-Eingang ohne `--reload` starten: Der Reloadmodus von Uvicorn
+verwendet einen Selector-Eventloop ohne asyncio-Unterprozessunterstützung.
+Der normale lokale Start verwendet den geeigneten Proactor-Eventloop. Diese
+Reloadkombination wurde nicht als funktionsfähiger Importbetrieb abgenommen.
+Die Grenzen der Parserisolation und OCR stehen unter [PDF-Sicherheit](security/pdf_security.md).
 
 ## Betriebssysteme
 
@@ -142,6 +188,13 @@ Ein Befehl startet Backend und Frontend im Mock-Entwicklungsmodus auf `127.0.0.1
 ```
 
 Optionen: `--reload` (Backend bei Codeänderungen neu laden), `--frontend-port 8502`, `--timeout 120`. Das Skript setzt `SECURITY_MODE=DEVELOPMENT` und `INFERENCE_MODE=mock` unabhängig von `.env`; das Backend bleibt auf Port 8000, weil der gepinnte Frontendtransport nur diesen Port akzeptiert. Sind Ports belegt, startet es nichts. Linux/macOS: `.venv/bin/python infrastructure/scripts/run_dev.py`.
+
+Der Launcher überschreibt für die lokale Oberfläche `server.fileWatcherType`
+mit `poll`, sodass Streamlit Codeänderungen erkennt. Außerdem setzt er
+`server.maxUploadSize=30`; der PDF-Import prüft weiterhin die genauere Grenze
+von 30.000.000 Bytes. Die überschriebenen Optionen gelten nur für diesen
+Start. Backendneustarts verlieren flüchtige Fälle; `--reload` deshalb nur ohne
+aufzubewahrende Begutachtungen verwenden.
 
 Gleichwertig von Hand in zwei Terminals im Repository-Stamm:
 

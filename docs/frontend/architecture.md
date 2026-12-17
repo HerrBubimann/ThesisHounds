@@ -1,6 +1,6 @@
 # Frontend-Architektur
 
-Stand: 14.12.2026. Streamlit ist die einzige Oberfläche. FastAPI erzwingt Rechte,
+Stand: 15.12.2026. Streamlit ist die einzige Oberfläche. FastAPI erzwingt Rechte,
 Integrität und Freigaben; versteckte UI-Elemente sind keine Sicherheitsgrenze.
 Es gibt keine zusätzliche React-/Node-Buildkette und keinen dauerhaften Browserstore.
 
@@ -10,6 +10,7 @@ Es gibt keine zusätzliche React-/Node-Buildkette und keinen dauerhaften Browser
 |---|---|
 | `app.py`, `navigation.py` | App-Shell, fachliche/technische Seiten und Navigation |
 | `pages.py` | Dashboard, Fallliste, Anlageassistent, Modell-/Sicherheits-/Systemseiten |
+| `wizard.py` | Flüchtiger Schrittstatus des Anlegeformulars, erlaubte Rück-/Vorsprünge und Rücksetzen abhängiger Bestätigungen; keine zweite Backend-Zustandsmaschine |
 | `assessment_review.py` | Menschlicher Review, Freigabe, wissenschaftliche Projektion und Schlussentscheidungen |
 | `evidence.py` | Textleser, Original-PDF, Such-/Filteransichten und servergeprüfte Originalbelege |
 | `sources.py` | Quelleninspektor und institutionelle Richtlinienvorschau |
@@ -37,6 +38,23 @@ stehen Dokument und Formular nebeneinander; nach der Freigabe gliedern Registerk
 Übersicht, Belege, Entscheidungen, Gutachten und weitere Prüfungen.
 Registerkarten sind die Alternative zur Drei-Spalten-Ansicht auf kleineren Displays.
 Barrierefreiheit ist Entwicklungsziel; eine umfassende Konformitätsabnahme fehlt.
+
+Die dunkle Seitenleiste besitzt eigene Farben für aufklappbare Bereiche sowie
+normale, hervorgehobene und ausgewählte Navigationsschaltflächen. Weiße
+Expanderflächen sind auf den Hauptbereich begrenzt, damit sie die hellen
+Beschriftungen der Seitenleiste nicht überlagern.
+
+Die Anlegeschritte sind native Schaltflächen in einer umbrechenden horizontalen
+Leiste. Der erste noch unvollständige Vorgänger begrenzt die erreichbaren Schritte.
+Unveränderte Formularangaben und die ausgewählte PDF bleiben bei Rücksprüngen im
+Sitzungsentwurf; neue Kontext-/Dokumentwerte setzen abhängige Bestätigungen zurück.
+Streamlit entfernt ausgeblendete Widgetwerte, deshalb bleiben dafür getrennte
+Sitzungswerte erhalten. Das erzeugt keine Browser-/Dateipersistenz. Alle
+serverseitigen Freigaben gelten zusätzlich und bleiben unverändert.
+Neue Fälle aus dem Assistenten erhalten fest `AI_ASSISTED`; ein Radiofeld für
+den Bewertungsmodus entfällt. Alte manuelle Anlegeentwürfe verlieren vor der
+Umstellung ihre finale Bestätigung. Vorhandene Fälle und Importaufträge werden
+nicht verändert; `MANUAL_ONLY` bleibt im Backend-/API-Vertrag erhalten.
 
 Entscheidungs- und Notizformulare behalten ihre gelesene Revision über Neuläufe.
 Ein neuer Backendstand überschreibt diese Basis und den eigenen Entwurf nicht

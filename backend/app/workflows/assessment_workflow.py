@@ -25,6 +25,7 @@ from app.assessments.evidence_store import EvidenceStore
 from app.assessments.evidence_view import build_evidence, finding_view
 from app.assessments.feedback import feedback_state
 from app.assessments.methods import MethodRegistry
+from app.assessments.pdf_import import PDFImportWorkflow
 from app.assessments.profile_registry import AssessmentProfile, ProfileRegistry
 from app.assessments.provenance import content_digest, review_snapshot, snapshot
 from app.assessments.provenance_view import build_provenance
@@ -85,7 +86,7 @@ from app.services.language_tool import LocalLanguageTool
 from app.services.local_embeddings import LocalEmbeddingRunner
 
 
-class AssessmentWorkflow:
+class AssessmentWorkflow(PDFImportWorkflow):
     # Local NLI backend; stays None until an approved, digest-verified artifact is installed.
     nli_backend = None
 
@@ -102,6 +103,8 @@ class AssessmentWorkflow:
         self.methods = MethodRegistry(settings.config_dir / "method_profiles")
         self.reference_library = ReferenceLibrary.load(settings.config_dir / "reference_library")
         self.tasks: dict[str, asyncio.Task] = {}
+        self.pdf_imports = {}
+        self.pdf_import_slots = asyncio.Semaphore(config.limits.max_active_runs)
         self.legacy_active = lambda: 0
         self.access = AccessControl()
         self.check_slots = asyncio.Semaphore(config.limits.max_parallel_agents)
@@ -125,6 +128,13 @@ class AssessmentWorkflow:
     combined_view = staticmethod(combined_view)
 
     def cleanup(self):
+        for key, job in list(self.pdf_imports.items()):
+            if (now() - job.created_at).total_seconds() >= self.config.limits.retention_seconds:
+                task = self.tasks.get(key)
+                if task is None or task.done():
+                    self.pdf_imports.pop(key)
+                    self.tasks.pop(key, None)
+                    self.access.remove(key)
         for key, record in list(self.records.items()):
             age = (now() - record.created_at).total_seconds()
             if age >= self.config.limits.retention_seconds and not record.busy:
@@ -226,6 +236,12 @@ class AssessmentWorkflow:
                 )
             except (OSError, ValueError, KeyError, TypeError):
                 raise LLMError(403, "PILOT_DOCUMENT_NOT_REGISTERED_OR_CHANGED") from None
+            if (
+                not document.complete
+                or any(not text.strip() for text in document.pages.values())
+                or document.security_inspection.get("page_warnings")
+            ):
+                raise LLMError(409, "PDF_INCOMPLETE_ADOPTION_BLOCKED")
         return document
 
     def _create_record(
@@ -1079,6 +1095,7 @@ class AssessmentWorkflow:
             with suppress(asyncio.CancelledError):
                 await task
         self.records.clear()
+        self.pdf_imports.clear()
         self.tasks.clear()
         self.access.assignments.clear()
         self.evidence_store.close()
@@ -1101,3 +1118,8 @@ class AssessmentWorkflow:
         self.tasks.pop(assessment_id, None)
         self.access.remove(assessment_id)
         self.evidence_store.delete_case(assessment_id)
+        for key, job in list(self.pdf_imports.items()):
+            if job.assessment_id == assessment_id:
+                self.pdf_imports.pop(key)
+                self.tasks.pop(key, None)
+                self.access.remove(key)

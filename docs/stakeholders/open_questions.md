@@ -1,18 +1,20 @@
 # Offene Entscheidungen und Freigaben
 
-Stand: 13.12.2026. Gemeinsame Liste für fachliche, organisatorische, rechtliche und
+Stand: 15.12.2026. Gemeinsame Liste für fachliche, organisatorische, rechtliche und
 technische Entscheidungen. **Keine der hier genannten Freigaben wurde erteilt.**
 Rollen sind vorgeschlagene Zuständigkeiten; eine UI-Bestätigung ersetzt keinen
 institutionellen Beschluss und keine Rechtsprüfung.
 
 | Entscheidung / benötigter Nachweis | Zuständigkeit zur Bestätigung | Verhalten bis zur Klärung |
 |---|---|---|
+| Kursbezeichnungsschema auf DHBW-Mosbach-Deckblättern (Annahme: Buchstabenende DS/WI plus zweistellige Jahreszahl) und Zuordnung Studiengang/Jahrgang/Arbeitstyp → Bewertungsprofil | Studiengangsleitung, Prüfungsamt | Kurscode allein nur `MEDIUM` und manuelle Auswahl; ohne freigegebenes Profil kein Profilvorschlag |
 | Autoritativer DHBW-Gutachtenbogen 2020/2023, PA1/PA2/BA-Niveaus und Kriterienfassung | Prüfungsamt, Studiengang, Fachgutachter | 126-Fragen-Katalog und institutionelle Profile bleiben Entwürfe |
 | Gewichte, Quellen-/Umfangsregeln, Schwellen, K.o.-Definitionen und MENSCH-Scope, insbesondere Eigenständigkeit | Fach-/Regelverantwortliche | Keine automatische Aggregation, KI-Note oder Eigenständigkeitsfeststellung |
 | Geltende StuPrO/Übergangsregel für DS23/24/25 und WI-/Palleduhn-Original | Prüfungsamt, Studiengang, Dokumentinhaber | Keine Gleichsetzung mit anderen Standorten oder öffentlich ähnlich benannten Formularen |
 | Jahrgangsgebundene Format-/Seitenzählungs-/Abstract-/Zitiervorgaben und widersprüchliche Quellenstände | Studiengang, Fakultät, Fachgutachter | Konflikte sichtbar, keine normative automatische Auswahl |
 | Freigabe der ML-/Interviewprofile und der neun weiteren Methodenentwürfe | Benannte Methodikexperten | Alle Profile DRAFT; keine universellen Mindeststichproben |
 | Umgang mit Teilresultaten, Freeze-Korrekturen, Gutachtenformat und Widersprüchen | Prüfungsverantwortliche | Teilfreigabe deaktiviert, ursprüngliche Snapshots unveränderlich |
+| OCR-/Layoutverfahren und fachlicher Umgang mit unvollständigen PDF-Extraktionen | Prüfungsverantwortliche, Informationssicherheit, Datenschutz | Uploadvorschau zeigt Lücken; keine OCR und keine Übernahme unvollständiger Dokumente |
 | Verantwortlicher, Verarbeitungszweck, Rechtsgrundlage, Informations-/Betroffenenrechte und Prüfungsprozess | Hochschule, Datenschutz, Rechtsstelle | Private Verarbeitung und Produktion bleiben gesperrt |
 | KI-rechtliche Einordnung und Erforderlichkeit einer DSFA | Verantwortlicher, Rechtsstelle, Datenschutz | Keine rechtliche Einstufung oder Ausnahme durch die Software |
 | Unternehmensautorisierung, NDA/Sperrvermerk, Personenkreis und Zugriffs-/Prüfrechte | Hochschule, Partnerunternehmen, Datenschutz | Fehlender Sperrvermerk oder Pseudonymisierung gilt nicht als Erlaubnis |

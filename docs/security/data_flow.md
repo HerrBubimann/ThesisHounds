@@ -59,8 +59,10 @@ Suchtext. Vertrauliche Fragestellungen dürfen daraus nicht hinausfließen.
 | Löschung | TTL, Shutdown, UUID-Orphan-Sweep, DELETE für Runs/Assessments. Host-Backups/Swap/Browser liegen außerhalb dieser Löschgarantie. |
 
 Frontend→API wird an die geprüfte numerische Backend-IP gebunden. Requests werden
-vor Zustandsänderungen auf 1 MiB und 15 Sekunden Body-Lesezeit begrenzt; Antworten
-aus Backend-/Modelladaptern sind auf 8 MB begrenzt. Provisioning ist ausschließlich
+vor Zustandsänderungen auf 1 MiB und 15 Sekunden Body-Lesezeit begrenzt. Nur der
+PDF-Import erlaubt einen begrenzten Base64-Request für 30 MB Originaldaten plus
+8 KiB Metadatenrahmen. JSON-/Modellantworten bleiben auf 8 MB begrenzt; binäre
+Original-PDF-Antworten erlauben bis zu 30 MB. Provisioning ist ausschließlich
 für genehmigte Gewichte vorgesehen, hier mangels Freigaben nicht ausgeführt. Es hat
 keinen Dokumentenmount; Runtime und Provisioning dürfen das Modell-Volume nicht
 gleichzeitig verwenden. Operator-Parallelstarts benötigen unabhängige Betriebskontrollen.

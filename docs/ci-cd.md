@@ -1,5 +1,10 @@
 # CI/CD-Pipeline und Merge-Schutz
 
+PDF-Import (15.12.2026): neue Unit-, Integrations-, Streamlit- und Sicherheitstests
+laufen in den bestehenden Jobs. Kein neuer Dienst, keine Abhängigkeit und keine
+Änderung an CI-/Coverage-Gates. Aktuelle lokale Ergebnisse und Umgebungsblocker
+stehen in [validation.md](validation.md).
+
 ## Evidenzfundament und Dependency-Bereinigung, 12.–13.12.2026
 
 Die neuen Vertrags-, SQL-Migrations-, Lease-, Datensatz-, Referenz- und

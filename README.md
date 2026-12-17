@@ -3,7 +3,7 @@
 [![CI](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/HerrBubimann/ThesisHounds/actions/workflows/ci.yml)
 
 Lokale Entwicklungsbasis für die unabhängige Zweitbegutachtung von PA1, PA2 und
-Bachelorarbeiten. Softwareversion **0.2.0**, Dokumentationsstand **13.12.2026**.
+Bachelorarbeiten. Softwareversion **0.2.0**, Dokumentationsstand **15.12.2026**.
 Das ThesisHounds-2.0-Zielbild wird schrittweise umgesetzt.
 
 Standard sind synthetische Dokumente und Mock-Inferenz. Ein gesondert konfigurierter
@@ -12,18 +12,21 @@ Vertrauliche Arbeiten und produktiver Hochschulbetrieb sind gesperrt.
 
 ## Begutachtung
 
-1. Zugelassenes Dokument, Arbeitstyp, Profil und Modus bestätigen.
+1. Zugelassenes Dokument, Arbeitstyp und Profil bestätigen. Alternativ eine
+   betreiberfreigegebene synthetische/öffentliche Test-PDF hochladen, Seitenfortschritt
+   und Extraktionsvorschau prüfen und die Übernahme ausdrücklich bestätigen.
 2. Original lesen und eine unabhängige menschliche Erstbewertung verfassen.
    JSON-/YAML-/PDF-/DOCX-Importe sind geprüfte lokale Vorschauen, keine automatische Bewertung.
-3. Optional die unabhängige KI-Prüfung starten. Sie erhält keine menschlichen Bewertungen.
+3. Die unabhängige KI-Prüfung starten. Sie erhält keine menschlichen Bewertungen.
 4. Nach Abschluss beider Zweige den Vergleich ausdrücklich freigeben. Zuerst
    Originalbelege und Gegenbelege prüfen; Unterschiede zur Erstbewertung sind optional.
 5. Eigene Schlussentscheidungen festhalten, den deterministischen Entwurf prüfen
    und menschlich finalisieren. Export: Druckansicht (HTML, im Browser als PDF
    speicherbar), TXT oder Markdown.
 
-`MANUAL_ONLY` führt ohne KI-Jobs und Modellaufrufe von der Erstbewertung zu den
-menschlichen Schlussentscheidungen. Die KI vergibt keine Noten.
+Neue Begutachtungen im Anlegeassistenten verwenden den Ablauf mit unabhängiger
+KI-Zweitbewertung ohne Modusauswahl. `MANUAL_ONLY` bleibt für bestehende Fälle und
+den API-Vertrag erhalten. Die KI vergibt keine Noten.
 [Bedienablauf](docs/frontend/review_workflow.md) · [Einfach erklärt](Erklärungs.md).
 
 ## Architektur und Funktionsstand
@@ -45,6 +48,7 @@ flowchart LR
 
 | Bereich | Tatsächlicher Stand |
 |---|---|
+| PDF-Import | UI-Upload, begrenzter Hintergrundworker, Seitenstatus, Text-/Originalvorschau und bestätigte Übernahme für PA1/PA2/BA; keine OCR oder private Uploadfreigabe |
 | Evidenz | Versionierter Text-/Claim-Graph, exakte Spans, Unified Findings, V1–V5-Protokoll |
 | Katalog | 4 Blöcke, 18 Kriterien, 126 unveränderte Entwurfsfragen: 13 HUMAN_REQUIRED, 113 BLOCKED_APPROVAL |
 | Methoden | Elf versionierte, deaktivierte Entwürfe; keine eigenmächtigen normativen Grenzwerte |

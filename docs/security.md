@@ -1,6 +1,6 @@
 # Datenschutz und Sicherheitsgrenzen
 
-Stand: 13.12.2026. DEVELOPMENT mit synthetischen Daten und In-Process-Mock ist der
+Stand: 15.12.2026. DEVELOPMENT mit synthetischen Daten und In-Process-Mock ist der
 Standard. Kontrollierte PUBLIC-Piloten sind gesonderte Ausnahmen, keine Freigabe
 vertraulicher Arbeiten oder produktiver Hochschulbewertungen.
 
@@ -26,6 +26,7 @@ vertraulicher Arbeiten oder produktiver Hochschulbewertungen.
 | Modelle/Agenten | Provider-/Rollen-/Tool-/Dokumentbindung, Parent-Teilmengen und begrenzte Mandate | Reale Modell-/Hostisolation braucht eigene Abnahme |
 | Netzwerk | Interne Compose-Netze, Loopback-Frontend, feste Ziele/IP-Pinning, keine Redirects oder Umgebungsproxies | Host, DNS/IPv6, Docker-Daemon und Browser gehören zur gesondert abzusichernden Vertrauensbasis |
 | Dokumente | Kontrollierter PUBLIC-Eingang, Preflight, begrenzter Worker, Quarantäne und geprüfte Originalversion | Keine vollständige private OS-/OCR-/Bild-/Malwaresandbox |
+| PDF-Upload | Exakte SHA-256-Betreiberfreigabe vor Parserstart, begrenzter Requestkörper, volatile Originalbytes, Vorschauhash und erneute Freigabe-/ACL-/Katalogprüfung vor Übernahme | Checkboxen erteilen keine Freigabe; kein vertraulicher Eingang oder öffentlich erreichbarer Uploadserver |
 | Ressourcen | Aufruf-/Token-/Kontextlimits, begrenzte Queue, Timeouts und kontrollierter Abbruch | Keine bestätigte GPU-/Mehrprozess-/Produktionsskalierung |
 | Inhalte und Logs | Generische Fehler, inhaltsarme Audits, kein Tracing/Training; Ignores, DLP und Build-Allowlist | Pfad-DLP erkennt keine beliebigen Geheimnisse im Quelltext; Hostlogs/Crashdumps separat prüfen |
 | Lebenszyklus | RAM-Fälle, SQLite `:memory:`, TTL, Delete und Shutdown | Keine vollständige verschlüsselte Fall-Recovery, Backup-/Archivfreigabe oder physische Löschgarantie |

@@ -1,10 +1,14 @@
 """Product pages backed by the existing FastAPI contracts."""
 
+import base64
+import hashlib
+
 import streamlit as st
 
 from frontend import api_client
-from frontend.design import details, empty_state, label, page_header, status_badges, stepper
+from frontend.design import details, empty_state, label, page_header, status_badges, wizard_stepper
 from frontend.navigation import navigate, select_assessment
+from frontend.pdf_import import import_preview
 from frontend.viewmodels import (
     TERMINAL_STATES,
     case_title,
@@ -15,6 +19,14 @@ from frontend.viewmodels import (
     next_review_step,
     program_label,
     worklist_order,
+)
+from frontend.wizard import (
+    clear_pdf_selection,
+    initialize_progress,
+    pdf_selection_changed,
+    reachable_step,
+    record_step,
+    select_step,
 )
 
 BASE = "/api/v1/assessments"
@@ -104,12 +116,24 @@ def dashboard():
 
 def creation_wizard():
     page_header("Neue Begutachtung", "Schrittweise zur unabhängigen Erst- und Zweitbewertung.")
+    if st.session_state.get("wizard_import_id"):
+        import_preview(st.session_state.wizard_import_id)
+        return
     step = st.session_state.get("wizard_step", 1)
+    initialize_progress(step)
     steps = list(WIZARD_STEPS)
-    stepper([(title, index < step) for index, title in enumerate(steps, 1)])
+    navigation = st.container()
     profiles = api_client.request_backend("GET", BASE + "/profiles")
     payload = dict(st.session_state.get("wizard_payload", {}))
+    if payload.get("mode") not in (None, "AI_ASSISTED"):
+        # A previously confirmed manual draft needs confirmation for the standard workflow.
+        st.session_state.wizard_final_confirmed = False
+        st.session_state.pop("wizard_confirm", None)
+        st.session_state.wizard_completed.pop(5, None)
+    payload["mode"] = "AI_ASSISTED"
+    st.session_state.pop("wizard_mode", None)
     valid = True
+    values = ()
     with st.container(border=True):
         st.subheader(f"Schritt {step} von {len(steps)} · {steps[step - 1]}")
         if step == 1:
@@ -139,42 +163,64 @@ def creation_wizard():
                 key="wizard_cohort_" + prefix,
             )
             valid = payload["cohort"] is not None
+            values = (payload["work_type"], payload["program"], payload["cohort"])
             st.caption("Die Jahrgangsauswahl aktiviert keine unbestätigten Hochschulregeln.")
         elif step == 2:
-            pilot = api_client.request_backend("GET", BASE + "/pilot-documents")
-            candidates = ["synthetic-demo"] if pilot.get("inference_mode") != "local_pilot" else []
-            if (
-                payload["work_type"] == "PA1"
-                and payload["program"] == "data_science_ai"
-                and pilot.get("profile_id")
-            ):
-                candidates += [d["document_id"] for d in pilot.get("documents", [])]
-            if not candidates:
-                empty_state(
-                    "Kein zulässiges Dokument",
-                    "Der lokale Pilot benötigt eine operatorgeprüfte PUBLIC-Datei und "
-                    "einen bestätigten Experimentkatalog. Administration prüfen.",
-                )
-                valid = False
-            else:
-                payload["document_id"] = st.selectbox(
-                    "Zulässiges Dokument",
-                    candidates,
-                    format_func=lambda v: (
-                        "Synthetisches Testdokument · 3 Seiten"
-                        if v == "synthetic-demo"
-                        else "Registrierte Pilot-PDF · " + v[6:18]
-                    ),
-                    key="wizard_document",
-                )
-                payload["profile_id"] = (
-                    pilot.get("profile_id") if payload["document_id"] != "synthetic-demo" else None
+            source = st.radio(
+                "Dokumentquelle",
+                ["Bereitgestelltes Testdokument", "Vollständige PDF hochladen"],
+                index=1 if st.session_state.get("wizard_use_upload") else 0,
+                key="wizard_source",
+            )
+            st.session_state.wizard_use_upload = source == "Vollständige PDF hochladen"
+            if source == "Vollständige PDF hochladen":
+                uploaded = st.file_uploader(
+                    "PDF auswählen oder hier ablegen",
+                    type=["pdf"],
+                    key="wizard_upload",
+                    max_upload_size=30,
+                    on_change=pdf_selection_changed,
                 )
                 st.info(
-                    "Es werden ausschließlich serverseitig bereitgestellte Dokumente "
-                    "verwendet. Vertrauliche Arbeiten können hier nicht hochgeladen "
-                    "werden."
+                    "Nur synthetische oder ausdrücklich freigegebene öffentliche Testdateien. "
+                    "Der Server verlangt eine Betreiberfreigabe der exakten Datei. "
+                    "Standardgrenzen: 30 MB, 200 Seiten; keine OCR."
                 )
+                if uploaded:
+                    st.text(uploaded.name)
+                    st.caption(f"{uploaded.size:,} Bytes · Ausgewählt, noch nicht hochgeladen")
+                    if uploaded.size > api_client.MAX_PDF_RESPONSE_BYTES:
+                        st.error("Die PDF darf höchstens 30 MB (30.000.000 Bytes) groß sein.")
+                        st.session_state.pop("wizard_pdf_bytes", None)
+                        st.session_state.pop("wizard_pdf_name", None)
+                    else:
+                        st.session_state.wizard_pdf_bytes = uploaded.getvalue()
+                        st.session_state.wizard_pdf_name = uploaded.name
+                        st.session_state.wizard_pdf_sha256 = hashlib.sha256(
+                            st.session_state.wizard_pdf_bytes
+                        ).hexdigest()
+                elif st.session_state.get("wizard_pdf_bytes"):
+                    st.text(st.session_state.wizard_pdf_name)
+                    st.caption(
+                        f"{len(st.session_state.wizard_pdf_bytes):,} Bytes · Auswahl beibehalten"
+                    )
+                valid = bool(st.session_state.get("wizard_pdf_bytes")) and (
+                    uploaded is None or uploaded.size <= api_client.MAX_PDF_RESPONSE_BYTES
+                )
+                if st.session_state.get("wizard_pdf_bytes"):
+                    st.button("PDF-Auswahl entfernen", on_click=clear_pdf_selection)
+                payload["document_id"] = "synthetic-demo"
+                st.session_state.wizard_required_profile_id = None
+            else:
+                valid = provided_document(payload)
+            values = (
+                st.session_state.wizard_use_upload,
+                payload.get("document_id"),
+                st.session_state.get("wizard_pdf_sha256")
+                if st.session_state.wizard_use_upload
+                else None,
+                st.session_state.get("wizard_required_profile_id"),
+            )
         elif step == 3:
             st.write(
                 "Dokumente werden lokal verarbeitet. Menschliche Bewertungen und "
@@ -195,13 +241,19 @@ def creation_wizard():
                 "Ich verwende ausschließlich das synthetische oder "
                 "operatorgeprüfte öffentliche Testdokument.",
                 key="wizard_privacy",
+                value=st.session_state.get("wizard_privacy_confirmed", False),
             )
+            st.session_state.wizard_privacy_confirmed = valid
+            values = (valid,)
         elif step == 4:
             available = [
                 p
                 for p in profiles
                 if p["work_type"] == payload["work_type"]
-                and (not payload.get("profile_id") or p["id"] == payload["profile_id"])
+                and (
+                    not st.session_state.get("wizard_required_profile_id")
+                    or p["id"] == st.session_state.wizard_required_profile_id
+                )
             ]
             if not available:
                 empty_state(
@@ -210,8 +262,14 @@ def creation_wizard():
                 )
                 valid = False
             else:
+                ids = [p["id"] for p in available]
                 payload["profile_id"] = st.selectbox(
-                    "Bewertungskatalog", [p["id"] for p in available], key="wizard_profile"
+                    "Bewertungskatalog",
+                    ids,
+                    key="wizard_profile",
+                    index=ids.index(payload["profile_id"])
+                    if payload.get("profile_id") in ids
+                    else 0,
                 )
                 profile = next(p for p in available if p["id"] == payload["profile_id"])
                 status_badges(profile.get("status"), profile.get("version"))
@@ -219,25 +277,15 @@ def creation_wizard():
                 for criterion in profile["criteria"]:
                     st.text(criterion["id"] + " · " + criterion["description"])
                 details(profile, title="Katalogversion, Herkunft und Prüfumfang")
+            values = (payload.get("profile_id"), profile["version"] if available else None)
         else:
-            payload["mode"] = st.radio(
-                "Begutachtungsmodus",
-                ["AI_ASSISTED", "MANUAL_ONLY"],
-                index=["AI_ASSISTED", "MANUAL_ONLY"].index(payload.get("mode", "AI_ASSISTED")),
-                format_func=label,
-                captions=[
-                    "Die KI prüft unabhängig und ohne Ihre Bewertung. Ergebnisse bleiben "
-                    "gesperrt, bis Sie den Vergleich ausdrücklich öffnen.",
-                    "Keine Modellaufrufe. Nach der Erstbewertung folgen direkt Ihre "
-                    "Schlussentscheidungen und der Gutachtenentwurf.",
-                ],
-                key="wizard_mode",
-            )
             summary = {
                 "Arbeitstyp": payload.get("work_type"),
                 "Studiengang": program_label(payload.get("program")),
                 "Jahrgang": payload.get("cohort"),
-                "Dokument": document_label(payload.get("document_id")),
+                "Dokument": st.session_state.get("wizard_pdf_name")
+                if st.session_state.get("wizard_use_upload")
+                else document_label(payload.get("document_id")),
                 "Bewertungskatalog": payload.get("profile_id"),
             }
             st.dataframe(
@@ -252,30 +300,45 @@ def creation_wizard():
                 "Danach: menschliche Erstbewertung abschließen, unabhängige "
                 "KI-Prüfung ausführen, Vergleich ausdrücklich öffnen und "
                 "menschlich entscheiden."
-                if payload["mode"] == "AI_ASSISTED"
-                else "Danach: menschliche Erstbewertung abschließen, Schlussentscheidungen "
-                "speichern und den Gutachtenentwurf menschlich freigeben."
             )
             valid = st.checkbox(
-                "Diese Auswahl prüfen und Begutachtung anlegen", key="wizard_confirm"
+                "Diese Auswahl prüfen und Begutachtung anlegen",
+                key="wizard_confirm",
+                value=st.session_state.get("wizard_final_confirmed", False),
             )
+            st.session_state.wizard_final_confirmed = valid
+            values = (payload["mode"], valid)
+    record_step(step, values, valid, payload)
     st.session_state.wizard_payload = payload
+    with navigation:
+        wizard_stepper(
+            steps, step, st.session_state.wizard_completed, reachable_step(), select_step
+        )
     back, forward = st.columns([1, 3])
     if back.button("Zurück", disabled=step == 1):
-        st.session_state.wizard_step = step - 1
+        select_step(step - 1)
         st.rerun()
     if step < 5:
         if forward.button("Weiter", type="primary", disabled=not valid):
-            # Changing a prior step invalidates dependent catalog/document selections.
-            if step == 1:
-                payload.pop("profile_id", None)
-                payload.pop("document_id", None)
-                for key in ("wizard_document", "wizard_profile", "wizard_confirm"):
-                    st.session_state.pop(key, None)
-            st.session_state.wizard_step = step + 1
+            select_step(step + 1)
             st.rerun()
-    elif forward.button("Begutachtung anlegen", type="primary", disabled=not valid):
+    elif forward.button(
+        "Begutachtung anlegen", type="primary", disabled=not valid or reachable_step() < 5
+    ):
         payload["profile_confirmed"] = True
+        if st.session_state.get("wizard_use_upload"):
+            job = api_client.request_backend(
+                "POST",
+                BASE + "/pdf-imports",
+                json={
+                    "assessment": payload,
+                    "content_base64": base64.b64encode(st.session_state.wizard_pdf_bytes).decode(),
+                    "synthetic_or_authorized_public_test_data": True,
+                },
+            )
+            st.session_state.wizard_import_id = job["id"]
+            st.session_state.pop("wizard_pdf_bytes", None)
+            st.rerun()
         record = api_client.request_backend("POST", BASE, json=payload)
         select_assessment(record["id"])
         for key in list(st.session_state):
@@ -601,3 +664,44 @@ def settings():
         "Das leert nur diese Browsersitzung. Begutachtungen im gemeinsamen"
         " Backend werden separat gelöscht oder nach Ablauf bereinigt."
     )
+
+
+def provided_document(payload):
+    pilot = api_client.request_backend("GET", BASE + "/pilot-documents")
+    candidates = ["synthetic-demo"] if pilot.get("inference_mode") != "local_pilot" else []
+    if (
+        payload["work_type"] == "PA1"
+        and payload["program"] == "data_science_ai"
+        and pilot.get("profile_id")
+    ):
+        candidates += [d["document_id"] for d in pilot.get("documents", [])]
+    if not candidates:
+        empty_state(
+            "Kein zulässiges Dokument",
+            "Der lokale Pilot benötigt eine operatorgeprüfte PUBLIC-Datei und "
+            "einen bestätigten Experimentkatalog. Administration prüfen.",
+        )
+        return False
+    else:
+        payload["document_id"] = st.selectbox(
+            "Zulässiges Dokument",
+            candidates,
+            format_func=lambda v: (
+                "Synthetisches Testdokument · 3 Seiten"
+                if v == "synthetic-demo"
+                else "Registrierte Pilot-PDF · " + v[6:18]
+            ),
+            key="wizard_document",
+            index=candidates.index(payload["document_id"])
+            if payload.get("document_id") in candidates
+            else 0,
+        )
+        st.session_state.wizard_required_profile_id = (
+            pilot.get("profile_id") if payload["document_id"] != "synthetic-demo" else None
+        )
+        st.info(
+            "Es werden ausschließlich serverseitig bereitgestellte Dokumente "
+            "verwendet. Vertrauliche Arbeiten können hier nicht hochgeladen "
+            "werden."
+        )
+    return True

@@ -31,13 +31,26 @@ p, li {line-height:1.6;}
 [data-testid="stSidebar"] {background:#202735; color:#f8fafc;}
 [data-testid="stSidebar"] .stCaption {color:#c9d0dc;}
 [data-testid="stSidebar"] button {justify-content:flex-start; min-height:40px;}
+[data-testid="stSidebar"] [data-testid="stExpander"] details {
+ background:#202735; color:#f8fafc; border-color:#526071;}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary {
+ background:#303b4d; color:#f8fafc;}
+[data-testid="stSidebar"] [data-testid="stExpanderDetails"] {
+ background:#202735; color:#f8fafc;}
+[data-testid="stSidebar"] button[kind="tertiary"] {color:#f8fafc; background:transparent;}
+[data-testid="stSidebar"] button[kind="tertiary"]:hover {
+ color:#fff; background:#303b4d;}
+[data-testid="stSidebar"] button[kind="primary"] {
+ color:#fff; background:var(--th-accent); border-color:var(--th-accent);}
+[data-testid="stSidebar"] button:focus-visible {outline-color:#93c5fd!important;}
 [data-testid="stMetric"] {background:#fff; border:1px solid var(--th-border);
  padding:1rem 1.2rem; border-radius:10px;}
 [data-testid="stMetricLabel"] {color:var(--th-muted);}
 [data-testid="stVerticalBlockBorderWrapper"] {border-radius:10px;}
 [data-testid="stTabs"] [role="tablist"] {gap:.25rem; border-bottom:1px solid var(--th-border);}
 [data-testid="stTabs"] [role="tab"] {padding:.55rem .9rem; font-weight:600;}
-[data-testid="stExpander"] details {border-radius:10px; background:#fff;}
+[data-testid="stMain"] [data-testid="stExpander"] details {
+ border-radius:10px; background:#fff;}
 button, input, textarea, select {border-radius:6px!important;}
 button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible,
 [role="combobox"]:focus-visible, [role="tab"]:focus-visible {
@@ -75,6 +88,11 @@ button {min-height:40px!important;}
 .th-steps li.current {color:var(--th-ink); border-color:var(--th-accent); font-weight:650;
  box-shadow:0 0 0 1px var(--th-accent) inset;}
 .th-steps li.current .n {background:var(--th-accent); color:#fff;}
+.st-key-wizard_steps button {border-radius:999px!important; padding:.35rem .8rem;
+ font-size:.85rem; background:#fff; border:1px solid var(--th-border);}
+.st-key-wizard_steps button[kind="primary"] {background:#fff; color:var(--th-ink);
+ border-color:var(--th-accent); box-shadow:0 0 0 1px var(--th-accent) inset;}
+.st-key-wizard_steps button:disabled {color:var(--th-muted); opacity:.55;}
 .th-next {border-left:4px solid var(--th-accent); background:#fff; border-radius:8px;
  padding:.8rem 1.1rem; margin:.2rem 0 .8rem; border-top:1px solid var(--th-border);
  border-right:1px solid var(--th-border); border-bottom:1px solid var(--th-border);}
@@ -242,6 +260,25 @@ def next_step(text, *, heading="Ihr nächster Schritt"):
         f'<div class="text">{escape(text)}</div></div>',
         unsafe_allow_html=True,
     )
+
+
+def wizard_stepper(titles, current, completed, reachable, on_select):
+    """Native keyboard-accessible buttons; future steps stay disabled until prerequisites pass."""
+    with st.container(horizontal=True, gap="small", key="wizard_steps"):
+        for index, title in enumerate(titles, 1):
+            mark = "✓" if completed.get(index) and index != current else str(index)
+            st.button(
+                f"{mark} {title}",
+                key=f"wizard_nav_{index}",
+                type="primary" if index == current else "secondary",
+                disabled=index > reachable,
+                width="content",
+                on_click=on_select,
+                args=(index,),
+                help="Schritt öffnen"
+                if index <= reachable
+                else "Zuerst die vorherigen Schritte abschließen",
+            )
 
 
 def review_stages(record):

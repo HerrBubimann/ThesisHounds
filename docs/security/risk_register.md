@@ -55,7 +55,7 @@ Scans und Testgrenzen stehen im [Validierungsstand](../validation.md).
 | SEC-R2: Online-Provisioning öffnet Verarbeitungsnetz | M/H | eigenständiges Projekt ohne Processing, Volume-Aktivitätsprüfung, Cleanup bei Fehler; Compose-/Lifecycletests | gleichzeitiger Operatorstart, kompromittierter Downloadserver; tatsächliche Modellbereitstellung offen / Modellsteward+IT |
 | SEC-R3: Modelltag wird nach Review verändert | M/H | volle Manifest-Digests und Freigaben vor Download/Routing/Chat | Server kann falsche Digests melden; Wechsel zwischen Prüfung/Inferenz möglich; echte Gewichtsbytes/Signaturen offen / Modellsteward |
 | SEC-R4: Bibliografie verliert Klassifizierung/Scope | M/H | immutable Eintragsklasse, IDs, Maximumregel, Fremdscope-Deny; acht neue Regressionen | künftige Adapter und berechtigte Fehlklassifizierung / Backend+Datenschutz |
-| SEC-R5: große/langsame API-/Modellnachricht | H/M | vor Handler 1-MiB-/15-s-Grenze; Antworten 8 MB, Modellgesamtdeadline | viele parallele Verbindungen und Zielhostlast unvermessen / Backend+IT |
+| SEC-R5: große/langsame API-/Modellnachricht | H/M | vor Handler 1-MiB-/15-s-Grenze, separater begrenzter Base64-Rahmen für 30-MB-PDFs; JSON-/Modellantworten 8 MB, binäre Original-PDFs 30 MB, Modellgesamtdeadline | viele parallele Verbindungen und Zielhostlast unvermessen / Backend+IT |
 | SEC-R6: bekannte OS-Image-Schwachstellen | M/H | vollständiger Offline-Trivy-Scan; pip entfernt; keine Fixable-HIGH/CRITICAL-Ausnahme | aktuelle Zielimages nicht neu abgenommen; historische Imagezähler sind kein heutiger Exploitability-Nachweis; Produktion gesperrt / DevOps+Security |
 
 ## Hochschulwissen und Quellen

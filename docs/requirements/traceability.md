@@ -7,6 +7,20 @@ Current checks are recorded in [validation](../validation.md). I = implemented
 software; P = partial; F = subject/organizational approval pending; O = optional.
 Paths below are actual repository paths, not target-concept guesses.
 
+PDF import (15.12.2026): `assessments/pdf_import.py` extends the existing workflow,
+`pdf_worker.py` provides bounded real extraction and page progress, and
+`frontend/pdf_import.py` provides explicit preview/adoption. Program/cohort proposal
+(17.12.2026): `assessments/study_detection.py`, evidence
+`tests/unit/test_study_detection.py` and `tests/integration/test_pdf_study_detection.py`;
+form display/correction and server-side confirmation at adoption are still open. Software evidence:
+`tests/unit/test_pdf_import.py`, `tests/integration/test_pdf_import.py`,
+`tests/integration/test_pdf_import_frontend.py`,
+`tests/security/test_pdf_import_boundaries.py`. I: PA1/PA2/BA test uploads,
+all-page/chunk accounting, errors/retry/ACL/erasure and human-first gates.
+P/F: OCR, verified visual extraction, partial-adoption policy, authenticated private
+operation and complete encrypted restart recovery remain unavailable/unapproved.
+Original/offset links last for the volatile case lifetime, not a production archive.
+
 The dependency audit also led to removal of the unused LangGraph wrapper and its
 orjson/LangSmith/SDK tree. `core/orchestrator.py` preserves its fixed sequence in
 Python; `test_json_dependency_boundary.py` tests the clean dependency boundary.

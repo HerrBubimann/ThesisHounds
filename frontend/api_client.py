@@ -9,9 +9,24 @@ import httpx
 from frontend.egress import PinnedBackendTransport
 
 MAX_BACKEND_RESPONSE_BYTES = 8_000_000
+MAX_PDF_RESPONSE_BYTES = 30_000_000
 
 # Fixed text only: backend detail, prompts and unknown codes never become UI messages.
 DOMAIN_ERROR_MESSAGES = {
+    (403, "PDF_OPERATOR_APPROVAL_REQUIRED"): (
+        "Für diese exakte Datei fehlt die serverseitige Betreiberfreigabe als synthetisches "
+        "oder öffentliches Testdokument. Die Datenschutzbestätigung ersetzt diese Freigabe nicht."
+    ),
+    (413, "PDF_IMPORT_SIZE_LIMIT"): "Die PDF überschreitet das konfigurierte Dateigrößenlimit.",
+    (409, "PDF_INCOMPLETE_ADOPTION_BLOCKED"): "Unvollständige PDFs dürfen nicht übernommen werden.",
+    (
+        409,
+        "PDF_PREVIEW_CONFIRMATION_REQUIRED",
+    ): "Bitte die aktuelle PDF-Vorschau ausdrücklich bestätigen.",
+    (
+        409,
+        "PDF_IMPORT_RETRY_NOT_ALLOWED",
+    ): "Der Import läuft bereits oder hat drei Versuche erreicht.",
     (409, "REVIEW_REVISION_CONFLICT"): (
         "Der gespeicherte Stand wurde inzwischen geändert. Bitte den aktuellen Stand "
         "mit Ihrem Entwurf vergleichen und die Vergleichsbasis ausdrücklich übernehmen."
@@ -121,7 +136,7 @@ def _request(method: str, path: str, *, pdf=False, **kwargs):
                 if pdf and not response.is_error and not response.is_redirect:
                     if response.headers.get("content-type", "").split(";")[0] != "application/pdf":
                         raise ValueError("Expected PDF")
-                    data = _read_bytes(response)
+                    data = _read_bytes(response, max_bytes=MAX_PDF_RESPONSE_BYTES)
                     if not data.startswith(b"%PDF-"):
                         raise ValueError("Expected PDF")
                     return bytes(data)
@@ -175,10 +190,11 @@ def read_response(response):
     return data
 
 
-def _read_bytes(response):
+def _read_bytes(response, *, max_bytes=None):
+    limit = MAX_BACKEND_RESPONSE_BYTES if max_bytes is None else max_bytes
     content = bytearray()
     for chunk in response.iter_bytes():
-        if len(content) + len(chunk) > MAX_BACKEND_RESPONSE_BYTES:
+        if len(content) + len(chunk) > limit:
             raise BackendError("Die Backend-Antwort überschreitet das zulässige Größenlimit.")
         content.extend(chunk)
     return content
