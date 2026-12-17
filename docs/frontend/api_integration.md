@@ -53,7 +53,12 @@ und inhaltsfreie Verarbeitungsvorgänge; `/{import_id}/document` liefert die roh
 Extraktion und `/{import_id}/original-pdf` die sicherheitsgeprüften Originalbytes.
 POST `/{import_id}/cancel`, `/retry` und `/adopt` (letzteres mit `confirmed: true`
 und `preview_sha256`) sowie DELETE `/{import_id}` verwenden dieselbe Objekt-ACL.
-Die Übernahme liefert den vorhandenen Assessmentstatus; menschliche Bewertung und
+`PDFImportResponse.study_detection` enthält den Deckblattvorschlag für Studiengang
+und Jahrgang je mit `status`, `value`, `confidence` (`HIGH`/`MEDIUM`),
+`requires_manual_selection`, Gründen und inhaltsfreien Fundstellen (Seite/Offsets),
+außerdem `submission_years`, `profile_suggestion` (nur freigegebene Profile) und
+`selection_mismatch` gegenüber der Formularauswahl. Der Vorschlag ersetzt keine
+Bestätigung. Die Übernahme liefert den vorhandenen Assessmentstatus; menschliche Bewertung und
 KI-Freigabe bleiben eigenständige Schritte. Keine neuen Modellinhalt-Routen.
 Nur dieser Uploadpfad erhält ein größenbegrenztes Base64-Requestbudget; alle
 anderen Routen behalten die vorhandene 1-MiB-Grenze. Strikte Response-Modelle

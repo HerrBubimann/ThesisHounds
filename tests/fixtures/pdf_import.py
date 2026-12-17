@@ -11,7 +11,12 @@ from app.main import create_app
 from app.services.document_store import PilotApproval, approve_test_upload
 from fastapi.testclient import TestClient
 from pypdf import PdfReader, PdfWriter
-from pypdf.generic import DictionaryObject, NameObject, TextStringObject
+from pypdf.generic import (
+    DecodedStreamObject,
+    DictionaryObject,
+    NameObject,
+    TextStringObject,
+)
 
 from tests.fixtures import CONFIG
 from tests.fixtures.assessments import AssessmentProvider
@@ -36,6 +41,37 @@ def multipage_pdf(texts, *, encrypted=False, active=False):
                 NameObject("/JS"): TextStringObject("SYNTHETIC_NEVER_EXECUTED()"),
             }
         )
+    output = io.BytesIO()
+    writer.write(output)
+    return output.getvalue()
+
+
+def cover_pdf(*pages):
+    """Synthetic multi-line pages; each page is a list of lines or None for a blank page."""
+    writer = PdfWriter()
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+            NameObject("/Encoding"): NameObject("/WinAnsiEncoding"),
+        }
+    )
+    for lines in pages:
+        page = writer.add_blank_page(width=595, height=842)
+        if lines is None:
+            continue
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+        )
+        ops = ["BT /F1 12 Tf 16 TL 50 780 Td"]
+        for line in lines:
+            escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            ops.append("(" + escaped + ") Tj T*")
+        ops.append("ET")
+        stream = DecodedStreamObject()
+        stream.set_data("\n".join(ops).encode("cp1252"))
+        page[NameObject("/Contents")] = writer._add_object(stream)
     output = io.BytesIO()
     writer.write(output)
     return output.getvalue()

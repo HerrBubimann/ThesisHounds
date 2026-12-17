@@ -9,7 +9,10 @@ Paths below are actual repository paths, not target-concept guesses.
 
 PDF import (15.12.2026): `assessments/pdf_import.py` extends the existing workflow,
 `pdf_worker.py` provides bounded real extraction and page progress, and
-`frontend/pdf_import.py` provides explicit preview/adoption. Software evidence:
+`frontend/pdf_import.py` provides explicit preview/adoption. Program/cohort proposal
+(17.12.2026): `assessments/study_detection.py`, evidence
+`tests/unit/test_study_detection.py` and `tests/integration/test_pdf_study_detection.py`;
+form display/correction and server-side confirmation at adoption are still open. Software evidence:
 `tests/unit/test_pdf_import.py`, `tests/integration/test_pdf_import.py`,
 `tests/integration/test_pdf_import_frontend.py`,
 `tests/security/test_pdf_import_boundaries.py`. I: PA1/PA2/BA test uploads,

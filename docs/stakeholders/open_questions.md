@@ -7,6 +7,7 @@ institutionellen Beschluss und keine Rechtsprüfung.
 
 | Entscheidung / benötigter Nachweis | Zuständigkeit zur Bestätigung | Verhalten bis zur Klärung |
 |---|---|---|
+| Kursbezeichnungsschema auf DHBW-Mosbach-Deckblättern (Annahme: Buchstabenende DS/WI plus zweistellige Jahreszahl) und Zuordnung Studiengang/Jahrgang/Arbeitstyp → Bewertungsprofil | Studiengangsleitung, Prüfungsamt | Kurscode allein nur `MEDIUM` und manuelle Auswahl; ohne freigegebenes Profil kein Profilvorschlag |
 | Autoritativer DHBW-Gutachtenbogen 2020/2023, PA1/PA2/BA-Niveaus und Kriterienfassung | Prüfungsamt, Studiengang, Fachgutachter | 126-Fragen-Katalog und institutionelle Profile bleiben Entwürfe |
 | Gewichte, Quellen-/Umfangsregeln, Schwellen, K.o.-Definitionen und MENSCH-Scope, insbesondere Eigenständigkeit | Fach-/Regelverantwortliche | Keine automatische Aggregation, KI-Note oder Eigenständigkeitsfeststellung |
 | Geltende StuPrO/Übergangsregel für DS23/24/25 und WI-/Palleduhn-Original | Prüfungsamt, Studiengang, Dokumentinhaber | Keine Gleichsetzung mit anderen Standorten oder öffentlich ähnlich benannten Formularen |
