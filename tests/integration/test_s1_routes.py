@@ -3,6 +3,7 @@
 import time
 from contextlib import contextmanager
 
+import pytest
 from app.config import Settings
 from app.main import create_app
 from fastapi.testclient import TestClient
@@ -14,7 +15,7 @@ BASE = "/api/v1/assessments"
 
 
 @contextmanager
-def case(tmp_path, *, flag, release, precheck=False):
+def case(tmp_path, *, flag, release, precheck=False, work_type="PA1"):
     app = create_app(
         Settings(
             _env_file=None,
@@ -26,7 +27,12 @@ def case(tmp_path, *, flag, release, precheck=False):
     )
     with TestClient(app) as client:
         key = client.post(
-            BASE, json={"work_type": "PA1", "profile_id": "pa1-example", "profile_confirmed": True}
+            BASE,
+            json={
+                "work_type": work_type,
+                "profile_id": work_type.lower() + "-example",
+                "profile_confirmed": True,
+            },
         ).json()["id"]
         path = f"{BASE}/{key}"
         if release:
@@ -65,8 +71,9 @@ def test_s1_results_are_off_by_default_and_coverage_stays_unchanged(tmp_path):
         assert sum(r["disposition"] == "BLOCKED_APPROVAL" for r in rows) == 113
 
 
-def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path):
-    with case(tmp_path, flag=True, release=True) as (client, path):
+@pytest.mark.parametrize("work_type", ["PA1", "PA2", "BA"])
+def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path, work_type):
+    with case(tmp_path, flag=True, release=True, work_type=work_type) as (client, path):
         response = client.get(path + "/s1-results")
         assert response.is_success, response.text
         payload = response.json()
@@ -76,6 +83,19 @@ def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path)
         assert sum(r["disposition"] == "HUMAN_REQUIRED" for r in rows) == 13
         assert sum(r["disposition"] == "REVIEWED" for r in rows) == 113
         assert len(payload["findings"]) == 113
+        assert payload["work_type"] == work_type
+        assert 15 <= payload["model_call_attempts"] <= 18
+        assert 0 < payload["model_calls"] < payload["model_call_attempts"]
+        assert len(payload["sub_checks"]) == 4
+        assert all(f["provenance"][0]["advisory_only"] for f in payload["sub_checks"])
+        assert next(r for r in rows if r["question_id"] == "1.1-K1")["answer"] == "UNCLEAR"
+        model_findings = [f for f in payload["findings"] if f["module"] == "s1.ki"]
+        assert any("(429)" in f["rationale"] for f in model_findings)
+        assert all(
+            f["rationale"] == "Model could not establish an answer"
+            or f["rationale"] == "Model batch unavailable or invalid (429)"
+            for f in model_findings
+        )
         assert {f["layer"] for f in payload["findings"]} == {"S1"}
         assert not any(r["answer"] == "NOT_FULFILLED" for r in rows)
         assert "points" not in response.text and 'grade"' not in response.text

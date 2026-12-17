@@ -82,10 +82,17 @@ statischer Text ohne KI:
 | ID | Frage | Umgesetzter Default (Vorschlag) | Status |
 |---|---|---|---|
 | W1 | 7 oder 5 Antwortwerte? | Im Code bleiben 7 Zustände. Für Regel und Cockpit gilt die Abbildung `FULFILLED`→ja, `NOT_FULFILLED`→nein, `PARTIAL`/`CONTRADICTORY`/`UNCLEAR`→unklar, `NOT_APPLICABLE`→nicht anwendbar, `NOT_VERIFIABLE`→nicht prüfbar (`to_five_values`). | Zustimmung offen |
-| W2 | Palleduhn-„!“-Prüfungen als Unterprüfungen oder neue Fragen? | Unterprüfungen. Einträge in `palleduhn_deltas` verweisen auf bestehende Frage-IDs, 126 bleibt stabil (Test). Aktuell sind keine Deltas eingetragen, weil die Quelle fehlt. | Zustimmung offen |
+| W2 | Palleduhn-„!“-Prüfungen als Unterprüfungen oder neue Fragen? | Unterprüfungen. D01–D09 verweisen auf bestehende Frage-IDs, 126 bleibt stabil. Teilprüfungen sind separate Befunde ohne Regel-/Coverage-Eingang. Eigene Formulierungen mit Status `vorschlag`; Kapitelverweise und Originalquelle fehlen. | Zustimmung offen |
 | W3 | 4.3-E2 auf KI+REGEL umstellen? | Ja, umgesetzt auf Anweisung vom 17.12.2026. Die Verteilung ist jetzt 20/19/74/13 (`catalog.py` und Katalogtest angepasst), 126 und 13 MENSCH bleiben. Handler zählt Schreibperspektiven; ein Wechsel bleibt UNCLEAR für den Menschen. | Umgesetzt, fachliche Bestätigung offen |
 | W8 | Feldnamen in `UnifiedFinding` | `question_id`, `is_core_question`, `preset_only` | Zustimmung offen |
 | W15 | Wer hebt das 6-Kriterien-Limit auf? | Nicht geändert. Das Limit steht in `AssessmentProfile.criteria` (`profile_registry.py:37`), `HumanReviewSubmission.criteria` (`schemas.py:57`), `document_store.py:100`, `rubric_understanding.py:91` und `schemas/domain.py:185`. Der Katalog hat 18 Kriterien. Der S1-Executor liest den Katalog und ist nicht betroffen, eine menschliche Erstbewertung aller 18 Kriterien wäre es. Die Änderung berührt die menschliche Erstbewertung und braucht eine Entscheidung der Verantwortlichen. | Offen, ohne Verantwortliche:n |
 
 Weitere Punkte, die diese Umsetzung offen lässt: Quelle der Palleduhn-Kapitelverweise,
 OF-01 bis OF-14 (Defaults aus, nur konfigurierbar), E1 bis E6 (im Repository nicht definiert).
+
+D08: Die normale Prüfung auf konsistenten Zitierstil (4.5-K2) bleibt gezählt; der
+strengere Preset-Sollvergleich wird separat als `preset_only`/LOW ausgegeben. Die
+Textteildefinition ist als Vorschlag gesetzt und liefert nur Brutto-Messungen, keinen
+gesicherten Netto-Umfang. Für Layoutdaten ist [P1-LAYOUT-01](stakeholders/open_questions.md#p1-layout-01-layout-extraktion)
+als lokales Arbeitsticket erfasst. S1 und bisheriger KI-Lauf teilen das Fallbudget;
+die Budgetzuteilung für einen vollständigen Lauf bleibt P3/P4 zur Abstimmung.

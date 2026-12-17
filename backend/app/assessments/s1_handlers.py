@@ -3,9 +3,9 @@
 Every registered handler carries its own ``rule_version``. A question without a handler answers
 honestly with NOT_VERIFIABLE and a fixed reason (``NO_HANDLER``, ``LAYOUT_DATA_UNAVAILABLE`` or
 ``OPEN_PARAMETER``). Handlers produce FULFILLED, PARTIAL, UNCLEAR or NOT_VERIFIABLE only. A negative
-answer needs an approved rule and threshold, so a failed search or a measured violation stays UNCLEAR
-(TODO(OF-14): enable NOT_FULFILLED for approved rules). Locator ids ``s1:<page>:<start>:<end>`` name
-located spans; a quote match establishes location only. TODO(P1): map them to evidence-graph span ids.
+answer needs an approved rule and threshold; failed searches or measured deviations stay UNCLEAR
+(TODO(OF-14): enable NOT_FULFILLED for approved rules). Locators name located spans;
+a quote match establishes location only. TODO(P1): map them to evidence-graph span ids.
 """
 
 import re
@@ -13,6 +13,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 
 from app.assessments.contracts import Answer
+from app.assessments.s1_checks import text_part_ranges
 from app.assessments.s1_doc_handlers import (
     handle_appendix_references,
     handle_bibliography_format,
@@ -40,6 +41,7 @@ from app.assessments.s1_handler_types import (
 )
 from app.assessments.s1_inputs import NotVerifiableReason, S1Inputs
 from app.knowledge.formal import HEADINGS
+from app.services.language_tool import QUOTED
 
 __all__ = [
     "HANDLER_VERSION",
@@ -73,7 +75,14 @@ async def measure_language(
     so it can never invent or add findings. It can only lower the error rate; the number of
     filtered findings is reported.
     """
-    raw = await tool.check_pages(inputs.pages, classification=classification)
+    if not inputs.extraction_complete:
+        return LanguageStats(status="EXTRACTION_UNRELIABLE")
+    ranges = text_part_ranges(inputs.pages, inputs.extraction_complete)
+    if not ranges:
+        return LanguageStats(status="CONTEXT_INCOMPLETE")
+    # Prefix padding retains original page offsets in returned evidence locators.
+    pages = {p: " " * start + inputs.pages[p][start:end] for p, (start, end) in ranges.items()}
+    raw = await tool.check_pages(pages, classification=classification)
     if raw["status"] != "COMPLETED_PAGE_CHECK":
         return LanguageStats(status=raw["status"])
     counts: dict[str, int] = raw["quote_counts"]
@@ -82,7 +91,7 @@ async def measure_language(
     if term_filter and counts:
         terms = set(await term_filter(sorted(counts))) & set(counts)
     filtered = sum(counts[q] for q in terms)
-    spans = tuple(locator(p, 0, len(inputs.pages[p])) for p in sorted(raw["pages"])[:50])
+    spans = tuple(locator(p, *ranges[p]) for p in sorted(raw["pages"])[:50])
     return LanguageStats(
         status=raw["status"],
         errors=errors_raw - filtered,
@@ -98,6 +107,10 @@ async def measure_language(
 def _language(factor: float):
     def handler(ctx: HandlerContext) -> Outcome:
         stats = ctx.language
+        if stats is not None and stats.status in {"EXTRACTION_UNRELIABLE", "CONTEXT_INCOMPLETE"}:
+            return unverifiable(
+                NotVerifiableReason(stats.status), "Text part is not reliably delimited"
+            )
         if stats is None or stats.status in {"DISABLED", "UNAVAILABLE_REQUIRES_HUMAN"}:
             return unverifiable(
                 NotVerifiableReason.SERVICE_DISABLED,
@@ -132,6 +145,37 @@ def _language(factor: float):
         )
 
     return handler
+
+
+def handle_perspective(ctx: HandlerContext) -> Outcome:
+    """Count ich/wir/man outside quotations; changes of perspective need human review."""
+    pages = {p: t for p, t in ctx.inputs.pages.items() if len(t.strip()) >= 500}
+    if not pages or not ctx.inputs.extraction_complete:
+        return unverifiable(NotVerifiableReason.EXTRACTION_UNRELIABLE, "No reliable text pages")
+    counts = dict.fromkeys(("ich", "wir", "man"), 0)
+    evidence = []
+    for page, text in sorted(pages.items()):
+        quoted = [m.span() for m in QUOTED.finditer(text)]
+        for match in re.finditer(r"\b(ich|wir|man)\b", text, re.I):
+            if any(a <= match.start() and match.end() <= b for a, b in quoted):
+                continue
+            counts[match.group().lower()] += 1
+            if len(evidence) < 20:
+                evidence.append(locator(page, match.start(), match.end()))
+    if not evidence:
+        page = min(pages)
+        evidence = [locator(page, 0, len(pages[page]))]
+    mixed = sum(n > 0 for n in counts.values()) > 1
+    text = ", ".join(f"{key}={value}" for key, value in counts.items())
+    if mixed:
+        text += "; perspective change requires human review"
+    return Outcome(
+        Answer.UNCLEAR if mixed else Answer.FULFILLED,
+        text,
+        tuple(evidence),
+        ("gesamt",),
+        measurement=float(sum(counts.values())),
+    )
 
 
 # ----------------------------------------------------------------------------- presence, structure
@@ -223,6 +267,7 @@ REGISTRY: dict[str, HandlerSpec] = {
         _spec("4.2-E4", handle_bibliography_format, "bibliography-order"),
         _spec("4.3-K1", _language(1.0), "language-rate"),
         _spec("4.3-E1", _language(0.5), "language-rate-half"),
+        _spec("4.3-E2", handle_perspective, "perspective"),
         _spec("4.4-K1", handle_textteil_defined, "text-part"),
         _spec("4.4-K2", handle_extent_minimum, "extent-min"),
         _spec("4.4-K3", handle_extent_maximum, "extent-max"),
@@ -231,6 +276,10 @@ REGISTRY: dict[str, HandlerSpec] = {
         _spec("4.5-E1", handle_entries_are_cited, "entries-cited"),
     )
 }
+for _qid in ("4.3-K1", "4.3-E1", "4.4-K1", "4.4-K2", "4.4-K3", "1.3-E2", "1.3-E4"):
+    REGISTRY[_qid] = replace(
+        REGISTRY[_qid], rule_version=REGISTRY[_qid].rule_version.replace(".v1", ".v2")
+    )
 # Name kept for callers that only need to know whether a handler exists.
 RULE_HANDLERS: dict[str, Callable[[HandlerContext], Outcome]] = {
     qid: spec.run for qid, spec in REGISTRY.items()

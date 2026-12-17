@@ -15,6 +15,21 @@ from app.services.document_store import Document
 from tests.fixtures import CONFIG
 
 
+def test_palleduhn_is_a_candidate_reference_without_new_active_rules():
+    registry = InstitutionalRegistry.load(CONFIG / "institutions/dhbw/mosbach")
+    assert len(registry.profiles) == 3
+    candidate = registry.sources["wi-box-palleduhn"]
+    assert candidate.release == "CANDIDATE" and candidate.availability == "MANUAL_IMPORT_REQUIRED"
+    assert candidate.sha256 is None and not registry.approved(candidate)
+    for entry in registry.profiles.values():
+        assert entry.candidate_source_ids == [candidate.id]
+        assert entry.release == "CANDIDATE" and not registry.approved(entry)
+        assert all(r.source_id != candidate.id for r in entry.rules)
+        public = registry.resolve(entry.program, entry.cohort, entry.work_type)
+        assert public["profile"]["candidate_source_ids"] == []
+        assert candidate.id not in str(public)
+
+
 def source(**updates):
     data = dict(
         id="mosbach-ds",

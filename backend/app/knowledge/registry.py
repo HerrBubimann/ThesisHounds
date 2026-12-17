@@ -168,11 +168,18 @@ class InstitutionalRegistry:
                         )
                         row["status"] = "ACTIVE" if row["active"] else "MANUAL_REVIEW_REQUIRED"
         rows.sort(key=lambda row: (row["hierarchy"], row["id"]))
+        public_profile = profile.model_dump(mode="json")
+        # Candidate references cannot reveal the existence of restricted source metadata.
+        public_profile["candidate_source_ids"] = [
+            key
+            for key in profile.candidate_source_ids
+            if key in self.sources and combine(self.sources[key].classification, level) == level
+        ]
         return {
             "status": "ACTIVE"
             if any(r["active"] for r in rows) and not any(c["status"] == "OPEN" for c in conflicts)
             else "MANUAL_REVIEW_REQUIRED",
-            "profile": profile.model_dump(mode="json"),
+            "profile": public_profile,
             "rules": rows,
             "sources": list(used.values()),
             "conflicts": conflicts,

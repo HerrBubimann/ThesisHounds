@@ -29,7 +29,22 @@ class DemoProvider:
             return Completion(text="MOCK: synthetischer Verbindungstest.", model=model.name)
         properties = output_schema["properties"]
         payload = json.loads(messages[-1]["content"])
-        if "understanding" in properties:
+        if "answers" in properties:
+            data = {
+                "answers": [
+                    {
+                        "question_id": q["question_id"],
+                        "result": "unklar",
+                        "reasoning": "MOCK: keine fachliche Bewertung.",
+                    }
+                    for q in payload["questions"]
+                ]
+            }
+        elif "result" in properties and "quote" in properties:
+            data = {"result": "unklar", "reasoning": "MOCK: keine fachliche Bewertung."}
+        elif "terms" in properties:
+            data = {"terms": []}
+        elif "understanding" in properties:
             data = {
                 "understanding": {},
                 "agents": [],

@@ -148,14 +148,9 @@ def test_rule_handlers_measure_what_is_measurable_and_admit_the_rest():
     by_id = {r.question_id: r for r in result.results}
     assert by_id["4.2-K1"].answer == Answer.FULFILLED  # headings located in the mock
     assert by_id["4.1-K3"].not_verifiable_reason == "LAYOUT_DATA_UNAVAILABLE"
-    # Open parameter, or (once textteil_definition is set) still no layout data to measure.
-    expected = (
-        "OPEN_PARAMETER"
-        if catalog().data["parameter"]["textteil_definition"].get("wert") is None
-        else "LAYOUT_DATA_UNAVAILABLE"
-    )
-    assert by_id["4.4-K2"].not_verifiable_reason == expected
-    assert by_id["4.5-K1"].not_verifiable_reason == "NO_HANDLER"
+    assert by_id["4.4-K2"].answer == Answer.UNCLEAR
+    assert "gross" in by_id["4.4-K2"].rationale
+    assert by_id["4.5-K1"].answer == Answer.UNCLEAR  # no in-text citation in the fixture
     assert by_id["4.3-K1"].not_verifiable_reason == "SERVICE_DISABLED"
     assert all(r.answer != Answer.NOT_FULFILLED for r in result.results)  # no unapproved negatives
 
@@ -169,7 +164,14 @@ def test_presence_absence_is_never_a_proven_no():
 
 def language_inputs():
     page = ("Dies ist ein sehr langer Beispieltext. " * 20).strip()
-    return inputs(pages={1: page, 2: page}, extraction_complete=True)
+    return inputs(
+        pages={
+            1: "1 Einleitung\n" + page,
+            2: page,
+            3: "Literaturverzeichnis\nMuster, A. (2024): Beispiel.",
+        },
+        extraction_complete=True,
+    )
 
 
 def language_tool(matches_per_page):

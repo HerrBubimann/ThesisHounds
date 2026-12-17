@@ -430,6 +430,9 @@ class S1ResultsResponse(StrictModel):
     findings: list[UnifiedFinding]
     # Advisory hints for human-only questions (empty unless ENABLE_S1_HUMAN_PRECHECK).
     human_prechecks: list[UnifiedFinding] = Field(default_factory=list)
+    sub_checks: list[UnifiedFinding] = Field(default_factory=list)
+    model_calls: int = Field(default=0, ge=0)
+    model_call_attempts: int = Field(default=0, ge=0)
     measurements: dict[str, float]
     standard_rule: None = None
     standard_rule_status: Literal["REQUIRES_GATE_1_2B"]
