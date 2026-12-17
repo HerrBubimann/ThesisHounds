@@ -6,6 +6,7 @@ cohort: DS24
 work_type: PA2
 version: 2026-11-26.candidate.1
 release: CANDIDATE
+candidate_source_ids: [wi-box-palleduhn]
 rules:
 - id: content-pages
   description: Umfang des Inhaltsteils nach der jahrgangsspezifischen Zählweise prüfen.

@@ -57,9 +57,12 @@ def test_catalog_identity_and_human_only_disposition_are_unchanged_without_flag(
 
 
 def test_no_palleduhn_original_text_markers_in_catalog():
-    # Only own wording with chapter references: deltas stay empty until the source is provided.
+    # Own wording only; chapter references and approval stay open until the source is provided.
     deltas = CATALOG.data["palleduhn_deltas"]
-    assert deltas["status"] == "offen" and deltas["eintraege"] == []
+    assert deltas["status"] == "vorschlag"
+    assert {d["id"] for d in deltas["eintraege"]} == {f"D{i:02}" for i in range(1, 10)}
+    assert all(d["kapitel"] is None and d["formulierung"] for d in deltas["eintraege"])
+    assert not any("originaltext" in d or "zitat" in d for d in deltas["eintraege"])
 
 
 def test_human_question_export_has_exactly_the_13_catalog_questions():

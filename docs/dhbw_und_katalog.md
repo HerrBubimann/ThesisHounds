@@ -16,12 +16,13 @@ Neu gegenüber 0.2.0 (alle Frage-IDs und 4/18/126 sind unverändert; die Verteil
 | `nicht_pruefbar_gruende` | Feste Gründe für NOT_VERIFIABLE: LAYOUT_DATA_UNAVAILABLE, LOCKED_APPENDIX, EXTRACTION_UNRELIABLE, SOURCE_UNAVAILABLE, RULE_NOT_APPROVED, OPEN_PARAMETER, CONTEXT_INCOMPLETE, SERVICE_DISABLED, NO_HANDLER |
 | `relevance_rules` | Versioniert (`relevance-rules.v1`), Regeln R1 bis R6. Preset-Befunde sind immer LOW und gehen nie in die Standardregel ein. |
 | `presets` | `neutral` (Default), `palleduhn_2026`, `individuell` mit den „?“-Optionen `zitierstil`, `anfuehrungszeichen`, `bildrahmen` (Status offen). Siehe [Entscheidungen M0](entscheidungen_und_offene_fragen.md). |
-| `palleduhn_deltas` | Leer. Eintrag nur als eigene Formulierung mit Kapitelverweis. Das Palleduhn-Original steht nicht im Repository. |
+| `palleduhn_deltas` | D01–D09 als eigene Formulierungen (`vorschlag`), Kategorien `!` und `?`; Kapitelverweise bleiben mangels Original offen. Nur ausdrücklich als `Stil` markierte Einträge erhalten `s1.palleduhn_stil`. |
 
 Deutsch und Enum: „nicht prüfbar“ entspricht `NOT_VERIFIABLE`. Es ist nie „nein“
 (`NOT_FULFILLED`) und zählt in der Standardregel wie „unklar“.
 
-`validate_katalog.py` hat dafür die Checks S22 bis S25. Ohne Gutachtenbogen läuft er mit
+`validate_katalog.py` hat dafür die Checks S22 bis S26 (einschließlich Preset-Soll,
+Deckblatt-Feldern und Platzhaltern). Ohne Gutachtenbogen läuft er mit
 `--nur-intern`; CI und `run_ci.py lint` nutzen diesen Modus:
 
 ```powershell
@@ -51,13 +52,31 @@ Katalogtext, keine KI-Ausgabe, daher auch vor der Freigabe für die unabhängige
 
 | Methode | Verhalten |
 |---|---|
-| REGEL | Handler in `s1_handlers.py`. Messbar sind heute 4.2-K1, 4.1-K2 (nur Überschriften), 1.3-K2 (Nummerierung) und 4.3-K1/E1 (LanguageTool). Layout-, Parameter- und Quellenfragen liefern NOT_VERIFIABLE mit Grund. |
-| KI | Strukturierter Aufruf über `LLMGateway` (`GatewayAnswerer`). „ja“ nur mit lokalisiertem Zitat. Kein Treffer, „nein“ und „unklar“ bleiben UNCLEAR. |
+| REGEL | Registry mit 20 einzeln versionierten Handlern für Deckblatt, Überschriften, Nummerierung, Brutto-Textteil/Umfang, Kapitelanteile, Verzeichnisse, Quellen-Negativliste, Zitationsverknüpfungen und Sprache. `rule_version` wird in `QuestionResult` und Befundversion übernommen. |
+| KI | `GatewayAnswerer` bündelt je Kriterium über `LLMGateway` und das Schema `KiBatch`. Nur angefragte IDs sind zulässig; fremde oder doppelte IDs verwerfen den Batch. Fehlende Antworten bleiben UNCLEAR. „ja“ braucht ein Zitat im tatsächlich übergebenen Auszug. Kein Treffer und „nein“ bleiben UNCLEAR. |
 | KI+REGEL | Erst der Handler. Messwert-Fragen ohne Handler bleiben NOT_VERIFIABLE (NO_HANDLER) und gehen nicht ans Modell. |
 
 Ein Zitat-Treffer belegt nur den Ort. Negativ (`NOT_FULFILLED`) erzeugt Schicht 1 bisher nie,
 weil Regeln und Schwellen Entwürfe sind (TODO(OF-14)). Ein Fund wird als Locator
 `s1:<Seite>:<Start>:<Ende>` geführt (TODO(P1): Abbildung auf Graph-Span-IDs).
+
+Ohne Layoutdaten bleiben 4.1-K3, 4.1-E1 und 4.2-K2 nicht prüfbar; 4.1-E2 braucht
+zusätzlich den noch offenen Parameter `formatvorgaben`. Die gesetzte
+`textteil_definition` ermöglicht Brutto-Messungen für 4.4-K1 bis K3, 1.3-E2/E4.
+Auch ohne erkannte Bildunterschrift ist kein Netto-Abzug gesichert. Brutto-Werte
+belegen kein Erreichen des Mindestumfangs und keinen Verstoß gegen den Höchstumfang.
+Eine Brutto-Obergrenze unter dem Maximum kann dessen Einhaltung stützen.
+
+`sub_checks` enthält getrennte Befunde zu KI-Erklärung, deutscher Zusammenfassung,
+englischem Abstract, Matrikelnummer auf dem Deckblatt und gewählten Preset-Optionen.
+Sie erzeugen keine weiteren Fragen, Coverage-Zeilen oder Standardregel-Eingaben.
+Ein fehlender Suchtreffer beweist keine Abwesenheit; Extraktionswarnungen sperren
+auch diese Teilprüfungen und alle Modell-/LanguageTool-Aufrufe.
+
+D08 ändert die allgemeine Einheitlichkeitsprüfung 4.5-K2 nicht: Sie zählt weiterhin
+normal. Nur der zusätzliche Sollvergleich „Harvard ohne Fußnoten“ ist `preset_only`
+mit Relevanz LOW. Die übrigen `!`-Deltas behalten ihr methodisches Modul.
+Kurze Delta-Hinweise in eigener Formulierung stehen als Prompt-Kontext bereit.
 
 Befunde sind `UnifiedFinding` mit `layer="S1"`, den festen Modulen `s1.regel`, `s1.ki`
 oder `s1.ki_regel`, `question_id`, `is_core_question` und `preset_only`. Die neuen Felder
@@ -68,12 +87,12 @@ haben Defaults, bestehende Daten bleiben gültig.
 | Schalter / Route | Verhalten |
 |---|---|
 | `ENABLE_S1_EXECUTOR` (Default `false`) | Ohne Flag liefert `ScientificCatalog.coverage()` unverändert 13 HUMAN_REQUIRED und 113 BLOCKED_APPROVAL. |
-| `GET /{id}/s1-results` | Ruft zuerst `released()` auf (409 bis zur Freigabe), danach das Flag (403 `S1_EXECUTOR_DISABLED`). Das Ergebnis wird je Fall berechnet und zwischengespeichert. |
+| `GET /{id}/s1-results` | Ruft zuerst `released()` auf (409 bis zur Freigabe), danach das Flag (403 `S1_EXECUTOR_DISABLED`). Das Ergebnis wird je Fall berechnet und zwischengespeichert; additive Felder `sub_checks`, `model_calls` und `model_call_attempts`. |
 | `GET /{id}/human-questions` | Nur Fall-ACL, kein `released()`, weil kein generierter Inhalt. |
 | `ENABLE_S1_HUMAN_PRECHECK` (Default `false`, wirkt nur mit `ENABLE_S1_EXECUTOR`) | `s1-results` enthält zusätzlich `human_prechecks`: je MENSCH-Frage (außer 4.4-M1) ein Hinweis mit lokalisierter Textstelle. Kein Urteil, kein `QuestionResult`, keine Aufnahme in Coverage oder Standardregel. Die Frage bleibt `HUMAN_REQUIRED`. |
 
 Eine echte KI-Antwort auf die 13 MENSCH-Fragen gibt es bewusst nicht. Sie bräuchte eine
-freigegebene Katalogänderung (OF-09), die Verteilung 20/18/75/13 und der Test auf 13
+freigegebene Katalogänderung (OF-09), die Verteilung 20/19/74/13 und der Test auf 13
 `HUMAN_REQUIRED` würden sich ändern.
 
 Die Berechnung läuft heute nach der Freigabe aus dem unveränderten Dokument, nicht im
@@ -81,12 +100,23 @@ unabhängigen KI-Zweig. Sie liest keine menschlichen Eingaben, daher bleibt die
 Unabhängigkeit gewahrt. TODO(P3/P4): Modellroute für S1 festlegen, derzeit Rolle
 `synthesis` (Modell `agents.synthesis_model`).
 
+Die Bündelung benötigt etwa 15 bis 18 Aufrufversuche für die automatischen Fragen;
+`model_call_attempts` zählt diese Versuche, `model_calls` die vom Gateway tatsächlich
+zugelassenen Frageaufrufe (ohne optionale menschliche Vorprüfung und Fachbegrifffilter).
+S1 teilt sich das Fallbudget mit dem bisherigen KI-Lauf. Dessen Restbudget kann
+weitere Aufrufe sperren (429 → SERVICE_DISABLED/NOT_VERIFIABLE). Eine Budget- oder
+Orchestrierungsfreigabe steht aus; Limits werden nicht automatisch erhöht.
+
 `ENABLE_LOCAL_LANGUAGE_TOOL` bleibt getrennt und ebenfalls aus. LanguageTool läuft
 lokal (`http://127.0.0.1:8081/v2/check`) und nur für PUBLIC-Dokumente. Die Fehlerquote je
-Seite zählt Seiten mit mindestens 500 Zeichen (TODO(OF-07): Textteildefinition offen),
+Seite zählt ausschließlich abgegrenzte Textteilseiten mit mindestens 500 Zeichen,
 ohne Zitate und Fachbegriffe. Ein Modell darf nur bereits markierte Zeichenfolgen als
 Fachbegriff streichen. Betrieb: [lokale Infrastruktur](research/local_scientific_infrastructure.md);
-die Server-Doku beschreibt den lokalen Java-Server (<https://dev.languagetool.org/http-server>, abgerufen 17.12.2026).
+die Server-Doku beschreibt den lokalen Java-Server (<https://dev.languagetool.org/http-server>).
+Vorblätter, Verzeichnisse und Anhänge gehören nicht zur Seitenbasis. Fehlen belastbare
+Grenzen oder ist die Extraktion unvollständig, wird keine Quote berechnet. Die
+Seitenzählung ist weiterhin eine Textheuristik; OF-07 sowie die Kalibrierung der
+Fehlergrenzen und Fehlerraten nach OF-11/OF-14 brauchen fachliche Bestätigung.
 
 ## Standardregel
 
@@ -121,7 +151,7 @@ Antworten, die Gate 1 bzw. 2b bestanden haben (`QuestionInput.gate_passed`).
 | ID | Stand im Code |
 |---|---|
 | W1 | Sieben Zustände im Code, Abbildung auf fünf Werte (`to_five_values`). Nur ja, nein und nicht anwendbar entscheiden; PARTIAL, CONTRADICTORY, UNCLEAR und NOT_VERIFIABLE zählen als unklar (`# TODO(W1)`). |
-| W2 | `palleduhn_deltas` leer; Unterprüfungen über `pruefaspekt` statt neuer Fragen. |
+| W2 | D01–D09 und getrennte Unterprüfungen; 126 IDs unverändert, Quelle und Kapitelverweise offen. |
 | W3 | 4.3-E2 ist KI+REGEL. Der Handler zählt ich, wir und man außerhalb von Zitaten: höchstens eine Perspektive gilt als erfüllt, mehrere bleiben UNCLEAR, weil ein begründeter Wechsel nicht zählbar ist. |
 | W6 | Ohne Layoutdaten NOT_VERIFIABLE (LAYOUT_DATA_UNAVAILABLE). |
 | W8 | `question_id`, `is_core_question`, `preset_only` am `UnifiedFinding` (`# TODO(W8)`). |

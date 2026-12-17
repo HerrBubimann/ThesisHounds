@@ -1,6 +1,6 @@
 # Implementierungsstatus
 
-Stand des Codeabgleichs: 14.12.2026 (inklusive Frontendüberarbeitung). Die Software ist eine lokale Entwicklungsbasis.
+Stand des Codeabgleichs: 17.12.2026 (inklusive Schicht-1-Anbindung). Die Software ist eine lokale Entwicklungsbasis.
 Implementiert bedeutet weder institutionell freigegeben noch wissenschaftlich validiert.
 Ausgangscommit der 2.0-Erweiterung: `bfa9505c9e4024e336db65117742a72cf3a0bc9c`.
 Aktuelle Testnachweise stehen ausschließlich in [validation.md](../validation.md).
@@ -13,7 +13,7 @@ Aktuelle Testnachweise stehen ausschließlich in [validation.md](../validation.m
 | Evidenzgraph | Versionierte exakte Textspannen, Struktur-/Claim-Kandidaten und gemeinsame Graphversion | Kein vollständiges semantisches Dokumentverständnis; OCR/visuelle Objektgeometrie begrenzt |
 | Befunde | Unified Finding Contract, Gegenbelege, getrennte Relevanz/Sicherheit und Versionsmanifest | Legacy-Kandidaten bleiben eigene Kompatibilitätsdaten; keine fachliche Wahrheitsgarantie |
 | Katalog | Unveränderte 4/18/126-Identität und PA1/PA2/BA-Zuordnungen; 13 HUMAN_REQUIRED, 113 BLOCKED_APPROVAL; Katalog 0.3.0-entwurf mit Prüfaspekt, Gründen, Relevanzregeln und Presets | Kein freigegebener automatischer 126-Fragen-Executor oder Punkte-/K.o.-Maßstab |
-| Schicht 1 | Standardregel-Bibliothek (gate-gebunden, ohne Punkte), REGEL-Handler für heute messbare Fragen, 113-Fragen-Executor und LanguageTool-Fehlerquote hinter `ENABLE_S1_EXECUTOR` (Default aus), Export der 13 MENSCH-Fragen | Keine Layoutdaten, Gate-Status und `research_core` nur als Mock; nie `NOT_FULFILLED`; Regeln und Schwellen Entwürfe. Siehe [DHBW-Katalog und Schicht 1](../dhbw_und_katalog.md) |
+| Schicht 1 | 20 einzeln versionierte Handler, Brutto-Textteilmessung, Schreibperspektiven, Kriterium-Batches über den bestehenden Gateway, separate Teilprüfungen, Fehlerquote auf Textteilbasis, PA1/PA2/BA-Demo hinter `ENABLE_S1_EXECUTOR` (Default aus), Export der 13 MENSCH-Fragen und gate-gebundene Standardregel-Bibliothek | Kein Netto-Layout; Gate-Status/`research_core` Mock, gemeinsames Restbudget kann Modellaufrufe sperren; nie `NOT_FULFILLED`, Regeln/Schwellen Entwürfe. Siehe [DHBW-Katalog und Schicht 1](../dhbw_und_katalog.md) |
 | Adaptive Planung | Bestehender Planner, verbindliche Beispielkriterien, begrenzte Zusatzmandate und Budgets | Elf Methodenprofile DRAFT; keine automatische normative Aktivierung |
 | V1–V5 | Exakte Anker, vorhandene semantische/adversariale Gegenprüfung, Dublettengruppen, Konflikte und extraktive Synthese | V2/V3 verwenden bestehende Gegenprüfung; Panel und garantierte semantische Richtigkeit fehlen |
 | Wissenschaftliche Spuren | Argumentations-/Claim-, Methoden-, Quellen- und Zahlen-/Balanceprüfungen | Alignment, Validität, Beitrag und Reproduzierbarkeit bleiben beleggebundene Kandidaten |

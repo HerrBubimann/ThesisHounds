@@ -2,29 +2,45 @@
 
 ## Schicht 1: Katalog 0.3.0, Standardregel, Executor — 17.12.2026
 
-Ausgangscommit `0a9a6e2`, Arbeitskopie geändert (Windows, Python 3.12.16, `.venv`).
-Umfang: Katalogfelder, Validator `--nur-intern` (S1 bis S25), Standardregel-Bibliothek,
-REGEL-Handler, 113-Fragen-Executor mit Mock-Antworter, LanguageTool-Fehlerquote mit
-Mock-Transport, Routen `/s1-results` und `/human-questions`.
+Ausgangscommit `7ec8ba6`, Branch `feature/s1-katalog-standardregel`, Arbeitskopie
+geändert (Windows, Python 3.12.16, `.venv`). Umfang: D01–D09, Validator S1–S26,
+20 versionierte Handler, Kriterium-Batches, getrennte Teilprüfungen, Textteilbasis
+der Fehlerquote, Kandidatenquellen und PA1/PA2/BA-Routen. Nur synthetische Fixtures
+und Mock-Provider/-Transporte; keine Netzrecherche oder realen Dokumente.
 
 | Prüfung | Ergebnis |
 |---|---|
-| `ruff check .` und `ruff format --check .` | grün, 454 Dateien |
-| `check_documentation.py` | 112 Dateien, 500 Links, 0 Probleme |
+| `ruff check .` und `ruff format --check .` | grün, 463 Dateien |
+| `check_documentation.py` | 113 Dateien, 507 lokale Links, 0 Probleme |
 | `privacy_dlp.py` | 0 verbotene Pfade |
-| `validate_katalog.py ... --nur-intern` | 22 OK, 2 Warnungen (S6: 4.2 nur 2 sicher anwendbare Kern- und 1 Exzellenzfrage; S15: 1.4-E1 und 3.1-E1 ähnlich), 0 Fehler |
+| `validate_katalog.py ... --nur-intern` | 23 OK, 2 Warnungen (S6: 4.2 nur 2 sicher anwendbare Kern- und 1 Exzellenzfrage; S15: 1.4-E1 und 3.1-E1 ähnlich), 1 Info, 0 Fehler |
 | Bogenabgleich B1 bis B13 | nicht ausgeführt, das Original-PDF liegt nicht im Repository |
-| `pytest --cov` (alle Suites, letzter Lauf 17.12.2026) | 1608 bestanden, 8 übersprungen, 11 fehlgeschlagen; Gesamtabdeckung 86,0 %, neue S1-Module 91,5 % bis 100 % |
+| `.venv/Scripts/python.exe -m pytest -p no:cacheprovider --cov --tb=short -q` | 1692 bestanden, 8 übersprungen, ausschließlich die 11 bekannten Provisionierungsfehler; Coverage 86,3 % (80-%-Grenze erreicht), Laufzeit 497,78 s |
+| Gezielte Unit-/Sicherheitstests | 135 bestanden: `test_institutional_rules.py`, `test_s1_batches.py`, `test_s1_executor.py`, `test_s1_handlers.py`, `test_s1_catalog_contracts.py`, `test_s1_boundary.py` |
+| `test_s1_routes.py` | 7 bestanden einschließlich PA1/PA2/BA, Embargo, Feature-Flag, getrennten Teilprüfungen und tatsächlich zugelassenen Modellaufrufen |
 
-Die 11 Fehler liegen alle in `tests/security/test_provisioning_boundary.py`
-(`DOCKER_COMPOSE_REQUIRED`); auf diesem Rechner ist vermutlich kein Docker Compose
-installiert, das wurde nicht gesondert geprüft. Vor den Änderungen waren es dieselben 11
-Fehler bei 1539 bestandenen Tests. Die übersprungenen Tests betreffen Linux-Prozessgruppen
-und die optionale citeproc-Laufzeit. Neue Tests: `test_s1_standard_rule.py`,
-`test_s1_catalog_contracts.py`, `test_s1_executor.py`, `test_s1_routes.py` (alle bestanden).
-Zusätzlich wurden defekte Umlaute (`?` statt ä, ö, ü, ß) in den Beschreibungstexten der drei
-DS-Profile (`pa1.yaml`, `pa2.yaml`, `ba.yaml`) korrigiert; Regeln, Parameter und Quellen
-blieben unverändert, alle Profil-Tests bestehen.
+Die zuvor gemeldeten 11 Fehler betreffen `tests/security/test_provisioning_boundary.py`:
+`provision.main()` prüft `shutil.which("docker")` vor dem Freigabe-/Volumecheck. Die
+Tests mocken `run` und `docker`, aber nicht diese CLI-Erkennung. Hier ist `docker`
+nicht im PATH; `.tools/docker-compose.exe` ist vorhanden und kann vom statischen
+Compose-Validator verwendet werden, ersetzt aber nicht die Docker-CLI des Provisioners.
+Das ist kein Anlass, die Laufzeitsperre zu lockern oder Modelle herunterzuladen.
+Der Gesamtcheck ist deshalb weiterhin rot. Die acht bestehenden Skips betreffen
+sieben Linux-Prozessgruppen-/Portprüfungen und die optionale Node/citeproc-Laufzeit;
+auch sie verhindern ein vollständiges CI-Gate. Die öffentliche Projektion der
+Kandidatenquellen wurde nach Start des Gesamtlaufs ergänzt und mit dem gezielten
+135-Test-Lauf gesondert bestätigt.
+Die ersten S1-Tests scheiterten zusätzlich am gesperrten Windows-Tempverzeichnis;
+der erneute Lauf mit erforderlichem Tempzugriff erfolgte ohne Änderung der
+Quellablagebeschränkung.
+
+Die Batch-Tests decken fremde/doppelte/fehlende IDs, Timeouts, Kontextbegrenzung,
+Handler-Versionen, D08-Abgrenzung und reine Textteilseiten ab. Jeder Handler hat einen
+lokalisierten Messfall, einen Abweichungskandidaten und einen Extraktionsausfall.
+Fehlende Bildunterschriften werden nicht länger als gesicherter Netto-Umfang behandelt.
+Die reale Demo-Routenkette verbraucht das gemeinsame Fallbudget bereits weitgehend;
+weitere S1-Versuche werden mit 429 gesperrt und bleiben NOT_VERIFIABLE. Die Tests
+prüfen diese Grenze ausdrücklich; Limits und Freigabeanforderungen wurden nicht erhöht.
 
 Grenzen: Ein Mock-Antworter ersetzt das Modell. Es gibt keine Aussage über die Qualität
 realer Modellantworten, über LanguageTool-Betrieb (nur Mock-Transport) oder über

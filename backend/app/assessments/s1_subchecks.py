@@ -25,7 +25,8 @@ TYPOGRAPHIC_QUOTES = re.compile(r"[„“”»«]")
 PARTS = {
     "ki_nutzung": (
         "AI usage statement",
-        r"(?im)^(?:#{1,3}\s*)?(?:Erklärung zur (?:Nutzung|Verwendung) (?:von )?(?:KI|künstlicher Intelligenz)"
+        r"(?im)^(?:#{1,3}\s*)?(?:Erklärung zur (?:Nutzung|Verwendung) "
+        r"(?:von )?(?:KI|künstlicher Intelligenz)"
         r"[^\n]*|KI-Nutzungserklärung|Nutzung von KI[- ]Werkzeugen|Hilfsmittelverzeichnis)\s*$",
     ),
     "zusammenfassung": (
@@ -101,7 +102,18 @@ def mandatory_parts(pages: Mapping[int, str], complete: bool) -> list[SubCheck]:
 def cover_compliance(pages: Mapping[int, str]) -> list[SubCheck]:
     """The cover must not carry a matriculation number (compliance check, anchor 4.1-K1)."""
     if not pages:
-        return []
+        return [
+            SubCheck(
+                key="cover-matrikel",
+                question_id="4.1-K1",
+                module="s1.regel",
+                kind="OBSERVATION",
+                description="Cover not verifiable",
+                rationale="No page text",
+                verification_status="NOT_VERIFIABLE",
+                reason=NotVerifiableReason.EXTRACTION_UNRELIABLE.value,
+            )
+        ]
     page = min(pages)
     hits = [locator(page, m.start(), m.end()) for m in MATRIKEL.finditer(pages[page])]
     base = {"key": "cover-matrikel", "question_id": "4.1-K1", "module": "s1.regel"}
@@ -111,7 +123,10 @@ def cover_compliance(pages: Mapping[int, str]) -> list[SubCheck]:
                 **base,
                 kind="CRITICISM",
                 description="Matriculation number label on the cover",
-                rationale="The cover must not show a matriculation number. A label match gives the location only.",
+                rationale=(
+                    "The cover must not show a matriculation number. "
+                    "A label match gives the location only."
+                ),
                 evidence_ids=tuple(hits[:MAX_EVIDENCE]),
                 relevance="MEDIUM",
             )
@@ -119,9 +134,9 @@ def cover_compliance(pages: Mapping[int, str]) -> list[SubCheck]:
     return [
         SubCheck(
             **base,
-            kind="STRENGTH",
+            kind="QUESTION",
             description="No matriculation number label on the cover",
-            rationale="No matching label was found on the cover page text. Images are not read.",
+            rationale="A failed label search does not prove absence. Images are not read.",
         )
     ]
 
@@ -180,7 +195,9 @@ def _citation_style(base: dict, preset: str, pages: Mapping[int, str]) -> list[S
     found = cs.mentions(pages)
     deviating = cs.preset_deviations(preset, found)
     if not found:
-        return [_open(base, "zitierstil", "No citation found, so the preset style cannot be checked")]
+        return [
+            _open(base, "zitierstil", "No citation found, so the preset style cannot be checked")
+        ]
     if not deviating:
         return []
     styles = sorted({m.style for m in deviating})
@@ -189,10 +206,11 @@ def _citation_style(base: dict, preset: str, pages: Mapping[int, str]) -> list[S
             **base,
             kind="CRITICISM",
             description=f"Citation style differs from the preset: {styles}",
-            rationale="Preset palleduhn_2026 expects Harvard without footnotes. This finding is preset-only.",
-            evidence_ids=tuple(
-                locator(m.page, m.start, m.end) for m in deviating[:MAX_EVIDENCE]
+            rationale=(
+                "Preset palleduhn_2026 expects Harvard without footnotes. "
+                "This finding is preset-only."
             ),
+            evidence_ids=tuple(locator(m.page, m.start, m.end) for m in deviating[:MAX_EVIDENCE]),
         )
     ]
 
@@ -209,7 +227,9 @@ def _quotes(base: dict, pages: Mapping[int, str]) -> list[SubCheck]:
         SubCheck(
             **base,
             kind="CRITICISM",
-            description="Typographic quotation marks differ from the preset (straight marks expected)",
+            description=(
+                "Typographic quotation marks differ from the preset (straight marks expected)"
+            ),
             rationale="The preset expects straight quotation marks. This finding is preset-only.",
             evidence_ids=tuple(hits[:MAX_EVIDENCE]),
         )

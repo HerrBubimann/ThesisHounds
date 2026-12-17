@@ -45,6 +45,7 @@ Pfade in dieser Tabelle liegen unter `backend/app/`.
 | `assessments/evidence_graph.py` | Strukturgraph und neue Version aus vorhandenen Claim-Ausgaben; keine zusätzliche Claim-Extraktion |
 | `assessments/contracts.py`, `verification.py` | Unified Findings, sieben Antwortzustände und V1–V5-Projektion |
 | `assessments/catalog.py`, `methods.py` | Katalogidentität, ehrliche Abdeckung und versionierte Methodenentwürfe |
+| `assessments/s1_executor.py`, `s1_handlers.py`, `s1_subchecks.py` | Optionaler S1-Executor im `AssessmentWorkflow`: Kriterium-Batches über `LLMGateway`, eigene Handler-Versionen und separate Teilprüfungen; Ausgabe nur nach `released()` |
 | `assessments/evidence_store.py`, `migrations/001_evidence.sql` | Relationale Evidenz, atomare Job-Claims/Leases und Ledger-Spiegel |
 | `assessments/ai_review.py`, `agents/adaptive_assessment.py` | Verbindliche Beispielkriterien und kontrollierte Zusatzplanung |
 | `agents/academic_review.py` | Begrenzte lokale wissenschaftliche/technische Prüfpfade und gemeinsames Ergebnis |

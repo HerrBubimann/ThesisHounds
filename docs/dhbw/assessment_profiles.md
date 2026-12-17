@@ -77,3 +77,9 @@ Nicht öffentliche Quellen werden im DEVELOPMENT-Katalog weder inhaltlich noch a
 Metadaten ausgegeben. Eine behauptete höhere Clearance öffnet diesen Bestand nicht.
 
 Tests: `test_institutional_rules.py`, `test_academic_privacy.py`, `test_academic_workflow.py`.
+
+Die drei DS-Kandidatenprofile referenzieren `wi-box-palleduhn` zusätzlich in
+`candidate_source_ids`. Das Feld nennt nur eine noch zu prüfende Herkunft und
+aktiviert keine Regel. Der vorhandene Quelleintrag bleibt CANDIDATE,
+MANUAL_IMPORT_REQUIRED, ohne Originalhash oder bestätigte Version. Die Regeln aus
+`faculty-5-0` bleiben bis zur Quellen-/Konfliktentscheidung bestehen (PR-H offen).

@@ -144,11 +144,6 @@ class TextPart:
     def gross_pages(self) -> float | None:
         return round(self.end - self.begin, 2) if self.determinable else None
 
-    @property
-    def net_known(self) -> bool:
-        """Gross equals net only when no figure or table caption lies inside the text part."""
-        return self.determinable and self.captions == 0
-
 
 def text_part(pages: Mapping[int, str], complete: bool) -> TextPart:
     headings = body_headings(pages)
@@ -202,4 +197,18 @@ def chapter_lengths(pages: Mapping[int, str], part: TextPart, *, mode: str):
         if mode == "leaf" and has_child:
             continue
         result.append((heading, round(following - heading.position, 2)))
+    return result
+
+
+def text_part_ranges(pages: Mapping[int, str], complete: bool) -> dict[int, tuple[int, int]]:
+    """Original-page offsets inside a delimited text part; no all-page fallback."""
+    part = text_part(pages, complete)
+    if not part.determinable or part.notes:
+        return {}
+    result = {}
+    for rank, (page, text) in enumerate(sorted(pages.items())):
+        start = round(max(0, part.begin - rank) * len(text))
+        end = round(min(1, part.end - rank) * len(text))
+        if 0 <= start < end <= len(text):
+            result[page] = (start, end)
     return result

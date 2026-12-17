@@ -98,6 +98,8 @@ class InstitutionalProfile(StrictModel):
     version: str
     release: Literal["CANDIDATE", "APPROVED", "REJECTED"] = "CANDIDATE"
     rules: list[Rule] = Field(min_length=1, max_length=100)
+    # Provenance candidates only; never active rules or an approval grant.
+    candidate_source_ids: list[str] = Field(default_factory=list, max_length=20)
 
     @model_validator(mode="after")
     def unique_rules(self):

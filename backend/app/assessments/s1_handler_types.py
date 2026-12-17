@@ -1,4 +1,4 @@
-"""Shared types of the layer-1 rule handlers (kept apart so handler modules do not import cycles)."""
+"""Shared types of the layer-1 rule handlers, kept apart to avoid import cycles."""
 
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
@@ -58,6 +58,4 @@ def absent(ctx: HandlerContext, scope: tuple[str, ...], what: str) -> Outcome:
     """Nothing found. Absence is never proven by a failed search, lost extraction is not a no."""
     if not ctx.inputs.extraction_complete:
         return unverifiable(NotVerifiableReason.EXTRACTION_UNRELIABLE, "Extraction is incomplete")
-    return Outcome(
-        Answer.UNCLEAR, f"{what} not found; absence is not proven", search_scope=scope
-    )
+    return Outcome(Answer.UNCLEAR, f"{what} not found; absence is not proven", search_scope=scope)

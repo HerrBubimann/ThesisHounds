@@ -39,6 +39,20 @@ Geltungsbereich und dokumentierte Einwände. Freigabebelege bleiben getrennt von
 importierten Kandidaten. Technische Umsetzung wird erst nach Code-/Testnachweis
 als implementiert geführt; fachliche Freigabe ist davon unabhängig.
 
+## P1-LAYOUT-01: Layout-Extraktion
+
+Lokales Arbeitsticket vom 17.12.2026. Vorgeschlagene Zuständigkeit: P1;
+Übernahme und Termin offen. Ziel: verlässliche, dokumenthashgebundene Layoutdaten
+für 4.1-K3, 4.1-E1/E2 und 4.2-K2 sowie Abzüge von Abbildungen/Tabellen beim Textteil.
+
+Abnahmekriterien: Originalseiten/Offsets und PDF-Geometrie nachvollziehbar zuordnen,
+gedruckte Seitenzahlen von PDF-Indizes trennen, Schriften/Ränder/Objektflächen mit
+Unsicherheit liefern, Extraktionsverluste ausdrücklich markieren. Synthetische
+Positiv-, Abweichungs- und Ausfallfälle sowie ACL-/Freigaberegressionen gehören dazu.
+Keine menschlichen Eingaben in den unabhängigen Zweig, keine Inhaltslogs und keine
+neue Persistenz. Bis zur Abnahme bleibt der S1-Umfang brutto und Layoutfragen bleiben
+NOT_VERIFIABLE. 4.1-E2 benötigt außerdem freigegebene `formatvorgaben`.
+
 [Produktionsvoraussetzungen](../security/production_readiness.md) ·
 [Rechtliche Arbeitsgrundlage](../security/legal_requirements.md) ·
 [DHBW-Quellen](../dhbw/mosbach_sources.md).
