@@ -1,7 +1,8 @@
 # ThesisHounds development rules
 
-Read `docs/contributing.md` and the current status in
-`docs/architecture/implementation_status.md` before changing the workflow.
+Read `docs/entwicklung_und_ci.md`, `docs/status_und_validierung.md`,
+`docs/gesamtkonzept.md` (v1.3 Ground Truth) and `docs/dokumentationskonzept.md`
+before changing the workflow or documentation.
 
 - Extend `AssessmentWorkflow`, its ACL/embargo gate and `LLMGateway`; do not create
   another assessment store, model transport, agent framework or grading engine.
@@ -17,16 +18,21 @@ Read `docs/contributing.md` and the current status in
   remain volatile; the SQLite evidence library is not a production persistence grant.
 - Code, response models, targeted regression/security tests and affected existing
   documentation belong in the same change. Report actual tests and blocked gates.
-- Use `docs/README.md` to find the canonical document for each topic. Update it
-  instead of adding another iteration report; keep measured results in `docs/validation.md`
-  and remove superseded duplicate plans with their references updated.
+- Documentation follows `docs/dokumentationskonzept.md` and the 12 fixed slots in
+  `docs/README.md`: update the matching canonical file instead of creating new
+  `.md`/`.html` files or competing concept variants. Temporary meeting notes or
+  one-off reports (only when requested) go exclusively into `docs/berichte/` as
+  `YYYY-MM-DD_kurztitel.md` (non-normative, no HTML). Keep SOLL
+  (`docs/gesamtkonzept.md`), IST & measured tests (`docs/status_und_validierung.md`)
+  and decisions/open questions (`docs/entscheidungen_und_offene_fragen.md`) strictly
+  separate, and remove superseded duplicates with updated links.
 - Additive migrations must preserve existing rows and roll back on failure. Do not
   reset user data, push, deploy or publish without a corresponding user instruction.
 
 ## HPC model serving (DHBW cluster)
 
-Canonical guide: `docs/setup.md#hpc-modus-modellaufrufe-auf-dem-dhbw-cluster`;
-job details in `docs/infrastructure/hpc.md`.
+Canonical guide: `docs/setup_und_betrieb.md#app-modelldienst-auf-abruf`;
+serving setup and job details are in the same canonical guide.
 
 - Start with `run_dev.py --inference hpc`. All model calls go through
   `LLMGateway` → `VLLMProvider` → `127.0.0.1:8001`, an SSH tunnel to an on-demand
@@ -52,9 +58,11 @@ job details in `docs/infrastructure/hpc.md`.
 - Tests use the synthetic fakes in `tests/fixtures/vllm.py` and
   `tests/unit/test_hpc_serving_session.py`. The job-script test
   `tests/integration/test_hpc_serve_job.py` runs only on Linux and may run on the cluster
-  with fake `vllm`/`nvidia-smi`. Record live cluster checks in `docs/validation.md`.
+  with fake `vllm`/`nvidia-smi`. Record live cluster checks in
+  `docs/status_und_validierung.md`.
 
 Validation: `.venv/Scripts/python.exe -m pytest -p no:cacheprovider --cov`,
-`.venv/Scripts/python.exe -m ruff check .` and `-m ruff format --check .`.
+`.venv/Scripts/python.exe -m ruff check .`, `-m ruff format --check .`,
+`infrastructure/scripts/check_documentation.py` and `infrastructure/scripts/privacy_dlp.py`.
 On Linux use `.venv/bin/python`. Windows test fixtures require writable OS temp
 directories outside the repository; do not weaken source-storage restrictions.

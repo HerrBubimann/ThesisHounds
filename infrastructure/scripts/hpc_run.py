@@ -1,6 +1,6 @@
 """Run a batch job on the DHBW Mosbach HPC cluster (SLURM) and fetch its results.
 
-One command does everything (see docs/infrastructure/hpc.md):
+One command does everything (see docs/setup_und_betrieb.md#dhbw-hpc-cluster-batch-workflow):
 
 1. checks that the login host is reachable (Lehre-VPN),
 2. sets up SSH key login on first use (asks for the HPC password exactly once),
@@ -1031,7 +1031,7 @@ def serve_module():
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Batch-Jobs auf dem DHBW-HPC-Cluster ausführen "
-        "(siehe docs/infrastructure/hpc.md)."
+        "(siehe docs/setup_und_betrieb.md#dhbw-hpc-cluster-batch-workflow)."
     )
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("setup", help="Einmalig: Benutzername speichern und SSH-Key hinterlegen.")
