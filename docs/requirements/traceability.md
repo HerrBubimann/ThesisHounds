@@ -60,6 +60,7 @@ details and P0–P4 boundaries: [delivery status](../architecture/implementation
 | DATA-04 | graph document version mismatch; existing changed snapshot refusal; revision creates a new case rather than silently mutating jobs |
 | CAT-01 | new PA1/PA2/BA 4/18/126 tests and 13 HUMAN_REQUIRED checks |
 | CAT-02 | parameterized seven-state evidence/absence/N/A contract tests |
+| CAT-03 | S1 catalog fields, standard-rule oracle parity, executor never answers the 13 human questions, S1 routes embargoed and flag-off by default (`test_s1_*`) |
 | ORCH-01 | draft profile/mention tests and existing semantic planning tests |
 | ORCH-02 | synthetic approved ML/interview shared-check dedup test; shipped profiles stay DRAFT |
 | ORCH-03 | two-connection atomic claim, lease expiry, stale worker and idempotent finish tests |

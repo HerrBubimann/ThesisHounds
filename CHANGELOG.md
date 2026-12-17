@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-17 — Schicht 1: Katalog 0.3.0, Standardregel und Executor
+- Katalog `0.3.0-entwurf`: `pruefaspekt` je Frage, Gründe für „nicht prüfbar“, versionierte Relevanzregeln, Presets und leere Palleduhn-Deltas. Frage-IDs und 4/18/126 unverändert.
+- `validate_katalog.py`: Checks S22 bis S25 und Modus `--nur-intern`, in CI und `run_ci.py lint`.
+- Standardregel-Bibliothek ohne I/O (nur nach Gate, keine Punkte), REGEL-Handler, 113-Fragen-Executor und LanguageTool-Fehlerquote hinter `ENABLE_S1_EXECUTOR` (Default aus). Routen `/s1-results` (nach Freigabe) und `/human-questions`. Additive Contract-Felder. 4.3-E2 ist jetzt KI+REGEL (W3, Verteilung 20/19/74/13). Die 13 MENSCH-Fragen bleiben menschlich; optional (`ENABLE_S1_HUMAN_PRECHECK`, Default aus) liefert die KI dazu nur Fundstellen-Hinweise ohne Urteil.
+
 ## 2026-12-13 — Dokumentation konsolidiert
 
 - 58 überholte Zwischenberichte, doppelte Abläufe und erledigte Meta-Aufträge entfernt.

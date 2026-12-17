@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     enable_internal_research: bool = False
     enable_ai_scoring: bool = False
     enable_local_language_tool: bool = False
+    # Layer-1 question executor (catalog 126 questions). Off by default; coverage() is then
+    # unchanged (13 HUMAN_REQUIRED / 113 BLOCKED_APPROVAL).
+    enable_s1_executor: bool = False
+    # Advisory pre-check for the 13 human-only questions (passage hints, never an answer).
+    # Only effective together with enable_s1_executor.
+    enable_s1_human_precheck: bool = False
     max_concurrent_model_requests: int = Field(default=1, ge=1, le=4)
     llm_model: str = Field(
         default="qwen3:8b",

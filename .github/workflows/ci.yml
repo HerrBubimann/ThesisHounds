@@ -50,6 +50,8 @@ jobs:
         run: python -m compileall -q backend frontend infrastructure tests
       - name: Local documentation links and section anchors
         run: python infrastructure/scripts/check_documentation.py
+      - name: Question catalog internal consistency (no Gutachtenbogen PDF required)
+        run: python Prüffragen/validate_katalog.py Prüffragen/thesishounds_kriterienkatalog.yaml --nur-intern
 
   unit-tests:
     name: Unit Tests

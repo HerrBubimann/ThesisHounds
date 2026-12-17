@@ -35,6 +35,7 @@ eingearbeitet oder entfernt; Architekturentscheidungen bleiben als datierte Begr
 | Evaluationsverfahren und Aussagegrenzen | [Evaluation](evaluation.md), [Studienplan](evaluation/evaluation_plan.md), [Metriken](evaluation/benchmark_metrics.md) |
 | Quellen und lokale Werkzeuge | [Quellenregister](research/references.md), [lokale Infrastruktur](research/local_scientific_infrastructure.md), [Zitationsprüfung](research/citation_verification.md) |
 | DHBW-Quellen und Profile | [Quellenstände](dhbw/mosbach_sources.md), [Profilfreigabe](dhbw/assessment_profiles.md), [Katalog](../Prüffragen/thesishounds_bewertungsframework_konzept.md) |
+| Katalog 0.3.0, Schicht 1 und Standardregel | [DHBW-Katalog und Schicht 1](dhbw_und_katalog.md), [Entscheidungen W1–W15 (M0)](entscheidungen_und_offene_fragen.md) |
 | Sicherheitsmodell und Betriebssperren | [Sicherheit](security.md), [Bedrohungsmodell](security/threat_model.md), [Produktionsvoraussetzungen](security/production_readiness.md) |
 | Offene fachliche/organisatorische Entscheidungen | [Gemeinsame Entscheidungsliste](stakeholders/open_questions.md) |
 | Anforderungen und Mindesttests | [Traceability](requirements/traceability.md) |

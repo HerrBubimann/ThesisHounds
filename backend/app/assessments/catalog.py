@@ -32,8 +32,8 @@ class ScientificCatalog:
             raise ValueError("Scientific catalog identity/count mismatch")
         if Counter(q["methode"] for q in self.questions.values()) != {
             "REGEL": 20,
-            "KI+REGEL": 18,
-            "KI": 75,
+            "KI+REGEL": 19,  # W3: 4.3-E2 switched from KI
+            "KI": 74,
             "MENSCH": 13,
         }:
             raise ValueError("Scientific catalog method allocation changed")
@@ -69,6 +69,24 @@ class ScientificCatalog:
                 "answer": values[qid].answer if qid in values else None,
             }
             for qid, q in self.questions.items()
+        ]
+
+    def human_questions(self, work_type):
+        """The 13 MENSCH questions with catalog IDs and texts (export for the reviewer cockpit)."""
+        if work_type not in self.data["meta"]["arbeitstypen"]:
+            raise ValueError("Unsupported work type")
+        return [
+            {
+                "question_id": qid,
+                "criterion_id": q["criterion_id"],
+                "criterion_name": self.criteria[q["criterion_id"]]["kurzname"],
+                "question": q["frage"],
+                "not_applicable_if": q.get("nicht_anwendbar_wenn", ""),
+                "disposition": "HUMAN_REQUIRED",
+                "ai_answer_allowed": False,
+            }
+            for qid, q in self.questions.items()
+            if q["methode"] == "MENSCH"
         ]
 
     def validate_result(self, value):

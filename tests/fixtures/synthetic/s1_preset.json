@@ -1,0 +1,16 @@
+{
+  "_comment": "Synthetic example of the preset list and a case snapshot binding for M0 (P1/P5).",
+  "preset_ids": ["neutral", "palleduhn_2026", "individuell"],
+  "default": "neutral",
+  "case_snapshot": {
+    "case_id": "case-synthetic-1",
+    "work_type": "PA2",
+    "supervisor_preset": "palleduhn_2026",
+    "snapshot_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+  },
+  "options": {
+    "zitierstil": "STRENG",
+    "anfuehrungszeichen": "STRENG",
+    "bildrahmen": "STRENG"
+  }
+}

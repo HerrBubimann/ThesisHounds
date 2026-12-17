@@ -1,0 +1,9 @@
+{
+  "_comment": "Synthetic mock of the P4 gate 1/2b status. Only PASSED answers enter the standard rule.",
+  "answers": [
+    {"question_id": "1.1-K1", "status": "PASSED", "quote_supports_claim": true},
+    {"question_id": "1.1-K2", "status": "PASSED", "quote_supports_claim": true},
+    {"question_id": "1.1-K3", "status": "REJECTED", "quote_supports_claim": false},
+    {"question_id": "1.1-E1", "status": "PENDING", "quote_supports_claim": null}
+  ]
+}

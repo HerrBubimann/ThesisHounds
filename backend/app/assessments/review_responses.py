@@ -404,6 +404,40 @@ class ScientificReviewResponse(StrictModel):
     automatic_grade_effect: Literal[False]
 
 
+class HumanQuestion(StrictModel):
+    question_id: str
+    criterion_id: str
+    criterion_name: str
+    question: str
+    not_applicable_if: str
+    disposition: Literal["HUMAN_REQUIRED"]
+    ai_answer_allowed: Literal[False]
+
+
+class HumanQuestionsResponse(StrictModel):
+    """The 13 human-only catalog questions. Static catalog text, never AI output."""
+
+    work_type: str
+    catalog_version: str
+    questions: list[HumanQuestion]
+    ai_answer_allowed: Literal[False]
+
+
+class S1ResultsResponse(StrictModel):
+    work_type: str
+    catalog_version: str
+    question_coverage: list[dict]
+    findings: list[UnifiedFinding]
+    # Advisory hints for human-only questions (empty unless ENABLE_S1_HUMAN_PRECHECK).
+    human_prechecks: list[UnifiedFinding] = Field(default_factory=list)
+    measurements: dict[str, float]
+    standard_rule: None = None
+    standard_rule_status: Literal["REQUIRES_GATE_1_2B"]
+    catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
+    automatic_grade_effect: Literal[False]
+    classification: Classification
+
+
 class ScientificEvidenceResponse(StrictModel):
     graph: EvidenceGraph
     review: ScientificReviewResponse

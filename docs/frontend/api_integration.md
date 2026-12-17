@@ -95,6 +95,8 @@ UUID, Schemata, Scope, Zustand und Freigabe werden serverseitig geprüft.
 | POST `/ai-review`, `/release` | KI-Start (HTTP 202) / ausdrückliche Vergleichsfreigabe |
 | GET `/decision-ledger` | versionierter menschlicher Entscheidungsverlauf |
 | GET `/comparison`, `/scientific-evidence`, `/provenance`, `/findings/{finding_id}/evidence` | freigegebene Ergebnisse, Herkunft und Originalbelege |
+| GET `/s1-results` | Schicht-1-Ergebnisse (`S1ResultsResponse`): erst nach Freigabe (409), nur mit `ENABLE_S1_EXECUTOR` (sonst 403), nie Tendenz, Punkte oder Note; `human_prechecks` nur mit `ENABLE_S1_HUMAN_PRECHECK`, reine Fundstellen-Hinweise zu MENSCH-Fragen |
+| GET `/human-questions` | die 13 MENSCH-Fragen aus dem Katalog (`HumanQuestionsResponse`), statischer Text ohne KI, vor der Freigabe abrufbar |
 | GET `/academic-checks`; POST `/academic-decisions` | lokale Formalien-/Quellenprüfung und menschliche Entscheidungen |
 | GET `/document-security`; POST `/document-security/review` | menschliche Klärung von Sicherheitshinweisen nach Erstbewertung |
 | POST `/finding-feedback`, `/reviewer-notes`, `/review-methods`, `/reviewer-time` | versioniertes Feedback/Notizen, belegte Methodenbestätigung, explizite Sitzungszeit |

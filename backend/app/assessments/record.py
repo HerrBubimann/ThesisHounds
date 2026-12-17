@@ -71,3 +71,5 @@ class Assessment:
     scientific_snapshot_hash: str = ""
     review_job_id: str = ""
     academic_context: dict = field(default_factory=dict)
+    # Layer-1 results, computed lazily behind the release gate and ENABLE_S1_EXECUTOR.
+    s1_results: dict = field(default_factory=dict)

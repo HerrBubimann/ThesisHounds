@@ -1,5 +1,35 @@
 # Tatsächlich ausgeführte Validierung
 
+## Schicht 1: Katalog 0.3.0, Standardregel, Executor — 17.12.2026
+
+Ausgangscommit `0a9a6e2`, Arbeitskopie geändert (Windows, Python 3.12.16, `.venv`).
+Umfang: Katalogfelder, Validator `--nur-intern` (S1 bis S25), Standardregel-Bibliothek,
+REGEL-Handler, 113-Fragen-Executor mit Mock-Antworter, LanguageTool-Fehlerquote mit
+Mock-Transport, Routen `/s1-results` und `/human-questions`.
+
+| Prüfung | Ergebnis |
+|---|---|
+| `ruff check .` und `ruff format --check .` | grün, 454 Dateien |
+| `check_documentation.py` | 112 Dateien, 500 Links, 0 Probleme |
+| `privacy_dlp.py` | 0 verbotene Pfade |
+| `validate_katalog.py ... --nur-intern` | 22 OK, 2 Warnungen (S6: 4.2 nur 2 sicher anwendbare Kern- und 1 Exzellenzfrage; S15: 1.4-E1 und 3.1-E1 ähnlich), 0 Fehler |
+| Bogenabgleich B1 bis B13 | nicht ausgeführt, das Original-PDF liegt nicht im Repository |
+| `pytest --cov` (alle Suites, letzter Lauf 17.12.2026) | 1608 bestanden, 8 übersprungen, 11 fehlgeschlagen; Gesamtabdeckung 86,0 %, neue S1-Module 91,5 % bis 100 % |
+
+Die 11 Fehler liegen alle in `tests/security/test_provisioning_boundary.py`
+(`DOCKER_COMPOSE_REQUIRED`); auf diesem Rechner ist vermutlich kein Docker Compose
+installiert, das wurde nicht gesondert geprüft. Vor den Änderungen waren es dieselben 11
+Fehler bei 1539 bestandenen Tests. Die übersprungenen Tests betreffen Linux-Prozessgruppen
+und die optionale citeproc-Laufzeit. Neue Tests: `test_s1_standard_rule.py`,
+`test_s1_catalog_contracts.py`, `test_s1_executor.py`, `test_s1_routes.py` (alle bestanden).
+Zusätzlich wurden defekte Umlaute (`?` statt ä, ö, ü, ß) in den Beschreibungstexten der drei
+DS-Profile (`pa1.yaml`, `pa2.yaml`, `ba.yaml`) korrigiert; Regeln, Parameter und Quellen
+blieben unverändert, alle Profil-Tests bestehen.
+
+Grenzen: Ein Mock-Antworter ersetzt das Modell. Es gibt keine Aussage über die Qualität
+realer Modellantworten, über LanguageTool-Betrieb (nur Mock-Transport) oder über
+Layoutdaten. `pruefaspekt` ist ein maschineller Vorschlag ohne fachliche Prüfung.
+
 ## Frontendüberarbeitung und lokaler Startbefehl — 14.12.2026
 
 Ausgangscommit `a4d55e1`, Arbeitskopie geändert. Umfang: Seitenköpfe,

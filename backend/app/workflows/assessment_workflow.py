@@ -34,6 +34,8 @@ from app.assessments.report import build_report, combined_view
 from app.assessments.reviewer_activity import add_note, close_session, update_time
 from app.assessments.revisions import require_revision
 from app.assessments.rubric_understanding import AcademicContextRegistry
+from app.assessments.s1_executor import GatewayAnswerer, GatewayTermFilter, S1Executor
+from app.assessments.s1_inputs import S1Inputs
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentRequest,
@@ -571,6 +573,74 @@ class AssessmentWorkflow:
             "catalog_status": "DRAFT_APPROVAL_REQUIRED",
             "classification": record.classification,
         }
+
+    def human_questions(self, assessment_id: str) -> dict:
+        """The 13 MENSCH questions for the reviewer checklist.
+
+        Static catalog text without any AI content, so it is available before release and
+        needed by the independent human review. It only needs the case ACL.
+        """
+        record = self.get(assessment_id)
+        return {
+            "work_type": record.profile.work_type,
+            "catalog_version": self.scientific_catalog.version,
+            "questions": self.scientific_catalog.human_questions(record.profile.work_type),
+            "ai_answer_allowed": False,
+        }
+
+    async def s1_results(self, assessment_id: str) -> dict:
+        """Layer-1 question results. Generated content: released() first, then the flag."""
+        record = self.released(assessment_id)
+        if not self.settings.enable_s1_executor:
+            raise LLMError(403, "S1_EXECUTOR_DISABLED")
+        document = record.document
+        if not record.s1_results:
+            label = InformationLabel(
+                document.classification, document.analysis_id, frozenset({document.document_id})
+            )
+            model = self.config.agents.synthesis_model
+            adapter = (
+                self.gateway,
+                model,
+                "synthesis",
+                document.classification,
+                record.budget,
+                label,
+            )
+            executor = S1Executor(
+                self.scientific_catalog,
+                answerer=GatewayAnswerer(*adapter),
+                language_tool=self.academic.language_tool,
+                term_filter=GatewayTermFilter(*adapter),
+                model_id=model,
+            )
+            inputs = S1Inputs(
+                pages=dict(document.pages),
+                extraction_warnings=list(document.extraction_warnings),
+                extraction_complete=document.complete,
+                # TODO(P1): supervisor_preset comes from the hash-bound case snapshot.
+                supervisor_preset=getattr(record, "supervisor_preset", "neutral"),
+            )
+            run = await executor.run(
+                record.id,
+                record.profile.work_type,
+                inputs,
+                classification=document.classification,
+                human_precheck=self.settings.enable_s1_human_precheck,
+            )
+            record.s1_results = {
+                "work_type": run.work_type,
+                "catalog_version": run.catalog_version,
+                "question_coverage": self.scientific_catalog.coverage(run.work_type, run.results),
+                "findings": [f.model_dump(mode="json") for f in run.findings],
+                "human_prechecks": [f.model_dump(mode="json") for f in run.human_prechecks],
+                "measurements": run.measurements,
+                "standard_rule_status": "REQUIRES_GATE_1_2B",
+                "catalog_status": "DRAFT_APPROVAL_REQUIRED",
+                "automatic_grade_effect": False,
+                "classification": record.classification,
+            }
+        return deepcopy(record.s1_results)
 
     def release_ai(self, assessment_id: str) -> dict:
         self.access.require(assessment_id, "review")

@@ -1,0 +1,141 @@
+"""Inputs of layer 1 (S1): shared evidence model from P1 and gate status from P4.
+
+Layer 1 reads only the base extract, ``research_core`` and ``extraction_warnings``. It never reads
+layer-2 edges or human review inputs, so none of those fields exist here.
+Until P1/P4 deliver, the models are filled from synthetic mocks (``tests/fixtures/synthetic``).
+"""
+
+from collections.abc import Iterable
+from enum import StrEnum
+from typing import Literal
+
+from app.schemas.domain import StrictModel
+from pydantic import Field
+
+
+class NotVerifiableReason(StrEnum):
+    """Mirror of ``nicht_pruefbar_gruende`` in the catalog (a test keeps both in sync)."""
+
+    LAYOUT_DATA_UNAVAILABLE = "LAYOUT_DATA_UNAVAILABLE"
+    LOCKED_APPENDIX = "LOCKED_APPENDIX"
+    EXTRACTION_UNRELIABLE = "EXTRACTION_UNRELIABLE"
+    SOURCE_UNAVAILABLE = "SOURCE_UNAVAILABLE"
+    RULE_NOT_APPROVED = "RULE_NOT_APPROVED"
+    OPEN_PARAMETER = "OPEN_PARAMETER"
+    CONTEXT_INCOMPLETE = "CONTEXT_INCOMPLETE"
+    SERVICE_DISABLED = "SERVICE_DISABLED"
+    NO_HANDLER = "NO_HANDLER"
+
+
+class FiveValue(StrEnum):
+    """W1: the five values for rule and cockpit. The code keeps the seven states."""
+
+    JA = "ja"
+    NEIN = "nein"
+    UNKLAR = "unklar"
+    NICHT_ANWENDBAR = "nicht_anwendbar"
+    NICHT_PRUEFBAR = "nicht_pruefbar"
+
+
+# TODO(W1): proposal. PARTIAL and CONTRADICTORY need a human look and count as unclear.
+SEVEN_TO_FIVE: dict[str, FiveValue] = {
+    "FULFILLED": FiveValue.JA,
+    "NOT_FULFILLED": FiveValue.NEIN,
+    "PARTIAL": FiveValue.UNKLAR,
+    "CONTRADICTORY": FiveValue.UNKLAR,
+    "UNCLEAR": FiveValue.UNKLAR,
+    "NOT_APPLICABLE": FiveValue.NICHT_ANWENDBAR,
+    "NOT_VERIFIABLE": FiveValue.NICHT_PRUEFBAR,
+}
+
+
+def to_five_values(answer) -> FiveValue:
+    return SEVEN_TO_FIVE[str(answer)]
+
+
+class S1Module(StrEnum):
+    """Fixed module names of S1 findings (``UnifiedFinding.module``)."""
+
+    REGEL = "s1.regel"
+    KI = "s1.ki"
+    KI_REGEL = "s1.ki_regel"
+    PALLEDUHN_STIL = "s1.palleduhn_stil"
+    PRESET = "s1.preset"
+    # Addition of this implementation: advisory hints for the 13 human-only questions.
+    VORPRUEFUNG = "s1.vorpruefung"
+
+
+class ExtractionWarning(StrEnum):
+    """Fixed warning codes expected from P1. TODO(P1): confirm the final code list."""
+
+    LOCKED_APPENDIX = "LOCKED_APPENDIX"
+    EXTRACTION_UNRELIABLE = "EXTRACTION_UNRELIABLE"
+    CONTEXT_INCOMPLETE = "CONTEXT_INCOMPLETE"
+    LAYOUT_DATA_UNAVAILABLE = "LAYOUT_DATA_UNAVAILABLE"
+    OCR_NOT_EXECUTED = "OCR_NOT_EXECUTED"
+    TABLES_UNVERIFIED = "TABLES_UNVERIFIED"
+
+
+WARNING_TO_REASON: dict[str, NotVerifiableReason] = {
+    ExtractionWarning.LOCKED_APPENDIX: NotVerifiableReason.LOCKED_APPENDIX,
+    ExtractionWarning.EXTRACTION_UNRELIABLE: NotVerifiableReason.EXTRACTION_UNRELIABLE,
+    ExtractionWarning.CONTEXT_INCOMPLETE: NotVerifiableReason.CONTEXT_INCOMPLETE,
+    ExtractionWarning.LAYOUT_DATA_UNAVAILABLE: NotVerifiableReason.LAYOUT_DATA_UNAVAILABLE,
+    ExtractionWarning.OCR_NOT_EXECUTED: NotVerifiableReason.EXTRACTION_UNRELIABLE,
+    ExtractionWarning.TABLES_UNVERIFIED: NotVerifiableReason.EXTRACTION_UNRELIABLE,
+    # Free-text warnings that ``Document.extraction_warnings`` already produces today.
+    "TEXT_ONLY_NO_OCR_OR_LAYOUT_GUARANTEE": NotVerifiableReason.LAYOUT_DATA_UNAVAILABLE,
+    "TABLE_AND_PAGE_LAYOUT_UNVERIFIED": NotVerifiableReason.LAYOUT_DATA_UNAVAILABLE,
+}
+
+
+def reasons_for(warnings: Iterable[str]) -> set[NotVerifiableReason]:
+    """Map warning codes (also ``CODE: text`` strings) to not-verifiable reasons."""
+    found = set()
+    for warning in warnings:
+        code = str(warning).split(":", 1)[0].strip()
+        if code in WARNING_TO_REASON:
+            found.add(WARNING_TO_REASON[code])
+    return found
+
+
+class Span(StrictModel):
+    page: int = Field(ge=1)
+    start: int = Field(ge=0)
+    end: int = Field(gt=0)
+    quote: str = Field(min_length=1)
+
+
+class ResearchCore(StrictModel):
+    """Problem, goal, main and sub questions, delimitation; each with page, offset and quote."""
+
+    problem: list[Span] = Field(default_factory=list)
+    ziel: list[Span] = Field(default_factory=list)
+    hauptfragen: list[Span] = Field(default_factory=list)
+    teilfragen: list[Span] = Field(default_factory=list)
+    abgrenzung: list[Span] = Field(default_factory=list)
+
+
+class S1Inputs(StrictModel):
+    pages: dict[int, str]
+    research_core: ResearchCore = Field(default_factory=ResearchCore)
+    extraction_warnings: list[str] = Field(default_factory=list)
+    extraction_complete: bool = False
+    # Hash-bound at the case snapshot (default neutral).
+    supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"] = "neutral"
+
+
+class GateAnswer(StrictModel):
+    question_id: str = Field(min_length=1)
+    status: Literal["PASSED", "REJECTED", "PENDING"] = "PENDING"
+    # Added by P4 (gate 1/2b); None means not yet evaluated.
+    quote_supports_claim: bool | None = None
+
+
+class GateReport(StrictModel):
+    """Gate 1/2b result per question; the standard rule counts only PASSED answers."""
+
+    answers: list[GateAnswer] = Field(default_factory=list)
+
+    def passed(self) -> set[str]:
+        return {a.question_id for a in self.answers if a.status == "PASSED"}
