@@ -1,5 +1,32 @@
 # Tatsächlich ausgeführte Validierung
 
+## Prüferfeedback und optionaler Katalogimport (SCRUM-61) — 17.12.2026
+
+Basis: Branch `PDF` (`7c44237`, offener PR #12) unter Linux, Python 3.12, Abhängigkeiten
+aus `requirements-dev.lock`. Vergleichslauf vor der Änderung auf demselben Rechner:
+1614 bestanden, 1 Skip, 84,21 % Coverage.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Gesamtlauf mit Coverage | **1650 bestanden, 0 Fehlschläge, 1 bestehender Skip** (optionale Node-/citeproc-Laufzeit), **85,94 %** Coverage; 550,9 s |
+| Neue Module | `catalog_import.py` 90,2 %, `catalog_draft_workflow.py` 87,1 %, `frontend/catalog_import.py` 87,1 % |
+| Ruff-Lint / Formatprüfung | bestanden; 464 Python-Dateien formatiert |
+| Dokumentationsprüfung | 111 Dateien, 502 lokale Links, 0 Probleme |
+
+Neue Regressionen: `tests/unit/test_catalog_import.py`,
+`tests/integration/test_reviewer_feedback.py`, `tests/integration/test_reviewer_feedback_ui.py`,
+`tests/security/test_catalog_import_boundaries.py`. Sie decken Freitext ohne Import,
+Einfrieren mit dem Snapshot, synthetische PDF-/DOCX-Kataloge, Markierungen, Erhalt von
+Katalog-IDs und Mensch-Fragen, fehlerhafte Dateien sowie die Trennung von Prüferfeedback
+und Katalogentwurf vom unabhängigen KI-Zweig (Mock-Provider-Kontext) ab.
+
+Grenzen: Alle Eingaben sind synthetisch. Ein reales, ausgefülltes Gutachtenformular wurde
+nur lokal und außerhalb des Repositorys geprüft und nicht eingecheckt. Dessen Original-PDF
+wird von der bestehenden strikten PDF-Vorprüfung abgelehnt (beschädigte Querverweistabelle
+bzw. mehr als 200 Layoutindikatoren); diese Grenze wurde nicht abgeschwächt. Der Parser
+erkannte am extrahierten Text alle 4 Abschnitte und 18 Kriterien mit bestehenden IDs.
+Keine Browserabnahme, keine reale Modellinferenz.
+
 ## Studiengang- und Jahrgangserkennung im PDF-Import — 17.12.2026
 
 Neues Modul `backend/app/assessments/study_detection.py`, eingehängt in

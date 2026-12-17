@@ -12,6 +12,7 @@ institutionellen Beschluss und keine Rechtsprüfung.
 | Gewichte, Quellen-/Umfangsregeln, Schwellen, K.o.-Definitionen und MENSCH-Scope, insbesondere Eigenständigkeit | Fach-/Regelverantwortliche | Keine automatische Aggregation, KI-Note oder Eigenständigkeitsfeststellung |
 | Geltende StuPrO/Übergangsregel für DS23/24/25 und WI-/Palleduhn-Original | Prüfungsamt, Studiengang, Dokumentinhaber | Keine Gleichsetzung mit anderen Standorten oder öffentlich ähnlich benannten Formularen |
 | Jahrgangsgebundene Format-/Seitenzählungs-/Abstract-/Zitiervorgaben und widersprüchliche Quellenstände | Studiengang, Fakultät, Fachgutachter | Konflikte sichtbar, keine normative automatische Auswahl |
+| Freigabeverfahren für importierte Bewertungskataloge (Entwurf → Profil), inklusive Umgang mit Kriterien über dem Sechs-Kriterien-Profillimit | Studiengang, Fach-/Regelverantwortliche | Importierte Kataloge bleiben fallbezogene `DRAFT`-Referenz ohne Wirkung auf Profil, Bewertung und KI |
 | Freigabe der ML-/Interviewprofile und der neun weiteren Methodenentwürfe | Benannte Methodikexperten | Alle Profile DRAFT; keine universellen Mindeststichproben |
 | Umgang mit Teilresultaten, Freeze-Korrekturen, Gutachtenformat und Widersprüchen | Prüfungsverantwortliche | Teilfreigabe deaktiviert, ursprüngliche Snapshots unveränderlich |
 | OCR-/Layoutverfahren und fachlicher Umgang mit unvollständigen PDF-Extraktionen | Prüfungsverantwortliche, Informationssicherheit, Datenschutz | Uploadvorschau zeigt Lücken; keine OCR und keine Übernahme unvollständiger Dokumente |

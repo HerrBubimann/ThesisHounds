@@ -50,7 +50,7 @@ Suchtext. Vertrauliche Fragestellungen dürfen daraus nicht hinausfließen.
 | Eingabe | Keine privaten Uploads; kontrolliert registrierte PUBLIC-Pilotdateien neben der synthetischen Fixture. Chat nur festes Testsignal; Aufgaben/Kriterien nur serverseitige Defaults. Freie menschliche Demoannotation bleibt im privaten Prozess. |
 | Klassifizierung | Document default RESTRICTED, Fixture explizit PUBLIC; Sperrvermerk lokal. |
 | Speicherung | Legacy-Fixture als UUID-JSON außerhalb des Repositorys; Assessment einschließlich Gutachten, Chat und Erstbewertung nur RAM. |
-| Verarbeitung | Modell-/Agentenkontext durch serverseitige Label und erlaubte Dokumente begrenzt. Unabhängiger Review erhält keine menschliche Erstbewertung. |
+| Verarbeitung | Modell-/Agentenkontext durch serverseitige Label und erlaubte Dokumente begrenzt. Unabhängiger Review erhält keine menschliche Erstbewertung, kein Prüferfeedback und keinen Katalogentwurf (Regression: `tests/security/test_catalog_import_boundaries.py`). |
 | Weiterleitung | Default: keine Netzwerk-Inferenz. Optionaler freigegebener lokaler PUBLIC-Pilot (Ollama oder vLLM) über denselben Gateway; niemals externe Provider. vLLM-Streaming wird intern gepuffert und erst nach Validierung und Freigabe sichtbar. |
 | Zwischenspeicherung | Begrenzte Run-/Assessment-/Agentenzahl; fallbezogener flüchtiger UI-Entwurf, kein Browser-localStorage und kein externer Cache. Öffentliche SQLite-/FTS5-Snapshots sind separate kuratierte Referenzen. |
 | Bibliografie/DOI | Kandidaten, Nennungen und Einträge behalten Klasse und Analyse-/Dokument-ID; Zusammenführung nutzt höchste Klasse. Quellenreview verweigert fremden Scope. |

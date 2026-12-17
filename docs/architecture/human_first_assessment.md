@@ -29,6 +29,14 @@ Die menschliche Bestätigung der Vorschau ersetzt nicht die vollständige Einrei
 Der eingefrorene `HUMAN_INITIAL_REVIEW` ist unveränderlich. Korrekturen gehören in
 spätere versionierte Entscheidungen, Feedback oder Notizen.
 
+Optionales Prüferfeedback (`HumanReviewSubmission.feedback`: Freitext je Abschnitt 1–4
+des Gutachtenbogens und zusammenfassend) ist Teil dieses Snapshots und wird von der
+bestehenden Integritätsprüfung erfasst. Ein optional eingelesener Bewertungskatalog
+liegt getrennt als fallbezogener `DRAFT` (`record.catalog_draft`, nur RAM). Er ist
+weder Teil der Bindung noch der Snapshots, aktiviert keine Kriterien, Schwellen oder
+Gewichte und erreicht wie das Feedback nie den unabhängigen KI-Zweig. Eine Aktivierung
+setzt die verantwortliche fachliche Freigabe voraus und ist nicht implementiert.
+
 ## Zustände und Freigabe
 
 Menschlicher Fortschritt, KI-Ausführung und Offenlegung sind getrennte Zustände;
