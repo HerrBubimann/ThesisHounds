@@ -495,7 +495,7 @@ def evaluation():
     )
     st.code("python -m app.evaluation.model_benchmark --help", language="bash")
     st.caption(
-        "Im Backend-Pythonpfad starten; Anleitung unter docs/evaluation. "
+        "Im Backend-Pythonpfad starten; Anleitung unter docs/evaluation_und_forschung.md. "
         "Keine Ausführung über die Oberfläche."
     )
 

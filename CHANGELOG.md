@@ -1,29 +1,28 @@
 # Changelog
 
-## 2026-12-13 — Dokumentation konsolidiert
+## 2026-12-16 — Ground-Truth-Dokumentation konsolidiert (Gesamtkonzept v1.3)
+
+- Sämtliche 119 getrackten Dokumentationsdateien (`111 .md`, `7 .html`, `1` statisches Manifest `framework_source_manifest.json`) über 15 Verzeichnisse inventarisiert, gegen Code und alle bestehenden Konzeptvarianten abgeglichen und verlustfrei in **12 kanonische Ground-Truth-Dateien** flach unter `docs/` (plus 6 betrieblich nötige Root-/Config-Dateien sowie das nicht-normative Ventil `docs/berichte/`) komprimiert.
+- Einheitliches **Gesamtkonzept v1.3** als gemeinsamen konzeptionellen und visuellen Anker (`docs/gesamtkonzept.md` + offline-/CSP-gehärtete `docs/gesamtkonzept_workflow.html`) etabliert; 112 überholte/redundante Dateien entfernt (darunter 6 konkurrierende HTML-Dateien, `ThesisHounds_2_Implementation/`, `docs/architecture/agent_concept/`, `Erklärungs.md`, `docs/project_status.md`, `docs/research/framework_source_manifest.json` sowie alle 10 alten `docs/`-Unterordner).
+- Verbindliches Anti-Chaos-Dokumentationskonzept ([docs/dokumentationskonzept.md](docs/dokumentationskonzept.md)) eingeführt und `AGENTS.md`, `README.md`, PR-Template sowie 9 rein dokumentarische Pfadhinweise in 6 Code-/Konfigurationsdateien (`.github/workflows/ci.yml`, `frontend/pages.py`, `infrastructure/scripts/hpc_run.py`, `Makefile`, `.env.example`, `pyproject.toml`) auf die 12 kanonischen Slots aktualisiert.
+- Anwendungs- und Sicherheitslogik unverändert. Ausgeführte Prüfungen: `check_documentation.py` (17 Markdown-Dateien, 278 lokale Links, 0 Probleme), `privacy_dlp.py` (0 Befunde), `compileall` (Exit 0) sowie Offline-HTML-/JS-Syntax-Check; `pytest` und `ruff` waren mangels lokaler `.venv` blockiert und laufen über CI (Details in [docs/status_und_validierung.md](docs/status_und_validierung.md)).
+
+## 2026-12-14 — Frontend-Überarbeitung, lokaler Dev-Launcher & Planning-Fix
+
+- Begutachtungs-Cockpit überarbeitet (Fallkopf mit Fortschritt, Originaldokument neben der Erstbewertung, Pflichtangabenprüfung vor Freigabe, Registerkarten nach Freigabe, eigenständige HTML-Druckansicht für Browser-PDF).
+- Lokalen Entwicklungsstarter `infrastructure/scripts/run_dev.py` (Backend + Frontend im Mock-Modus) ergänzt und CI-Regression beim Planungs-Abschlussstatus behoben.
+- Validierungslauf dokumentiert: 1.551 Tests bestanden, 85,58 % Coverage ([docs/status_und_validierung.md](docs/status_und_validierung.md)).
+
+## 2026-12-13 — Erste Dokumentationsbereinigung
 
 - 58 überholte Zwischenberichte, doppelte Abläufe und erledigte Meta-Aufträge entfernt.
-- Aktuelle Architektur, Human-First, Evidenz, Evaluation, Sicherheit und offene
-  Entscheidungen in zuständigen Themendateien gebündelt; README gekürzt.
-- Dokumentations- und ADR-Index sowie Einordnung der unveränderten 2.0-Entwurfsquellen ergänzt.
-- API-Referenz zentralisiert, Katalogfragen ausschließlich im YAML definiert und
-  den letzten tatsächlichen Teststand statt alter Zwischenstände geführt.
-- Relative Dateilinks und Abschnittsanker geprüft. Anwendungscode bei dieser
-  Bereinigung unverändert; die letzte vollständige Testsuite wurde nicht erneut behauptet.
+- API-Referenz zentralisiert, Katalogfragen ausschließlich im YAML definiert und relative Links per `check_documentation.py` geprüft.
 
-## 2026-12-12 — ThesisHounds 2.0 foundation
+## 2026-12-12 — ThesisHounds 2.0 foundation & ADR-012
 
-- Added versioned scientific graph, seven-state question and unified finding
-  contracts, V1–V5 audit projection and extractive synthesis to the existing
-  independent review workflow. Exact duplicate grouping retains provenance.
-- Added additive SQLite migration 001, atomic leased/idempotent jobs and ledger
-  mirroring. Runtime stays in-memory; file persistence is not production-enabled.
-- Preserved all catalog IDs and human-only questions; draft coverage is explicit.
-  Added eleven disabled method profiles and local reference/dataset safeguards.
-- Added embargo-protected scientific-evidence API and evidence-first UI with
-  optional category differences. No new AI grading, online research or deployment.
-- See [implementation status](docs/architecture/implementation_status.md) and
-  [validation](docs/validation.md) for actual checks and remaining release blockers.
-- Removed the unused fixed-sequence LangGraph wrapper and its orjson/LangSmith/SDK
-  dependency closure after the dependency audit; kept retained pins/hashes unchanged.
-  The legacy seven-stage workflow now runs directly in Python (ADR 012).
+- Added versioned scientific graph, seven-state question and unified finding contracts, V1–V5 audit projection and extractive synthesis to the existing independent review workflow. Exact duplicate grouping retains provenance.
+- Added additive SQLite migration 001, atomic leased/idempotent jobs and ledger mirroring. Runtime stays in-memory; file persistence is not production-enabled.
+- Preserved all catalog IDs and human-only questions; draft coverage is explicit. Added eleven disabled method profiles and local reference/dataset safeguards.
+- Added embargo-protected scientific-evidence API and evidence-first UI with optional category differences. No new AI grading, online research or deployment.
+- Removed the unused fixed-sequence LangGraph wrapper and its orjson/LangSmith/SDK dependency closure after the dependency audit (`PYSEC-2026-4403..4406`); legacy seven-stage workflow now runs directly in Python (`ADR-012`).
+- See [Status & Validierung](docs/status_und_validierung.md) and [Entscheidungen](docs/entscheidungen_und_offene_fragen.md).
