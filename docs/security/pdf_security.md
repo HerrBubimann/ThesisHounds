@@ -94,6 +94,24 @@ AppContainer-/seccomp-/Netznamespace-/Hostfirewallabnahme, kein Antivirusnachwei
 Die vorhandenen internen Compose-Netze und Egressrichtlinien ersetzen diese
 ausstehende Worker-/Zielhostgrenze nicht. Daher keine Freigabe privater Dateien.
 
+### Studiengangs- und Jahrgangserkennung
+
+`assessments/study_detection.py` (`study-detection.v1`) liest nach dem Strukturieren
+ausschließlich die Deckblattseiten 1–2 desselben extrahierten Texts. Feste Regeln
+ohne Modell, Netz oder Logausgabe. Jahrgang und Kurs zählen nur in Feldform
+(Bezeichnung am Zeilenanfang, danach nur der Wert); Sätze im Deckblatt, die einen
+Jahrgang erwähnen, sind keine Evidenz. Jahreszahlen in Abgabe-, Datums- und
+Bearbeitungszeilen werden als Abgabejahr geführt und nie als Jahrgang übernommen.
+Widersprüche, unbekannte Studiengänge, nicht unterstützte Jahrgänge, ein Jahrgang
+nach dem Abgabejahr oder ein textloses Titelblatt ergeben keinen Wert und
+erzwingen eine manuelle Auswahl. Nur `HIGH` darf das Formular vorbelegen.
+Die Antwort `study_detection` enthält Seite, Offsets, Regelart und Status, aber
+keinen Dokumenttext; Fundstellen werden über die ACL-geschützte Dokumentroute
+aufgelöst. Das Ergebnis geht in `preview_sha256` ein. Ein Profil wird nur
+vorgeschlagen, wenn genau ein institutionelles Profil für Studiengang, Jahrgang und
+Arbeitstyp eine gültige menschliche Freigabe (`InstitutionalRegistry.approved`) hat;
+mitgelieferte Profile sind `CANDIDATE`, daher derzeit nie ein Vorschlag.
+
 ### Original und Belegkette
 
 `services/document_store.py` speichert akzeptierte Originalbytes unverändert,

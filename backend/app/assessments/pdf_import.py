@@ -12,6 +12,12 @@ from uuid import uuid4
 
 from app.assessments.provenance import content_digest
 from app.assessments.schemas import AssessmentRequest
+from app.assessments.study_detection import (
+    StudyDetection,
+    compare_selection,
+    detect_study,
+    suggest_profile,
+)
 from app.llm.errors import LLMError
 from app.schemas.domain import StrictModel, now
 from app.services.context_management import LocalContextIndex
@@ -79,6 +85,8 @@ class PDFImportResponse(StrictModel):
     sections: list[ImportSection]
     chunks: list[ImportChunk]
     history: list[ImportEvent]
+    # Cover-page proposal for program, cohort and profile; offsets only, never text.
+    study_detection: StudyDetection | None = None
 
 
 @dataclass
@@ -103,6 +111,7 @@ class PDFImport:
     preview_hash: str | None = None
     assessment_id: str | None = None
     summary: dict = field(default_factory=dict)
+    detection: StudyDetection | None = None
 
 
 ERROR_MESSAGES = {
@@ -244,6 +253,7 @@ class PDFImportWorkflow:
                 )
                 if document.sperrvermerk.detected:
                     raise ValueError("PDF_SECURITY_OR_PARSER_REJECTED")
+                job.detection = self.study_detection(job, pages, statuses)
                 self.import_event(job, "PREPARING")
                 # Same full-document index used by AI review, without identity masking for preview.
                 # Synchronous bounded preparation leaves no copies in detached cancelled threads.
@@ -290,6 +300,19 @@ class PDFImportWorkflow:
             )
             self.import_event(job, "FAILED")
 
+    def study_detection(self, job, pages, statuses):
+        detection = detect_study(pages, statuses)
+        return detection.model_copy(
+            update={
+                "profile_suggestion": suggest_profile(
+                    self.academic.registry, detection, job.request.work_type
+                ),
+                "selection_mismatch": compare_selection(
+                    detection, job.request.program, job.request.cohort
+                ),
+            }
+        )
+
     def import_status(self, key):
         job = self.import_job(key)
         document = job.document
@@ -317,6 +340,7 @@ class PDFImportWorkflow:
             "sections": job.sections,
             "chunks": job.chunks,
             "history": job.history,
+            "study_detection": job.detection,
         }
 
     def import_document(self, key):
@@ -333,6 +357,7 @@ class PDFImportWorkflow:
                 "profile": job.profile_hash,
                 "request": job.request.model_dump(),
                 "chunks": job.chunks,
+                "study_detection": job.detection.model_dump(mode="json") if job.detection else None,
             }
         )
 
@@ -364,6 +389,7 @@ class PDFImportWorkflow:
         job.attempt += 1
         job.error, job.document, job.preview_hash = None, None, None
         job.sections, job.chunks, job.processed, job.total = [], [], 0, 0
+        job.detection = None
         self.import_event(job, "QUEUED")
         self.tasks[key] = asyncio.create_task(self.process_pdf(job))
         return self.import_status(key)
