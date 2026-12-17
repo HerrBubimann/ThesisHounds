@@ -27,16 +27,15 @@ PROGRAM_NAMES = {
     ),
     "wirtschaftsinformatik": (r"wirtschaftsinformatik",),
 }
-# ASSUMPTION (unverified, see docs/stakeholders/open_questions.md): letters at the end of
-# a course prefix name the program, e.g. "WDS23A" or "MOS-WWI24B". Course-code evidence
-# therefore never reaches HIGH confidence on its own.
 COURSE_PROGRAM_SUFFIX = {"DS": "data_science_ai", "WI": "wirtschaftsinformatik"}
-# Confirmed by the project team from the DHBW Mosbach cover template (17.12.2026):
-# "Matrikelnummer, Kurs   <Matrikelnummer>, MOS-DS24" = campus, program and cohort.
-# Only this exact campus-program-year form is a HIGH-confidence course code.
-KURS_LABEL = re.compile(r"(?i)\bkurs\b")
-TEMPLATE_COURSE = re.compile(r"\b[A-Z]{2,4}-(?P<prefix>DS|WI)(?P<year>\d{2})\b")
-TEMPLATE_VALUE_LINE = re.compile(r"^\s*(?:\d{4,10}\s*,?\s*)?[A-Z]{2,4}-(?:DS|WI)\d{2}\s*$")
+# Confirmed by the project team (17.12.2026): behind the "Kurs" label the program code
+# DS or WI is followed by the two-digit cohort year. Prefixes and a course letter vary,
+# e.g. "DS24", "WDS24", "MOS-DS24", "MOS-WDS24A", "WWI23", also after the
+# matriculation number ("Matrikelnummer, Kurs   <Matrikelnummer>, MOS-DS24").
+KURS_LABEL = re.compile(r"(?i)\bkurs(?:bezeichnung)?\b")
+_KURS_CODE = r"(?:[A-Z]{2,4}-)?[A-Z]{0,3}?(?P<prefix>DS|WI)[\s\-]?(?P<year>\d{2})[A-Z]?\d?"
+TEMPLATE_COURSE = re.compile(r"\b" + _KURS_CODE + r"\b")
+TEMPLATE_VALUE_LINE = re.compile(r"^\s*(?:\d{4,10}\s*,?\s*)?" + _KURS_CODE + r"\s*$")
 
 # A field ("Studiengang: ...") or the DHBW cover phrase "... des Studienganges ...".
 PROGRAM_LABEL = re.compile(

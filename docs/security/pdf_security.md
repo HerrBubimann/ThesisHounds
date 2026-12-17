@@ -101,8 +101,11 @@ ausschließlich die Deckblattseiten 1–2 desselben extrahierten Texts. Feste Re
 ohne Modell, Netz oder Logausgabe. Jahrgang und Kurs zählen nur in Feldform
 (Bezeichnung am Zeilenanfang, danach nur der Wert); Sätze im Deckblatt, die einen
 Jahrgang erwähnen, sind keine Evidenz. Die Mosbacher Deckblattzeile
-„Matrikelnummer, Kurs … 999999, MOS-DS24“ (auch mit dem Wert in der Folgezeile)
-gilt als sichere Kursangabe für Studiengang und Jahrgang; die Fundstelle umfasst nur
+„Matrikelnummer, Kurs … 999999, MOS-DS24“ (auch mit dem Wert in der Folgezeile) und
+jede Kursangabe hinter „Kurs“ mit `DS` oder `WI` plus zweistelliger Jahreszahl
+(z. B. `DS24`, `WDS24`, `MOS-WDS24A`, `WWI23`) gelten als sichere Angabe für
+Studiengang und Jahrgang; Kurse ohne DS/WI erfordern die manuelle Studiengangswahl.
+Die Fundstelle umfasst nur
 den Kurs, nie die Matrikelnummer. Jahreszahlen in Abgabe-, Datums- und
 Bearbeitungszeilen werden als Abgabejahr geführt und nie als Jahrgang übernommen.
 Widersprüche, unbekannte Studiengänge, nicht unterstützte Jahrgänge, ein Jahrgang

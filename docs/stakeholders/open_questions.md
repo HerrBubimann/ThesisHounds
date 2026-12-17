@@ -7,7 +7,7 @@ institutionellen Beschluss und keine Rechtsprüfung.
 
 | Entscheidung / benötigter Nachweis | Zuständigkeit zur Bestätigung | Verhalten bis zur Klärung |
 |---|---|---|
-| Abweichende Kursbezeichnungen außerhalb der Deckblattzeile „Matrikelnummer, Kurs … MOS-DS24“ (vom Projektteam am 17.12.2026 für DS-Projektarbeiten bestätigt; WI analog angenommen) und Zuordnung Studiengang/Jahrgang/Arbeitstyp → Bewertungsprofil | Studiengangsleitung, Prüfungsamt | Nur `Campus-DS/WI+Jahr` hinter „Kurs“ ist `HIGH`; andere Kurscodes nur `MEDIUM` mit manueller Auswahl; ohne freigegebenes Profil kein Profilvorschlag |
+| Zuordnung Studiengang/Jahrgang/Arbeitstyp → Bewertungsprofil; Kursschema (vom Projektteam am 17.12.2026 bestätigt: hinter „Kurs“ `DS`/`WI` plus zweistellige Jahreszahl, Präfix und Kursbuchstabe variieren) noch durch Studiengangsleitung zu bestätigen | Studiengangsleitung, Prüfungsamt | Kurse ohne DS/WI erfordern manuelle Studiengangswahl; ohne freigegebenes Profil kein Profilvorschlag |
 | Autoritativer DHBW-Gutachtenbogen 2020/2023, PA1/PA2/BA-Niveaus und Kriterienfassung | Prüfungsamt, Studiengang, Fachgutachter | 126-Fragen-Katalog und institutionelle Profile bleiben Entwürfe |
 | Gewichte, Quellen-/Umfangsregeln, Schwellen, K.o.-Definitionen und MENSCH-Scope, insbesondere Eigenständigkeit | Fach-/Regelverantwortliche | Keine automatische Aggregation, KI-Note oder Eigenständigkeitsfeststellung |
 | Geltende StuPrO/Übergangsregel für DS23/24/25 und WI-/Palleduhn-Original | Prüfungsamt, Studiengang, Dokumentinhaber | Keine Gleichsetzung mit anderen Standorten oder öffentlich ähnlich benannten Formularen |

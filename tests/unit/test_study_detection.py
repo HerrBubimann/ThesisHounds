@@ -162,13 +162,34 @@ def test_template_course_needs_the_kurs_label():
     assert result.program.status == result.cohort.status == "MISSING"
 
 
-def test_course_code_alone_is_only_medium_confidence():
-    result = detect("Kurs: MOS-WWI24B\nProjektarbeit 2")
-    assert result.program.value == "wirtschaftsinformatik"
-    assert result.program.confidence == "MEDIUM"
-    assert result.cohort.value == "WI24"
-    assert result.cohort.confidence == "MEDIUM"
+@pytest.mark.parametrize(
+    "line,program,cohort,span",
+    [
+        ("Kurs: DS24", "data_science_ai", "DS24", "DS24"),
+        ("Kurs: WDS24", "data_science_ai", "DS24", "WDS24"),
+        ("Kurs WDS24A", "data_science_ai", "DS24", "WDS24A"),
+        ("Kursbezeichnung: MOS-WDS24B", "data_science_ai", "DS24", "MOS-WDS24B"),
+        ("Kurs: DS 24", "data_science_ai", "DS24", "DS 24"),
+        ("Kurs: WWI23", "wirtschaftsinformatik", "WI23", "WWI23"),
+        ("Kurs: MOS-WI25", "wirtschaftsinformatik", "WI25", "MOS-WI25"),
+        ("Matrikelnummer, Kurs 999999, WDS24", "data_science_ai", "DS24", "WDS24"),
+    ],
+)
+def test_course_variants_with_ds_or_wi_and_year(line, program, cohort, span):
+    cover = "Projektarbeit 2\n" + line
+    result = detect(cover)
+    assert (result.program.value, result.program.confidence) == (program, "HIGH")
+    assert (result.cohort.value, result.cohort.confidence) == (cohort, "HIGH")
+    (evidence,) = result.cohort.evidence
+    assert cover[evidence.start : evidence.end] == span
+
+
+def test_course_code_without_ds_or_wi_needs_manual_program():
+    result = detect("Kurs: TINF24\nProjektarbeit 2")
+    assert result.program.status == "MISSING"
+    assert result.cohort.value is None
     assert result.cohort.requires_manual_selection
+    assert "PROGRAM_UNRESOLVED" in result.cohort.reasons
 
 
 def test_body_pages_are_ignored():

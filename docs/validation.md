@@ -9,14 +9,14 @@ und in `preview_sha256`. Synthetische Deckblatt-PDFs über `tests/fixtures/pdf_i
 
 | Prüfung | Tatsächliches Ergebnis |
 |---|---|
-| Gesamtlauf mit Coverage (Linux, Python 3.12) | **1649 bestanden, 0 Fehlschläge, 1 Skip** (lokaler Node/citeproc fehlt), **85,9 %**; 537 s |
-| Neue Tests | `tests/unit/test_study_detection.py` 26, `tests/integration/test_pdf_study_detection.py` 9; `study_detection.py` 97,9 % |
+| Gesamtlauf mit Coverage (Linux, Python 3.12) | **1657 bestanden, 0 Fehlschläge, 1 Skip** (lokaler Node/citeproc fehlt), **85,9 %**; 517 s |
+| Neue Tests | `tests/unit/test_study_detection.py` 34, `tests/integration/test_pdf_study_detection.py` 9; `study_detection.py` 98,0 % |
 | Ruff-Lint / Formatprüfung | bestanden |
 | Dokumentationsprüfung | 111 Dateien, 502 lokale Links, 0 Probleme |
 
-Abgedeckt: Mosbacher Deckblattzeile „Matrikelnummer, Kurs … MOS-DS24“ (einzeilig und zweispaltig, Fundstelle ohne Matrikelnummer), eindeutige Angaben, fehlende Angaben, Abgabejahr ≠ Jahrgang,
+Abgedeckt: Mosbacher Deckblattzeile „Matrikelnummer, Kurs … MOS-DS24“ (einzeilig und zweispaltig, Fundstelle ohne Matrikelnummer), Kursvarianten `DS24`/`WDS24`/`WDS24A`/`MOS-WDS24B`/`WWI23`/`MOS-WI25`, eindeutige Angaben, fehlende Angaben, Abgabejahr ≠ Jahrgang,
 widersprüchliche Jahreszahlen, Jahrgang nach Abgabe, unbekannter Studiengang,
-nicht unterstützter Jahrgang, Kurscode allein (`MEDIUM`), Fließtextseiten ignoriert,
+nicht unterstützter Jahrgang, Kurs ohne DS/WI (manuelle Studiengangswahl), Fließtextseiten ignoriert,
 textloses Titelblatt, Injektionssatz, Abweichung zur Formularauswahl,
 Profilvorschlag nur bei genau einem freigegebenen Profil, Bindung an
 `preview_sha256` und keine Dokumentinhalte im Log. Nicht geprüft: echte
