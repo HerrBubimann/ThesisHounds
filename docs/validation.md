@@ -1,5 +1,102 @@
 # Tatsächlich ausgeführte Validierung
 
+## HPC-Modus: Modelldienst auf Abruf — 15.12.2026
+
+Ausgangscommit `0a9a6e2`, Arbeitskopie geändert. Umfang: `run_dev.py --inference hpc`,
+`HPCServingSession`, `hpc_run.py serve-*`/`trust`, Jobskript `hpc_vllm_serve.sh`,
+Remote-Attestierung im `VLLMProvider`, `LLMGateway.hold()`, Statusanzeige mit Embargo
+sowie Konfiguration außerhalb des Repositorys. Freigabegates, Human-First und
+Response-Modelle der Bewertungen sind unverändert. Alle Daten sind synthetisch.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Vollständiges pytest mit Coverage (Windows) | **1609 bestanden, 0 Fehlschläge, 16 Skips** (8 bisherige, 8 neue Jobskripttests nur unter Linux), **84,4 %** Coverage |
+| Baseline vor der Änderung | 1550 bestanden, 8 Skips |
+| Neue Tests | `test_hpc_serve.py` 26 (inklusive Quoting-Regression), `test_hpc_serving_session.py` 13, `test_hpc_vllm_provider.py` 8, `test_hpc_serving_api.py` 2, HPC-Fälle in `test_run_dev.py` und `test_frontend.py` |
+| Ruff-Lint / Formatprüfung | bestanden; 452 Dateien formatiert |
+| Dokumentationsprüfung | 111 Dateien, 501 lokale Links, 0 Probleme |
+| Jobskripttests auf dem Cluster (CPU-Job auf `epyc01`, gefälschte `vllm`/`nvidia-smi`) | **8/8 bestanden** in 18 s; Testverzeichnis danach entfernt |
+| Probejob 3117 (GPU-Partition) | SSH über `slurmfront` zu `epyc01` während des eigenen Jobs möglich; A100 80 GB, 0 MiB belegt, Treiber 620.70.10; Job beendet |
+| Probejob 3118 | Windows OpenSSH 9.5 leitet `127.0.0.1` per ProxyCommand an einen Unix-Socket auf dem Knoten weiter (synthetischer HTTP-Server); Job beendet |
+| `trust` gegen den echten Cluster | Login- und Knotenschlüssel gepinnt; falscher Fingerprint abgewiesen |
+| `serve-check --json` | Login OK, Partition `up idle`, Knoten `epyc01` vertraut, Engine und Modell `MISSING` |
+| `serve-start` ohne installierte Engine (Job 3120, Limit 5 min) | Job endet sofort mit `FAILED ENGINE_MISSING` und deutschem Grund; kein Job in `squeue`, Sitzungsschlüssel gelöscht |
+
+Gefundene und behobene Fehler: Git-for-Windows-`ssh` lehnt Werte in Anführungszeichen
+auf der Kommandozeile ab (`invalid quotes`), deshalb werden Pfade nur noch bei
+Leerzeichen gequotet. Fehler aus `serve-*` erschienen als Traceback, weil
+`hpc_run.py` als `__main__` eine zweite `HpcError`-Klasse hatte. Beides ist im
+echten Clusterlauf erneut geprüft.
+
+### Nachtrag 16.12.2026: echte Inferenz auf `epyc01`
+
+Nach Zustimmung installiert: vLLM 0.34.0 (torch 2.14.0, Python 3.13) und `Qwen/Qwen3-8B`
+in Revision `b968826d…`. Die SHA-256 aller sechs LFS-Dateien stimmen mit Hugging Face
+überein. Getestet über `hpc_run.py serve-*` und den Tunnel, alle Eingaben synthetisch.
+Die vollständige Suite nach der Korrektur: **1610 bestanden, 16 Skips, 84,4 %** Coverage;
+Ruff und Dokumentationsprüfung ohne Befund.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Job 3127 | Version, `--uds`, GPU-Speicher und Prüfsummen bestanden; danach `FAILED ENGINE_EXITED`: FlashInfer-Sampler-JIT scheitert an nvcc/CUDA-Headern. Behoben mit `VLLM_USE_FLASHINFER_SAMPLER=0` plus Regressionstests |
+| Job 3128 | Einreichung bis `READY` in 1:50 min (Laden 15,27 GiB in 7,1 s; KV-Cache 35 GiB bei Auslastung 0,65) |
+| Remote-Attestierung | 12 Dateien, identisch mit dem Manifest des Registry-Entwurfs; Root `~/thesishounds/models/qwen3-8b` im Cluster-Home |
+| Authentisierung über den Tunnel | ohne Schlüssel 401, falscher Schlüssel 401 |
+| Synthetische Extraktion (JSON, Temperatur 0, ohne Thinking) | 200, `{"anzahl_unternehmen": 3, "anzahl_interviews": 12}` korrekt, 1,2 s bzw. 0,7 s, `float16` |
+| 4 parallele Anfragen (`--max-num-seqs 2`) | alle 200; je zwei in 1,4 s und 2,5 s, gesamt 2,6 s |
+| Verbindungsabbruch (Tunnel beendet) | lokal sofort `ConnectError` (Backend: 503 und Neuverbindung); Job bleibt `READY`; neuer Tunnel liefert wieder 200 |
+| Leerlauf | ohne Nutzungsmarke nach 5 min `STOPPED IDLE_TIMEOUT`; kein Job in `squeue`, Schlüssel- und Socketverzeichnis entfernt |
+| Inhaltslogs | `vllm-3128.log` enthält keinen der Prompttexte |
+
+Der Registry-Eintrag `qwen3_hpc` ist seit 16.12.2026 freigegeben (Prüfer und Zeitpunkt
+stehen im externen Eintrag) und besteht `vllm_approved()` und `require_pilot_artifacts`.
+Externe Konfiguration, `serving.env`, Profil `pa1-hpc-pilot`
+und ein synthetisches zweiseitiges Dokument (`PUBLIC_PILOT_REGISTERED`) sind angelegt.
+
+### Nachtrag 17.12.2026: voller App-Pfad mit echtem Job
+
+`run_dev.py --inference hpc`, Bewertung über die lokale API mit synthetischer
+Erstbewertung; zur Fehlersuche derselbe Pfad im Prozess (`create_app`, nur interne
+Fehlercodes ausgegeben, keine Inhalte).
+
+| Lauf | Tatsächliches Ergebnis |
+|---|---|
+| Job 3129 (16.12.) und 3145 (17.12.) | `FAILED GPU_MEMORY_INSUFFICIENT`: fremder Ollama-Dienst außerhalb von SLURM belegt 33,8 GB, frei 47 333 MiB, benötigt 53 248 MiB. App zeigt `REVIEW_MODEL_UNAVAILABLE` und den Grund. Joblog nennt die Werte jetzt (neue Testzeile). Budget nicht gesenkt |
+| Kontext 8192 | `REVIEW_INVALID_REQUEST`: Gateway reserviert 8364 Input-Tokens (1 pro Byte), real waren es 1007. Abhilfe: Job `--max-model-len 32768`, Registry `context_length: 32768`; Batch-/Container-Profil bleibt 8192 |
+| Ausgabe 1024 Tokens | `REVIEW_MODEL_ERROR`: Direkter Nachlauf der mitgeschnittenen Anfrage ergab `finish_reason=length` bei 1024; mit 4096: 3542 Tokens, 83 s, gültiges JSON. Abhilfe: Batch-Budget = `max_output_tokens` × Kriterien, begrenzt durch den Restkontext, mindestens 1024 (hier 6144) |
+| Doppelte Kriterien | `INCOMPLETE_MANDATORY_COVERAGE`: 6 Beobachtungen (je Kriterium zwei), auch mit einem Prompthinweis noch einmal live (Fall `33336db6`, Diagnoselauf bestätigt). Abhilfe: Ausgabeschema je Profil mit genau einem Pflichtfeld je Kriterien-ID (`batch_observations_type`, `additionalProperties: false`, inline statt `$ref`: 3954 statt 3984 Bytes, weil die CI-Labormatrix nur 6 Token Reserve hatte). Prompt wieder im ursprünglichen Wortlaut; Abdeckungsprüfung unverändert |
+| Job 3144, voller Ablauf | KI-Prüfung `COMPLETED` nach 121 s (Jobstart eingeschlossen, Modellaufruf 17,7 s); Freigabe, Vergleich, Belegabruf, menschliche Entscheidungen, Abschluss, Provenienz und Löschen erfolgreich. Statusanzeige vor Freigabe `HIDDEN`, danach `READY`, attestiert |
+| Ergebnisqualität | alle drei KI-Befunde `NOT_ASSESSABLE` mit `MANUAL_REVIEW_REQUIRED`, ohne Seite und Zitat; der Belegabruf meldet keinen Treffer. Fachlich nicht aussagekräftig |
+| Jobtest unter Linux | `test_hpc_serve_job.py` auf dem Login-Knoten: 8 von 8 bestanden |
+| Mit Schema, im Prozess und über `run_dev` | je 3 Beobachtungen, eine pro Kriterium; `COMPLETED` nach 122 s bzw. 126 s; voller Ablauf bis Abschluss und Löschen erfolgreich |
+| Fallansicht | Nach `REVIEW_MODEL_UNAVAILABLE` im Livelauf sah man nur die allgemeine Meldung; jetzt zusätzlich der aktuelle Fehlergrund des Clusterdienstes (6 neue Frontendfälle) |
+| Suite | **1625 bestanden, 16 Skips, 84,4 %**; Ruff ohne Befund |
+
+Offen bleiben die Bestätigung der Fingerprints durch den
+Administrator, die Klärung der GPU-Mitnutzung und das Verhalten von Qwen3 in
+`float16` bei längeren Ausgaben. Bandit ist lokal nicht installiert, ein Linux-CI-Lauf
+wurde nicht gestartet.
+
+### Nachtrag 17.12.2026: Review-Korrekturen
+
+Nur lokal mit synthetischen Fakes; kein neuer Clusterlauf.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Neuverbindung | Vorher endete der Wächter nach dem ersten gescheiterten Versuch als `FAILED` und reichte bei beendetem Job einen neuen ein. Jetzt öffnet er nur den Tunnel zum laufenden Job neu (2, 4, 8, 16, 30 s), ohne neuen Job, und meldet zuletzt `HPC_CONNECTION_LOST` mit Ursache. 3 neue Sitzungstests |
+| Abbruch beim Start | Vorher blieb der Status nach Workflow-Timeout oder Abbruch auf `QUEUED`/`LOADING` stehen. Jetzt „Start abgebrochen“, der nächste Aufruf übernimmt den Job ohne neue Einreichung. 1 neuer Sitzungstest |
+| Stop-Endpunkt | zieht einen wartenden Vorstart zurück (vorher immer 409); während des Embargos immer gleiche Antwort `HPC_SERVING_CONTROL_EMBARGOED`; ohne `process`-Recht 403. 3 neue API-Tests |
+| Aufräumen | Clusterjob wird auch freigegeben, wenn das Herunterfahren der Runtime scheitert; `run_dev.py` meldet ein gescheitertes `serve-stop` (VPN weg, Timeout) statt mit Traceback zu enden. 1 API-Test, 3 `run_dev`-Fälle |
+| Konfiguration | `HPC_TIME_LIMIT` über 10 h wird schon beim Start abgewiesen; ungenutztes `VLLMProvider.prepare()` entfernt |
+| Vollständiges pytest mit Coverage (Windows) | **1636 bestanden, 16 Skips, 84,5 %** (`hpc_serving.py` 80,8 %) |
+| Ruff-Lint / Formatprüfung | bestanden |
+| Dokumentationsprüfung | 111 Dateien, 506 lokale Links, 0 Probleme |
+
+Nicht geändert: Das Jobskript (`hpc_vllm_serve.sh`) übergibt den Sitzungsschlüssel noch
+als Argument von `env -i`, ist also bis zum `exec` kurz in der Prozessliste des Knotens
+sichtbar. Der Socket in einem 0700-Verzeichnis schützt den Dienst weiter. Eine Änderung
+erfordert einen erneuten Jobskripttest unter Linux.
+
 ## Frontendüberarbeitung und lokaler Startbefehl — 14.12.2026
 
 Ausgangscommit `a4d55e1`, Arbeitskopie geändert. Umfang: Seitenköpfe,

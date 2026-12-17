@@ -9,7 +9,7 @@ from frontend.api_client import BackendError, request_backend
 from frontend.design import assessment_phase, empty_state, label, meta_line, next_step
 from frontend.design import status_badges as badges
 from frontend.evidence import document_reader, review_explorer
-from frontend.navigation import PILOT_ENGINES, close_assessment
+from frontend.navigation import PILOT_ENGINES, close_assessment, hpc_failure_reason
 from frontend.report_export import draft_html
 from frontend.retention import render_retention
 from frontend.revision_editor import revision_editor, submit_change
@@ -26,6 +26,8 @@ from frontend.viewmodels import (
 )
 
 BASE = "/api/v1/assessments"
+# Failures where the cluster service state (HPC mode) usually names the cause.
+SERVICE_FAILURE_CODES = frozenset({"REVIEW_MODEL_UNAVAILABLE", "REVIEW_TIMEOUT"})
 ASSESSABILITY_LABELS = {
     "APPLICABLE": "Anwendbar",
     "NOT_APPLICABLE": "Nicht anwendbar",
@@ -121,6 +123,8 @@ def render_workflow_stage(path, record):
     if record["ai_state"] == "FAILED":
         failure = record.get("failure") or {}
         st.error(review_failure_message(failure.get("code")))
+        if failure.get("code") in SERVICE_FAILURE_CODES and (reason := hpc_failure_reason()):
+            st.warning("Aktueller Zustand des Modelldienstes auf dem Cluster: " + reason)
         st.caption("Nach Klärung der Ursache eine neue Begutachtung anlegen.")
         if failure.get("id"):
             st.caption("Fehlerreferenz: " + failure["id"])

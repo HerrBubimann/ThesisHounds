@@ -163,3 +163,141 @@ def test_stop_kills_a_process_that_ignores_termination(monkeypatch):
     monkeypatch.setattr(run_dev, "os", SimpleNamespace(name="nt"))
     run_dev.stop(Stubborn())
     assert killed == [True]
+
+
+# --------------------------------------------------------------------- HPC mode
+
+SERVING = (
+    "# synthetic external pilot settings\n"
+    "CONFIG_DIR=C:/ApprovedPilot/config\n"
+    "PILOT_MODEL_ID=qwen\n"
+    "PILOT_PROFILE_ID=pa1-example\n"
+    "PILOT_DOCUMENT_DIR=C:/ApprovedPilot/documents\n"
+    "HPC_IDLE_MINUTES=15\n"
+)
+
+
+def check_result(state=None, code=0, stderr=""):
+    state = state or {
+        "login": "OK",
+        "engine": "OK",
+        "model": "OK",
+        "partition": "up idle",
+        "trusted_nodes": ["epyc01"],
+    }
+    return SimpleNamespace(returncode=code, stdout=run_dev.json.dumps(state) + "\n", stderr=stderr)
+
+
+def hpc_launcher(monkeypatch, tmp_path, *, check=None):
+    started, stopped = launcher(monkeypatch)
+    path = tmp_path / "serving.env"
+    path.write_text(SERVING, encoding="utf-8")
+    calls = []
+
+    def run(command, **kwargs):
+        calls.append((command, kwargs))
+        return check or check_result()
+
+    environ = {"THESISHOUNDS_SERVING_ENV": str(path), "VLLM_AUTH_TOKEN": "stale-env-token"}
+    return started, stopped, calls, run, environ
+
+
+def test_serving_file_must_be_outside_repo_complete_and_allowlisted(tmp_path):
+    with pytest.raises(ValueError, match="Repository"):
+        run_dev.load_serving(run_dev.ROOT / "serving.env")
+    with pytest.raises(ValueError, match="fehlt"):
+        run_dev.load_serving(tmp_path / "missing.env")
+    path = tmp_path / "serving.env"
+    path.write_text(SERVING + "INFERENCE_MODE=mock\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="INFERENCE_MODE"):
+        run_dev.load_serving(path)
+    path.write_text("CONFIG_DIR=x\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="PILOT_MODEL_ID"):
+        run_dev.load_serving(path)
+    path.write_text(SERVING, encoding="utf-8")
+    assert run_dev.load_serving(path)["HPC_IDLE_MINUTES"] == "15"
+
+
+def test_hpc_mode_checks_the_cluster_and_gives_the_key_only_to_the_backend(monkeypatch, tmp_path):
+    started, _, calls, run, environ = hpc_launcher(monkeypatch, tmp_path)
+
+    def interrupt(_):
+        raise KeyboardInterrupt
+
+    assert (
+        run_dev.main(["--inference", "hpc"], python="py", environ=environ, pause=interrupt, run=run)
+        == 0
+    )
+    (_, backend, _), (_, frontend, _) = started
+    assert backend["INFERENCE_MODE"] == "local_pilot" and backend["VLLM_HPC_SERVING"] == "true"
+    assert backend["VLLM_BASE_URL"] == "http://127.0.0.1:8001"
+    assert backend["VLLM_AUTH_TOKEN"] != "stale-env-token" and len(backend["VLLM_AUTH_TOKEN"]) >= 32
+    assert backend["PILOT_PROFILE_ID"] == "pa1-example" and backend["HPC_IDLE_MINUTES"] == "15"
+    assert "VLLM_AUTH_TOKEN" not in frontend or frontend["VLLM_AUTH_TOKEN"] == "stale-env-token"
+    assert frontend["INFERENCE_MODE"] == "mock"  # the UI process never talks to a model
+    actions = [command[2] for command, _ in calls]
+    assert actions == ["serve-check", "serve-stop"]
+    assert all(kwargs["env"]["TH_HPC_NO_NOTIFY"] == "1" for _, kwargs in calls)
+
+
+@pytest.mark.parametrize(
+    "check,fragment",
+    [
+        (check_result(code=2, stderr="[FEHLER] slurmfront ist nicht erreichbar"), "erreichbar"),
+        (check_result({"engine": "MISSING", "model": "OK", "trusted_nodes": ["epyc01"]}), "vLLM"),
+        (check_result({"engine": "OK", "model": "MISSING", "trusted_nodes": ["epyc01"]}), "Modell"),
+        (check_result({"engine": "OK", "model": "OK", "trusted_nodes": []}), "trust --node"),
+    ],
+)
+def test_hpc_mode_refuses_to_start_when_the_cluster_is_not_ready(
+    monkeypatch, tmp_path, capsys, check, fragment
+):
+    started, _, calls, run, environ = hpc_launcher(monkeypatch, tmp_path, check=check)
+    assert run_dev.main(["--inference", "hpc"], python="py", environ=environ, run=run) == 2
+    assert not started and [c[0][2] for c in calls] == ["serve-check"]
+    assert fragment in capsys.readouterr().err
+
+
+def test_hpc_mode_needs_the_tunnel_port_and_its_configuration(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(run_dev, "port_in_use", lambda port: port == 8001)
+    monkeypatch.setattr(run_dev, "start", lambda *args: pytest.fail("must not start"))
+    assert run_dev.main(["--inference", "hpc"]) == 2
+    assert "8001" in capsys.readouterr().err
+    monkeypatch.setattr(run_dev, "port_in_use", lambda port: False)
+    environ = {"THESISHOUNDS_SERVING_ENV": str(tmp_path / "absent.env")}
+    assert run_dev.main(["--inference", "hpc"], environ=environ) == 2
+    assert "nicht konfiguriert" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    "outcome",
+    [
+        run_dev.subprocess.TimeoutExpired(["serve-stop"], 60),  # VPN dropped at exit
+        FileNotFoundError("python"),
+        SimpleNamespace(returncode=2, stdout="", stderr="[FEHLER] SSH"),
+    ],
+)
+def test_failed_cluster_release_on_exit_is_reported_not_raised(
+    monkeypatch, tmp_path, capsys, outcome
+):
+    started, stopped, _, _, environ = hpc_launcher(monkeypatch, tmp_path)
+    actions = []
+
+    def run(command, **_kwargs):
+        actions.append(command[2])
+        if command[2] == "serve-check":
+            return check_result()
+        if isinstance(outcome, BaseException):
+            raise outcome
+        return outcome
+
+    def interrupt(_):
+        raise KeyboardInterrupt
+
+    assert (
+        run_dev.main(["--inference", "hpc"], python="py", environ=environ, pause=interrupt, run=run)
+        == 0
+    )
+    assert actions == ["serve-check", "serve-stop"] and len(stopped) == 2
+    error = capsys.readouterr().err
+    assert "endet nach der Leerlaufzeit selbst" in error and "serve-stop" in error

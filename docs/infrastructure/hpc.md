@@ -5,13 +5,15 @@
 > Betriebshinweis: Die aktuellen Kriterien-/Formularverbesserungen ändern keine Engine-, GPU- oder Clusterfreigabe. Die unten dokumentierte Konfiguration bleibt von echter Zielhost- und Modellabnahme getrennt.
 <!-- /documentation-review -->
 
-Stand **02.12.2026**. `infrastructure/scripts/hpc_run.py` führt Batch-Jobs auf dem
+Stand **17.12.2026**. `infrastructure/scripts/hpc_run.py` führt Batch-Jobs auf dem
 SLURM-Cluster aus. Grundlage ist die HPC-Doku (GitLab-Wiki `auch/hpc-doku`).
 Der Cluster verbietet dauerhaft laufende Server-Prozesse. Das Werkzeug startet nur
 Jobs, die sich selbst beenden (Benchmarks, Auswertungen, Inferenz-Batches). Bei
-`infer` läuft eine Engine ausschließlich während des Jobs auf Loopback. Auch diese
-temporären Server benötigen eine Absprache mit dem Clusteradministrator; ein
-App-Server oder dauerhaft erreichbarer Inferenzdienst wird nicht eingerichtet.
+`infer` läuft eine Engine ausschließlich während des Jobs auf Loopback. Der
+[Modelldienst auf Abruf](#modelldienst-auf-abruf) ist ein mit dem
+Clusteradministrator abgestimmter, zeitlich begrenzter Job: Er startet beim ersten
+Modellaufruf und endet nach Leerlauf oder Zeitlimit. Ein App-Server oder dauerhaft
+erreichbarer Inferenzdienst wird nicht eingerichtet.
 
 ## App-Oberfläche (empfohlen)
 
@@ -24,7 +26,7 @@ abrufbar. Die REST-API unter `/api/v1/hpc/jobs` ist über die Swagger-UI
 (`/docs`) dokumentiert.
 
 **Voraussetzung:** Einmalig `hpc_run.py setup` ausführen (siehe unten), damit
-`.env.hpc` mit Benutzername und SSH-Key angelegt ist. Ohne diese Datei zeigt
+`hpc.env` mit Benutzername und SSH-Key außerhalb des Repositorys angelegt ist. Ohne diese Datei zeigt
 die Seite eine Einrichtungswarnung statt des Formulars.
 
 **Jobzustände:** `PENDING → CONNECTING → UPLOADING → SUBMITTED → RUNNING → COMPLETED`
@@ -35,13 +37,40 @@ die Seite eine Einrichtungswarnung statt des Formulars.
 1. Lehre-VPN einrichten ([Anleitung](https://www.mosbach.dhbw.de/mosbach/it-service/neuer-vpn-zugang/)).
 2. HPC-Passwort setzen: <https://vecna.ai.lehre.mosbach.dhbw.de:8443/realms/HPC/account>
    (im VPN, ggf. „Passwort vergessen?“).
-3. `make hpc-setup` bzw. ohne make:
+3. Login-Knoten pinnen, **bevor** `setup` läuft. Alle Verbindungen nutzen
+   `StrictHostKeyChecking=yes`; ohne gepinnten Schlüssel bricht jede Verbindung ab. Den
+   ED25519-Fingerprint vorher beim Administrator bestätigen lassen:
+   `.\.venv\Scripts\python.exe infrastructure/scripts/hpc_run.py trust --fingerprint SHA256:…`
+   Gespeichert wird in `~/.ssh/thesishounds_known_hosts`. Ein abweichender Schlüssel
+   wird abgewiesen, nichts wird still akzeptiert.
+4. `make hpc-setup` bzw. ohne make:
    `.\.venv\Scripts\python.exe infrastructure/scripts/hpc_run.py setup`
-   fragt Benutzername (gespeichert in `.env.hpc`, nicht in Git) und **einmal** das
-   Passwort ab. Danach ist ein eigener SSH-Key (`~/.ssh/thesishounds_hpc_ed25519`)
-   hinterlegt.
+   fragt Benutzername (gespeichert in `%APPDATA%\ThesisHounds\hpc.env` bzw.
+   `$XDG_CONFIG_HOME/thesishounds/hpc.env`, abweichend `THESISHOUNDS_HPC_CONFIG`)
+   und **einmal** das Passwort ab. Danach ist ein eigener SSH-Key
+   (`~/.ssh/thesishounds_hpc_ed25519`) hinterlegt.
+5. Nur für den [Modelldienst auf Abruf](#modelldienst-auf-abruf): Rechenknoten pinnen,
+   gescannt über den Login-Knoten:
+   `hpc_run.py trust --node epyc01 --fingerprint SHA256:…`
 
-Schritt 3 erledigt `run` bei Bedarf auch selbst, wenn es in einem Terminal läuft.
+Schritt 4 erledigt `run` bei Bedarf auch selbst, wenn es in einem Terminal läuft.
+
+### Umstieg für bestehende Batch-Nutzer
+
+Seit Einführung des HPC-Modus (Dezember 2026) gilt für alle, die `hpc_run.py` schon
+vorher genutzt haben:
+
+- **Hostschlüssel:** Früher wurde der Schlüssel von `slurmfront` beim ersten Kontakt
+  still übernommen (`accept-new`, in `~/.ssh/known_hosts`). Jetzt nutzt das Werkzeug eine
+  eigene Datei `~/.ssh/thesishounds_known_hosts` mit `StrictHostKeyChecking=yes`. Bis
+  Schritt 3 ausgeführt ist, scheitern `run`, `infer` und `setup` mit dem Hinweis
+  „kein bestätigter Hostschlüssel“.
+- **Konfiguration:** `.env.hpc` im Checkout wird nur noch gelesen, solange die neue
+  Datei fehlt. Zum Umziehen `HPC_USER` (und ggf. `HPC_HOST`, `HPC_REMOTE_DIR`,
+  `HPC_SSH_KEY`) nach `%APPDATA%\ThesisHounds\hpc.env` übertragen und `.env.hpc`
+  löschen. Schlüssel- und Hostschlüsseldateien im Repository werden abgewiesen.
+- Der SSH-Key `~/.ssh/thesishounds_hpc_ed25519` bleibt gültig; `setup` muss nicht neu
+  laufen.
 
 ## Job per CLI starten
 
@@ -180,6 +209,77 @@ Unter Linux prüft zusätzlich
 die tatsächliche Prozessbereinigung bei Erfolg, Fehler, Zeitüberschreitung und SIGTERM
 sowie Magnitude-Portkonflikte mit synthetischen Engines, ohne Modelle oder GPU.
 
+## Modelldienst auf Abruf
+
+Für den [HPC-Modus](../setup.md#hpc-modus-modellaufrufe-auf-dem-dhbw-cluster) der App.
+Das Backend steuert die Befehle selbst; von Hand dienen sie der Diagnose.
+
+| Befehl | Wirkung |
+|---|---|
+| `serve-check` | Login, vLLM 0.34.0, Modellsnapshot, GPU-Partition und gepinnte Knoten prüfen |
+| `serve-start --model-name <alias>` | Job `th-serve` einreichen (Schlüssel aus `TH_VLLM_API_KEY`), sofern keiner läuft |
+| `serve-status` | Jobzustand, letzter Statuseintrag mit Grund und Prüfsummenergebnis |
+| `serve-lease --job <id>` | Nutzung melden, verlängert die Leerlauffrist |
+| `serve-stop` | eigene `th-serve`-Jobs per `scancel` beenden |
+| `serve-tunnel --node <knoten> --socket <pfad>` | Tunnel `127.0.0.1:8001` → Socket im Vordergrund |
+
+Ablauf im Job (`infrastructure/scripts/hpc_vllm_serve.sh`, `umask 077`):
+
+1. Sitzungsschlüssel lesen und löschen; Engine, Modellpfad, `curl` und `python3` prüfen.
+2. vLLM-Version exakt 0.34.0 und `--uds`-Unterstützung prüfen.
+3. `nvidia-smi`: Mindestens max(`--min-free-mib`, 65 % der Karte) müssen frei sein.
+   Freier, gesamter und benötigter Speicher stehen im Joblog `job-<job>.log`. Auf
+   `epyc01` läuft zeitweise ein fremder Ollama-Dienst außerhalb von SLURM (am 16. und
+   17.12.2026 33,8 GB belegt, 47 333 MiB frei); der Job endet dann mit
+   `GPU_MEMORY_INSUFFICIENT`. Das Budget wird dafür nicht gesenkt; später erneut starten
+   oder mit dem Administrator klären.
+4. SHA-256 aller Snapshotdateien berechnen (Symlinks abgewiesen). Das Backend vergleicht
+   das Ergebnis mit dem freigegebenen `serving_artifact`.
+5. vLLM mit leerer Umgebung (`env -i`), dem Schlüssel nur über `VLLM_API_KEY` und dem
+   Socket in `/tmp/th-serve-<uid>-<job>` (0700) starten; Bereitschaft über `/v1/models`.
+   Profil wie bei `infer`, aber `--max-model-len 32768` (`hpc_serve.HPC_MAX_MODEL_LEN`,
+   natives Fenster von Qwen3-8B): Das Gateway reserviert ein Token pro Promptbyte, und
+   schon eine zweiseitige PA überschreitet 8192. Der Registry-Eintrag nutzt denselben Wert
+   als `context_length`.
+   `VLLM_USE_FLASHINFER_SAMPLER=0` verhindert Kernel-Kompilierung zur Laufzeit. Auf
+   `epyc01` passen nvcc und CUDA-Header des Pakets nicht zusammen, und der Start scheiterte
+   vorher mit `ENGINE_EXITED`.
+6. Ein Wächter beendet den Job, wenn die Nutzungsmarke `HPC_IDLE_MINUTES` lang
+   unverändert bleibt. Beim Ende werden Engine, Socketverzeichnis, Schlüssel und Marke
+   entfernt.
+
+Zustände und Gründe stehen in `~/thesishounds/serve/state-<job>.json`, das Engine-Log
+liegt in `vllm-<job>.log` (beide 0600, nach einem Tag gelöscht). Mögliche Gründe:
+`KEY_MISSING`, `ENGINE_MISSING`, `MODEL_PATH_INVALID`, `MODEL_MISSING`, `CURL_MISSING`,
+`PYTHON_MISSING`, `RUN_DIR_FAILED`, `ENGINE_VERSION_MISMATCH`, `ENGINE_UDS_UNSUPPORTED`,
+`GPU_NOT_VISIBLE`, `GPU_MEMORY_INSUFFICIENT`, `ATTESTATION_FAILED`, `ENGINE_EXITED`,
+`STARTUP_TIMEOUT`, `IDLE_TIMEOUT`, `TIME_LIMIT_OR_CANCELLED`. Die Oberfläche zeigt
+jeweils den deutschen Text aus `hpc_serve.REASONS`.
+
+Verhalten des Backends (`backend/app/services/hpc_serving.py`):
+
+- **Nutzungsmarke:** `serve-lease` jede Minute, solange ein Lauf den Dienst hält oder der
+  letzte Aufruf jünger als `HPC_IDLE_MINUTES` ist. Danach `scancel`; ohne Backend endet
+  der Job über die Marke selbst.
+- **Neuverbindung:** Stirbt der Tunnel, öffnet der Wächter ihn zum **laufenden** Job neu
+  (Wartezeiten 2, 4, 8, 16, 30 s) und reicht dabei nie einen neuen Job ein. Ist der Job
+  inzwischen beendet, wechselt der Status mit dessen Grund auf „aus“. Nach fünf
+  gescheiterten Versuchen: `HPC_CONNECTION_LOST` mit der letzten Ursache.
+- **Abbruch beim Start:** Endet der Workflow-Timeout oder wird der Vorstart abgebrochen,
+  während der Job wartet oder lädt, steht der Status auf „Start abgebrochen“. Der
+  nächste Aufruf übernimmt den Job; sonst zieht der Wächter ihn nach der Leerlaufzeit
+  zurück.
+- **Stop aus der Oberfläche:** Zieht auch einen wartenden Vorstart zurück. Während einer
+  laufenden KI-Prüfung: `HPC_SERVING_IN_USE`. Während einer unveröffentlichten
+  Erstbewertung immer `HPC_SERVING_CONTROL_EMBARGOED`.
+- **Ein Job pro Konto:** Ein fremder `th-serve`-Job desselben Kontos (frühere Sitzung,
+  zweite Instanz) wird ersetzt. Zwei gleichzeitige Instanzen mit demselben HPC-Konto
+  verdrängen sich gegenseitig.
+
+`serve-tunnel` von Hand in PowerShell aufrufen, nicht in Git Bash: Git Bash schreibt das
+Argument `--socket /tmp/...` in einen Windows-Pfad um, und der Befehl lehnt ihn ab. Das
+Backend ist davon nicht betroffen.
+
 ## Ablauf
 
 1. Erreichbarkeit von `slurmfront` prüfen (sonst Hinweis auf das VPN).
@@ -220,6 +320,7 @@ Bricht die Verbindung während des Wartens ab, läuft der Job weiter. Ergebnisse
 
 - Keine vertraulichen Arbeiten hochladen: Der Cluster ist keine freigegebene
   Infrastruktur für `UNIVERSITY_SECURE`.
-- Podman-Jobs und Server-Prozesse brauchen eine Absprache mit dem Administrator.
+- Podman-Jobs und Server-Prozesse brauchen eine Absprache mit dem Administrator. Für
+  den Modelldienst auf Abruf liegt sie vor; andere dauerhafte Dienste sind nicht abgedeckt.
 - Ob SSH-Key-Login dort erlaubt ist, steht nicht im Wiki; `setup` meldet es eindeutig,
   falls nicht.

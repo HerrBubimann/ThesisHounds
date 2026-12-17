@@ -33,6 +33,20 @@ class Settings(BaseSettings):
     vllm_base_url: HttpUrl | None = None
     vllm_auth_token: SecretStr | None = None
     vllm_artifact_dir: Path | None = None
+    # On-demand vLLM job on the DHBW HPC cluster behind an SSH tunnel to 127.0.0.1:8001.
+    # The snapshot is attested on the cluster instead of hashed from vllm_artifact_dir.
+    vllm_hpc_serving: bool = False
+    hpc_engine_bin: str = Field(
+        default="~/thesishounds/engines/vllm/bin/vllm", pattern=r"^(~/|/)[A-Za-z0-9._/-]{1,250}$"
+    )
+    hpc_model_path: str = Field(
+        default="~/thesishounds/models/qwen3-8b", pattern=r"^(~/|/)[A-Za-z0-9._/-]{1,250}$"
+    )
+    # SLURM HH:MM:SS up to the amdcpu partition maximum of 10 hours.
+    hpc_time_limit: str = Field(default="02:00:00", pattern=r"^(0?\d:[0-5]\d:[0-5]\d|10:00:00)$")
+    hpc_idle_minutes: int = Field(default=10, ge=2, le=120)
+    hpc_queue_timeout_seconds: float = Field(default=900, ge=30, le=3600)
+    hpc_startup_timeout_seconds: int = Field(default=900, ge=60, le=3600)
     pilot_model_id: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,39}$")
     pilot_verifier_model_id: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,39}$")
     pilot_architecture: Literal["A", "E"] = "A"
@@ -96,6 +110,8 @@ class Settings(BaseSettings):
             return "IN_PROCESS_MOCK_ONLY"
         if self.local_inference_provider == "magnitude":
             return "LOCAL_MAGNITUDE_PILOT"
+        if self.vllm_hpc_serving:
+            return "HPC_VLLM_PILOT"
         return (
             "LOCAL_VLLM_PILOT" if self.local_inference_provider == "vllm" else "LOCAL_OLLAMA_PILOT"
         )
@@ -172,10 +188,19 @@ class Settings(BaseSettings):
             or self.vllm_base_url is None
             or self.vllm_auth_token is None
             or len(self.vllm_auth_token.get_secret_value()) < 16
-            or self.vllm_artifact_dir is None
+            or (self.vllm_artifact_dir is None) != self.vllm_hpc_serving
             or self.pilot_architecture != "A"
         ):
             raise ValueError("VLLM_REQUIRES_LOCAL_ENDPOINT_KEY_ARTIFACT_AND_SINGLE_MODEL_PILOT")
+        if self.vllm_hpc_serving and (
+            self.local_inference_provider != "vllm"
+            or self.vllm_base_url is None
+            or (self.vllm_base_url.host, self.vllm_base_url.port)
+            not in {("127.0.0.1", 8001), ("localhost", 8001)}
+            or not re.fullmatch(r"[A-Za-z0-9_-]{16,200}", self.vllm_auth_token.get_secret_value())
+        ):
+            # The tunnel ends on loopback only; the key is forwarded to the job via stdin.
+            raise ValueError("HPC_SERVING_REQUIRES_LOOPBACK_TUNNEL_AND_URLSAFE_KEY")
         value = self.ollama_base_url
         local = value.host in {"ollama", "localhost", "127.0.0.1", "::1"}
         approved_university = (

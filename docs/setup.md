@@ -1,6 +1,6 @@
 # Einrichtung und Serverbetrieb
 
-Stand: 13.12.2026. Standard ist `SECURITY_MODE=DEVELOPMENT` mit
+Stand: 17.12.2026. Standard ist `SECURITY_MODE=DEVELOPMENT` mit
 `INFERENCE_MODE=mock`. Die Demo benötigt keine Modellgewichte. Vertrauliche
 Arbeiten bleiben gesperrt; `compose.university.yaml` ist keine Startfreigabe.
 
@@ -13,7 +13,7 @@ müssen außerhalb des Quellrepositorys liegen.
 [Überblick](../README.md) · [Bedienung](frontend/review_workflow.md) ·
 [API](frontend/api_integration.md) · [Produktionsvoraussetzungen](security/production_readiness.md).
 Optionale echte Piloten: [vLLM](infrastructure/vllm.md),
-[Magnitude](infrastructure/magnitude.md). Offline-Daten und Zusatzdienste:
+[Magnitude](infrastructure/magnitude.md), [HPC-Modus](#hpc-modus-modellaufrufe-auf-dem-dhbw-cluster). Offline-Daten und Zusatzdienste:
 [lokale wissenschaftliche Infrastruktur](research/local_scientific_infrastructure.md).
 
 ## Betriebssysteme
@@ -141,7 +141,7 @@ Ein Befehl startet Backend und Frontend im Mock-Entwicklungsmodus auf `127.0.0.1
 .\.venv\Scripts\python.exe infrastructure/scripts/run_dev.py --open
 ```
 
-Optionen: `--reload` (Backend bei Codeänderungen neu laden), `--frontend-port 8502`, `--timeout 120`. Das Skript setzt `SECURITY_MODE=DEVELOPMENT` und `INFERENCE_MODE=mock` unabhängig von `.env`; das Backend bleibt auf Port 8000, weil der gepinnte Frontendtransport nur diesen Port akzeptiert. Sind Ports belegt, startet es nichts. Linux/macOS: `.venv/bin/python infrastructure/scripts/run_dev.py`.
+Optionen: `--reload` (Backend bei Codeänderungen neu laden), `--frontend-port 8502`, `--timeout 120`, `--inference hpc` (echte Modellaufrufe auf dem Cluster, siehe [HPC-Modus](#hpc-modus-modellaufrufe-auf-dem-dhbw-cluster)). Ohne `--inference hpc` setzt das Skript `SECURITY_MODE=DEVELOPMENT` und `INFERENCE_MODE=mock` unabhängig von `.env`; das Backend bleibt auf Port 8000, weil der gepinnte Frontendtransport nur diesen Port akzeptiert. Sind Ports belegt, startet es nichts. Linux/macOS: `.venv/bin/python infrastructure/scripts/run_dev.py`.
 
 Gleichwertig von Hand in zwei Terminals im Repository-Stamm:
 
@@ -162,6 +162,241 @@ Pop-Location
 ```
 
 Linux/macOS verwenden `.venv/bin/python` und vorangestellte Umgebungsvariablen, etwa `OLLAMA_BASE_URL=http://localhost:11434 .venv/bin/python -m uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000 --reload --no-access-log`. Der Standardstore liegt nativ unter `tempfile.gettempdir()/thesishounds-demo/documents`; ein Store im Quellrepository wird abgewiesen. Das vollständige Streamlit-Theme liegt in `frontend/.streamlit/config.toml`; Docker kopiert es an den Arbeitsort.
+
+## HPC-Modus: Modellaufrufe auf dem DHBW-Cluster
+
+Oberfläche und Backend laufen auf dem eigenen Rechner. **Jeder** Modellaufruf nimmt
+unverändert den Weg `AssessmentWorkflow` → `LLMGateway` → `VLLMProvider` an
+`http://127.0.0.1:8001`. Hinter diesem Port steht ein SSH-Tunnel über `slurmfront`
+zu einem vLLM-Job `th-serve` auf `epyc01` (eine A100 80 GB). Es gibt keinen zweiten
+Modelltransport und keinen Mock-, lokalen oder externen Fallback. Ist der Cluster
+nicht erreichbar, scheitert die KI-Prüfung sichtbar mit `REVIEW_MODEL_UNAVAILABLE`,
+und die Oberfläche nennt den Grund.
+
+**Die Serververbindung erlaubt keine Verarbeitung vertraulicher Arbeiten.** Es gelten
+unverändert die Grenzen des [kontrollierten PUBLIC-Piloten](#kontrollierter-public-pilot):
+nur registrierte synthetische oder geprüfte öffentliche PDF, ein echt freigegebenes
+Modell, Human-First, explizite Freigabe und MANUAL_ONLY. Der Cluster ist keine
+freigegebene Infrastruktur für `UNIVERSITY_SECURE`.
+
+### So funktioniert es
+
+1. **Vor dem Start** prüft `run_dev.py --inference hpc` VPN, SSH-Login, die gepinnten
+   Hostschlüssel, Engine, Modell, die GPU-Partition (`hpc_run.py serve-check`) und ob
+   Port 8001 frei ist. Fehlt etwas, startet nichts, und die Meldung nennt den nächsten
+   Schritt.
+2. **Auf Abruf:** Der GPU-Job startet erst beim ersten Modellaufruf oder per Knopf in
+   der Oberfläche. Ablauf: Warteschlange → Prüfungen im Job (vLLM-Version, freier
+   GPU-Speicher) → Prüfsummen des Modells → Laden → Tunnel → bereit. Bei freier GPU
+   dauert das etwa zwei Minuten.
+3. **Leerlauf:** Solange die App den Dienst nutzt, erneuert das Backend jede Minute eine
+   Nutzungsmarke. Ohne Nutzung beendet sich der Job nach `HPC_IDLE_MINUTES` (Standard
+   10) selbst, spätestens beim SLURM-Zeitlimit und beim Beenden von `run_dev.py`. Auch
+   nach einem Absturz des eigenen Rechners bleibt die GPU so nicht belegt.
+4. **Verbindungsabbruch** (VPN, WLAN): Das Backend baut nur den Tunnel zum laufenden Job
+   neu auf, mit Wartezeiten von 2, 4, 8, 16 und 30 s. Dabei reicht es nie einen neuen Job
+   ein. Ein gerade laufender Aufruf scheitert mit 503 und wird nicht umgeleitet. Gelingt
+   kein Neuaufbau, zeigt die Statusanzeige `HPC_CONNECTION_LOST` mit der letzten
+   Ursache. Der nächste Modellaufruf verbindet sich wieder, solange der Job läuft.
+
+Schutzmaßnahmen: Hostschlüssel werden nur nach Bestätigung gepinnt
+(`StrictHostKeyChecking=yes`, keine Passwortabfrage). vLLM lauscht ausschließlich auf
+einem Unix-Socket in einem privaten Verzeichnis `/tmp/th-serve-<uid>-<job>` (0700) und
+verlangt einen Schlüssel, den `run_dev.py` pro Sitzung neu erzeugt. Der Schlüssel
+gelangt nur über SSH-stdin zum Cluster und wird vom Job nach dem Lesen gelöscht.
+Prompts und Antworten werden nicht protokolliert. Zugangsdaten und Pilotkonfiguration
+liegen außerhalb des Repositorys. Jeder Job hasht den Modellsnapshot vor dem Laden, und
+der Provider vergleicht das Ergebnis mit dem freigegebenen Manifest.
+
+Der Cluster verbietet dauerhaft laufende Serverprozesse. Der Modelldienst auf Abruf ist
+mit dem Clusteradministrator abgestimmt (Details: [HPC](infrastructure/hpc.md#modelldienst-auf-abruf)).
+Die A100 auf `epyc01` ist die einzige ihrer Art im Cluster und wird geteilt. Den Dienst
+nach der Arbeit freigeben und nicht vorsorglich laufen lassen.
+
+### Was jede Person braucht
+
+| Baustein | Woher | Hinweis |
+|---|---|---|
+| Lehre-VPN und HPC-Konto | eigene Zugangsdaten, Passwort über die Kontoverwaltung | jede Person nutzt ihr eigenes Konto |
+| SSH-Schlüssel und `hpc.env` | `hpc_run.py setup` (Schritt 2) | liegt außerhalb des Repositorys |
+| Bestätigte Fingerprints von `slurmfront` und `epyc01` | Clusteradministrator | Stand 17.12.2026 sind sie noch nicht vom Administrator bestätigt |
+| vLLM 0.34.0 und Qwen3-8B im **eigenen** Cluster-Home | eigene Installation (Schritt 4) | Das Projektverzeichnis im Home ist privat (0700); Installationen anderer sind nicht nutzbar |
+| Pilotpaket: Konfigurationskopie mit Registry-Eintrag `qwen3_hpc`, Profil `pa1-hpc-pilot` und `qwen3-8b.sha256` | Freigabeverantwortliche Person des Projekts | absichtlich nicht im Repository; keine eigenen Freigaben anlegen |
+| Registriertes synthetisches oder öffentliches Testdokument | [PUBLIC-Pilot](#kontrollierter-public-pilot) | außerhalb des Repositorys |
+
+### Einmalige Einrichtung
+
+1. **Fingerprints besorgen und Login-Knoten pinnen.** Die beiden ED25519-Fingerprints
+   von `slurmfront` und `epyc01` beim Clusteradministrator erfragen, nicht aus einer
+   Fehlermeldung oder einem eigenen Scan übernehmen. Mit dem Lehre-VPN verbinden, dann:
+
+   ```powershell
+   .\.venv\Scripts\python.exe infrastructure/scripts/hpc_run.py trust --fingerprint SHA256:<slurmfront>
+   ```
+
+   Beim ersten Aufruf fragt das Skript den HPC-Benutzernamen ab. Gespeichert wird in
+   `~/.ssh/thesishounds_known_hosts`. Weicht der angebotene Schlüssel ab, speichert
+   `trust` nichts und bricht ab. Alle Verbindungen nutzen `StrictHostKeyChecking=yes`;
+   ohne diesen Schritt scheitert `setup`.
+
+2. **HPC-Zugang einrichten.**
+
+   ```powershell
+   .\.venv\Scripts\python.exe infrastructure/scripts/hpc_run.py setup
+   ```
+
+   Das Skript fragt einmalig das Passwort ab und hinterlegt den SSH-Schlüssel
+   `~/.ssh/thesishounds_hpc_ed25519`; danach gibt es keine Passwortabfragen mehr. Die
+   Einstellungen landen in `%APPDATA%\ThesisHounds\hpc.env` (Linux/macOS:
+   `$XDG_CONFIG_HOME/thesishounds/hpc.env`, abweichend: `THESISHOUNDS_HPC_CONFIG`). Wer
+   schon HPC-Batchjobs genutzt hat, liest vorher
+   [Umstieg für bestehende Batch-Nutzer](infrastructure/hpc.md#umstieg-für-bestehende-batch-nutzer).
+
+3. **Rechenknoten pinnen.** Den Knotenschlüssel scannt `trust` über die bereits geprüfte
+   Verbindung zum Login-Knoten:
+
+   ```powershell
+   .\.venv\Scripts\python.exe infrastructure/scripts/hpc_run.py trust --node epyc01 --fingerprint SHA256:<epyc01>
+   ```
+
+4. **Engine und Modell im eigenen Cluster-Home installieren.** Das lädt rund 16 GB
+   herunter und geschieht nur nach Absprache im Team. ThesisHounds lädt selbst nie etwas.
+   Auf `slurmfront` anmelden:
+
+   ```powershell
+   ssh -i $HOME\.ssh\thesishounds_hpc_ed25519 -o UserKnownHostsFile=$HOME\.ssh\thesishounds_known_hosts -o StrictHostKeyChecking=yes <benutzer>@slurmfront.ai.lehre.mosbach.dhbw.de
+   ```
+
+   Dort zuerst die Engine (geprüfte Kombination: vLLM 0.34.0, torch 2.14.0, Python 3.13):
+
+   ```bash
+   python3 -m venv ~/thesishounds/engines/vllm
+   ~/thesishounds/engines/vllm/bin/pip install vllm==0.34.0
+   ```
+
+   Danach das Modell `Qwen/Qwen3-8B` in genau der freigegebenen Revision. Die Datei
+   `qwen3-8b.sha256` aus dem Pilotpaket nach `~/thesishounds/models/` kopieren. Sie
+   enthält je Datei des `serving_artifact` eine Zeile `<sha256>  <dateiname>`.
+
+   ```bash
+   REV=b968826d9c46dd6066d109eabc6255188de91218
+   mkdir -p ~/thesishounds/models/qwen3-8b && cd ~/thesishounds/models/qwen3-8b
+   while read -r sum file; do
+     curl -fL --proto '=https' -o "$file" "https://huggingface.co/Qwen/Qwen3-8B/resolve/$REV/$file"
+   done < ../qwen3-8b.sha256
+   sha256sum -c ../qwen3-8b.sha256
+   ```
+
+   Im Modellverzeichnis dürfen **nur** die Dateien des Manifests liegen, ohne
+   Prüfsummenliste, README, Cache-Ordner oder Symlinks. Sonst lehnt der Provider den
+   Job mit `VLLM_ARTIFACT_NOT_ATTESTED` ab. `vllm --version` scheitert auf dem
+   Login-Knoten, weil dort keine GPU ist; geprüft wird im Job. Zurück auf dem eigenen
+   Rechner meldet `hpc_run.py serve-check`, ob Engine, Modell, Partition und Knotenschlüssel
+   passen.
+
+5. **Pilotpaket ablegen.** Die Konfigurationskopie in ein Verzeichnis außerhalb des
+   Repositorys legen, zum Beispiel `C:\ThesisHoundsPilot\config`. Sie unterscheidet sich
+   von `config/` so:
+   - `models.yaml`: Eintrag `qwen3_hpc` mit `provider: vllm`,
+     `approved_endpoint: http://127.0.0.1:8001`, `context_length: 32768` (passend zu
+     `--max-model-len` des Jobs), vollständigem `serving_artifact` und echten Freigaben.
+   - `policies.yaml`: `allowed_providers: [ollama, vllm]`.
+   - `execution.yaml`: `max_parallel_model_calls: 1`, `sequential_model_loading: false`,
+     `max_queued_model_calls: 4`, `model_queue_timeout_seconds: 300`.
+   - Profil `pa1-hpc-pilot` (`EXPERIMENT`, nur für synthetische Tests freigegeben).
+
+   Freigegebene Felder nicht ändern. `expected_digest` schließt `reviewed_by` und
+   `reviewed_at` ein, und jede Änderung am Eintrag macht die Freigabe ungültig. Da die
+   Prüfsummen nur von der Modellrevision abhängen, passt derselbe Eintrag für alle, die
+   genau diese Revision installiert haben. Ein Testdokument wie im
+   [PUBLIC-Pilot](#kontrollierter-public-pilot) beschrieben registrieren, zum Beispiel
+   nach `C:\ThesisHoundsPilot\documents`.
+
+6. **`serving.env` anlegen** unter `%APPDATA%\ThesisHounds\serving.env` (Linux/macOS:
+   `$XDG_CONFIG_HOME/thesishounds/serving.env`, abweichend: `THESISHOUNDS_SERVING_ENV`).
+   Nur diese Schlüssel sind erlaubt; andere werden abgewiesen:
+
+   ```ini
+   CONFIG_DIR=C:\ThesisHoundsPilot\config
+   PILOT_MODEL_ID=qwen3_hpc
+   PILOT_PROFILE_ID=pa1-hpc-pilot
+   PILOT_DOCUMENT_DIR=C:\ThesisHoundsPilot\documents
+   # optional, mit Standardwerten
+   HPC_MODEL_PATH=~/thesishounds/models/qwen3-8b
+   HPC_ENGINE_BIN=~/thesishounds/engines/vllm/bin/vllm
+   HPC_TIME_LIMIT=02:00:00
+   HPC_IDLE_MINUTES=10
+   HPC_QUEUE_TIMEOUT_SECONDS=900
+   HPC_STARTUP_TIMEOUT_SECONDS=900
+   ```
+
+   `HPC_TIME_LIMIT` darf höchstens `10:00:00` sein (Maximum der Partition).
+
+### Täglicher Start
+
+1. Mit dem Lehre-VPN verbinden.
+2. Starten:
+
+   ```powershell
+   .\.venv\Scripts\python.exe infrastructure/scripts/run_dev.py --inference hpc --open
+   ```
+
+3. Optional vorwärmen, damit die erste Analyse nicht zwei Minuten wartet:
+   **Technik & Verwaltung → HPC Batch → Modelldienst jetzt starten**. Ohne diesen
+   Schritt startet der Job mit der ersten KI-Analyse.
+4. Arbeiten. Die Seitenleiste zeigt den Zustand im Klartext: aus, Verbindung,
+   Warteschlange (mit SLURM-Grund), Prüfungen, Prüfsummen, Laden, Tunnel, bereit,
+   Neuverbindung oder Fehler mit Grund. Scheitert eine KI-Prüfung mit „Modelldienst
+   nicht verfügbar“ oder einer Zeitüberschreitung, nennt auch die Fallansicht den
+   aktuellen Fehlergrund.
+5. Beenden: **Jetzt beenden (GPU freigeben)** oder `Strg+C` im Terminal. Beides beendet den
+   Clusterjob. Gelingt das wegen eines VPN-Abbruchs nicht, sagt `run_dev.py` das. Der
+   Job endet dann nach der Leerlaufzeit selbst, oder sofort mit `hpc_run.py serve-stop`.
+
+Human-First: Solange eine Erstbewertung nicht freigegeben ist, zeigt die Oberfläche keine
+Phasen, Zeiten oder Steuerknöpfe des Modelldienstes, nur Fehler. Die API lehnt `stop`
+in dieser Zeit immer gleich ab (`HPC_SERVING_CONTROL_EMBARGOED`). So verrät sie nicht,
+ob gerade eine KI-Prüfung läuft.
+
+### Grenzen
+
+- **GPU-Speicher:** Der Job verlangt vor dem Laden mindestens max(20 000 MiB, 65 % der
+  Karte) freien Speicher, auf der A100 also 53 248 MiB. Auf `epyc01` belegt zeitweise ein
+  fremder Dienst außerhalb von SLURM rund 34 GB; dann endet der Job mit
+  `GPU_MEMORY_INSUFFICIENT`. Später erneut versuchen; das Budget wird dafür nicht gesenkt.
+- **Parallelität:** Das Gateway lässt `max_parallel_model_calls` (1) Aufrufe gleichzeitig
+  zu, vLLM bedient höchstens zwei Sequenzen.
+- **Ein Job pro HPC-Konto:** Ein `th-serve`-Job aus einer früheren Sitzung wird vor dem
+  Start ersetzt. Zwei gleichzeitige ThesisHounds-Instanzen mit **demselben** HPC-Konto
+  beenden sich deshalb gegenseitig die Jobs. Jede Person nutzt ihr eigenes Konto.
+- **Zeitlimits:** Warteschlange `HPC_QUEUE_TIMEOUT_SECONDS`, Start und Laden
+  `HPC_STARTUP_TIMEOUT_SECONDS`, Jobdauer `HPC_TIME_LIMIT`. Der Laufzeit-Timeout des
+  Workflows (`run_timeout_seconds`, 3600 s) schließt die Startzeit des Jobs ein. Endet
+  er während des Starts, zeigt der Status „Start abgebrochen“. Ein bereits angelaufener
+  Job wird beim nächsten Aufruf weiterverwendet oder endet nach Leerlauf.
+- **Ergebnisqualität:** Die Pipeline ist technisch abgenommen. Die fachliche Qualität der
+  Befunde von Qwen3-8B ist nicht belegt (siehe [Validierung](validation.md)).
+
+### Fehlerbehebung
+
+| Meldung oder Code | Bedeutung | Abhilfe |
+|---|---|---|
+| `slurmfront ist nicht erreichbar` | kein VPN oder kein Netz | Lehre-VPN verbinden, neu starten |
+| `Port belegt: 8001` / `HPC_PORT_BUSY` | anderer Tunnel oder Dienst auf 8001 | alten `ssh`- oder vLLM-Prozess beenden |
+| `kein bestätigter Hostschlüssel` / `HPC_NODE_HOST_KEY` | Fingerprint nicht gepinnt | Schritt 1 bzw. 3 (`trust`, ggf. `--node epyc01`) |
+| `Hostschlüssel … geändert` / `HPC_HOST_KEY_CHANGED` | Schlüssel weicht vom gepinnten ab | **nicht** fortfahren, Administrator fragen |
+| `ENGINE_MISSING`, `MODEL_MISSING` | Installation fehlt im eigenen Home | Schritt 4 |
+| `VLLM_ARTIFACT_NOT_ATTESTED` | Modellverzeichnis weicht vom Manifest ab | Zusatzdateien entfernen, `sha256sum -c` prüfen |
+| `GPU_MEMORY_INSUFFICIENT` | GPU durch fremden Dienst belegt | später erneut versuchen, Joblog nennt die Werte |
+| `HPC_QUEUE_TIMEOUT` | GPU in der Wartefrist nicht frei | später erneut versuchen |
+| `HPC_CONNECTION_LOST` | Tunnel nach fünf Versuchen nicht wiederhergestellt | VPN prüfen; nächster Aufruf verbindet neu |
+| `HPC_SERVING_IN_USE` | Stop während einer laufenden KI-Prüfung | Prüfung abwarten |
+| `ENGINE_EXITED`, `STARTUP_TIMEOUT` | vLLM-Start gescheitert | `~/thesishounds/serve/vllm-<job>.log` auf dem Cluster lesen |
+
+Einzelschritte von Hand (`--json` für maschinenlesbare Ausgabe): `hpc_run.py serve-check`,
+`serve-status` und `serve-stop`. `serve-start` erwartet den Sitzungsschlüssel in
+`TH_VLLM_API_KEY` und dient nur der Diagnose. Alle Befehle und Jobzustände:
+[HPC: Modelldienst auf Abruf](infrastructure/hpc.md#modelldienst-auf-abruf).
 
 ## Kontrollierter PUBLIC-Pilot
 

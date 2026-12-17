@@ -1,6 +1,6 @@
 # Implementierungsstatus
 
-Stand des Codeabgleichs: 14.12.2026 (inklusive Frontendüberarbeitung). Die Software ist eine lokale Entwicklungsbasis.
+Stand des Codeabgleichs: 17.12.2026 (inklusive HPC-Modus). Die Software ist eine lokale Entwicklungsbasis.
 Implementiert bedeutet weder institutionell freigegeben noch wissenschaftlich validiert.
 Ausgangscommit der 2.0-Erweiterung: `bfa9505c9e4024e336db65117742a72cf3a0bc9c`.
 Aktuelle Testnachweise stehen ausschließlich in [validation.md](../validation.md).
@@ -23,6 +23,7 @@ Aktuelle Testnachweise stehen ausschließlich in [validation.md](../validation.m
 | Lokaler Start | `infrastructure/scripts/run_dev.py` startet Backend und Frontend im Mock-Modus auf Loopback und stoppt beide | Entwicklungswerkzeug; kein Server- oder Pilotbetrieb |
 | Evaluation | Getrenntes A–E-Lab, mechanische Metriken, Adjudikationsschnittstellen und eingefrorene Testmanifest-Grenzen | Keine repräsentativen Expertenlabels, realen Qualitäts-/Bias-/Zeitersparnisresultate |
 | Lokale Inferenz | Mock; gesondert freizugebende Ollama-/vLLM-/Magnitude-Piloten | Keine reale Modell-/GPU-/Netz-/Cacheabnahme durch Mocktests |
+| HPC-Modus | `run_dev.py --inference hpc`: vLLM-Job auf Abruf auf dem DHBW-Cluster hinter SSH-Tunnel, gepinnte Hostschlüssel, Snapshot-Prüfsummen im Job, Leerlauf-/Zeitlimit, Statusanzeige mit Embargo | vLLM 0.34.0 und Qwen3-8B installiert, serverseitige Inferenz über den Tunnel gemessen. Registry-Eintrag `qwen3_hpc` am 16.12.2026 freigegeben (außerhalb des Repositorys); externe Konfiguration, `serving.env`, Pilotprofil `pa1-hpc-pilot` und ein synthetisches Dokument sind angelegt und bestehen die Startprüfungen. Am 17.12.2026 lief der volle App-Pfad live (synthetisches Dokument, PA1-Bewertung bis Abschluss); die KI-Befunde waren durchweg `NOT_ASSESSABLE`, die Qualität ist nicht belegt. Fingerprints sind nicht vom Administrator bestätigt |
 | Dependency-Sicherheit | Feste Legacy-Sequenz ohne ungenutzten LangGraph-/orjson-Abhängigkeitsbaum | Saubere Installation aus aktuellen Locks nötig; kein generelles Sicherheitszertifikat |
 
 ## Prioritäten und Freigaben

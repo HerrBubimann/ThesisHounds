@@ -134,6 +134,14 @@ Nativ ist alternativ ein abgenommener Linux-Server auf explizitem Loopback-Port
 8001 erlaubt; er muss `/models` als Root melden. Andere Hosts/Ports und standort-
 übergreifendes HTTP sind gesperrt. TLS-/Authentisierungsadapter für Hochschulnetze fehlen.
 
+Der [HPC-Modus](../setup.md#hpc-modus-modellaufrufe-auf-dem-dhbw-cluster)
+(`VLLM_HPC_SERVING=true`) nutzt denselben Provider und Port 8001. Dahinter steht ein
+SSH-Tunnel zu einem vLLM-Job auf dem DHBW-Cluster. Lokale Gewichte entfallen
+(`VLLM_ARTIFACT_DIR` bleibt leer). Statt lokaler Hashes vergleicht der Provider die
+im Job berechneten SHA-256 mit dem `serving_artifact` und erwartet den Clusterpfad
+des Snapshots als Root. Der Job startet erst beim ersten Modellaufruf; Status- und
+Modellabfragen starten keinen Job.
+
 ## Reproduktion und verbleibende Arbeit
 
 ```powershell
@@ -165,6 +173,10 @@ wissenschaftliche Qualität und institutionelle Freigaben bleiben offen.
   `frontend/pages.py`.
 - Betriebshilfen: `infrastructure/scripts/verify_serving.py`,
   `inspect_inference_hardware.py`, `validate_docker.py`.
+- HPC-Modus: `backend/app/services/hpc_serving.py`, `backend/app/api/hpc.py`,
+  `infrastructure/scripts/hpc_serve.py`, `hpc_vllm_serve.sh`, `run_dev.py --inference hpc`,
+  Tests `test_hpc_vllm_provider.py`, `test_hpc_serving_session.py`, `test_hpc_serve.py`,
+  `test_hpc_serve_job.py`, `test_hpc_serving_api.py`.
 - Tests: `tests/fixtures/vllm.py`, `tests/unit/test_vllm_provider.py`,
   `test_vllm_configuration.py`, `tests/security/test_vllm_boundaries.py`,
   `tests/integration/test_vllm_pilot.py`, `test_pilot_workflow.py`.
