@@ -31,6 +31,12 @@ PROGRAM_NAMES = {
 # a course prefix name the program, e.g. "WDS23A" or "MOS-WWI24B". Course-code evidence
 # therefore never reaches HIGH confidence on its own.
 COURSE_PROGRAM_SUFFIX = {"DS": "data_science_ai", "WI": "wirtschaftsinformatik"}
+# Confirmed by the project team from the DHBW Mosbach cover template (17.12.2026):
+# "Matrikelnummer, Kurs   <Matrikelnummer>, MOS-DS24" = campus, program and cohort.
+# Only this exact campus-program-year form is a HIGH-confidence course code.
+KURS_LABEL = re.compile(r"(?i)\bkurs\b")
+TEMPLATE_COURSE = re.compile(r"\b[A-Z]{2,4}-(?P<prefix>DS|WI)(?P<year>\d{2})\b")
+TEMPLATE_VALUE_LINE = re.compile(r"^\s*(?:\d{4,10}\s*,?\s*)?[A-Z]{2,4}-(?:DS|WI)\d{2}\s*$")
 
 # A field ("Studiengang: ...") or the DHBW cover phrase "... des Studienganges ...".
 PROGRAM_LABEL = re.compile(
@@ -72,6 +78,7 @@ class StudyEvidence(StrictModel):
         "UNKNOWN_PROGRAM_LABEL",
         "EXPLICIT_COHORT",
         "COURSE_CODE",
+        "COURSE_TEMPLATE",
         "SUBMISSION_DATE",
     ]
     value: str | None = None
@@ -154,8 +161,30 @@ def _scan_page(page: int, text: str) -> list[StudyEvidence]:
         if not any(a <= item.start < b for a, b in labelled_spans):
             evidence.append(item)
 
-    for line in re.finditer(r"[^\n]+", text):
+    lines = list(re.finditer(r"[^\n]+", text))
+    for index, line in enumerate(lines):
         content, base = line.group(), line.start()
+        label = KURS_LABEL.search(content)
+        if label:
+            # Same line ("Matrikelnummer, Kurs 691353, MOS-DS24") or, for two-column
+            # layouts, a label-only line followed by a line that holds only the values.
+            target, offset = content[label.end() :], base + label.end()
+            if not target.strip() and index + 1 < len(lines):
+                following = lines[index + 1]
+                if TEMPLATE_VALUE_LINE.match(following.group()):
+                    target, offset = following.group(), following.start()
+            code = TEMPLATE_COURSE.search(target)
+            if code:
+                evidence.append(
+                    StudyEvidence(
+                        page=page,
+                        start=offset + code.start(),
+                        end=offset + code.end(),
+                        kind="COURSE_TEMPLATE",
+                        value=code.group("prefix") + code.group("year"),
+                    )
+                )
+                continue
         if COHORT_FIELD.search(content):
             value = COHORT_VALUE.match(content)
             if value:
@@ -204,7 +233,9 @@ def _program(evidence: list[StudyEvidence]) -> DetectedField:
     course = [
         e
         for e in evidence
-        if e.kind in {"COURSE_CODE", "EXPLICIT_COHORT"} and e.value and e.value[:2].isalpha()
+        if e.kind in {"COURSE_CODE", "COURSE_TEMPLATE", "EXPLICIT_COHORT"}
+        and e.value
+        and e.value[:2].isalpha()
     ]
     named = {e.value for e in rows}
     implied = {
@@ -221,7 +252,9 @@ def _program(evidence: list[StudyEvidence]) -> DetectedField:
         return DetectedField(status="CONFLICT", reasons=["CONTRADICTING_PROGRAMS"], evidence=used)
     value = next(iter(named | implied))
     labelled = any(e.kind == "LABELLED_PROGRAM" and e.page == 1 for e in rows)
-    explicit_code = any(e.kind == "EXPLICIT_COHORT" and e.page == 1 for e in course)
+    explicit_code = any(
+        e.kind in {"EXPLICIT_COHORT", "COURSE_TEMPLATE"} and e.page == 1 for e in course
+    )
     confidence = "HIGH" if labelled or explicit_code else "MEDIUM"
     reasons = [] if confidence == "HIGH" else ["NO_LABELLED_PROGRAM_ON_TITLE_PAGE"]
     if unknown:
@@ -237,7 +270,7 @@ def _program(evidence: list[StudyEvidence]) -> DetectedField:
 
 
 def _cohort(evidence: list[StudyEvidence], program: DetectedField) -> DetectedField:
-    rows = [e for e in evidence if e.kind in {"EXPLICIT_COHORT", "COURSE_CODE"}]
+    rows = [e for e in evidence if e.kind in {"EXPLICIT_COHORT", "COURSE_CODE", "COURSE_TEMPLATE"}]
     submissions = sorted({int(e.value) for e in evidence if e.kind == "SUBMISSION_DATE"})
     if not rows:
         reasons = ["NO_COHORT_ON_COVER"]
@@ -261,7 +294,7 @@ def _cohort(evidence: list[StudyEvidence], program: DetectedField) -> DetectedFi
             reasons=["PROGRAM_UNRESOLVED"],
             evidence=rows,
         )
-    explicit = any(e.kind == "EXPLICIT_COHORT" and e.page == 1 for e in rows)
+    explicit = any(e.kind in {"EXPLICIT_COHORT", "COURSE_TEMPLATE"} and e.page == 1 for e in rows)
     confidence = "HIGH" if explicit and program.confidence == "HIGH" else "MEDIUM"
     reasons = [] if confidence == "HIGH" else ["NO_EXPLICIT_COHORT_OR_UNCERTAIN_PROGRAM"]
     return DetectedField(

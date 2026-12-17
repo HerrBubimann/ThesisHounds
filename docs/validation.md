@@ -9,12 +9,12 @@ und in `preview_sha256`. Synthetische Deckblatt-PDFs über `tests/fixtures/pdf_i
 
 | Prüfung | Tatsächliches Ergebnis |
 |---|---|
-| Gesamtlauf mit Coverage (Linux, Python 3.12) | **1643 bestanden, 0 Fehlschläge, 1 Skip** (lokaler Node/citeproc fehlt), **85,90 %**; 532 s |
-| Neue Tests | `tests/unit/test_study_detection.py` 21, `tests/integration/test_pdf_study_detection.py` 8; `study_detection.py` 98,2 % |
+| Gesamtlauf mit Coverage (Linux, Python 3.12) | **1649 bestanden, 0 Fehlschläge, 1 Skip** (lokaler Node/citeproc fehlt), **85,9 %**; 537 s |
+| Neue Tests | `tests/unit/test_study_detection.py` 26, `tests/integration/test_pdf_study_detection.py` 9; `study_detection.py` 97,9 % |
 | Ruff-Lint / Formatprüfung | bestanden |
 | Dokumentationsprüfung | 111 Dateien, 502 lokale Links, 0 Probleme |
 
-Abgedeckt: eindeutige Angaben, fehlende Angaben, Abgabejahr ≠ Jahrgang,
+Abgedeckt: Mosbacher Deckblattzeile „Matrikelnummer, Kurs … MOS-DS24“ (einzeilig und zweispaltig, Fundstelle ohne Matrikelnummer), eindeutige Angaben, fehlende Angaben, Abgabejahr ≠ Jahrgang,
 widersprüchliche Jahreszahlen, Jahrgang nach Abgabe, unbekannter Studiengang,
 nicht unterstützter Jahrgang, Kurscode allein (`MEDIUM`), Fließtextseiten ignoriert,
 textloses Titelblatt, Injektionssatz, Abweichung zur Formularauswahl,

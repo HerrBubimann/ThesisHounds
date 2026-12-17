@@ -125,6 +125,43 @@ def test_cohort_field_forms(line, year):
     assert result.cohort.value == "WI" + year
 
 
+@pytest.mark.parametrize(
+    "cover",
+    [
+        "Projektarbeit 2\nMatrikelnummer, Kurs 999999, MOS-DS24\nAbgabedatum: 15.06.2026",
+        # Two-column template: label line followed by a value-only line.
+        "Projektarbeit 2\nMatrikelnummer, Kurs\n999999, MOS-DS24\nAbgabedatum: 15.06.2026",
+    ],
+)
+def test_dhbw_mosbach_template_course_line(cover):
+    result = detect(cover)
+    assert (result.program.value, result.program.confidence) == ("data_science_ai", "HIGH")
+    assert (result.cohort.value, result.cohort.confidence) == ("DS24", "HIGH")
+    assert not result.cohort.requires_manual_selection
+    (span,) = result.cohort.evidence
+    assert span.kind == "COURSE_TEMPLATE"
+    # The evidence covers the course only, never the matriculation number.
+    assert cover[span.start : span.end] == "MOS-DS24"
+
+
+@pytest.mark.parametrize(
+    "extra,status",
+    [("Jahrgang 2023", "CONFLICT"), ("Studiengang: Wirtschaftsinformatik", None)],
+)
+def test_template_course_line_conflicts(extra, status):
+    result = detect("Matrikelnummer, Kurs 999999, MOS-DS24\n" + extra)
+    if status:
+        assert result.cohort.status == status
+    else:
+        assert result.program.status == "CONFLICT"
+    assert result.cohort.value is None
+
+
+def test_template_course_needs_the_kurs_label():
+    result = detect("Projektarbeit\nEin Diskurs zu MOS-DS24 und 999999, MOS-WI23")
+    assert result.program.status == result.cohort.status == "MISSING"
+
+
 def test_course_code_alone_is_only_medium_confidence():
     result = detect("Kurs: MOS-WWI24B\nProjektarbeit 2")
     assert result.program.value == "wirtschaftsinformatik"

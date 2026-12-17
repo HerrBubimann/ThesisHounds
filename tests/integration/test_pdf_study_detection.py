@@ -52,6 +52,25 @@ def test_unambiguous_cover(tmp_path):
     assert "SYNTHETIC_PERSON_7319" not in str(row)
 
 
+def test_dhbw_mosbach_template_cover(tmp_path):
+    cover = [
+        TITLE,
+        AUTHOR,
+        "Matrikelnummer, Kurs        999999, MOS-DS24",
+        "Abgabedatum 15.06.2026",
+    ]
+    row, document = run(tmp_path, cover)
+    detection = row["study_detection"]
+    assert (detection["program"]["value"], detection["cohort"]["value"]) == (
+        "data_science_ai",
+        "DS24",
+    )
+    assert detection["cohort"]["confidence"] == "HIGH"
+    (span,) = detection["cohort"]["evidence"]
+    assert document["pages"][str(span["page"])][span["start"] : span["end"]] == "MOS-DS24"
+    assert "999999" not in str(row)
+
+
 def test_missing_information(tmp_path):
     row, _ = run(tmp_path, [TITLE, AUTHOR, "Abgabedatum: 15.06.2026"])
     detection = row["study_detection"]
