@@ -11,6 +11,7 @@ from app.agents.academic_review import AcademicReviewServices
 from app.assessments import integrity
 from app.assessments.ai_review import AISecondReviewer
 from app.assessments.catalog import ScientificCatalog
+from app.assessments.catalog_draft_workflow import CatalogDraftWorkflow
 from app.assessments.comparison_view import build_comparison
 from app.assessments.coverage import assessment_coverage, check_coverage
 from app.assessments.data import (
@@ -86,7 +87,7 @@ from app.services.language_tool import LocalLanguageTool
 from app.services.local_embeddings import LocalEmbeddingRunner
 
 
-class AssessmentWorkflow(PDFImportWorkflow):
+class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
     # Local NLI backend; stays None until an approved, digest-verified artifact is installed.
     nli_backend = None
 

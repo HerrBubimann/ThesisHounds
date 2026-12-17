@@ -8,6 +8,11 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.assessments.catalog_import import (
+    CatalogDraft,
+    CatalogDraftUpdate,
+    CatalogImportRequest,
+)
 from app.assessments.catalog_responses import PilotCatalogResponse, RulesResponse
 from app.assessments.human_import import extract_review
 from app.assessments.pdf_import import PDFImportConfirmation, PDFImportRequest, PDFImportResponse
@@ -357,6 +362,33 @@ async def human_import_preview(assessment_id: UUID, service: Dependency):
 )
 async def discard_human_import(assessment_id: UUID, service: Dependency):
     return service.discard_human_import(str(assessment_id))
+
+
+@router.post("/{assessment_id}/catalog-import-preview", response_model=CatalogDraft)
+async def import_catalog(assessment_id: UUID, payload: CatalogImportRequest, service: Dependency):
+    """Optional reviewer reference catalog; stays a per-case DRAFT and never reaches the AI."""
+    return await service.import_catalog(str(assessment_id), payload)
+
+
+@router.get(
+    "/{assessment_id}/catalog-import-preview",
+    response_model=CatalogDraft | EmptyResponse,
+    response_model_exclude_unset=True,
+)
+async def catalog_draft(assessment_id: UUID, service: Dependency):
+    return service.catalog_draft(str(assessment_id))
+
+
+@router.post("/{assessment_id}/catalog-import-preview/edits", response_model=CatalogDraft)
+async def update_catalog_draft(
+    assessment_id: UUID, payload: CatalogDraftUpdate, service: Dependency
+):
+    return service.update_catalog_draft(str(assessment_id), payload)
+
+
+@router.delete("/{assessment_id}/catalog-import-preview", response_model=DiscardImportResponse)
+async def discard_catalog_draft(assessment_id: UUID, service: Dependency):
+    return service.discard_catalog_draft(str(assessment_id))
 
 
 @router.post("/{assessment_id}/ai-review", status_code=202, response_model=AssessmentStatusResponse)
