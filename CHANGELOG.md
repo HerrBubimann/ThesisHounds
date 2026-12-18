@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 — Schicht 1: Kontextbudget, Handler-Fixes, Presets & `pypdf`-Layoutmetriken
+- Dynamische Kontextbudgetierung in `GatewayAnswerer` und `GatewayGate` gegen `model.context_length` (verhindert HTTP-422-Kontextüberläufe auf 8192-Token-Modellen), Parameter-Interpolation in Fragetexten, reproduzierbare Absatz-Stichprobe (`stichprobe_absaetze`), bereinigte Gate-2a-NLI-Hypothese, Gate-2b-Suchbereichsgruppierung mit Keyword-Ranking sowie `scope_deviation` und `2.5`-K.o.-Schutz in der Standardregel.
+- Konkrete Handler- und Parser-Fixes (Ich/Wir ohne Fehlalarme bei „Meinung“/„unseriös“ plus mehrzeilige Zitate, Abkürzungs-Ausnahmeliste, Deckblatt-E-Mail-Zuordnung, Quellenklassifikation, `3.1-E1`-Obergrenze, `4.2-E1`-Lückenprüfung, narrative Zitate, numerische Bereiche, PDF-Zeilenumbrüche im Literaturverzeichnis) sowie 7 neue Handler (38 gesamt: `1.2-K1`, `1.4-E1`, `2.3-E2`, `4.1-K3`, `4.1-E1`, `4.1-E2`, `4.2-K2`) und 5 weitere Preset-/Sub-Checks.
+- Additive `pypdf`-Layout-Inspektion (`pypdf-layout.v1` in `pdf_security.py`, 0 neue Abhängigkeiten) für gedruckte Seitenzahlen, Schriftart/-größe, Zeilenabstand, Ränder und Bildrahmen; ohne PDF-Layoutdaten bleibt alles ehrlich `LAYOUT_DATA_UNAVAILABLE`. Die 13 `MENSCH`-Fragen bleiben gemäß `AGENTS.md`/G7 unverändert menschlich.
+
 ## 2026-12-18 — Schicht 1: Gate 2, Standardregel und Preset-Auswahl
 - Gate 2a/2b in Schicht 1 (`s1_gate.py`): zweites Modell eines anderen Herstellers (`agents.s1_gate_model`, Default `mistral`) mit eigenem Budget; 2a prüft blind Zitat gegen Aussage (plus NLI-Flags), 2b sucht Gegenbelege im Rest der Arbeit. Gate 2 bestätigt oder stuft herab; ohne Gate-Modell oder bei Fehler bleibt die Antwort `PENDING`. Nur Modellantworten werden geroutet.
 - `/s1-results` enthält die Standardregel nach Gate 2 (nur Zählungen, Tendenz verborgen, keine Punkte), den Gate-Bericht und den gemessenen Budgetverbrauch für `SCRUM-21`.

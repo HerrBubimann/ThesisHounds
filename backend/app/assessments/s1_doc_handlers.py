@@ -76,20 +76,47 @@ COVER_FIELDS: dict[str, str] = {
 MATRIKEL = re.compile(r"(?i)\bMatrikel\w*|\bMatr\.?\s?-?\s?Nr\b")
 
 
+_EMAIL_OWNER = {
+    "E-Mail wissenschaftliche Betreuung": "Wissenschaftliche Betreuung",
+    "E-Mail Unternehmensbetreuung": "Unternehmensbetreuung",
+}
+
+
 def cover_matches(page_text: str, fields) -> dict[str, tuple[int, int]]:
-    """Cover fields (first line that names them) as (start, end) per label."""
+    """Cover fields (first line that names them) as (start, end) per label.
+
+    E-mail fields are paired with the nearest address on or after their supervisor line so a
+    student's own e-mail address is never silently mistaken for a supervisor's address.
+    """
     lines = [(m.start(), m.end(), m.group()) for m in re.finditer(r"[^\r\n]+", page_text)]
     found: dict[str, tuple[int, int]] = {}
-    emails = iter(m.span() for m in EMAIL.finditer(page_text))
     for label in fields:
         if label.startswith("E-Mail"):
-            if (span := next(emails, None)) is not None:
-                found[label] = span
             continue
         for start, end, line in lines:
             if re.search(COVER_FIELDS[label], line, re.I):
                 found[label] = (start, end)
                 break
+    email_spans = [m.span() for m in EMAIL.finditer(page_text)]
+    used_emails: set[tuple[int, int]] = set()
+    for label in fields:
+        if not label.startswith("E-Mail"):
+            continue
+        owner = _EMAIL_OWNER.get(label)
+        anchor = found.get(owner) if owner else None
+        chosen = None
+        if anchor is not None:
+            # Prefer an e-mail on the same line or shortly after the corresponding supervisor.
+            after = [s for s in email_spans if s not in used_emails and s[0] >= anchor[0]]
+            if after:
+                chosen = after[0]
+        if chosen is None and owner not in found:
+            remaining = [s for s in email_spans if s not in used_emails]
+            if remaining:
+                chosen = remaining[0]
+        if chosen is not None:
+            found[label] = chosen
+            used_emails.add(chosen)
     if "Titel" in fields and "Titel" not in found:
         # Fallback: the first line of at least three words that names no other field.
         others = [COVER_FIELDS[f] for f in fields if f != "Titel"]
@@ -309,7 +336,18 @@ def handle_section_length(ctx: HandlerContext) -> Outcome:
             shortest,
         )
     text = f"All sections reach {float(minimum):g} pages gross. {_brutto(part)}"
-    if part.captions:
+    # Only sections that actually contain a figure/table caption have an unknown net deduction.
+    body_caps = [
+        position(ctx.inputs.pages, c["page"], c["start"])
+        for c in captions(ctx.inputs.pages)
+        if part.begin <= position(ctx.inputs.pages, c["page"], c["start"]) < part.end
+    ]
+    leaf_bounds = []
+    for idx, (h, _) in enumerate(sections):
+        nxt = sections[idx + 1][0].position if idx + 1 < len(sections) else part.end
+        leaf_bounds.append((h.position, nxt))
+    has_caption_in_leaf = any(a <= cp < b for a, b in leaf_bounds for cp in body_caps)
+    if has_caption_in_leaf:
         return Outcome(Answer.UNCLEAR, "Brutto-Hinweis: " + text, evidence, scope, None, shortest)
     return Outcome(Answer.FULFILLED, text, evidence, scope, None, shortest)
 
@@ -345,50 +383,117 @@ def handle_figure_table_lists(ctx: HandlerContext) -> Outcome:
 
 
 def handle_list_entries(ctx: HandlerContext) -> Outcome:
-    """4.2-E1: number and title of the list entries match the captions. Pages stay unchecked."""
+    """4.2-E1: number, title, continuous numbering and (when layout data exists) page match."""
     pages = ctx.inputs.pages
     part = text_part(pages, ctx.inputs.extraction_complete)
     if part.begin is None:
         return unverifiable(NotVerifiableReason.CONTEXT_INCOMPLETE, "Text part start not located")
-    listed: dict[tuple[str, int], tuple[str, str]] = {}
-    body: dict[tuple[str, int], tuple[str, str]] = {}
+    listed: dict[tuple[str, int], tuple[str, str, str | None]] = {}
+    body: dict[tuple[str, int], tuple[str, str, int]] = {}
+    duplicate_body: list[tuple[str, int]] = []
     for page, text in sorted(pages.items()):
         for match in CAPTION.finditer(text):
             kind = "FIGURE" if match.group("kind").lower().startswith("abb") else "TABLE"
-            title = LIST_ENTRY_PAGE.sub("", match.group("title")).strip()
+            raw_title = match.group("title")
+            page_match = LIST_ENTRY_PAGE.search(raw_title)
+            listed_page = (
+                page_match.group(0).strip().lstrip(".\u2026 ").strip() if page_match else None
+            )
+            title = LIST_ENTRY_PAGE.sub("", raw_title).strip()
             key = (kind, int(match.group("number")))
             # Everything before the text part is a list entry, everything after is a caption.
-            target = listed if position(pages, page, match.start()) < part.begin else body
-            target.setdefault(key, (cs.norm(title), locator(page, match.start(), match.end())))
+            if position(pages, page, match.start()) < part.begin:
+                listed.setdefault(
+                    key, (cs.norm(title), locator(page, match.start(), match.end()), listed_page)
+                )
+            else:
+                if key in body:
+                    duplicate_body.append(key)
+                body.setdefault(
+                    key, (cs.norm(title), locator(page, match.start(), match.end()), page)
+                )
     scope = ("verzeichnisse", "gesamt")
     if not listed or not body:
         return absent(ctx, scope, "List entries and captions")
 
-    def same(a: str, b: str) -> bool:  # a list title may keep a trailing page number
-        return bool(a) and bool(b) and (a.startswith(b) or b.startswith(a))
+    def same(a: str, b: str) -> bool:
+        if not a or not b:
+            return False
+        if a == b:
+            return True
+        return min(len(a), len(b)) >= 6 and (a.startswith(b) or b.startswith(a))
 
     wrong = sorted(k for k in listed if k not in body or not same(body[k][0], listed[k][0]))
     missing = sorted(k for k in body if k not in listed)
+    # Continuous numbering check per kind (1..N without gaps).
+    numbering_gaps = []
+    for kind in sorted({k[0] for k in body}):
+        nums = sorted(num for k, num in body if k == kind)
+        expected = list(range(1, len(nums) + 1))
+        if nums != expected:
+            numbering_gaps.append((kind, nums))
+    # Printed page check when layout metrics are available.
+    printed_map = ctx.inputs.layout_metrics.printed_pages if ctx.inputs.layout_metrics else {}
+    page_mismatches = []
+    pages_checked = False
+    if printed_map:
+        pages_checked = True
+        for key, (_, _, listed_page) in listed.items():
+            if key in body and listed_page:
+                actual_printed = printed_map.get(body[key][2])
+                if actual_printed and actual_printed.strip() != listed_page.strip():
+                    page_mismatches.append((key, listed_page, actual_printed))
     total = len(set(listed) | set(body))
-    share = round(1 - len(set(wrong) | set(missing)) / max(total, 1), 3)
-    if not wrong and not missing:
+    defects = len(set(wrong) | set(missing) | {m[0] for m in page_mismatches}) + len(numbering_gaps)
+    share = round(max(0.0, 1 - defects / max(total, 1)), 3)
+    if (
+        not wrong
+        and not missing
+        and not numbering_gaps
+        and not duplicate_body
+        and not page_mismatches
+    ):
+        evidence = tuple(v[1] for v in list(listed.values())[:MAX_EVIDENCE])
+        if pages_checked:
+            return Outcome(
+                Answer.FULFILLED,
+                "Numbers, titles, continuous numbering and printed page numbers match the captions",
+                evidence,
+                scope,
+                None,
+                share,
+            )
         text = (
-            "Numbers and titles of the list entries match the captions; "
+            "Numbers, titles and continuous numbering of the list entries match the captions; "
             "page numbers not checked (layout data unavailable)"
         )
-        evidence = tuple(v[1] for v in list(listed.values())[:MAX_EVIDENCE])
         return Outcome(Answer.PARTIAL, text, evidence, scope, None, share)
     evidence = tuple(
-        ([listed[k][1] for k in wrong if k in listed] + [body[k][1] for k in missing])[
-            :MAX_EVIDENCE
-        ]
+        (
+            [listed[k][1] for k in wrong if k in listed]
+            + [body[k][1] for k in missing]
+            + [listed[m[0]][1] for m in page_mismatches if m[0] in listed]
+            + [body[k][1] for k in duplicate_body if k in body]
+            + [body[k][1] for k in body if any(k[0] == g[0] for g in numbering_gaps)]
+        )[:MAX_EVIDENCE]
     )
+    parts = []
+    if wrong:
+        parts.append(f"entries not matching caption: {wrong}")
+    if missing:
+        parts.append(f"captions without entry: {missing}")
+    if numbering_gaps:
+        parts.append(f"non-continuous numbering: {numbering_gaps}")
+    if duplicate_body:
+        parts.append(f"duplicate caption numbers: {duplicate_body}")
+    if page_mismatches:
+        parts.append(f"page number mismatches: {page_mismatches}")
     return violated(
         ctx,
-        f"Entries not matching their caption: {wrong}; captions without entry: {missing}",
+        "; ".join(parts),
         evidence,
         scope,
-        "Located list entries and captions disagree",
+        "Located list entries, numbering or page numbers disagree with captions",
         share,
     )
 

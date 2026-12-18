@@ -11,6 +11,7 @@ pending. A failed call leaves the answer PENDING: it is not counted by the stand
 """
 
 import json
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -20,13 +21,56 @@ from app.assessments.s1_checks import Area, find_quote, locator
 from app.assessments.s1_handler_types import Outcome
 from app.assessments.s1_inputs import GateAnswer
 from app.llm.errors import LLMError
+from app.llm.gateway import estimate_input_tokens
 from app.schemas.domain import StrictModel
 from app.validation.nli import check_entailment
 from pydantic import Field
 
-GATE_VERSION = "s1-gate2.v1"
+GATE_VERSION = "s1-gate2.v2"
 GATE_2A_BATCH = 10
 REST_CHARS = 12000
+_QUERY_TOKEN = re.compile(r"[A-Za-zÄÖÜäöüß]{4,}")
+_STOPWORDS = frozenset(
+    {
+        "arbeit",
+        "werden",
+        "wird",
+        "sind",
+        "eine",
+        "einer",
+        "einem",
+        "einen",
+        "oder",
+        "und",
+        "dass",
+        "nicht",
+        "keine",
+        "mindestens",
+        "ausdrücklich",
+        "welche",
+        "dieser",
+        "diese",
+        "dieses",
+        "sich",
+        "über",
+        "unter",
+        "nach",
+        "durch",
+        "auch",
+        "sein",
+        "haben",
+        "kann",
+        "können",
+        "wobei",
+        "sowie",
+        "darin",
+        "dabei",
+    }
+)
+_NEGATIVE_CLAUSE = re.compile(
+    r"(?:,\s*(?:d\.\s*h\.|also|statt)\s+[^?]*|\([^)]*\)|,\s*ohne\s+[^?]*)",
+    re.I,
+)
 
 SYSTEM_2A = (
     "You check claims about an academic thesis. For each item you get a question and a verbatim "
@@ -77,7 +121,34 @@ class GatewayGate:
     def _on_call(self):
         self.model_calls += 1
 
-    async def _complete(self, system, payload, output_type):
+    def _context_length(self) -> int | None:
+        registry = getattr(self.gateway, "registry", None)
+        if registry is None:
+            return None
+        try:
+            return registry.get(self.model_id, self.role).context_length
+        except (LLMError, KeyError, ValueError):
+            return None
+
+    def max_rest_chars(self, items: list[dict]) -> int:
+        """Fit counter-evidence text inside the gate model's conservative byte-token context."""
+        ctx = self._context_length()
+        if ctx is None:
+            return REST_CHARS
+        max_tokens = min(1536, max(384, 256 * max(1, len(items))))
+        shell = [
+            {"role": "system", "content": SYSTEM_2B},
+            {
+                "role": "user",
+                "content": json.dumps({"items": items, "pages": {}}, ensure_ascii=False),
+            },
+        ]
+        overhead = estimate_input_tokens(shell, CounterBatch.model_json_schema())
+        available = ctx - max_tokens - overhead - 256
+        # UTF-8 umlauts and JSON escapes expand text; keep a conservative 0.78 factor.
+        return max(400, min(REST_CHARS, int(available * 0.78)))
+
+    async def _complete(self, system, payload, output_type, *, max_tokens: int = 1536):
         _, parsed = await self.gateway.complete(
             self.model_id,
             self.role,
@@ -88,18 +159,48 @@ class GatewayGate:
             ],
             self.budget,
             output_type=output_type,
-            max_tokens=1536,
+            max_tokens=max_tokens,
             label=self.label,
             on_call=self._on_call,
         )
         return parsed
 
     async def check_claims(self, items: list[dict]) -> ClaimBatch:
-        return await self._complete(SYSTEM_2A, {"items": items}, ClaimBatch)
+        tokens = min(1536, max(384, 256 * max(1, len(items))))
+        return await self._complete(SYSTEM_2A, {"items": items}, ClaimBatch, max_tokens=tokens)
 
     async def counter_evidence(self, items: list[dict], pages: Mapping[int, str]) -> CounterBatch:
-        payload = {"items": items, "pages": {str(p): t for p, t in pages.items()}}
-        return await self._complete(SYSTEM_2B, payload, CounterBatch)
+        tokens = min(1536, max(384, 256 * max(1, len(items))))
+        trimmed = {str(p): t for p, t in pages.items()}
+        ctx = self._context_length()
+        if ctx is not None:
+            schema = CounterBatch.model_json_schema()
+            while trimmed:
+                messages = [
+                    {"role": "system", "content": SYSTEM_2B},
+                    {
+                        "role": "user",
+                        "content": json.dumps(
+                            {"items": items, "pages": trimmed}, ensure_ascii=False
+                        ),
+                    },
+                ]
+                est = estimate_input_tokens(messages, schema) + tokens
+                if est <= ctx:
+                    break
+                ratio = max(0.2, (ctx - tokens - 512) / max(est - tokens, 1) * 0.9)
+                new_trimmed = {
+                    k: v[: max(100, int(len(v) * ratio))]
+                    for k, v in trimmed.items()
+                    if len(v) > 100
+                }
+                if new_trimmed == trimmed:
+                    trimmed.pop(next(reversed(trimmed)))
+                else:
+                    trimmed = new_trimmed
+        return await self._complete(
+            SYSTEM_2B, {"items": items, "pages": trimmed}, CounterBatch, max_tokens=tokens
+        )
 
 
 @dataclass
@@ -123,34 +224,102 @@ def _span(pages: Mapping[int, str], evidence_id: str) -> str:
     return pages[int(page)][int(start) : int(end)]
 
 
+def _nli_hypothesis(question_text: str) -> str:
+    """Positive-form hypothesis for deterministic NLI checks.
+
+    Strips rhetorical negative clauses ("statt nur...", "d. h. keine...", parenthetical examples)
+    so questions phrased with an exclusion do not trigger spurious NEGATION_ASYMMETRY flags on
+    positive evidence quotes.
+    """
+    cleaned = _NEGATIVE_CLAUSE.sub("", question_text).strip(" ?.")
+    return cleaned or question_text
+
+
+def _subtract_ranges(
+    ranges: list[tuple[int, int, int]], excluded: tuple[tuple[int, int, int], ...]
+) -> list[tuple[int, int, int]]:
+    """Return portions of ``ranges`` not covered by ``excluded``."""
+    by_page: dict[int, list[tuple[int, int]]] = {}
+    for page, start, end in excluded:
+        by_page.setdefault(page, []).append((start, end))
+    result: list[tuple[int, int, int]] = []
+    for page, start, end in ranges:
+        cuts = sorted(by_page.get(page, ()))
+        cursor = start
+        for a, b in cuts:
+            if b <= cursor:
+                continue
+            if a >= end:
+                break
+            if a > cursor:
+                result.append((page, cursor, a))
+            cursor = max(cursor, b)
+        if cursor < end:
+            result.append((page, cursor, end))
+    return result
+
+
+def _rank_chapter_ranges(
+    ranges: list[tuple[int, int, int]], pages: Mapping[int, str] | None, query: str
+) -> list[tuple[int, int, int]]:
+    """Order candidate ranges by keyword overlap with ``query`` (ties preserve document order)."""
+    if not pages or not query:
+        return ranges
+    terms = {t.casefold() for t in _QUERY_TOKEN.findall(query) if t.casefold() not in _STOPWORDS}
+    if not terms:
+        return ranges
+
+    def score(rng: tuple[int, int, int]) -> int:
+        page, start, end = rng
+        text = pages.get(page, "")[start:end].casefold()
+        return sum(1 for t in terms if t in text)
+
+    return sorted(ranges, key=score, reverse=True)
+
+
 def rest_ranges(
-    area_map: Mapping[str, Area], excluded: tuple[tuple[int, int, int], ...]
+    area_map: Mapping[str, Area],
+    excluded: tuple[tuple[int, int, int], ...],
+    *,
+    pages: Mapping[int, str] | None = None,
+    query: str = "",
+    limit: int = REST_CHARS,
 ) -> tuple[tuple[int, int, int], ...]:
-    """Text-part ranges outside the question's own search area, spread over the chapters.
+    """Text-part ranges outside ``excluded``, balanced across chapters and ranked by ``query``.
 
     Every other chapter (introduction, foundations, main part, conclusion) gets an equal share of
-    ``REST_CHARS`` from its start, so the counter-evidence search never sees only one chapter.
+    ``limit``. Within each chapter, pages with higher keyword overlap with the question/reason are
+    chosen first so counter-evidence deeper in long chapters is still reached. If all chapter
+    ranges were partially covered (e.g. a ``gesamt`` question), remaining unsent text is included.
     """
     names = ("einleitung", "grundlagen", "hauptteil", "fazit")
-    blocked = set(excluded)
     chapters = [
-        [r for r in area_map[n].ranges if r not in blocked]
+        _subtract_ranges(list(area_map[n].ranges), excluded)
         for n in names
         if n in area_map and area_map[n].located
     ]
     chapters = [c for c in chapters if c]
+    if not chapters and "gesamt" in area_map:
+        leftover = _subtract_ranges(list(area_map["gesamt"].ranges), excluded)
+        if leftover:
+            chapters = [leftover]
     rest: list[tuple[int, int, int]] = []
     seen: set[tuple[int, int, int]] = set()
+    used = 0
     for ranges in chapters:
-        allowance = REST_CHARS // len(chapters)
-        for page, start, end in ranges:
-            if allowance <= 0 or (page, start, end) in seen:
+        allowance = max(200, (limit - used) // max(1, len(chapters)))
+        ranked = _rank_chapter_ranges(ranges, pages, query)
+        for page, start, end in ranked:
+            if allowance <= 0 or used >= limit or (page, start, end) in seen:
                 continue
             seen.add((page, start, end))
-            stop = min(end, start + allowance)
-            rest.append((page, start, stop))
-            allowance -= stop - start
-    return tuple(rest)
+            stop = min(end, start + allowance, start + limit - used)
+            if stop > start:
+                rest.append((page, start, stop))
+                taken = stop - start
+                allowance -= taken
+                used += taken
+    return tuple(sorted(rest))
 
 
 async def run_gate2(
@@ -204,7 +373,9 @@ async def _gate_2a(items, pages, gate, nli_backend, result: GateRun):
         for item in chunk:
             qid = item.question["id"]
             verdict = verdicts.get(qid)
-            nli = check_entailment(nli_backend, quotes[qid], item.question["frage"])
+            nli = check_entailment(
+                nli_backend, quotes[qid], _nli_hypothesis(item.question["frage"])
+            )
             flags = [f"NLI_{f}" for f in nli.deterministic_flags]
             if nli.status == "CLASSIFIED" and nli.label == "CONTRADICTION":
                 verdict = ClaimVerdict(
@@ -233,12 +404,29 @@ async def _gate_2a(items, pages, gate, nli_backend, result: GateRun):
 
 
 async def _gate_2b(items, pages, area_map, gate, allowed_of, result: GateRun):
-    groups: dict[str, list[GateItem]] = {}
+    # Group by (criterion, search_areas) so two failed questions with different search areas
+    # do not exclude each other's search space.
+    groups: dict[tuple[str, tuple[str, ...]], list[GateItem]] = {}
     for item in items:
-        groups.setdefault(item.question["criterion_id"], []).append(item)
+        key = (item.question["criterion_id"], tuple(sorted(item.question["suchbereich"])))
+        groups.setdefault(key, []).append(item)
     for chunk in groups.values():
-        own = tuple(r for i in chunk for r in (allowed_of(i.question) if allowed_of else ()))
-        rest = rest_ranges(area_map, own)
+        payload_items = [
+            {
+                "question_id": i.question["id"],
+                "question": i.question["frage"],
+                "reason_for_no": i.outcome.absence_reason,
+            }
+            for i in chunk
+        ]
+        limit = (
+            gate.max_rest_chars(payload_items) if hasattr(gate, "max_rest_chars") else REST_CHARS
+        )
+        query = " ".join(f"{i['question']} {i['reason_for_no']}" for i in payload_items)
+        own = tuple(
+            dict.fromkeys(r for i in chunk for r in (allowed_of(i.question) if allowed_of else ()))
+        )
+        rest = rest_ranges(area_map, own, pages=pages, query=query, limit=limit)
         if not rest:
             _pending(result, chunk, "2b", "no text outside the search area")
             continue
@@ -248,14 +436,7 @@ async def _gate_2b(items, pages, area_map, gate, allowed_of, result: GateRun):
         result.attempts += 1
         try:
             batch = await gate.counter_evidence(
-                [
-                    {
-                        "question_id": i.question["id"],
-                        "question": i.question["frage"],
-                        "reason_for_no": i.outcome.absence_reason,
-                    }
-                    for i in chunk
-                ],
+                payload_items,
                 {p: "\n[…]\n".join(parts) for p, parts in sent.items()},
             )
         except (LLMError, TimeoutError) as exc:

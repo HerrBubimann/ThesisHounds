@@ -484,3 +484,70 @@ def test_gateway_adapters_send_only_document_data_and_return_subsets():
 def test_model_answer_schema_has_no_grade_or_points_fields(bad):
     for model in (KiAnswer, TermVerdict, SourceVerdict):
         assert bad not in model.model_fields
+
+
+def test_gateway_context_budget_fits_8192_model_on_full_30_page_thesis():
+    """Regression: full thesis with real LLMGateway (context_length=8192) never hits HTTP 422."""
+    from app.assessments.s1_gate import GatewayGate
+    from app.core.configuration import RuntimeConfig
+    from app.llm.gateway import CallBudget, LLMGateway
+    from app.llm.providers.demo import DemoProvider
+    from app.security.access_control import Principal, current_principal
+    from app.security.information_flow import InformationLabel
+
+    from tests.fixtures import CONFIG
+
+    config = RuntimeConfig(CONFIG)
+    gateway = LLMGateway(config.models, {"ollama": DemoProvider()}, config.policy)
+    label = InformationLabel("PUBLIC", "case-8192", frozenset({"doc-8192"}))
+    budget = CallBudget(config.limits.s1_max_model_calls, config.limits.s1_max_tokens)
+    gate_budget = CallBudget(
+        config.limits.s1_gate_max_model_calls, config.limits.s1_gate_max_tokens
+    )
+    answerer = GatewayAnswerer(gateway, "qwen", "synthesis", "PUBLIC", budget, label)
+    gate = GatewayGate(gateway, "mistral", "reviewer", "PUBLIC", gate_budget, label)
+    token = current_principal.set(
+        Principal("synthetic-test", permissions=frozenset({"read", "process"}))
+    )
+    try:
+        result = run(S1Executor(catalog(), answerer=answerer, gate=gate), document())
+    finally:
+        current_principal.reset(token)
+    assert not any("(422)" in r.rationale for r in result.results)
+    not_run = [r for r in result.results if r.not_verifiable_reason == "MODEL_UNAVAILABLE"]
+    assert not not_run
+
+
+def test_placeholders_are_interpolated_and_sperrvermerk_resolves_4_1_e3():
+    answerer = Scripted()
+    pages = thesis(cover=thesis()[1] + "\nSperrvermerk\nVertrauliche Unternehmensdaten.")
+    result = run(
+        S1Executor(catalog(), answerer=answerer), S1Inputs(pages=pages, extraction_complete=True)
+    )
+    assert by_id(result)["4.1-E3"].answer == Answer.FULFILLED
+    assert by_id(result)["4.1-E3"].rule_version == "s1-rule.sperrvermerk.v1"
+    # Verify no uninterpolated {parameter} placeholders remain in any LLM question.
+    for ids, _, _ in answerer.calls:
+        assert "4.1-E3" not in ids
+    # Check directly on render_question.
+    from app.assessments.s1_executor import render_question
+
+    params = {n: p.get("wert") for n, p in catalog().data["parameter"].items()}
+    for qid in ("2.1-E2", "3.3-K2", "4.3-K2", "4.5-K4"):
+        rendered = render_question(catalog().questions[qid], params)["frage"]
+        assert "{" not in rendered and "5" in rendered
+
+
+def test_interested_sources_precheck_resolves_or_passes_targeted_passages():
+    # Default synthetic bibliography has no PRAXISQUELLE -> 3.3-K1 resolves deterministically.
+    result = run(S1Executor(catalog(), answerer=Scripted()), document())
+    assert by_id(result)["3.3-K1"].answer == Answer.NOT_APPLICABLE
+    # With a corporate whitepaper cited in the text, 3.3-K1 goes to the LLM with targeted excerpts.
+    answerer = Scripted()
+    pages = thesis(
+        **{f"p{FIRST + 1}": "Laut Hersteller (Firma 2024, S. 2) spart das System 50%. " + PROSE},
+        bibliography=thesis()[FIRST + 25] + "\nFirma (2024): Whitepaper GmbH. Produktbeschreibung.",
+    )
+    run(S1Executor(catalog(), answerer=answerer), S1Inputs(pages=pages, extraction_complete=True))
+    ctx_33 = next(ctx for ids, _, ctx in answerer.calls if "3.3-K1" in ids)
+    assert ctx_33.get("interested_source_passages")

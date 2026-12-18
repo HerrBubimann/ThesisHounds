@@ -331,3 +331,12 @@ def test_hidden_tendency_does_not_leak_through_block_marks():
     assert all(b.rated is None and b.at_minimum is None for b in hidden.blocks)
     assert not any("'--'" in r for b in hidden.blocks for r in b.reasons)
     assert all(b.rated is None for b in evaluate(CATALOG.data, "PA1", rows).blocks)
+
+
+def test_findings_only_criterion_2_5_never_triggers_block_ko():
+    rows = answers(**{"2.5-K1": Answer.NOT_FULFILLED})
+    report = evaluate(CATALOG.data, "PA1", rows, config=SHOW)
+    c25 = criterion(report, "2.5")
+    assert c25.status == "NO_TENDENCY" and not c25.ko_certain and c25.ko_possible
+    block2 = next(b for b in report.blocks if b.block_id == 2)
+    assert not block2.candidate_extreme_defect

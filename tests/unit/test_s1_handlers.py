@@ -18,7 +18,16 @@ from app.assessments.s1_handlers import (
     bounded_terms,
     run_rule,
 )
-from app.assessments.s1_inputs import S1Inputs
+from app.assessments.s1_inputs import LayoutMetrics, S1Inputs
+from app.assessments.s1_source_handlers import classify_entries, submission_year
+from app.assessments.s1_subchecks import (
+    abstract_subchecks,
+    bibliography_subchecks,
+    preset_checks,
+    style_subchecks,
+)
+from app.research import citation_mentions as cs
+from app.services.pdf_security import inspect_pdf
 
 from tests.fixtures.s1_thesis import BIBLIOGRAPHY, CONTENTS, FIRST, PROSE, thesis
 
@@ -71,12 +80,71 @@ def page(text):
     return {f"p{FIRST + 1}": text + " " + PROSE}
 
 
+def _good_layout():
+    printed = {3: "II", 4: "III"} | {FIRST + i: str(i + 1) for i in range(26)}
+    return LayoutMetrics(
+        printed_pages=printed,
+        body_font="TimesNewRomanPSMT",
+        body_font_family="timesnewroman",
+        body_font_share=0.96,
+        body_size_pt=12.0,
+        body_size_share=0.95,
+        line_spacing=1.45,
+        margin_left_cm=2.5,
+        margin_top_cm=2.5,
+        margin_bottom_cm=2.5,
+        images_total=1,
+        images_framed=1,
+        text_run_pages=25,
+    )
+
+
+def _bad_layout():
+    printed = {3: "II", 4: "IV"} | {FIRST + i: str(i + 2) for i in range(26)}
+    return LayoutMetrics(
+        printed_pages=printed,
+        body_font="Helvetica",
+        body_font_family="helvetica",
+        body_font_share=0.6,
+        body_size_pt=9.5,
+        body_size_share=0.55,
+        line_spacing=1.05,
+        margin_left_cm=1.0,
+        margin_top_cm=1.0,
+        margin_bottom_cm=1.0,
+        images_total=2,
+        images_framed=0,
+        text_run_pages=25,
+    )
+
+
 # question id -> (well-formed pages, expected, deviating pages, expected for the deviation)
 CASES = {
+    "1.2-K1": (
+        thesis(**{f"p{FIRST + 1}": "Planungsmodell und Modellfabrik im Detail. " + PROSE}),
+        Answer.FULFILLED,
+        thesis(cover=thesis()[1].replace("Modellfabrik", "Quantencomputer")),
+        Answer.UNCLEAR,
+    ),
     "1.3-K2": (thesis(), Answer.FULFILLED, _single_subsection(), Answer.NOT_FULFILLED),
     "1.3-E2": (_short(), Answer.FULFILLED, NO_FIGURES, Answer.NOT_FULFILLED),
     "1.3-E3": (NO_FIGURES, Answer.FULFILLED, _foundations_heavy(), Answer.NOT_FULFILLED),
     "1.3-E4": (NO_FIGURES, Answer.FULFILLED, None, None),
+    "1.4-E1": (
+        thesis(),
+        Answer.FULFILLED,
+        thesis(
+            **{f"p{FIRST}": "1 Einleitung\n" + PROSE + " (Anders 1995, S. 3)"},
+            bibliography=BIBLIOGRAPHY.replace("(2024)", "(1995)"),
+        ),
+        Answer.NOT_FULFILLED,
+    ),
+    "2.3-E2": (
+        thesis(**{f"p{FIRST + 21}": "Zwischenfazit: Die Konzeption fasst alle Punkte.\n" + PROSE}),
+        Answer.FULFILLED,
+        _short(),
+        Answer.NOT_APPLICABLE,
+    ),
     "3.1-K1": (thesis(), Answer.NOT_VERIFIABLE, None, None),  # open parameter
     "3.1-K2": (
         thesis(),
@@ -110,7 +178,11 @@ CASES = {
         Answer.PARTIAL,
     ),
     "4.1-K2": (thesis(), Answer.FULFILLED, thesis(declaration="Vorwort"), Answer.UNCLEAR),
+    "4.1-K3": (thesis(), Answer.NOT_VERIFIABLE, None, None),  # layout_metrics required
+    "4.1-E1": (thesis(), Answer.NOT_VERIFIABLE, None, None),  # layout_metrics required
+    "4.1-E2": (thesis(), Answer.NOT_VERIFIABLE, None, None),  # layout_metrics required
     "4.2-K1": (thesis(), Answer.FULFILLED, thesis(contents="Gliederung"), Answer.PARTIAL),
+    "4.2-K2": (thesis(), Answer.NOT_VERIFIABLE, None, None),  # layout_metrics required
     "4.2-K3": (thesis(), Answer.FULFILLED, thesis(figures="Vorbemerkung"), Answer.UNCLEAR),
     "4.2-E1": (
         thesis(),
@@ -187,14 +259,14 @@ def language(errors=0, *, complete=True):
     )
 
 
-def context(pages, *, errors=0, complete=True):
-    source = S1Inputs(pages=pages, extraction_complete=complete)
+def context(pages, *, errors=0, complete=True, layout_metrics=None):
+    source = S1Inputs(pages=pages, extraction_complete=complete, layout_metrics=layout_metrics)
     return HandlerContext(source, PARAMS, language(errors), "PA1")
 
 
 def test_every_registered_handler_has_synthetic_cases():
     assert set(CASES) == set(REGISTRY)
-    assert len(REGISTRY) == 31
+    assert len(REGISTRY) == 38
 
 
 @pytest.mark.parametrize("qid", [q for q, case in CASES.items() if case[0] is not None])
@@ -300,3 +372,170 @@ def test_student_id_is_one_sub_check_and_no_answer_input():
     (check,) = cover_compliance(thesis(cover=cover))
     assert check.kind == "CRITICISM" and check.question_id == "4.1-K1"
     assert cover_compliance(thesis()) == []
+
+
+def test_perspective_ignores_meinung_unserioes_and_multiline_quotes():
+    text = (
+        "Nach Meinung der Autoren meint diese Quelle, ein unseriöser Ansatz scheitere.\n"
+        "„Wir untersuchen dieses\nmehrzeilige Zitat im Detail.“"
+    )
+    assert run_rule("4.3-E2", context(thesis(**page(text)))).answer == Answer.FULFILLED
+
+
+def test_abbreviations_ignore_common_terms_and_find_backmatter_list():
+    common = thesis(**page("Die EU, USA, GmbH, PDF, DOI, IT und DHBW erscheinen mehrfach: EU, IT."))
+    assert run_rule("4.2-E2", context(common)).answer == Answer.UNCLEAR  # no specialist abbrs left
+    with_back_list = thesis(**page("Das ERP und ERP und MES und MES."))
+    with_back_list[FIRST + 26] = (
+        "Abkürzungsverzeichnis\nERP Enterprise Resource Planning\nMES System"
+    )
+    assert run_rule("4.2-E2", context(with_back_list)).answer == Answer.FULFILLED
+
+
+def test_cover_pairs_emails_with_supervisors_not_student():
+    cover = thesis()[1].replace(
+        "Verfasser: Alex Muster", "Verfasser: Alex Muster\nalex@stud.example"
+    )
+    # Remove company supervisor e-mail: the student e-mail must not silently fill that slot.
+    cover = cover.replace("\nbetrieb@firma.example", "")
+    outcome = run_rule("4.1-K1", context(thesis(cover=cover)))
+    assert outcome.answer == Answer.PARTIAL and "E-Mail Unternehmensbetreuung" in outcome.rationale
+
+
+def test_source_classification_rules_recency_bounds_and_submission_year():
+    bib = (
+        "Literaturverzeichnis\n"
+        "Book, A. (2024): Handbuch. Springer, ISBN 978-3-000000-00-0, doi:10.5555/book.\n"
+        "Corp, B. (2024): Whitepaper GmbH. https://corp.example/wp abgerufen am 01.01.2026.\n"
+    )
+    types = classify_entries(cs.bibliography({1: bib}), PARAMS["quellen_negativliste"])
+    assert set(types.values()) == {"MONOGRAPHIE", "PRAXISQUELLE"}
+    # Title year "Strategie 2030" must not override the cover period date 2026.
+    cover_2030 = thesis()[1].replace("Modellfabrik", "Strategie 2030")
+    assert submission_year({1: cover_2030}) == 2026
+    # Recency upper bound uses pool (sci + unclear) as denominator: 0 recent of 2 sci + 2 unclear
+    # has max share 2/4 = 0.5, NOT 2/2 = 1.0.
+    mixed_bib = (
+        "Literaturverzeichnis\n"
+        "Alt1, A. (2010): Altes Buch. Springer.\n"
+        "Alt2, B. (2011): Altes Buch 2. Springer.\n"
+        "Unklar1, C. (2024): Unbekannter Eintrag.\n"
+        "Unklar2, D. (2024): Noch ein Eintrag.\n"
+    )
+    strict_params = {**PARAMS, "min_anteil_aktuelle_wiss_quellen": 0.6}
+    ctx = HandlerContext(
+        S1Inputs(pages=thesis(bibliography=mixed_bib), extraction_complete=True),
+        strict_params,
+        None,
+        "PA1",
+    )
+    assert run_rule("3.1-E1", ctx).answer == Answer.NOT_FULFILLED
+
+
+def test_list_entries_detects_numbering_gaps_and_verifies_printed_pages():
+    pages = thesis(
+        figures="Abbildungsverzeichnis\nAbbildung 1: Synthetisches Modell ... 4\n"
+        "Abbildung 3: Fehlendes Modell ... 6",
+        **{
+            f"p{FIRST + 3}": FOUNDATIONS + "\nAbbildung 1: Synthetisches Modell",
+            f"p{FIRST + 5}": PROSE + "\nAbbildung 3: Fehlendes Modell",
+        },
+    )
+    assert run_rule("4.2-E1", context(pages)).answer == Answer.NOT_FULFILLED
+    # Matching printed page (p{FIRST+3} has printed page "4" in _good_layout) upgrades to FULFILLED.
+    aligned = thesis(figures="Abbildungsverzeichnis\nAbbildung 1: Synthetisches Modell ... 4")
+    assert (
+        run_rule("4.2-E1", context(aligned, layout_metrics=_good_layout())).answer
+        == Answer.FULFILLED
+    )
+    assert (
+        run_rule("4.2-E1", context(aligned, layout_metrics=_bad_layout())).answer
+        == Answer.NOT_FULFILLED
+    )
+
+
+def test_layout_handlers_measure_when_pypdf_layout_metrics_are_present():
+    good_ctx = context(thesis(), layout_metrics=_good_layout())
+    bad_ctx = context(thesis(), layout_metrics=_bad_layout())
+    for qid in ("4.1-K3", "4.1-E1", "4.1-E2", "4.2-K2"):
+        assert run_rule(qid, good_ctx).answer == Answer.FULFILLED, qid
+        assert run_rule(qid, bad_ctx).answer == Answer.NOT_FULFILLED, qid
+
+
+def test_real_pypdf_inspection_extracts_layout_metrics_for_s1():
+    import io
+
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    for printed, heading in [("1", "1 Einleitung"), ("2", "2 Grundlagen")]:
+        page = writer.add_blank_page(width=595, height=842)
+        font = DictionaryObject(
+            {
+                NameObject("/Type"): NameObject("/Font"),
+                NameObject("/Subtype"): NameObject("/Type1"),
+                NameObject("/BaseFont"): NameObject("/Times-Roman"),
+            }
+        )
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})}
+        )
+        # 71 pt ~= 2.5 cm margins; 12 pt font; 18 pt delta = 1.5x spacing; footer page number.
+        stream = DecodedStreamObject()
+        body_ops = (
+            f"BT /F1 12 Tf 71 760 Td ({heading}) Tj\n"
+            f"0 -18 Td (Dies ist eine synthetische Zeile Fliesstext fuer die Layoutmessung.) Tj\n"
+            f"0 -18 Td (Zweite synthetische Zeile Fliesstext mit Abstand eins fuenf.) Tj\n"
+            f"0 -700 Td ({printed}) Tj ET\n"
+        ).encode("latin-1")
+        stream.set_data(body_ops)
+        page[NameObject("/Contents")] = writer._add_object(stream)
+    buf = io.BytesIO()
+    writer.write(buf)
+    pages, inspection = inspect_pdf(buf.getvalue())
+    metrics = LayoutMetrics.model_validate(inspection["layout"])
+    assert metrics.printed_pages == {1: "1", 2: "2"}
+    assert metrics.body_font_family == "times" and metrics.body_size_pt == 12.0
+    assert metrics.line_spacing == pytest.approx(1.5, abs=0.05)
+    assert metrics.margin_left_cm == pytest.approx(2.5, abs=0.1)
+    ctx = context(pages, layout_metrics=metrics)
+    assert run_rule("4.1-K3", ctx).answer == Answer.FULFILLED
+    assert run_rule("4.1-E1", ctx).answer == Answer.FULFILLED
+    assert run_rule("4.1-E2", ctx).answer == Answer.FULFILLED
+
+
+def test_new_presets_and_advisory_subchecks():
+    entry = next(p for p in CATALOG.data["presets"]["eintraege"] if p["id"] == "palleduhn_2026")
+    options = {o["id"]: o for o in CATALOG.data["presets"]["fragezeichen_optionen"]["eintraege"]}
+    pages = thesis(
+        **page("Am 12.05.2026 wurde z. B. ein Test durchgeführt."),
+        bibliography=(
+            "Literaturverzeichnis\nInternetquellen\n"
+            "Prof. Dr. Anders, C. (2024): Studie. Zugriff am 12.05.2026.\n"
+            "Prof. Dr. Anders, C. (2024): Studie. Zugriff am 12.05.2026.\n"
+        ),
+    )
+    checks = {
+        c.key: c
+        for c in preset_checks(
+            "palleduhn_2026", entry, pages, options, True, work_type="PA2", layout=_bad_layout()
+        )
+    }
+    assert checks["preset-datumsformat"].kind == "CRITICISM"
+    assert checks["preset-quellengruppierung"].kind == "CRITICISM"
+    assert checks["preset-abkuerzungsverzeichnis"].kind == "QUESTION"
+    assert checks["preset-bildrahmen"].kind == "CRITICISM"
+    assert checks["preset-forschungsfrage_pa"].kind == "OBSERVATION"
+    bib_checks = {c.key: c for c in bibliography_subchecks(pages)}
+    assert {"bib-academic-titles", "bib-duplicates"} <= set(bib_checks)
+    # Wrong-language English abstract + long sentences style hint.
+    bad_abs = thesis(
+        declaration=thesis()[2]
+        + "\nAbstract\nDies ist eine deutsche Zusammenfassung die eine falsche Sprache hat "
+        + "und mit der Arbeit und dem Modell und das Ergebnis und die Methode beschreibt."
+    )
+    assert any(c.key == "abstract-lang-abstract" for c in abstract_subchecks(bad_abs, True))
+    long_sent = ("Dies ist ein sehr langer synthetischer Satz " * 8).strip() + "."
+    styled = thesis(**page("\n\n".join([long_sent] * 3)))
+    assert any(c.key == "style-long-sentences" for c in style_subchecks(styled, True))

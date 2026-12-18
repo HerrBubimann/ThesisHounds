@@ -18,7 +18,7 @@ from app.assessments.s1_checks import (
     text_part,
     text_part_ranges,
 )
-from app.assessments.s1_doc_handlers import _brutto, _part
+from app.assessments.s1_doc_handlers import _brutto, _part, cover_matches
 from app.assessments.s1_handler_types import (
     HandlerContext,
     Outcome,
@@ -29,9 +29,10 @@ from app.assessments.s1_handler_types import (
 )
 from app.assessments.s1_inputs import NotVerifiableReason
 from app.research import citation_mentions as cs
-from app.services.language_tool import QUOTED
 
 MAX_EVIDENCE = 20
+# Multiline-capable quotation pattern (PDF text often wraps quotes across lines).
+QUOTED_MULTI = re.compile(r'„[^“]{1,2000}“|“[^”]{1,2000}”|»[^«]{1,2000}«|"[^"]{1,2000}"', re.S)
 
 
 def _in_text_part(ctx: HandlerContext):
@@ -133,6 +134,66 @@ _ABBREVIATION = re.compile(r"\b[A-ZÄÖÜ][A-ZÄÖÜ0-9&]{1,5}s?\b")
 _ROMAN = re.compile(r"^[IVXLC]+$")
 
 
+# Common general/legal/technical format abbreviations not expected in a specialist list (4.2-E2).
+COMMON_ABBREVIATIONS = frozenset(
+    {
+        "EU",
+        "USA",
+        "UK",
+        "DE",
+        "EN",
+        "NRW",
+        "BW",
+        "AG",
+        "GMBH",
+        "KG",
+        "OHG",
+        "SE",
+        "UG",
+        "CO",
+        "PDF",
+        "URL",
+        "HTTP",
+        "HTTPS",
+        "HTML",
+        "XML",
+        "CSV",
+        "PNG",
+        "JPG",
+        "SVG",
+        "DOI",
+        "ISBN",
+        "ISSN",
+        "DIN",
+        "ISO",
+        "OK",
+        "VS",
+        "CA",
+        "NR",
+        "PA1",
+        "PA2",
+        "BA",
+        "MA",
+        "DR",
+        "PROF",
+        "EUR",
+        "USD",
+        "CHF",
+        "CO2",
+        "IT",
+        "HR",
+        "PR",
+        "B2B",
+        "B2C",
+        "DHBW",
+        "EDV",
+        "BGB",
+        "HGB",
+        "GG",
+    }
+)
+
+
 def handle_abbreviations(ctx: HandlerContext) -> Outcome:
     """4.2-E2: every technical abbreviation used at least twice in the text part is listed."""
     ranges = _in_text_part(ctx)
@@ -143,8 +204,9 @@ def handle_abbreviations(ctx: HandlerContext) -> Outcome:
     for page, (start, end) in sorted(ranges.items()):
         for match in _ABBREVIATION.finditer(pages[page], start, end):
             token = match.group().rstrip("s") if match.group().endswith("s") else match.group()
-            if not _ROMAN.match(token):
-                used.setdefault(token, []).append(locator(page, match.start(), match.end()))
+            if _ROMAN.match(token) or token.upper() in COMMON_ABBREVIATIONS:
+                continue
+            used.setdefault(token, []).append(locator(page, match.start(), match.end()))
     used = {t: spots for t, spots in used.items() if len(spots) >= 2}
     scope = ("verzeichnisse", "gesamt")
     if not used:
@@ -168,7 +230,10 @@ def handle_abbreviations(ctx: HandlerContext) -> Outcome:
     begin = position(pages, page, match.end())
     following = [h.position for h in body_headings(pages) if h.position > begin]
     part = text_part(pages, ctx.inputs.extraction_complete)
-    stop = min(following + [part.begin or float(len(pages))])
+    bounds = list(following)
+    if part.begin is not None and part.begin > begin:
+        bounds.append(part.begin)
+    stop = min(bounds or [float(len(pages))])
     listing = " ".join(
         text[max(0, round((begin - rank) * len(text))) : round(min(1.0, stop - rank) * len(text))]
         for rank, (_, text) in enumerate(sorted(pages.items()))
@@ -198,14 +263,18 @@ def handle_abbreviations(ctx: HandlerContext) -> Outcome:
 
 # ----------------------------------------------------------------------------- perspective (4.3-E2)
 
-FIRST_PERSON = re.compile(r"\b(?:ich|wir|mich|mir|mein\w*|uns|unser\w*)\b", re.I)
+# Exact German 1st-person pronouns and possessives only (never "Meinung", "meint", "unseriös").
+FIRST_PERSON = re.compile(
+    r"\b(?:ich|wir|mich|mir|uns|mein(?:e|em|en|er|es)?|unser(?:e|em|en|er|es)?)\b",
+    re.I,
+)
 
 
 def handle_perspective(ctx: HandlerContext) -> Outcome:
     """4.3-E2 (Palleduhn Kap. 8.1.2): no first person singular or plural in the text part.
 
     Only the delimited text part is checked, so declarations, preface and appendices (interview
-    transcripts) are excluded; quoted passages are excluded as well (H3).
+    transcripts) are excluded; single- and multiline quoted passages are excluded as well (H3).
     """
     ranges = _in_text_part(ctx)
     if isinstance(ranges, Outcome):
@@ -215,7 +284,7 @@ def handle_perspective(ctx: HandlerContext) -> Outcome:
     counts: dict[str, int] = {}
     for page, (start, end) in sorted(ranges.items()):
         text = ctx.inputs.pages[page]
-        quoted = [m.span() for m in QUOTED.finditer(text)]
+        quoted = [m.span() for m in QUOTED_MULTI.finditer(text)]
         for match in FIRST_PERSON.finditer(text, start, end):
             if any(a <= match.start() and match.end() <= b for a, b in quoted):
                 continue
@@ -248,7 +317,7 @@ def handle_perspective(ctx: HandlerContext) -> Outcome:
 # ------------------------------------------------------------------------------ quotations (4.5-K3)
 
 MIN_QUOTE_WORDS = 8
-_PAGE_REF = re.compile(r"S\.\s*\d+|p\.\s*\d+")
+_PAGE_REF = re.compile(r"S\.\s*\d+|p{1,2}\.\s*\d+|:\s*\d{1,4}\s*[\])]")
 
 
 def handle_literal_quotes(ctx: HandlerContext) -> Outcome:
@@ -263,7 +332,7 @@ def handle_literal_quotes(ctx: HandlerContext) -> Outcome:
     pages = ctx.inputs.pages
     quotes = []
     for page, (start, end) in sorted(ranges.items()):
-        for match in QUOTED.finditer(pages[page], start, end):
+        for match in QUOTED_MULTI.finditer(pages[page], start, end):
             if len(match.group().split()) >= MIN_QUOTE_WORDS:
                 quotes.append((page, match))
     scope = ("gesamt",)
@@ -316,7 +385,11 @@ def handle_figure_sources(ctx: HandlerContext) -> Outcome:
     if isinstance(ranges, Outcome):
         return ranges
     pages = ctx.inputs.pages
-    found = [c for c in captions(pages) if c["page"] in ranges]
+    found = [
+        c
+        for c in captions(pages)
+        if c["page"] in ranges and ranges[c["page"]][0] <= c["start"] < ranges[c["page"]][1]
+    ]
     scope = ("gesamt",)
     if not found:
         return absent(ctx, scope, "Figure or table captions")
@@ -344,4 +417,206 @@ def handle_figure_sources(ctx: HandlerContext) -> Outcome:
         scope,
         None,
         share,
+    )
+
+
+# ------------------------------------------------------ title coverage (1.2-K1) & interim (2.3-E2)
+
+_TITLE_STOP = frozenset(
+    {
+        "titel",
+        "thema",
+        "eine",
+        "einer",
+        "einem",
+        "einen",
+        "eines",
+        "oder",
+        "sowie",
+        "durch",
+        "über",
+        "unter",
+        "nach",
+        "beim",
+        "zum",
+        "zur",
+        "für",
+        "von",
+        "der",
+        "die",
+        "das",
+        "des",
+        "dem",
+        "den",
+        "und",
+        "mit",
+        "auf",
+        "aus",
+        "bei",
+        "im",
+        "in",
+        "an",
+        "am",
+        "als",
+        "beispiel",
+        "arbeit",
+        "bachelorarbeit",
+        "projektarbeit",
+        "untersuchung",
+        "analyse",
+        "konzeption",
+        "entwicklung",
+        "bewertung",
+        "evaluierung",
+        "vergleich",
+        "einsatz",
+        "anwendung",
+        "synthetisches",
+        "synthetische",
+        "synthetischer",
+    }
+)
+_TITLE_WORD = re.compile(r"[A-Za-zÄÖÜäöüß]{4,}")
+_INTERIM_MARKER = re.compile(
+    r"(?:Zwischenfazit|Zwischenergebnis|Teilfazit|Zusammenfassung des Kapitels|"
+    r"Fazit zu Kapitel|Zusammenfassend lässt sich|Zusammenfassend zeigt)",
+    re.I,
+)
+
+
+def handle_title_coverage(ctx: HandlerContext) -> Outcome:
+    """1.2-K1: every substantive title component appears in headings or the main text part."""
+    pages = ctx.inputs.pages
+    scope = ("deckblatt", "verzeichnisse", "hauptteil")
+    if not pages:
+        return unverifiable(NotVerifiableReason.EXTRACTION_UNRELIABLE, "No page text")
+    first = min(pages)
+    matched = cover_matches(pages[first], ["Titel"])
+    if "Titel" not in matched:
+        return absent(ctx, scope, "Thesis title on the cover")
+    t_start, t_end = matched["Titel"]
+    title_line = pages[first][t_start:t_end]
+    title_text = re.sub(r"(?i)^\s*(?:Titel|Thema)\s*:\s*", "", title_line).strip()
+    terms = [
+        w for w in dict.fromkeys(_TITLE_WORD.findall(title_text)) if w.casefold() not in _TITLE_STOP
+    ]
+    if not terms:
+        return Outcome(
+            Answer.UNCLEAR,
+            "No substantive title terms extracted for coverage check",
+            (locator(first, t_start, t_end),),
+            scope,
+        )
+    part = text_part(pages, ctx.inputs.extraction_complete)
+    if not part.determinable:
+        return Outcome(
+            Answer.UNCLEAR,
+            "Text part not delimited; title coverage cannot be checked",
+            (locator(first, t_start, t_end),),
+            scope,
+        )
+    ranges = text_part_ranges(pages, ctx.inputs.extraction_complete)
+    evidence: list[str] = [locator(first, t_start, t_end)]
+    covered, missing = [], []
+    for term in terms:
+        stem = term[: max(5, len(term) - 3)].casefold()
+        hit = None
+        for page, (s, e) in sorted(ranges.items()):
+            seg = pages[page][s:e]
+            idx = seg.casefold().find(stem)
+            if idx >= 0:
+                hit = locator(page, s + idx, s + idx + len(stem))
+                break
+        if hit:
+            covered.append(term)
+            if len(evidence) < MAX_EVIDENCE:
+                evidence.append(hit)
+        else:
+            missing.append(term)
+    share = round(len(covered) / len(terms), 3)
+    if not missing:
+        return Outcome(
+            Answer.FULFILLED,
+            f"All {len(terms)} substantive title terms located in the text part: {covered}",
+            tuple(evidence),
+            scope,
+            None,
+            share,
+        )
+    # Missing string match may be covered via synonyms: never prove absence from string search.
+    return Outcome(
+        Answer.UNCLEAR,
+        f"Candidate: {len(covered)} of {len(terms)} title terms located; missing: {missing}",
+        tuple(evidence),
+        scope,
+        None,
+        share,
+    )
+
+
+def handle_interim_conclusions(ctx: HandlerContext) -> Outcome:
+    """2.3-E2: every chapter longer than ``zwischenfazit_ab_seiten`` contains an interim summary."""
+    limit = ctx.params.get("zwischenfazit_ab_seiten")
+    if limit is None:
+        return unverifiable(NotVerifiableReason.OPEN_PARAMETER, "zwischenfazit_ab_seiten is open")
+    part = _part(ctx)
+    if isinstance(part, Outcome):
+        return part
+    chapters = chapter_lengths(ctx.inputs.pages, part, mode="top")
+    scope = ("hauptteil",)
+    if not chapters:
+        return absent(ctx, scope, "Main chapters")
+    long_chapters = [(h, length) for h, length in chapters if length > float(limit)]
+    if not long_chapters:
+        ev = tuple(locator(h.page, h.start, h.end) for h, _ in chapters[:MAX_EVIDENCE])
+        return Outcome(
+            Answer.NOT_APPLICABLE,
+            f"No main chapter exceeds {float(limit):g} pages gross "
+            f"(max {max(n for _, n in chapters):g}); interim conclusion rule not applicable",
+            ev,
+            scope,
+            None,
+            0.0,
+        )
+    pages = ctx.inputs.pages
+    by_num = {h.number: i for i, (h, _) in enumerate(chapters)}
+    found_hits, missing = [], []
+    for heading, length in long_chapters:
+        idx = by_num[heading.number]
+        ch_end = chapters[idx + 1][0].position if idx + 1 < len(chapters) else part.end
+        # Check the last third of the chapter (where an interim conclusion stands).
+        tail_start = heading.position + (ch_end - heading.position) * 0.6
+        hit = None
+        for rank, (page, text) in enumerate(sorted(pages.items())):
+            if rank + 1 <= tail_start or rank >= ch_end:
+                continue
+            s = round(max(0.0, tail_start - rank) * len(text))
+            e = round(min(1.0, ch_end - rank) * len(text))
+            if m := _INTERIM_MARKER.search(text, s, e):
+                hit = locator(page, m.start(), m.end())
+                break
+        if hit:
+            found_hits.append((heading, hit))
+        else:
+            missing.append((heading, length))
+    if not missing:
+        return Outcome(
+            Answer.FULFILLED,
+            f"Interim conclusion marker located in all {len(found_hits)} chapters above "
+            f"{float(limit):g} pages",
+            tuple(h for _, h in found_hits[:MAX_EVIDENCE]),
+            scope,
+            None,
+            1.0,
+        )
+    ev = tuple(locator(h.page, h.start, h.end) for h, _ in missing[:MAX_EVIDENCE])
+    listing = ", ".join(f"Kap. {h.number} ({n:g} S.)" for h, n in missing)
+    return Outcome(
+        Answer.UNCLEAR,
+        f"Candidate: chapters above {float(limit):g} pages without explicit interim summary "
+        f"heading/marker: {listing}",
+        ev,
+        scope,
+        None,
+        round(len(found_hits) / len(long_chapters), 3),
     )

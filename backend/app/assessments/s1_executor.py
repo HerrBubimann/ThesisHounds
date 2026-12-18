@@ -20,6 +20,7 @@ release) with its own budget; routes that return its results must call ``release
 """
 
 import json
+import re
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
@@ -33,7 +34,13 @@ from app.assessments.contracts import (
     VersionManifest,
 )
 from app.assessments.provenance import content_digest
-from app.assessments.s1_checks import Area, areas, find_quote, quote_problem
+from app.assessments.s1_checks import (
+    Area,
+    areas,
+    find_quote,
+    quote_problem,
+    sample_paragraphs,
+)
 from app.assessments.s1_gate import GATE_VERSION, GateItem, GatewayGate, run_gate2
 from app.assessments.s1_handlers import (
     HANDLER_VERSION,
@@ -54,19 +61,36 @@ from app.assessments.s1_inputs import (
     S1Module,
     reasons_for,
 )
-from app.assessments.s1_source_handlers import SOURCE_TYPES, UNKLAR, classify_entries
-from app.assessments.s1_subchecks import SubCheck, cover_compliance, mandatory_parts, preset_checks
+from app.assessments.s1_source_handlers import (
+    SOURCE_TYPES,
+    UNKLAR,
+    classify_entries,
+    interested_source_passages,
+)
+from app.assessments.s1_subchecks import (
+    SubCheck,
+    abstract_subchecks,
+    bibliography_subchecks,
+    cover_compliance,
+    mandatory_parts,
+    preset_checks,
+    style_subchecks,
+)
 from app.assessments.standard_rule import QuestionInput
 from app.llm.errors import LLMError
+from app.llm.gateway import estimate_input_tokens
 from app.research import citation_mentions as cs
 from app.schemas.domain import StrictModel
+from app.security.sperrvermerk_detector import detect_sperrvermerk
 from pydantic import Field
 
-LLM_RULE_VERSION = "s1-llm.v3"
-PROMPT_VERSION = "s1-prompt.v3"
-BATCH_CHARS = 12000  # text sent in one call per criterion
+LLM_RULE_VERSION = "s1-llm.v4"
+PROMPT_VERSION = "s1-prompt.v4"
+BATCH_CHARS = 12000  # upper cap for text sent in one call per criterion
 MAX_HINT_CHARS = 300
 MAX_SOURCE_ENTRIES = 150
+SAMPLING_QUESTIONS = frozenset({"2.1-E2", "3.3-K2", "4.3-K2", "4.3-E3", "4.5-K4"})
+_PLACEHOLDER = re.compile(r"\{([a-z_]+)\}")
 BLOCKING = frozenset(
     {NotVerifiableReason.EXTRACTION_UNRELIABLE, NotVerifiableReason.CONTEXT_INCOMPLETE}
 )
@@ -242,18 +266,47 @@ def question_area(question: Mapping, area_map: Mapping[str, Area]) -> Area:
     return Area("+".join(names), ranges, located and bool(ranges))
 
 
+def render_question(question: Mapping, params: Mapping) -> dict:
+    """Resolve ``{param}`` placeholders in a question's text before sending it to a model."""
+
+    def replace_token(match: re.Match) -> str:
+        value = params.get(match.group(1))
+        if value is None or isinstance(value, (dict, list)):
+            return match.group(0)
+        return str(value)
+
+    text = _PLACEHOLDER.sub(replace_token, str(question["frage"]))
+    if text == question["frage"]:
+        return dict(question)
+    return {**question, "frage": text}
+
+
 def select(
-    questions: list[Mapping], area_map: Mapping[str, Area], limit: int = BATCH_CHARS
+    questions: list[Mapping],
+    area_map: Mapping[str, Area],
+    limit: int = BATCH_CHARS,
+    *,
+    pages: Mapping[int, str] | None = None,
+    sample_size: int | None = None,
+    seed: int = 0,
 ) -> Selection:
     """Choose the text of a criterion batch from the chapters of the questions' search areas (B3).
 
     Every question first gets an equal share of ``limit`` from its own area (so a later question
-    is never left without text), then the rest is filled in question order. A question is
-    ``covered`` only if its heading-delimited area was sent completely; only then may a reasoned
-    "nein" count.
+    is never left without text), then the rest is filled in question order. Sampling questions
+    draw a deterministic paragraph sample (``stichprobe_absaetze``) when ``pages`` is supplied.
+    A question is ``covered`` only if its heading-delimited area (or full sample) was sent
+    completely; only then may a reasoned "nein" count.
     """
     sent: dict[tuple[int, int, int], tuple[int, int, int]] = {}
-    per_question = {q["id"]: question_area(q, area_map) for q in questions}
+    per_question: dict[str, Area] = {}
+    for q in questions:
+        area = question_area(q, area_map)
+        if pages and sample_size and q["id"] in SAMPLING_QUESTIONS and area.ranges:
+            sampled = sample_paragraphs(pages, area.ranges, sample_size, seed)
+            if sampled:
+                area = Area(area.name + ":sample", sampled, area.located)
+        per_question[q["id"]] = area
     used = 0
 
     def take(ranges, allowance):
@@ -433,6 +486,7 @@ class S1Executor:
         area_map = areas(inputs.pages, inputs.extraction_complete)
         outcomes: dict[str, Outcome] = {}
         groups: dict[str, list[Mapping]] = {}
+        sent_ranges: dict[str, tuple[tuple[int, int, int], ...]] = {}
         for qid, question in self.catalog.questions.items():
             if question["methode"] == "MENSCH":
                 continue  # human-only questions are never answered by the AI
@@ -444,12 +498,26 @@ class S1Executor:
             else:
                 outcomes[qid] = outcome
         hints = self.hints()
+        seed = int(content_digest(inputs.pages)[:16], 16) if inputs.pages else 0
+        sample_size = int(params.get("stichprobe_absaetze") or 0) or None
         for questions in groups.values():
-            questions = [dict(q, hint=hints.get(q["id"], "")) for q in questions]
-            outcomes.update(await self._model_outcomes(questions, inputs, area_map, run))
+            rendered = [
+                dict(render_question(q, params), hint=hints.get(q["id"], "")) for q in questions
+            ]
+            batch_outcomes, batch_allowed = await self._model_outcomes(
+                rendered,
+                inputs,
+                area_map,
+                run,
+                sample_size=sample_size,
+                seed=seed,
+                source_types=source_types,
+            )
+            outcomes.update(batch_outcomes)
+            sent_ranges.update(batch_allowed)
         items = []
         for qid, outcome in outcomes.items():
-            question = self.catalog.questions[qid]
+            question = render_question(self.catalog.questions[qid], params)
             kind_type = requirement(question, work_type)
             # Only model answers go to gate 2; a rule measurement has no claim to re-read.
             model_answer = not outcome.rule_version and outcome.reason is None
@@ -465,7 +533,7 @@ class S1Executor:
             area_map,
             self.gate if not reasons & BLOCKING else None,
             nli_backend=self.nli_backend,
-            allowed_of=lambda q: question_area(q, area_map).ranges,
+            allowed_of=lambda q: sent_ranges.get(q["id"]) or question_area(q, area_map).ranges,
         )
         outcomes.update(gated.outcomes)
         run.gate_report = GateReport(answers=list(gated.answers.values()))
@@ -497,20 +565,53 @@ class S1Executor:
                     gated.uncertainties.get(qid, []),
                 )
             )
-        run.sub_checks = self._sub_checks(case_id, inputs, reasons)
+        run.sub_checks = self._sub_checks(case_id, work_type, inputs, reasons)
         if calls_before is not None:
             run.model_calls = self.answerer.model_calls - calls_before
         else:
             run.model_calls = run.model_call_attempts
         return run
 
-    async def _model_outcomes(self, questions, inputs, area_map, run) -> dict[str, Outcome]:
+    async def _model_outcomes(
+        self,
+        questions,
+        inputs,
+        area_map,
+        run,
+        *,
+        sample_size: int | None = None,
+        seed: int = 0,
+        source_types: Mapping[str, str] | None = None,
+    ) -> tuple[dict[str, Outcome], dict[str, tuple[tuple[int, int, int], ...]]]:
         if self.answerer is None:
-            return {
-                q["id"]: unverifiable(NotVerifiableReason.SERVICE_DISABLED, "No model configured")
-                for q in questions
-            }
-        selection = select(questions, area_map)
+            return (
+                {
+                    q["id"]: unverifiable(
+                        NotVerifiableReason.SERVICE_DISABLED, "No model configured"
+                    )
+                    for q in questions
+                },
+                {},
+            )
+        extra_context: dict = {}
+        if any(q["id"] == "3.3-K1" for q in questions) and source_types:
+            passages = interested_source_passages(inputs.pages, source_types)
+            if passages:
+                extra_context["interested_source_passages"] = passages
+        preliminary = self._context(inputs, Selection({}, {}), questions, extra_context)
+        limit = (
+            self.answerer.max_text_chars(questions, preliminary)
+            if hasattr(self.answerer, "max_text_chars")
+            else BATCH_CHARS
+        )
+        selection = select(
+            questions,
+            area_map,
+            limit=limit,
+            pages=inputs.pages,
+            sample_size=sample_size,
+            seed=seed,
+        )
         sent = batch_text(inputs.pages, selection)
         if not hasattr(self.answerer, "answer_many"):
             result = {}
@@ -522,42 +623,49 @@ class S1Executor:
                     result[question["id"]] = unverifiable(failure_reason(exc), failure_text(exc))
                     continue
                 result[question["id"]] = self._answer_outcome(question, answer, inputs, selection)
-            return result
+            return result, selection.allowed
         run.model_call_attempts += 1
         try:
             batch = await self.answerer.answer_many(
-                questions, sent, self._context(inputs, selection, questions)
+                questions, sent, self._context(inputs, selection, questions, extra_context)
             )
             ids = [a.question_id for a in batch.answers]
             if len(ids) != len(set(ids)) or set(ids) - {q["id"] for q in questions}:
                 raise LLMError(502, "S1_BATCH_IDS_INVALID")
         except (LLMError, TimeoutError) as exc:
-            return {
-                q["id"]: unverifiable(failure_reason(exc), failure_text(exc)) for q in questions
-            }
-        by_id = {a.question_id: a for a in batch.answers}
-        return {
-            q["id"]: self._answer_outcome(
-                q, by_id.get(q["id"], KiAnswer(result="unklar")), inputs, selection
+            return (
+                {q["id"]: unverifiable(failure_reason(exc), failure_text(exc)) for q in questions},
+                selection.allowed,
             )
-            for q in questions
-        }
+        by_id = {a.question_id: a for a in batch.answers}
+        return (
+            {
+                q["id"]: self._answer_outcome(
+                    q, by_id.get(q["id"], KiAnswer(result="unklar")), inputs, selection
+                )
+                for q in questions
+            },
+            selection.allowed,
+        )
 
     @staticmethod
-    def _context(inputs: S1Inputs, selection: Selection, questions) -> dict:
+    def _context(inputs: S1Inputs, selection: Selection, questions, extra: dict | None = None):
         """research_core (verified spans, context only) and the pages of each question's area."""
         core = {
             name: [{"page": s.page, "quote": s.quote[:300]} for s in spans[:3]]
             for name in type(inputs.research_core).model_fields
             if (spans := getattr(inputs.research_core, name))
         }
-        return {
+        payload = {
             "research_core": core,
             "question_pages": {
                 q["id"]: sorted({p for p, _, _ in selection.allowed.get(q["id"], ())})
                 for q in questions
             },
         }
+        if extra:
+            payload.update(extra)
+        return payload
 
     def _rule_outcome(self, qid, question, context, reasons) -> Outcome | None:
         for blocking in (
@@ -568,6 +676,46 @@ class S1Executor:
                 return unverifiable(blocking, f"Not verifiable: {blocking.value}")
         if NotVerifiableReason.LOCKED_APPENDIX in reasons and "anhang" in question["suchbereich"]:
             return unverifiable(NotVerifiableReason.LOCKED_APPENDIX, "Appendix is locked")
+        if qid == "4.1-E3":
+            notice = detect_sperrvermerk(context.inputs.pages)
+            explicit_terms = (
+                "sperrvermerk",
+                "nicht zur veröffentlichung bestimmt",
+                "non-disclosure agreement",
+            )
+            matched_term = next((t for t in explicit_terms if t in notice.indicators), None)
+            if notice.detected and matched_term:
+                span = next(
+                    (
+                        locator(p, m.start(), m.end())
+                        for p, text in sorted(context.inputs.pages.items())
+                        if (m := re.search(re.escape(matched_term), text, re.I))
+                    ),
+                    None,
+                )
+                if span:
+                    return Outcome(
+                        Answer.FULFILLED,
+                        f"Confidentiality notice ('{matched_term}') located deterministically",
+                        (span,),
+                        ("deckblatt", "gesamt"),
+                        rule_version="s1-rule.sperrvermerk.v1",
+                    )
+        if qid == "3.3-K1" and context.source_types:
+            if (
+                UNKLAR not in context.source_types.values()
+                and "PRAXISQUELLE" not in context.source_types.values()
+            ):
+                entries = cs.bibliography(context.inputs.pages)
+                evidence = tuple(locator(e.page, e.start, e.end) for e in entries[:10])
+                if evidence:
+                    return Outcome(
+                        Answer.NOT_APPLICABLE,
+                        "Complete source classification found no corporate/interested sources",
+                        evidence,
+                        ("gesamt", "literaturverzeichnis"),
+                        rule_version="s1-rule.interested-sources.v1",
+                    )
         method = question["methode"]
         if method == "REGEL":
             return run_rule(qid, context)
@@ -705,15 +853,24 @@ class S1Executor:
             preset_only=only_preset,
         )
 
-    def _sub_checks(self, case_id, inputs, reasons) -> list[UnifiedFinding]:
+    def _sub_checks(self, case_id, work_type: str, inputs, reasons) -> list[UnifiedFinding]:
         checks = mandatory_parts(inputs.pages, inputs.extraction_complete)
+        checks += abstract_subchecks(inputs.pages, inputs.extraction_complete)
         checks += cover_compliance(inputs.pages)
+        checks += bibliography_subchecks(inputs.pages)
+        checks += style_subchecks(inputs.pages, inputs.extraction_complete)
         presets = self.catalog.data["presets"]
         entry = next((p for p in presets["eintraege"] if p["id"] == inputs.supervisor_preset), None)
         listed = presets.get("fragezeichen_optionen", {}).get("eintraege", [])
         options = {o["id"]: o for o in listed}
         checks += preset_checks(
-            inputs.supervisor_preset, entry, inputs.pages, options, inputs.extraction_complete
+            inputs.supervisor_preset,
+            entry,
+            inputs.pages,
+            options,
+            inputs.extraction_complete,
+            work_type=work_type,
+            layout=inputs.layout_metrics,
         )
         blocking = reasons & BLOCKING
         if blocking:
@@ -798,16 +955,19 @@ class GatewayAnswerer:
         )
         return parsed
 
-    async def __call__(self, question: Mapping, pages: Mapping[int, str]) -> KiAnswer:
-        payload = {
-            "question": question["frage"],
-            "exception_if_not_applicable": question.get("nicht_anwendbar_wenn", ""),
-            "search_areas": question["suchbereich"],
-            "pages": {str(p): t for p, t in pages.items()},
-        }
-        return await self._complete(SYSTEM, payload, KiAnswer, 384)
+    def _context_length(self) -> int | None:
+        registry = getattr(self.gateway, "registry", None)
+        if registry is None:
+            return None
+        try:
+            return registry.get(self.model_id, self.role).context_length
+        except (LLMError, KeyError, ValueError):
+            return None
 
-    async def answer_many(self, questions, pages, context=None) -> KiBatch:
+    def _batch_output_tokens(self, count: int) -> int:
+        return min(2048, max(512, 220 * max(1, count)))
+
+    def _batch_payload(self, questions, pages, context=None) -> dict:
         context = context or {}
         question_pages = context.get("question_pages", {})
         payload = {
@@ -825,7 +985,67 @@ class GatewayAnswerer:
             "research_core": context.get("research_core", {}),
             "pages": {str(p): t for p, t in pages.items()},
         }
-        parsed = await self._complete(SYSTEM_BATCH, payload, KiBatch, 2048)
+        if context.get("interested_source_passages"):
+            payload["interested_source_passages"] = context["interested_source_passages"]
+        return payload
+
+    def max_text_chars(self, questions, context=None) -> int:
+        """Fit batch text inside the model's conservative byte-token context window."""
+        ctx = self._context_length()
+        if ctx is None:
+            return BATCH_CHARS
+        max_tokens = self._batch_output_tokens(len(questions))
+        shell = [
+            {"role": "system", "content": SYSTEM_BATCH},
+            {
+                "role": "user",
+                "content": json.dumps(
+                    self._batch_payload(questions, {}, context), ensure_ascii=False
+                ),
+            },
+        ]
+        overhead = estimate_input_tokens(shell, KiBatch.model_json_schema())
+        available = ctx - max_tokens - overhead - 256
+        # UTF-8 umlauts and JSON escapes expand text; keep a conservative 0.78 factor.
+        return max(400, min(BATCH_CHARS, int(available * 0.78)))
+
+    async def __call__(self, question: Mapping, pages: Mapping[int, str]) -> KiAnswer:
+        payload = {
+            "question": question["frage"],
+            "exception_if_not_applicable": question.get("nicht_anwendbar_wenn", ""),
+            "search_areas": question["suchbereich"],
+            "pages": {str(p): t for p, t in pages.items()},
+        }
+        return await self._complete(SYSTEM, payload, KiAnswer, 384)
+
+    async def answer_many(self, questions, pages, context=None) -> KiBatch:
+        payload = self._batch_payload(questions, pages, context)
+        max_tokens = self._batch_output_tokens(len(questions))
+        ctx = self._context_length()
+        if ctx is not None:
+            schema = KiBatch.model_json_schema()
+            trimmed = dict(payload["pages"])
+            while trimmed:
+                payload["pages"] = trimmed
+                messages = [
+                    {"role": "system", "content": SYSTEM_BATCH},
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                ]
+                est = estimate_input_tokens(messages, schema) + max_tokens
+                if est <= ctx:
+                    break
+                ratio = max(0.2, (ctx - max_tokens - 512) / max(est - max_tokens, 1) * 0.9)
+                new_trimmed = {
+                    k: v[: max(100, int(len(v) * ratio))]
+                    for k, v in trimmed.items()
+                    if len(v) > 100
+                }
+                if new_trimmed == trimmed:
+                    trimmed.pop(next(reversed(trimmed)))
+                else:
+                    trimmed = new_trimmed
+            payload["pages"] = trimmed
+        parsed = await self._complete(SYSTEM_BATCH, payload, KiBatch, max_tokens)
         allowed = {q["id"] for q in questions}
         ids = [a.question_id for a in parsed.answers]
         if len(ids) != len(set(ids)) or set(ids) - allowed:
@@ -833,8 +1053,23 @@ class GatewayAnswerer:
         return parsed
 
     async def classify_sources(self, entries: list[str]) -> SourceVerdict:
-        payload = {"entries": [{"index": i, "entry": e} for i, e in enumerate(entries)]}
-        return await self._complete(SOURCE_SYSTEM, payload, SourceVerdict, 2048)
+        selected = entries[:MAX_SOURCE_ENTRIES]
+        max_tokens = min(2048, max(512, 48 * max(1, len(selected))))
+        ctx = self._context_length()
+        if ctx is not None:
+            schema = SourceVerdict.model_json_schema()
+            while selected:
+                payload = {"entries": [{"index": i, "entry": e} for i, e in enumerate(selected)]}
+                messages = [
+                    {"role": "system", "content": SOURCE_SYSTEM},
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                ]
+                if estimate_input_tokens(messages, schema) + max_tokens <= ctx:
+                    break
+                selected = selected[: max(1, len(selected) // 2)]
+                max_tokens = min(2048, max(256, 48 * len(selected)))
+        payload = {"entries": [{"index": i, "entry": e} for i, e in enumerate(selected)]}
+        return await self._complete(SOURCE_SYSTEM, payload, SourceVerdict, max_tokens)
 
 
 class GatewayTermFilter:

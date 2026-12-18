@@ -49,13 +49,12 @@ NEGATIVE_PATTERNS: dict[str, str | None] = {
     ),
     "Trivialliteratur": None,
 }
-# Order matters: the first matching rule wins.
+# Order matters: explicit scientific/corporate signals come before generic URL/DOI fallbacks.
 _RULES = (
     ("KONFERENZBEITRAG", r"Proceedings|Conference|Konferenz|Tagungsband|Symposium|Workshop on"),
     (
         "ZEITSCHRIFTENARTIKEL",
-        r"\bJournal\b|Zeitschrift|\bVol\.|\bJg\.|\bHeft\b|\bIssue\b|\d+\s*\(\d+\)\s*,\s*\d+\s*[-–]"
-        r"|doi\.org|\bDOI\b",
+        r"\bJournal\b|Zeitschrift|\bVol\.|\bJg\.|\bHeft\b|\bIssue\b|\d+\s*\(\d+\)\s*,\s*\d+\s*[-–]",
     ),
     ("SAMMELBANDBEITRAG", r"\bIn:\s|\(Hrsg\.\)|\(Eds?\.\)|\(ed\.\)"),
     ("HOCHSCHULSCHRIFT", r"Dissertation|Habilitation|Masterarbeit|Doctoral thesis|\bPhD\b"),
@@ -64,12 +63,14 @@ _RULES = (
         r"Verlag|Springer|Gabler|Vahlen|Wiley|Hanser|Pearson|Oldenbourg|Schäffer|Kohlhammer"
         r"|Elsevier|Routledge|Auflage|\bAufl\.|ISBN",
     ),
-    ("INTERNETQUELLE", r"https?://|www\.|abgerufen|Zugriff am|Online verfügbar|accessed"),
     (
         "PRAXISQUELLE",
         r"\bGmbH\b|\bAG\b|Unternehmen|\bintern\b|Geschäftsbericht|Whitepaper|Pressemitteilung"
-        r"|Produktbeschreibung|Präsentation",
+        r"|Produktbeschreibung|Präsentation|Branchenbericht|Marktstudie",
     ),
+    ("INTERNETQUELLE", r"https?://|www\.|abgerufen|Zugriff am|Online verfügbar|accessed"),
+    # Bare DOI without book/thesis/proceedings markers defaults to journal article.
+    ("ZEITSCHRIFTENARTIKEL", r"doi\.org|\bDOI\b"),
 )
 
 
@@ -214,18 +215,46 @@ def handle_journal_article(ctx: HandlerContext) -> Outcome:
     )
 
 
-_DATE_YEAR = re.compile(r"\b\d{1,2}\.\s?\d{1,2}\.\s?((?:19|20)\d{2})\b|\b((?:19|20)\d{2})\b")
+_FULL_DATE_YEAR = re.compile(
+    r"\b\d{1,2}\.\s?\d{1,2}\.\s?((?:19|20)\d{2})\b|\b((?:19|20)\d{2})-\d{2}-\d{2}\b"
+)
+_BARE_YEAR = re.compile(r"\b((?:19|20)\d{2})\b")
+_DATE_LINE = re.compile(r"(?im)^.*(?:Abgabe|eingereicht|Datum|Bearbeitungszeitraum|Zeitraum).*$")
+_DECL_HEADING = re.compile(
+    r"(?im)^(?:#{1,3}\s*)?(?:Ehrenwörtliche (?:Eigenständigkeits)?erklärung|"
+    r"Eigenständigkeitserklärung|Selbstständigkeitserklärung)\s*$"
+)
+
+
+def _years_from(text: str) -> list[int]:
+    full = [int(a or b) for a, b in _FULL_DATE_YEAR.findall(text)]
+    if full:
+        return full
+    return [int(y) for y in _BARE_YEAR.findall(text)]
 
 
 def submission_year(pages: Mapping[int, str]) -> int | None:
-    """Year of submission from the cover (latest date on the first page), else None."""
+    """Year of submission from cover date lines or declaration, avoiding title years."""
     if not pages:
         return None
     first = pages[min(pages)]
-    line = re.search(r"(?im)^.*(?:Abgabe|eingereicht|Datum).*$", first)
-    source = line.group() if line else first
-    years = [int(a or b) for a, b in _DATE_YEAR.findall(source)]
-    return max(years) if years else None
+    date_lines = _DATE_LINE.findall(first)
+    if date_lines:
+        years = [y for line in date_lines for y in _years_from(line)]
+        if years:
+            return max(years)
+    # Full dates on the cover (e.g. "01.01.2026 - 31.03.2026") beat bare years in a title.
+    full_cover = [int(a or b) for a, b in _FULL_DATE_YEAR.findall(first)]
+    if full_cover:
+        return max(full_cover)
+    # Catalog parameter rule: declaration page as fallback.
+    for _, text in sorted(pages.items()):
+        if _DECL_HEADING.search(text):
+            decl_years = [int(a or b) for a, b in _FULL_DATE_YEAR.findall(text)]
+            if decl_years:
+                return max(decl_years)
+    bare = [int(y) for y in _BARE_YEAR.findall(first) if 1990 <= int(y) <= 2035]
+    return max(bare) if bare else None
 
 
 def handle_recent_sources(ctx: HandlerContext) -> Outcome:
@@ -261,7 +290,8 @@ def handle_recent_sources(ctx: HandlerContext) -> Outcome:
     undated = [e for e in sci if e.year is None]
     pool = len(sci) + len(unclear)
     low = len(recent) / pool if pool else 0.0
-    high = (len(recent) + len(undated) + len(unclear)) / max(len(sci), 1)
+    # Adding scientific+recent unclear entries raises both numerator and denominator to ``pool``.
+    high = (len(recent) + len(undated) + len(unclear)) / pool if pool else 0.0
     text = (
         f"{len(recent)} of {len(sci)} scientific sources from {year - int(years_back)} or later "
         f"(submission {year}); {len(undated)} without year, {len(unclear)} unclassified"
@@ -461,3 +491,115 @@ def handle_page_references(ctx: HandlerContext) -> Outcome:
         "Located citations of figures or definitions without page reference",
         share,
     )
+
+
+def handle_intro_recent_source(ctx: HandlerContext) -> Outcome:
+    """1.4-E1: the introduction cites at least one source from within ``aktualitaet_jahre``."""
+    years_back = ctx.params.get("aktualitaet_jahre")
+    if years_back is None:
+        return unverifiable(NotVerifiableReason.OPEN_PARAMETER, "aktualitaet_jahre is open")
+    area = areas(ctx.inputs.pages, ctx.inputs.extraction_complete).get("einleitung")
+    scope = ("einleitung", "literaturverzeichnis")
+    if area is None or not area.located:
+        return Outcome(
+            Answer.UNCLEAR,
+            "Introduction not delimited by headings; recent citations cannot be checked",
+            search_scope=scope,
+        )
+    year = submission_year(ctx.inputs.pages)
+    if year is None:
+        return Outcome(
+            Answer.UNCLEAR,
+            "Submission year not found on cover or declaration; the reviewer provides it",
+            search_scope=("deckblatt", *scope),
+        )
+    intro_mentions = [
+        m
+        for m in cs.mentions(ctx.inputs.pages)
+        if any(p == m.page and a <= m.start < b for p, a, b in area.ranges)
+    ]
+    if not intro_mentions:
+        return Outcome(
+            Answer.UNCLEAR,
+            "No citation located in the introduction; absence of a recent source is not proven",
+            search_scope=scope,
+        )
+    entries = cs.bibliography(ctx.inputs.pages)
+    cutoff = year - int(years_back)
+    recent_hits, old_hits, unresolved = [], [], []
+    for m in intro_mentions:
+        if m.style == cs.FOOTNOTE:
+            unresolved.append(m)
+            continue
+        entry = next((e for e in entries if cs.matches(m, e)), None)
+        src_year = entry.year if entry and entry.year is not None else m.year
+        if src_year is None:
+            unresolved.append(m)
+        elif src_year >= cutoff:
+            recent_hits.append((m, entry, src_year))
+        else:
+            old_hits.append((m, src_year))
+    if recent_hits:
+        ev = tuple(
+            dict.fromkeys(
+                [locator(m.page, m.start, m.end) for m, _, _ in recent_hits[:10]]
+                + [locator(e.page, e.start, e.end) for _, e, _ in recent_hits[:10] if e]
+            )
+        )
+        years_list = sorted({y for _, _, y in recent_hits}, reverse=True)
+        return Outcome(
+            Answer.FULFILLED,
+            f"{len(recent_hits)} citation(s) in the introduction from {cutoff} or later "
+            f"(submission {year}; years {years_list})",
+            ev,
+            scope,
+            None,
+            float(len(recent_hits)),
+        )
+    if not unresolved and old_hits:
+        ev = tuple(locator(m.page, m.start, m.end) for m, _ in old_hits[:MAX_EVIDENCE])
+        return violated(
+            ctx,
+            f"All {len(old_hits)} located citations in the introduction predate {cutoff} "
+            f"(submission {year})",
+            ev,
+            scope,
+            "Every citation located in the introduction is older than aktualitaet_jahre",
+            0.0,
+        )
+    return Outcome(
+        Answer.UNCLEAR,
+        f"No recent citation verified in the introduction ({len(unresolved)} unresolved)",
+        tuple(locator(m.page, m.start, m.end) for m in intro_mentions[:MAX_EVIDENCE]),
+        scope,
+        None,
+        0.0,
+    )
+
+
+def interested_source_passages(
+    pages: Mapping[int, str], source_types: Mapping[str, str], *, limit: int = 8
+) -> list[dict]:
+    """3.3-K1 pre-filter: in-text passages that cite corporate/interested sources (PRAXISQUELLE)."""
+    entries = cs.bibliography(pages)
+    interested = [e for e in entries if source_types.get(e.id) == "PRAXISQUELLE"]
+    if not interested:
+        return []
+    passages: list[dict] = []
+    for mention in cs.mentions(pages):
+        entry = next((e for e in interested if cs.matches(mention, e)), None)
+        if entry is None:
+            continue
+        text = pages.get(mention.page, "")
+        left = max(text.rfind("\n\n", 0, mention.start), mention.start - 200, 0)
+        right = min(len(text), mention.end + 200)
+        passages.append(
+            {
+                "page": mention.page,
+                "source": entry.raw[:160],
+                "excerpt": " ".join(text[left:right].split())[:350],
+            }
+        )
+        if len(passages) >= limit:
+            break
+    return passages

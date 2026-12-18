@@ -199,3 +199,49 @@ def test_trivial_literature_can_only_be_added_to_monographs_by_the_model():
 
     kept = run(S1Executor(catalog(), answerer=Relabel()), document())
     assert "'MONOGRAPHIE': 1" in by_id(kept)["3.1-K2"].rationale
+
+
+def test_2a_negative_clause_in_question_does_not_trigger_false_negation_flag():
+    # 1.3-E1 asks "... d. h. gibt es keine rein generischen Überschriften ...": a positive quote
+    # without negation must not fire NLI_NEGATION_ASYMMETRY.
+    quote = "1 Einleitung ... 1\n2 Grundlagen der Planung ... 4\n3 Konzeption der Fertigung ... 10"
+    source = document()
+    source.pages[3] = "Inhaltsverzeichnis\n" + quote
+    answerer = Scripted({"1.3-E1": KiAnswer(result="ja", quote=quote, page=3)})
+    result = run(S1Executor(catalog(), answerer=answerer, gate=FakeGate()), source)
+    assert "NLI_NEGATION_ASYMMETRY" not in findings(result)["1.3-E1"].uncertainties
+
+
+def test_2b_groups_by_search_area_and_finds_deep_chapter_counter_evidence():
+    # Counter-evidence sits deep inside the main part (page FIRST+19) where naive prefix slicing
+    # would never reach it; keyword ranking brings it into the Gate 2b window.
+    counter = "Die zentrale Forschungsfrage nach dem Handlungsbedarf wird hier ausdrücklich gelöst."
+    source = document(intro=DEFECT)
+    source.pages[FIRST + 19] = counter + " " + PROSE
+    gate = FakeGate(counter=counter)
+    # Gate FakeGate defaults page=FIRST+22; return FIRST+19 where the counter actually sits.
+    orig_counter = gate.counter_evidence
+
+    async def deep_counter(items, pages):
+        gate.counters.append((items, pages))
+        gate.model_calls += 1
+        return CounterBatch(
+            items=[
+                CounterItem(
+                    question_id=i["question_id"],
+                    counter_evidence="ja",
+                    quote=counter,
+                    page=FIRST + 19,
+                )
+                for i in items
+            ]
+        )
+
+    gate.counter_evidence = deep_counter
+    assert orig_counter is not None
+    answerer = Scripted(
+        {"1.1-K1": KiAnswer(result="nein", quote=DEFECT, page=FIRST, reasoning=REASON)}
+    )
+    result = run(S1Executor(catalog(), answerer=answerer, gate=gate), source)
+    assert by_id(result)["1.1-K1"].answer == Answer.UNCLEAR
+    assert FIRST + 19 in gate.counters[0][1]

@@ -324,6 +324,9 @@ def _evaluate_criterion(
         return result("NOT_RELEVANT")
     if rule == "nur_befunde":
         notes.append("No tendency: findings only, the human reviewer decides (OF-09)")
+        if base["ko_possible"]:
+            notes.append("K.o. hint only: human reviewer checks extreme defect for 2.5 (OF-09)")
+        base["ko_certain"] = False
         return result("NO_TENDENCY")
 
     if rule == "eigene":
@@ -395,8 +398,10 @@ def _blocks(
         rated = [c for c in members if c.status == "TENDENCY"]
         at_minimum = [c for c in rated if c.tendency == "--"]
         reasons = []
-        if any(c.ko_certain for c in members):  # G8 a: only if certain in both runs
-            ids = ", ".join(c.criterion_id for c in members if c.ko_certain)
+        if any(c.ko_certain and c.rule != "nur_befunde" for c in members):  # G8 a: certain only
+            ids = ", ".join(
+                c.criterion_id for c in members if c.ko_certain and c.rule != "nur_befunde"
+            )
             reasons.append(f"K.o. met: {ids}")
         if show_tendency and rated and 2 * len(at_minimum) >= len(rated):  # G8 b (OF-04)
             reasons.append(f"At least half of the rated criteria are '--' ({len(at_minimum)})")

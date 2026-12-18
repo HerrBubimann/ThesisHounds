@@ -40,7 +40,14 @@ from app.assessments.s1_handler_types import (
     violated,
 )
 from app.assessments.s1_inputs import NotVerifiableReason, S1Inputs
+from app.assessments.s1_layout_handlers import (
+    handle_format_guidelines,
+    handle_page_numbering,
+    handle_toc_pages,
+    handle_typography_uniformity,
+)
 from app.assessments.s1_source_handlers import (
+    handle_intro_recent_source,
     handle_journal_article,
     handle_page_references,
     handle_recent_sources,
@@ -53,10 +60,12 @@ from app.assessments.s1_source_handlers import (
 from app.assessments.s1_text_handlers import (
     handle_abbreviations,
     handle_figure_sources,
+    handle_interim_conclusions,
     handle_literal_quotes,
     handle_main_part_share,
     handle_perspective,
     handle_subsections,
+    handle_title_coverage,
 )
 from app.knowledge.formal import HEADINGS
 
@@ -253,36 +262,43 @@ def _spec(question_id: str, run, version: str, revision: int = 3) -> HandlerSpec
 REGISTRY: dict[str, HandlerSpec] = {
     spec.question_id: spec
     for spec in (
+        _spec("1.2-K1", handle_title_coverage, "title-coverage", 1),
         _spec("1.3-K2", handle_subsections, "outline"),
         _spec("1.3-E2", handle_chapter_share, "chapter-share"),
         _spec("1.3-E3", handle_main_part_share, "main-part-share", 1),
-        _spec("1.3-E4", handle_section_length, "section-length"),
+        _spec("1.3-E4", handle_section_length, "section-length", 4),
+        _spec("1.4-E1", handle_intro_recent_source, "intro-recent-source", 1),
+        _spec("2.3-E2", handle_interim_conclusions, "interim-conclusions", 1),
         _spec("3.1-K1", handle_source_count, "source-count", 1),
-        _spec("3.1-K2", handle_scientific_share, "scientific-share", 1),
+        _spec("3.1-K2", handle_scientific_share, "scientific-share", 2),
         _spec("3.1-K3", handle_sample_share, "sample-share", 1),
-        _spec("3.1-V1", handle_journal_article, "journal-article", 1),
-        _spec("3.1-E1", handle_recent_sources, "recent-sources", 1),
-        _spec("3.1-E2", handle_source_types, "source-types", 1),
+        _spec("3.1-V1", handle_journal_article, "journal-article", 2),
+        _spec("3.1-E1", handle_recent_sources, "recent-sources", 2),
+        _spec("3.1-E2", handle_source_types, "source-types", 2),
         _spec("3.3-E2", handle_single_work_share, "single-work-share", 1),
-        _spec("4.1-K1", handle_cover, "cover-fields"),
+        _spec("4.1-K1", handle_cover, "cover-fields", 4),
         _spec("4.1-K2", handle_declaration, "declaration-heading"),
+        _spec("4.1-K3", handle_page_numbering, "page-numbering", 1),
+        _spec("4.1-E1", handle_typography_uniformity, "typography", 1),
+        _spec("4.1-E2", handle_format_guidelines, "format-guidelines", 1),
         _spec("4.2-K1", handle_contents_and_bibliography, "headings"),
+        _spec("4.2-K2", handle_toc_pages, "toc-pages", 1),
         _spec("4.2-K3", handle_figure_table_lists, "figure-table-lists"),
-        _spec("4.2-E1", handle_list_entries, "list-entries"),
-        _spec("4.2-E2", handle_abbreviations, "abbreviations", 1),
+        _spec("4.2-E1", handle_list_entries, "list-entries", 4),
+        _spec("4.2-E2", handle_abbreviations, "abbreviations", 2),
         _spec("4.2-E3", handle_appendix_references, "appendix"),
         _spec("4.2-E4", handle_bibliography_format, "bibliography-order"),
         _spec("4.3-K1", _language(1.0), "language-rate"),
         _spec("4.3-E1", _language(0.5), "language-rate-half"),
-        _spec("4.3-E2", handle_perspective, "first-person", 1),
+        _spec("4.3-E2", handle_perspective, "first-person", 2),
         _spec("4.4-K1", handle_textteil_defined, "text-part"),
         _spec("4.4-K2", handle_extent_minimum, "extent-min"),
         _spec("4.4-K3", handle_extent_maximum, "extent-max"),
         _spec("4.5-K1", handle_mentions_have_entries, "citation-link"),
         _spec("4.5-K2", handle_citation_consistency, "citation-style"),
-        _spec("4.5-K3", handle_literal_quotes, "literal-quotes", 1),
+        _spec("4.5-K3", handle_literal_quotes, "literal-quotes", 2),
         _spec("4.5-E1", handle_entries_are_cited, "entries-cited"),
-        _spec("4.5-E2", handle_figure_sources, "figure-sources", 1),
+        _spec("4.5-E2", handle_figure_sources, "figure-sources", 2),
         _spec("4.5-E3", handle_page_references, "page-references", 1),
     )
 }

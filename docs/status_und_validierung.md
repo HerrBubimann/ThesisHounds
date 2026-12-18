@@ -65,18 +65,20 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 
 > **Nachweisregel:** Hier stehen ausschließlich tatsächlich ausgeführte Prüfungen mit Datum, Umfang, Ergebnis, Rohbeleg und Grenzen. Schätzungen, Zielwerte oder nicht ausgeführte Läufe werden niemals als Ergebnis eingetragen. Mock- und lokale Windows-Läufe belegen weder reale Modell-/GPU-Qualität noch ein grünes Linux-GitHub-Actions-Gate.
 
-### 2.0 Aktueller Validierungslauf — Schicht 1, Nacharbeit Review PR #15 und Gate 2 (18.12.2026)
+### 2.0 Aktueller Validierungslauf — Schicht 1: Kontextbudget, Handler-Fixes, Presets & `pypdf`-Layoutmetriken (18.12.2026)
 
-- **Branch:** `schicht-1` nach Merge von `origin/main` · **Umgebung:** Windows, `.venv` mit Python `3.12.16`, Mock-Provider, keine echten Modelle.
-- **Geänderter Umfang:** Schicht-1-Executor, Handler, Standardregel, Katalog `0.3.1-entwurf` (SCRUM-20-Werte), Workflow-Einbindung (S1 im unabhängigen KI-Lauf mit eigenem Budget, `supervisor_preset` im Fall und im Wizard), Gate 2a/2b mit Mock-Prüfmodell, Standardregel nach Gate 2, Antwortmodelle, Tests und Doku. Gate 2 ist nur mit Mock-Antworten getestet, nicht mit echten Modellen.
+- **Branch:** `schicht-1` · **Umgebung:** Windows, `.venv` mit Python `3.12.16`, Mock-Provider, keine echten Modelle.
+- **Geänderter Umfang:** Dynamische Kontextbudgetierung in `GatewayAnswerer` / `GatewayGate` gegen `model.context_length` (verhindert HTTP-422-Abbrüche auf 8192-Token-Modellen bei langen Arbeiten), Parameter-Interpolation in Fragetexten (`{stichprobe_absaetze}` etc.), deterministische Absatz-Stichprobe, bereinigte Gate-2a-NLI-Hypothese, Gate-2b-Bereichsgruppierung + Keyword-Ranking, `scope_deviation` und `2.5`-K.o.-Schutz in `standard_rule.py`, Handler- und Zitationsparser-Bugfixes (Ich/Wir-Wortgrenzen, mehrzeilige Zitate, Abkürzungs-Ausnahmeliste, Deckblatt-E-Mail-Zuordnung, Quellenklassifikation, `3.1-E1`-Obergrenze, narrative Zitate, PDF-Zeilenumbruch-Fortsetzungen), 7 neue Handler (38 gesamt: `1.2-K1`, `1.4-E1`, `2.3-E2` sowie `pypdf`-Layout-Handler `4.1-K3`, `4.1-E1`, `4.1-E2`, `4.2-K2`), `4.1-E3`-Sperrvermerk- und `3.3-K1`-Vorprüfung, 5 weitere Preset-/Sub-Checks (`datumsformat`, `quellengruppierung`, `abkuerzungsverzeichnis`, `bildrahmen`, `forschungsfrage_pa`, akademische Titel/Dubletten im Literaturverzeichnis, Abstract-Sprache/Länge, Stilhinweise) und additive `pypdf`-Layout-Inspektion (`pypdf-layout.v1`). Die 13 `MENSCH`-Fragen bleiben unverändert menschlich.
 
 | Prüfung | Tatsächliches Ergebnis |
 |---|---|
-| `pytest -p no:cacheprovider --cov` ohne `tests/security/test_provisioning_boundary.py` | **bestanden** — `1759 passed, 8 skipped` (Windows-Skips: Linux-Prozessgruppen/Portbesitz, optionales Node/citeproc), Coverage **86,5 %** |
-| `pytest tests/security/test_provisioning_boundary.py` | **11 failed, 4 passed** — alle Fehlschläge `DOCKER_COMPOSE_REQUIRED` (lokal kein Docker Compose); identisch vor und nach der Änderung, nicht Schicht-1-bezogen |
-| `ruff check .` / `ruff format --check .` | **bestanden** |
+| `pytest -p no:cacheprovider --cov --ignore=tests/security/test_provisioning_boundary.py` | **bestanden** — `1793 passed, 8 skipped` (Windows-Skips: Linux-Prozessgruppen/Portbesitz, optionales Node/citeproc), Coverage **86,38 %** |
+| `tests/security/test_provisioning_boundary.py` | **blockiert lokal** — fehlendes Docker Compose (`DOCKER_COMPOSE_REQUIRED`, vorbestehend) |
+| `ruff check .` / `ruff format --check .` | **bestanden** (`375 files already formatted`) |
 | `validate_katalog.py … --nur-intern` | **bestanden** — `OK 23, WARNUNG 2 (S6, S15, vorbestehend), FEHLER 0, INFO 1` |
 | `infrastructure/scripts/check_documentation.py` / `privacy_dlp.py` | **bestanden** — `18 files, 285 local links, 0 problems` / `0 prohibited indexed paths` |
+
+*Vorheriger Lauf desselben Tages (Commit `6ba95d9`, Review PR #15 + Gate 2):* `1759 passed, 8 skipped`, Coverage **86,5 %**; `test_provisioning_boundary.py` `11 failed, 4 passed` (`DOCKER_COMPOSE_REQUIRED`).
 
 ### 2.0.1 Vorheriger Validierungslauf — Ground-Truth-Dokumentationskonsolidierung (16.12.2026)
 

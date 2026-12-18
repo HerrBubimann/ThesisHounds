@@ -37,7 +37,7 @@ from app.assessments.revisions import require_revision
 from app.assessments.rubric_understanding import AcademicContextRegistry
 from app.assessments.s1_executor import GatewayAnswerer, GatewayTermFilter, S1Executor
 from app.assessments.s1_gate import GatewayGate
-from app.assessments.s1_inputs import S1Inputs
+from app.assessments.s1_inputs import LayoutMetrics, S1Inputs
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentRequest,
@@ -627,11 +627,30 @@ class AssessmentWorkflow:
             gate=gate,
             nli_backend=self.nli_backend,
         )
+        raw_layout = (document.security_inspection or {}).get("layout")
+        layout_metrics = None
+        if isinstance(raw_layout, dict):
+            try:
+                layout_metrics = LayoutMetrics.model_validate(
+                    {
+                        **raw_layout,
+                        "printed_pages": {
+                            int(k): v for k, v in (raw_layout.get("printed_pages") or {}).items()
+                        },
+                        "image_area_by_page": {
+                            int(k): v
+                            for k, v in (raw_layout.get("image_area_by_page") or {}).items()
+                        },
+                    }
+                )
+            except (TypeError, ValueError):
+                layout_metrics = None
         inputs = S1Inputs(
             pages=dict(document.pages),
             extraction_warnings=list(document.extraction_warnings),
             extraction_complete=document.complete,
             supervisor_preset=record.supervisor_preset,
+            layout_metrics=layout_metrics,
         )
         try:
             async with asyncio.timeout(limits.agent_timeout_seconds):
@@ -641,12 +660,14 @@ class AssessmentWorkflow:
                     inputs,
                     classification=document.classification,
                 )
+            scope_deviation = self._scope_deviation(run)
             rule = evaluate(
                 self.scientific_catalog.data,
                 run.work_type,
                 run.standard_inputs(),
                 preset_only=run.preset_only_ids,
                 style_hints=run.style_hint_ids,
+                scope_deviation=scope_deviation,
             )
             pending = sum(a.status == "PENDING" for a in run.gate_report.answers)
             results = {
@@ -690,6 +711,24 @@ class AssessmentWorkflow:
         record.s1_results, record.s1_status = results, "COMPLETED"
         record.provenance_snapshot["s1_results_sha256"] = content_digest(results)
         self.event(record, "S1_COMPLETED")
+
+    def _scope_deviation(self, run) -> float | None:
+        """Relative deviation of the measured text-part extent from the work-type bounds (4.4)."""
+        measured = run.measurements.get("4.4-K2") or run.measurements.get("4.4-K3")
+        bounds = (
+            self.scientific_catalog.data.get("parameter", {})
+            .get("umfang_seiten", {})
+            .get("wert", {})
+            .get(run.work_type)
+        )
+        if measured is None or not bounds or len(bounds) != 2:
+            return None
+        low, high = float(bounds[0]), float(bounds[1])
+        if measured < low and low > 0:
+            return round((low - measured) / low, 4)
+        if measured > high and high > 0:
+            return round((measured - high) / high, 4)
+        return 0.0
 
     def _s1_gate_model(self, model: str) -> str | None:
         """Gate 2 needs a model of another manufacturer; otherwise it stays pending."""

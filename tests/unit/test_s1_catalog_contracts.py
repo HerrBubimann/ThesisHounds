@@ -167,6 +167,7 @@ def test_inputs_have_no_field_for_human_or_layer_two_data():
         "extraction_warnings",
         "extraction_complete",
         "supervisor_preset",
+        "layout_metrics",
     }
 
 

@@ -12,6 +12,7 @@ of fixed PDF pages. ``find_quote`` locates a quote tolerant to whitespace, hyphe
 typographic quotation marks (catalog ``belege.verifikation.zitat``).
 """
 
+import random
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -243,8 +244,8 @@ def text_part_ranges(pages: Mapping[int, str], complete: bool) -> dict[int, tupl
     return result
 
 
-def toc_numbers(pages: Mapping[int, str]) -> list[tuple[str, str, int, int, int]]:
-    """Numbered contents lines (number, title, page, start, end) with a trailing page number.
+def toc_entries(pages: Mapping[int, str]) -> list[tuple[str, str, str, int, int, int]]:
+    """Numbered contents lines (number, title, printed_page, pdf_page, start, end).
 
     Only lines before the first body heading count, so body text like "2.5 Mio. Euro 3" cannot
     enter the outline. An empty list means no usable table of contents.
@@ -257,10 +258,55 @@ def toc_numbers(pages: Mapping[int, str]) -> list[tuple[str, str, int, int, int]
             if position(pages, page, match.start()) >= stop:
                 break
             number, title = match.group("number"), match.group("title").strip()
-            if match.group("tail") and is_heading_title(title) and number not in seen:
+            tail = match.group("tail")
+            if tail and is_heading_title(title) and number not in seen:
                 seen.add(number)
-                found.append((number, title, page, match.start(), match.end()))
+                printed = tail.strip().lstrip(".\u2026 ").strip()
+                found.append((number, title, printed, page, match.start(), match.end()))
     return found if len(found) >= 3 else []
+
+
+def toc_numbers(pages: Mapping[int, str]) -> list[tuple[str, str, int, int, int]]:
+    """Numbered contents lines (number, title, page, start, end) with a trailing page number."""
+    return [
+        (number, title, page, start, end)
+        for number, title, _, page, start, end in toc_entries(pages)
+    ]
+
+
+MIN_SAMPLE_PARAGRAPH_CHARS = 60
+
+
+def sample_paragraphs(
+    pages: Mapping[int, str],
+    ranges: tuple[tuple[int, int, int], ...],
+    count: int,
+    seed: int,
+) -> tuple[tuple[int, int, int], ...]:
+    """Reproducibly sample prose paragraphs from ``ranges`` (stichprobe_absaetze).
+
+    Excludes bare headings and captions. Returns sorted (page, start, end) ranges. If fewer than
+    ``count`` paragraphs qualify, returns all found; an empty tuple lets callers fall back.
+    """
+    candidates: list[tuple[int, int, int]] = []
+    for page, start, end in ranges:
+        text = pages.get(page, "")
+        segment = text[start:end]
+        for match in re.finditer(r"[^\n]+(?:\n(?!\s*\n)[^\n]+)*", segment):
+            block = match.group().strip()
+            if len(block) < MIN_SAMPLE_PARAGRAPH_CHARS:
+                continue
+            if CAPTION.match(block) or _HEADING.fullmatch(block):
+                continue
+            abs_start = start + match.start()
+            abs_end = start + match.end()
+            candidates.append((page, abs_start, abs_end))
+    if not candidates:
+        return ()
+    if len(candidates) <= count:
+        return tuple(candidates)
+    chosen = random.Random(seed).sample(candidates, count)
+    return tuple(sorted(chosen))
 
 
 def outline(pages: Mapping[int, str]) -> dict[str, str]:

@@ -124,6 +124,26 @@ class ResearchCore(StrictModel):
     abgrenzung: list[Span] = Field(default_factory=list)
 
 
+class LayoutMetrics(StrictModel):
+    """Deterministic PDF layout indicators extracted by bounded pypdf (Phase 2.1, 0 LLM)."""
+
+    version: str = "pypdf-layout.v1"
+    printed_pages: dict[int, str] = Field(default_factory=dict)
+    body_font: str = ""
+    body_font_family: str = ""
+    body_font_share: float = Field(default=0.0, ge=0.0, le=1.0)
+    body_size_pt: float | None = Field(default=None, gt=0.0)
+    body_size_share: float = Field(default=0.0, ge=0.0, le=1.0)
+    line_spacing: float | None = Field(default=None, gt=0.0)
+    margin_left_cm: float | None = Field(default=None, ge=0.0)
+    margin_top_cm: float | None = Field(default=None, ge=0.0)
+    margin_bottom_cm: float | None = Field(default=None, ge=0.0)
+    image_area_by_page: dict[int, float] = Field(default_factory=dict)
+    images_total: int = Field(default=0, ge=0)
+    images_framed: int = Field(default=0, ge=0)
+    text_run_pages: int = Field(default=0, ge=0)
+
+
 class S1Inputs(StrictModel):
     pages: dict[int, str]
     research_core: ResearchCore = Field(default_factory=ResearchCore)
@@ -131,6 +151,7 @@ class S1Inputs(StrictModel):
     extraction_complete: bool = False
     # Hash-bound at the case snapshot (default neutral).
     supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"] = "neutral"
+    layout_metrics: LayoutMetrics | None = None
 
 
 class GateAnswer(StrictModel):
