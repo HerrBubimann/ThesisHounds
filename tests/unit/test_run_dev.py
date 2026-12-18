@@ -205,7 +205,7 @@ def hpc_launcher(monkeypatch, tmp_path, *, check=None):
 def test_serving_file_must_be_outside_repo_complete_and_allowlisted(tmp_path):
     with pytest.raises(ValueError, match="Repository"):
         run_dev.load_serving(run_dev.ROOT / "serving.env")
-    with pytest.raises(ValueError, match="fehlt"):
+    with pytest.raises(ValueError, match="docs/setup_und_betrieb.md"):
         run_dev.load_serving(tmp_path / "missing.env")
     path = tmp_path / "serving.env"
     path.write_text(SERVING + "INFERENCE_MODE=mock\n", encoding="utf-8")

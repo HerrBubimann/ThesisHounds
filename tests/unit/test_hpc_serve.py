@@ -162,7 +162,9 @@ def test_remote_scripts_are_bounded_to_the_users_serve_job():
     status = hpc_serve.status_script(cfg)
     assert "-n th-serve -o" in status and "head -c 4096" in status
     stop = hpc_serve.stop_script(cfg)
-    assert 'scancel -u "$USER" -n th-serve' in stop and "submit.*" in stop
+    assert 'scancel -u "$USER" -n th-serve' in stop
+    assert 'squeue -h -u "$USER" -n th-serve' in stop and "submit.*" in stop
+    assert "Serve-Job ist nach scancel weiterhin in SLURM aktiv." in stop
     lease = hpc_serve.lease_script(cfg, "4242")
     assert "-j 4242" in lease and 'lease-4242"' in lease
     with pytest.raises(hpc_run.HpcError):

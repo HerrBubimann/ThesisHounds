@@ -65,6 +65,16 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 
 > **Nachweisregel:** Hier stehen ausschließlich tatsächlich ausgeführte Prüfungen mit Datum, Umfang, Ergebnis, Rohbeleg und Grenzen. Schätzungen, Zielwerte oder nicht ausgeführte Läufe werden niemals als Ergebnis eingetragen. Mock- und lokale Windows-Läufe belegen weder reale Modell-/GPU-Qualität noch ein grünes Linux-GitHub-Actions-Gate.
 
+### HPC-Steuerungs-Reviewkorrekturen (18.12.2026)
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Gezielte HPC-/Launcher-Regressionstests (`test_hpc_serving_session.py`, `test_hpc_serve.py`, `test_run_dev.py`, `test_hpc_serving_api.py`) | **Blockiert** — lokal nicht ausführbar: `python -m pytest` meldet `No module named pytest`. Regressionen für bestätigtes Jobende, `cancel → serving_stop` und den kanonischen Setup-Hinweis sind ergänzt, aber hier nicht ausgeführt. |
+| Ruff für geänderte Python-Dateien | **Blockiert** — lokal nicht ausführbar: `python -m ruff` meldet `No module named ruff`. |
+| `python -m compileall -q` über geänderte Python-Dateien | **Bestanden** — Syntaxprüfung ohne Fehler. |
+| `check_documentation.py` | **Bestanden** — 18 Dateien, 287 lokale Links, 0 Probleme. |
+| `privacy_dlp.py` und `git diff --check` | **Bestanden** — 0 verbotene indexierte Pfade; keine Whitespace-Fehler. |
+
 ### HPC-Modellaufruf auf Abruf (17. Dezember 2026)
 
 Alle Tests verwendeten synthetische Fixtures oder synthetische Pilotdokumente. Der Live-Pfad wurde mit `run_dev.py --inference hpc` und einem synthetischen PUBLIC-Pilot durchlaufen; der volle Ablauf bis zum Abschluss und Löschen war erfolgreich. Der HPC-Jobtest mit gefälschtem `vllm`/`nvidia-smi` bestand auf Linux **8/8**. Im Windows-Lauf bestanden **1.636 Tests**, **16** nur für Linux vorgesehene Tests waren übersprungen; Coverage **84,5 %**. Ruff sowie die Dokumentationsprüfung (111 Dateien, 506 lokale Links) bestanden.

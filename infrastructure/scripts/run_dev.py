@@ -83,7 +83,10 @@ def load_serving(path):
     if path.resolve().is_relative_to(ROOT):
         raise ValueError(f"{path} liegt im Repository; Einstellungen gehören nach außen.")
     if not path.is_file():
-        raise ValueError(f"{path} fehlt. Vorlage in docs/setup.md (HPC-Modus) übernehmen.")
+        raise ValueError(
+            f"{path} fehlt. Vorlage in docs/setup_und_betrieb.md "
+            "(App-Modelldienst auf Abruf) übernehmen."
+        )
     values = {}
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip()

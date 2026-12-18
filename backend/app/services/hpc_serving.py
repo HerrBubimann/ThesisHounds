@@ -214,10 +214,21 @@ class HPCServingSession:
         async with self._lock:
             self.phase = "STOPPING"
             self._stop_tunnel()
-            job, self.job_id = self.job_id, None
+            job = self.job_id
             if job:
-                with suppress(Exception):
-                    await self._call(lambda m, cfg: m.remote(cfg, m.stop_script(cfg)))
+                try:
+                    result = await self._call(
+                        lambda m, cfg: m.remote(cfg, m.stop_script(cfg))
+                    )
+                    if _last_json(result).get("result") != "STOPPED":
+                        raise LLMError(503, "Cluster hat das Stoppen nicht bestätigt.")
+                except Exception as exc:
+                    detail = exc.detail if isinstance(exc, LLMError) else self._describe(exc)
+                    self.phase = "FAILED"
+                    self.error = f"GPU-Freigabe nicht bestätigt: {detail} [HPC_STOP_FAILED]"
+                    raise LLMError(503, self.message()) from None
+                self.job_id = None
+            self.error = None
             self._reset("OFF", reason)
 
     async def close(self) -> None:

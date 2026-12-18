@@ -372,9 +372,11 @@ Start:
 Optional kann der Dienst über **Technik & Verwaltung → HPC Batch → Modelldienst jetzt
 starten** vorgewärmt werden. Die Statuszeile zeigt Warteschlange, Laden, Bereitschaft
 oder den Fehlergrund; **Jetzt beenden (GPU freigeben)** beziehungsweise `Strg+C` gibt
-den Job frei. Pro HPC-Konto darf nur eine App-Instanz laufen; parallele Instanzen können
-denselben `th-serve`-Job ersetzen. Status und Bedienung bleiben während der
-unveröffentlichten Erstbewertung embargo-neutral.
+den Job frei, sobald SLURM das Ende bestätigt hat. Schlägt die Verbindung oder das
+Abbrechen fehl, bleibt die Job-ID im sichtbaren Fehlerstatus erhalten; die Oberfläche
+meldet die GPU dann nicht als freigegeben. Pro HPC-Konto darf nur eine App-Instanz
+laufen; parallele Instanzen können denselben `th-serve`-Job ersetzen. Status und
+Bedienung bleiben während der unveröffentlichten Erstbewertung embargo-neutral.
 
 Der PUBLIC-Pilot, die Modellfreigabe, unabhängige menschliche Erstbewertung,
 explizite Freigabe und `MANUAL_ONLY` gelten unverändert. Eine funktionierende

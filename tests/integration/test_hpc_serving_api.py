@@ -81,6 +81,7 @@ class QueuedCluster:
 
     def __init__(self):
         self.calls, self.job = [], None
+        self.stop_error = None
 
     def tools(self):
         names = "ServeOptions submit_script status_script stop_script lease_script parse_status"
@@ -98,6 +99,8 @@ class QueuedCluster:
             return '{"result":"SUBMITTED","job_id":"4242"}\n'
         if "scancel" in script:
             self.calls.append("stop")
+            if self.stop_error:
+                raise self.stop_error
             self.job = None
             return '{"result":"STOPPED"}\n'
         self.calls.append("status")
@@ -147,6 +150,46 @@ def test_stop_withdraws_a_queued_warm_up_and_releases_the_slot(tmp_path):
         assert stopped.status_code == 200 and stopped.json()["phase"] == "OFF"
         assert cluster.calls.count("stop") == 1 and session.holders == 0
         assert api.app.state.runtime.serving_warmup.done()
+    asyncio.run(client.aclose())
+
+
+def test_cancelled_assessment_no_longer_blocks_serving_stop(tmp_path):
+    settings, cluster, session, provider, client = _queued_app(tmp_path)
+    session.job_id = cluster.job = "4242"
+    with (
+        patch("app.main.create_provider", return_value=provider),
+        TestClient(create_app(settings)) as api,
+    ):
+        runtime = api.app.state.runtime
+        assessment = api.post(
+            "/api/v1/assessments",
+            json={"work_type": "BA", "profile_confirmed": True, "profile_id": "ba-example"},
+        )
+        assert assessment.status_code == 201 and runtime.serving_embargo()
+        path = f"/api/v1/assessments/{assessment.json()['id']}"
+        assert api.post(path + "/cancel").json()["state"] == "CANCELLED"
+        assert not runtime.serving_embargo()
+        stopped = api.post("/api/v1/hpc/serving/stop")
+        assert stopped.status_code == 200 and stopped.json()["phase"] == "OFF"
+        assert cluster.calls.count("stop") == 1 and session.job_id is None
+    asyncio.run(client.aclose())
+
+
+def test_failed_cluster_stop_keeps_job_id_and_surfaces_failure(tmp_path):
+    settings, cluster, session, provider, client = _queued_app(tmp_path)
+    session.job_id = "4242"
+    cluster.job = "4242"
+    cluster.stop_error = hpc_run.HpcError("SSH-Fehler", "VPN prüfen.")
+    with (
+        patch("app.main.create_provider", return_value=provider),
+        TestClient(create_app(settings)) as api,
+    ):
+        response = api.post("/api/v1/hpc/serving/stop")
+        assert response.status_code == 503
+        assert "GPU-Freigabe nicht bestätigt" in response.json()["detail"]
+        status = api.get("/api/v1/hpc/serving").json()
+        assert status["phase"] == "FAILED" and status["job_id"] == "4242"
+        cluster.stop_error = None
     asyncio.run(client.aclose())
 
 

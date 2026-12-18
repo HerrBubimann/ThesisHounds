@@ -192,9 +192,23 @@ exit 0
 
 
 def stop_script(cfg: hpc_run.Config) -> str:
-    return f"""set -uo pipefail
+    return f"""set -euo pipefail
 base="{base_dir(cfg)}"
-scancel -u "$USER" -n {JOB_NAME} 2>/dev/null
+active="$(squeue -h -u "$USER" -n {JOB_NAME} -o %A)"
+if [ -n "$active" ]; then
+  scancel -u "$USER" -n {JOB_NAME}
+  attempt=0
+  while [ "$attempt" -lt 30 ]; do
+    active="$(squeue -h -u "$USER" -n {JOB_NAME} -o %A)"
+    [ -z "$active" ] && break
+    sleep 1
+    attempt=$((attempt + 1))
+  done
+  if [ -n "$active" ]; then
+    echo "Serve-Job ist nach scancel weiterhin in SLURM aktiv." >&2
+    exit 1
+  fi
+fi
 find "$base" -maxdepth 1 -name 'submit.*' -exec rm -rf {{}} + 2>/dev/null
 echo '{{"result":"STOPPED"}}'
 """
