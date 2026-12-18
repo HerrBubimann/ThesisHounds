@@ -217,9 +217,7 @@ class HPCServingSession:
             job = self.job_id
             if job:
                 try:
-                    result = await self._call(
-                        lambda m, cfg: m.remote(cfg, m.stop_script(cfg))
-                    )
+                    result = await self._call(lambda m, cfg: m.remote(cfg, m.stop_script(cfg)))
                     if _last_json(result).get("result") != "STOPPED":
                         raise LLMError(503, "Cluster hat das Stoppen nicht bestätigt.")
                 except Exception as exc:

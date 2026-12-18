@@ -110,7 +110,7 @@ class QueuedCluster:
 
 
 def _queued_app(tmp_path):
-    settings, model, _ = setup_hpc_vllm(tmp_path)
+    settings, model, document_id = setup_hpc_vllm(tmp_path)
     cluster = QueuedCluster()
 
     async def short_sleep(_seconds):
@@ -125,7 +125,7 @@ def _queued_app(tmp_path):
 
     client = asyncio.run(provider_client())
     provider = VLLMProvider(settings, client, ModelRegistry([model]), serving=session)
-    return settings, cluster, session, provider, client
+    return settings, cluster, session, provider, client, document_id
 
 
 def _wait_for(api, phase):
@@ -138,7 +138,7 @@ def _wait_for(api, phase):
 
 
 def test_stop_withdraws_a_queued_warm_up_and_releases_the_slot(tmp_path):
-    settings, cluster, session, provider, client = _queued_app(tmp_path)
+    settings, cluster, session, provider, client, _ = _queued_app(tmp_path)
     with (
         patch("app.main.create_provider", return_value=provider),
         TestClient(create_app(settings)) as api,
@@ -154,7 +154,7 @@ def test_stop_withdraws_a_queued_warm_up_and_releases_the_slot(tmp_path):
 
 
 def test_cancelled_assessment_no_longer_blocks_serving_stop(tmp_path):
-    settings, cluster, session, provider, client = _queued_app(tmp_path)
+    settings, cluster, session, provider, client, document_id = _queued_app(tmp_path)
     session.job_id = cluster.job = "4242"
     with (
         patch("app.main.create_provider", return_value=provider),
@@ -163,7 +163,12 @@ def test_cancelled_assessment_no_longer_blocks_serving_stop(tmp_path):
         runtime = api.app.state.runtime
         assessment = api.post(
             "/api/v1/assessments",
-            json={"work_type": "BA", "profile_confirmed": True, "profile_id": "ba-example"},
+            json={
+                "work_type": "PA1",
+                "profile_confirmed": True,
+                "profile_id": "pa1-example",
+                "document_id": document_id,
+            },
         )
         assert assessment.status_code == 201 and runtime.serving_embargo()
         path = f"/api/v1/assessments/{assessment.json()['id']}"
@@ -176,7 +181,7 @@ def test_cancelled_assessment_no_longer_blocks_serving_stop(tmp_path):
 
 
 def test_failed_cluster_stop_keeps_job_id_and_surfaces_failure(tmp_path):
-    settings, cluster, session, provider, client = _queued_app(tmp_path)
+    settings, cluster, session, provider, client, _ = _queued_app(tmp_path)
     session.job_id = "4242"
     cluster.job = "4242"
     cluster.stop_error = hpc_run.HpcError("SSH-Fehler", "VPN prüfen.")
@@ -194,7 +199,7 @@ def test_failed_cluster_stop_keeps_job_id_and_surfaces_failure(tmp_path):
 
 
 def test_stop_answers_identically_during_the_human_first_embargo(tmp_path):
-    settings, cluster, session, provider, client = _queued_app(tmp_path)
+    settings, cluster, session, provider, client, _ = _queued_app(tmp_path)
     with (
         patch("app.main.create_provider", return_value=provider),
         TestClient(create_app(settings)) as api,
@@ -214,7 +219,7 @@ def test_stop_answers_identically_during_the_human_first_embargo(tmp_path):
 def test_serving_control_requires_the_process_permission(tmp_path):
     from app.security.access_control import Principal
 
-    settings, cluster, _, provider, client = _queued_app(tmp_path)
+    settings, cluster, _, provider, client, _ = _queued_app(tmp_path)
     reader = Principal("synthetic-reader", frozenset({"reader"}), frozenset({"read"}))
     with (
         patch("app.main.create_provider", return_value=provider),
@@ -231,7 +236,7 @@ def test_serving_control_requires_the_process_permission(tmp_path):
 def test_cluster_job_is_released_even_when_runtime_shutdown_fails(tmp_path):
     from app.core.runtime import AnalysisRuntime
 
-    settings, cluster, session, provider, client = _queued_app(tmp_path)
+    settings, cluster, session, provider, client, _ = _queued_app(tmp_path)
     session.job_id = "4242"  # a job is up when the backend stops
     cluster.job = "4242"
 

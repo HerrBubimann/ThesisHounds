@@ -67,13 +67,19 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 
 ### HPC-Steuerungs-Reviewkorrekturen (18.12.2026)
 
+Am Ausgangscommit `8d45287` meldete GitHub Actions einen Ruff-Formatierungsfehler in
+`hpc_serving.py` und einen fehlgeschlagenen Integrationstest: Der neue Test legte im
+`local_pilot`-Modus eine `BA`-Begutachtung mit `synthetic-demo` an. Das bestehende
+Pilot-Gate weist diese Kombination korrekt mit HTTP 403 zurück; der Test verwendet nun
+das registrierte synthetische `PA1`-Pilotdokument. `thesishounds-ci-gate` fasste diese
+beiden Jobfehler zusammen.
+
 | Prüfung | Tatsächliches Ergebnis |
 |---|---|
-| Gezielte HPC-/Launcher-Regressionstests (`test_hpc_serving_session.py`, `test_hpc_serve.py`, `test_run_dev.py`, `test_hpc_serving_api.py`) | **Blockiert** — lokal nicht ausführbar: `python -m pytest` meldet `No module named pytest`. Regressionen für bestätigtes Jobende, `cancel → serving_stop` und den kanonischen Setup-Hinweis sind ergänzt, aber hier nicht ausgeführt. |
-| Ruff für geänderte Python-Dateien | **Blockiert** — lokal nicht ausführbar: `python -m ruff` meldet `No module named ruff`. |
-| `python -m compileall -q` über geänderte Python-Dateien | **Bestanden** — Syntaxprüfung ohne Fehler. |
-| `check_documentation.py` | **Bestanden** — 18 Dateien, 287 lokale Links, 0 Probleme. |
-| `privacy_dlp.py` und `git diff --check` | **Bestanden** — 0 verbotene indexierte Pfade; keine Whitespace-Fehler. |
+| `tests/integration/test_hpc_serving_api.py` (synthetische HPC-Fakes) | **Bestanden** — 8 Tests; enthält den Regressionstest `cancel → serving_stop`. Kein Live-Cluster- oder GPU-Nachweis. |
+| Ruff für die beiden geänderten Python-Dateien (`check` und `format --check --diff`) | **Bestanden** — keine Lint- oder Formatierungsfehler. |
+| `privacy_dlp.py` und `git diff --check` | **Bestanden** — 0 verbotene indexierte Pfade und keine Whitespace-Fehler. |
+| Vollständige GitHub-Actions-Prüfung auf dem reparierten Commit | **Ausstehend** — der dokumentierte Lauf betrifft den Ausgangscommit; ein Ergebnis für den reparierten Commit liegt hier nicht vor. |
 
 ### HPC-Modellaufruf auf Abruf (17. Dezember 2026)
 
