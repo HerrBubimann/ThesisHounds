@@ -3,6 +3,8 @@ synthesis_model: qwen
 single_model: qwen
 # S1 working model (SCRUM-21); omit or null to use synthesis_model.
 s1_model: null
+# Gate 2a/2b of layer 1: a model of another manufacturer (Mistral AI checks Alibaba).
+s1_gate_model: mistral
 default_supervisors: [content, methodology]
 supervisors:
   - id: content

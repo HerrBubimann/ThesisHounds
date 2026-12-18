@@ -61,10 +61,15 @@ def test_wizard_session_draft_navigation_and_actual_case_list(tmp_path):
                 == "pa1-example"
             )
             button(ui, "Weiter")
+            preset = next(s for s in ui.selectbox if s.label.startswith("Betreuer-Preset"))
+            assert preset.value == "neutral"  # default
+            preset.select("palleduhn_2026").run()
             ui.checkbox[0].check().run()
             button(ui, "Begutachtung anlegen")
             key = ui.session_state.assessment_id
             assert len(app.state.runtime.assessments.records) == 1
+            # The chosen preset is stored in the case (and bound into its snapshot).
+            assert app.state.runtime.assessments.records[key].supervisor_preset == "palleduhn_2026"
             assert not any(path.endswith("/comparison") for _, path in calls)
             next(a for a in ui.text_area if a.label == "Beobachtungen").set_value(
                 "SESSION_DRAFT_ONLY"

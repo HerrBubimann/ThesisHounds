@@ -87,8 +87,15 @@ def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path,
         response = client.get(path + "/s1-results")
         assert response.is_success, response.text
         payload = response.json()
-        assert payload["automatic_grade_effect"] is False and payload["standard_rule"] is None
-        assert payload["standard_rule_status"] == "REQUIRES_GATE_2"
+        assert payload["automatic_grade_effect"] is False
+        # Standard rule after gate 2: counts only, tendencies hidden, no points.
+        rule = payload["standard_rule"]
+        assert payload["standard_rule_status"] == "COMPUTED"
+        assert rule["show_tendency"] is False and rule["points"] is None
+        assert len(rule["criteria"]) == 18
+        assert all(c["tendency"] is None for c in rule["criteria"])
+        assert all(b["rated"] is None for b in rule["blocks"])
+        assert payload["gate_model_id"] == "mistral"  # another manufacturer than qwen
         assert payload["work_type"] == work_type and payload["supervisor_preset"] == "neutral"
         rows = payload["question_coverage"]
         assert sum(r["disposition"] == "HUMAN_REQUIRED" for r in rows) == 13
@@ -98,11 +105,16 @@ def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path,
         assert payload["model_calls"] == payload["model_call_attempts"] > 0
         assert payload["model_calls"] <= payload["budget"]["max_model_calls"]
         assert payload["budget"]["status"] == "PROVISIONAL_UNTIL_SCRUM_21"
+        # Measured consumption for SCRUM-21 (estimated tokens, one per UTF-8 byte).
+        assert payload["budget"]["used_model_calls"] == payload["model_calls"]
+        assert 0 < payload["budget"]["reserved_tokens"] <= payload["budget"]["max_tokens"]
         assert len(payload["findings"]) == 113 and payload["s1_results_sha256"]
         assert {f["layer"] for f in payload["findings"]} == {"S1"}
         assert all(f["provenance"][0]["advisory_only"] for f in payload["sub_checks"])
         assert set(payload["gate_routes"].values()) <= {"2a", "2b"}
-        assert "points" not in response.text and 'grade"' not in response.text
+        # No points and no grade anywhere: the only "points" key is the disabled null field.
+        assert response.text.count('"points"') == response.text.count('"points":null') == 1
+        assert 'grade"' not in response.text
         # M2: GET only reads the stored result.
         assert client.get(path + "/s1-results").json() == payload
         general = client.get(path + "/scientific-evidence").json()["question_coverage"]
@@ -144,3 +156,20 @@ def test_s1_failure_never_fails_the_independent_review_and_get_does_not_recomput
         assert response.status_code == 409 and "S1_RESULTS_UNAVAILABLE" in response.text
         assert record.s1_status == "FAILED"  # M2: no lazy run through GET
         assert any(e["action"] == "S1_FAILED" for e in record.audit)
+
+
+def test_gate_2_needs_another_manufacturer(tmp_path):
+    with case(tmp_path, flag=True, release=False) as (client, path, record):
+        workflow = client.app.state.runtime.assessments
+        assert workflow._s1_gate_model("qwen") == "mistral"
+        workflow.config.agents.s1_gate_model = "qwen"
+        assert workflow._s1_gate_model("qwen") is None  # same manufacturer: gate stays pending
+        workflow.config.agents.s1_gate_model = None
+        assert workflow._s1_gate_model("qwen") is None
+
+
+def test_unknown_gate_model_leaves_gate_2_pending_without_breaking_startup(tmp_path):
+    with case(tmp_path, flag=True, release=False) as (client, path, record):
+        workflow = client.app.state.runtime.assessments
+        workflow.config.agents.s1_gate_model = "not-registered"
+        assert workflow._s1_gate_model("qwen") is None

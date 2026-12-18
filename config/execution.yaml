@@ -15,6 +15,9 @@ max_tokens: 100000
 # Layer 1 (S1): own budget, provisional until the SCRUM-21 measurement.
 s1_max_model_calls: 24
 s1_max_tokens: 350000
+# Gate 2a/2b of layer 1 (second model of another manufacturer).
+s1_gate_max_model_calls: 12
+s1_gate_max_tokens: 200000
 max_output_tokens: 2048
 max_retries: 1
 max_conflict_reviews: 2

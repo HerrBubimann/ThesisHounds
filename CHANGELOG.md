@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-18 — Schicht 1: Gate 2, Standardregel und Preset-Auswahl
+- Gate 2a/2b in Schicht 1 (`s1_gate.py`): zweites Modell eines anderen Herstellers (`agents.s1_gate_model`, Default `mistral`) mit eigenem Budget; 2a prüft blind Zitat gegen Aussage (plus NLI-Flags), 2b sucht Gegenbelege im Rest der Arbeit. Gate 2 bestätigt oder stuft herab; ohne Gate-Modell oder bei Fehler bleibt die Antwort `PENDING`. Nur Modellantworten werden geroutet.
+- `/s1-results` enthält die Standardregel nach Gate 2 (nur Zählungen, Tendenz verborgen, keine Punkte), den Gate-Bericht und den gemessenen Budgetverbrauch für `SCRUM-21`.
+- Trivialliteratur: Monographien gehen mit in den Klassifikationsaufruf und dürfen nur als `NEGATIVLISTE` markiert werden. Betreuer-Preset im Wizard wählbar.
+
 ## 2026-12-18 — Schicht 1: Nacharbeit Review PR #15 und SCRUM-20
 - Begründetes `NOT_FULFILLED` mit Suchbereich, Grund und Regelversion (Handler über `violated`, KI-„nein“ mit Beleg oder vollständig gesendetem Suchbereich); Zitate zählen nur aus dem Suchbereich der Frage (Gate 1, Normalisierung, Mindestlänge, max. drei Sätze). Gate-Routing 2a/2b nach Konzept v1.3; Relevanz `relevance-rules.v2`, erfüllte Kernfragen sind keine Stärke.
 - Textauswahl über erkannte Kapitel und `research_core` mit fairer Aufteilung je Frage. Schicht 1 läuft im unabhängigen KI-Lauf mit eigenem Budget und optionalem `agents.s1_model`; `/s1-results` liest nur das gespeicherte Ergebnis. `supervisor_preset` kommt aus dem Fall und steht in der Provenienz.

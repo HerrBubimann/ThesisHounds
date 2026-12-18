@@ -44,6 +44,22 @@ class DemoProvider:
             data = {"result": "unklar", "reasoning": "MOCK: keine fachliche Bewertung."}
         elif "terms" in properties:
             data = {"terms": []}
+        elif "verdicts" in properties:
+            # S1 gate 2a: never confirms a strength in mock mode.
+            data = {
+                "verdicts": [
+                    {"question_id": i["question_id"], "verdict": "PARTIAL", "reasoning": "MOCK"}
+                    for i in payload["items"]
+                ]
+            }
+        elif "items" in properties and "pages" in payload:
+            # S1 gate 2b: no counter-evidence search in mock mode.
+            data = {
+                "items": [
+                    {"question_id": i["question_id"], "counter_evidence": "nein"}
+                    for i in payload["items"]
+                ]
+            }
         elif "entries" in properties:
             data = {"entries": []}  # S1 source types: every entry stays UNKLAR
         elif "understanding" in properties:

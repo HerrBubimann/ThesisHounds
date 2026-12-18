@@ -5,6 +5,7 @@ import json
 import time
 from contextlib import suppress
 from copy import deepcopy
+from dataclasses import asdict
 from uuid import uuid4
 
 from app.agents.academic_review import AcademicReviewServices
@@ -35,6 +36,7 @@ from app.assessments.reviewer_activity import add_note, close_session, update_ti
 from app.assessments.revisions import require_revision
 from app.assessments.rubric_understanding import AcademicContextRegistry
 from app.assessments.s1_executor import GatewayAnswerer, GatewayTermFilter, S1Executor
+from app.assessments.s1_gate import GatewayGate
 from app.assessments.s1_inputs import S1Inputs
 from app.assessments.schemas import (
     AcademicDecision,
@@ -53,6 +55,7 @@ from app.assessments.scientific_consistency import (
     reproducibility_report,
     update_evidence,
 )
+from app.assessments.standard_rule import evaluate
 from app.assessments.state import (
     AIReviewState,
     HumanReviewPhase,
@@ -606,12 +609,23 @@ class AssessmentWorkflow:
         )
         budget = CallBudget(limits.s1_max_model_calls, limits.s1_max_tokens)
         adapter = (self.gateway, model, "synthesis", document.classification, budget, label)
+        gate_budget = CallBudget(limits.s1_gate_max_model_calls, limits.s1_gate_max_tokens)
+        gate_model = self._s1_gate_model(model)
+        gate = (
+            GatewayGate(
+                self.gateway, gate_model, "reviewer", document.classification, gate_budget, label
+            )
+            if gate_model
+            else None
+        )
         executor = S1Executor(
             self.scientific_catalog,
             answerer=GatewayAnswerer(*adapter),
             language_tool=self.academic.language_tool,
             term_filter=GatewayTermFilter(*adapter),
             model_id=model,
+            gate=gate,
+            nli_backend=self.nli_backend,
         )
         inputs = S1Inputs(
             pages=dict(document.pages),
@@ -627,6 +641,14 @@ class AssessmentWorkflow:
                     inputs,
                     classification=document.classification,
                 )
+            rule = evaluate(
+                self.scientific_catalog.data,
+                run.work_type,
+                run.standard_inputs(),
+                preset_only=run.preset_only_ids,
+                style_hints=run.style_hint_ids,
+            )
+            pending = sum(a.status == "PENDING" for a in run.gate_report.answers)
             results = {
                 "work_type": run.work_type,
                 "catalog_version": run.catalog_version,
@@ -636,16 +658,27 @@ class AssessmentWorkflow:
                 "findings": [f.model_dump(mode="json") for f in run.findings],
                 "sub_checks": [f.model_dump(mode="json") for f in run.sub_checks],
                 "gate_routes": dict(run.gate_routes),
+                "gate_model_id": gate_model,
+                "gate_report": run.gate_report.model_dump(mode="json")["answers"],
                 "notes": list(run.notes),
                 "model_calls": run.model_calls,
                 "model_call_attempts": run.model_call_attempts,
+                "gate_model_calls": run.gate_model_calls,
                 "budget": {
                     "max_model_calls": limits.s1_max_model_calls,
                     "max_tokens": limits.s1_max_tokens,
+                    "used_model_calls": budget.calls,
+                    "reserved_tokens": budget.reserved_tokens,
+                    "gate_max_model_calls": limits.s1_gate_max_model_calls,
+                    "gate_max_tokens": limits.s1_gate_max_tokens,
+                    "gate_used_model_calls": gate_budget.calls,
+                    "gate_reserved_tokens": gate_budget.reserved_tokens,
                     "status": "PROVISIONAL_UNTIL_SCRUM_21",
                 },
                 "measurements": run.measurements,
-                "standard_rule_status": "REQUIRES_GATE_2",
+                # Counts only; tendencies stay hidden (OF-10), no points, no grade.
+                "standard_rule": asdict(rule),
+                "standard_rule_status": "GATE_2_PENDING" if pending else "COMPUTED",
                 "catalog_status": "DRAFT_APPROVAL_REQUIRED",
                 "automatic_grade_effect": False,
                 "classification": record.classification,
@@ -657,6 +690,18 @@ class AssessmentWorkflow:
         record.s1_results, record.s1_status = results, "COMPLETED"
         record.provenance_snapshot["s1_results_sha256"] = content_digest(results)
         self.event(record, "S1_COMPLETED")
+
+    def _s1_gate_model(self, model: str) -> str | None:
+        """Gate 2 needs a model of another manufacturer; otherwise it stays pending."""
+        gate_model = self.config.agents.s1_gate_model
+        if not gate_model:
+            return None
+        try:
+            first = self.config.models.get(model, "synthesis")
+            second = self.config.models.get(gate_model, "reviewer")
+        except (LLMError, KeyError, ValueError):
+            return None
+        return gate_model if first.manufacturer != second.manufacturer else None
 
     def s1_results(self, assessment_id: str) -> dict:
         """Layer-1 results stored by the independent review. Read-only (M2): released() first."""

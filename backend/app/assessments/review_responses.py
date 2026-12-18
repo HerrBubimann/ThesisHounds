@@ -437,13 +437,18 @@ class S1ResultsResponse(StrictModel):
     sub_checks: list[UnifiedFinding] = Field(default_factory=list)
     # Question id -> "2a" (strength candidate) or "2b" (NOT_FULFILLED core question).
     gate_routes: dict[str, Literal["2a", "2b"]] = Field(default_factory=dict)
+    # Gate-2 model (another manufacturer) or None (gate 2 pending); one entry per routed answer.
+    gate_model_id: str | None = None
+    gate_report: list[dict] = Field(default_factory=list)
+    gate_model_calls: int = Field(default=0, ge=0)
     notes: list[str] = Field(default_factory=list)
     model_calls: int = Field(default=0, ge=0)
     model_call_attempts: int = Field(default=0, ge=0)
     budget: dict
     measurements: dict[str, float]
-    standard_rule: None = None
-    standard_rule_status: Literal["REQUIRES_GATE_2"]
+    # Standard rule after gate 2: counts and K.o./block candidates; tendencies hidden, no points.
+    standard_rule: dict | None = None
+    standard_rule_status: Literal["COMPUTED", "GATE_2_PENDING"]
     catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
     automatic_grade_effect: Literal[False]
     classification: Classification
