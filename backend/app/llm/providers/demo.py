@@ -62,6 +62,15 @@ class DemoProvider:
             }
         elif "entries" in properties:
             data = {"entries": []}  # S1 source types: every entry stays UNKLAR
+        elif "hauptfragen" in properties and "abgrenzung" in properties:
+            # S1 phase 2.3 research_core: empty in mock mode (no fabricated interpretation).
+            data = {
+                "problem": [],
+                "ziel": [],
+                "hauptfragen": [],
+                "teilfragen": [],
+                "abgrenzung": [],
+            }
         elif "understanding" in properties:
             data = {
                 "understanding": {},

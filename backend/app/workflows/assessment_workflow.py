@@ -697,6 +697,7 @@ class AssessmentWorkflow:
                     "status": "PROVISIONAL_UNTIL_SCRUM_21",
                 },
                 "measurements": run.measurements,
+                "research_core": run.research_core_meta,
                 # Counts only; tendencies stay hidden (OF-10), no points, no grade.
                 "standard_rule": asdict(rule),
                 "standard_rule_status": "GATE_2_PENDING" if pending else "COMPUTED",

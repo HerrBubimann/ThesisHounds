@@ -57,9 +57,21 @@ from app.assessments.s1_handlers import (
 from app.assessments.s1_inputs import (
     GateReport,
     NotVerifiableReason,
+    ResearchCore,
     S1Inputs,
     S1Module,
     reasons_for,
+)
+from app.assessments.s1_research_core import (
+    CORE_OUTPUT_TOKENS,
+    MAX_CORE_CHARS,
+    RESEARCH_CORE_SYSTEM,
+    ResearchCoreDraft,
+    build_core_meta,
+    count_core_spans,
+    has_core,
+    select_core_text,
+    verify_research_core,
 )
 from app.assessments.s1_source_handlers import (
     SOURCE_TYPES,
@@ -178,6 +190,9 @@ class S1Run:
     # Model calls that reached the provider and calls attempted (bundled per criterion).
     model_calls: int = 0
     model_call_attempts: int = 0
+    # Phase 2.3 verified research_core spans + explicit MODEL_INTERPRETATION provenance.
+    research_core: ResearchCore = field(default_factory=ResearchCore)
+    research_core_meta: dict = field(default_factory=dict)
     notes: list[str] = field(default_factory=list)
 
     def standard_inputs(self, gate: GateReport | None = None) -> dict[str, QuestionInput]:
@@ -457,6 +472,79 @@ class S1Executor:
                 types[entry.id] = item.type
         return types
 
+    async def _research_core(
+        self, inputs: S1Inputs, area_map: Mapping[str, Area], reasons, run: S1Run
+    ) -> tuple[ResearchCore, dict]:
+        """Phase 2.3 central research_core extraction: 1 bounded LLM call + Python offset check."""
+        if has_core(inputs.research_core):
+            return inputs.research_core, build_core_meta(
+                inputs.research_core,
+                status="PROVIDED",
+                source_areas=(),
+                verified_spans=count_core_spans(inputs.research_core),
+                rejected_quotes=0,
+                note="Pre-supplied verified research_core spans used.",
+            )
+        if reasons & BLOCKING:
+            return ResearchCore(), build_core_meta(
+                ResearchCore(),
+                status="SKIPPED",
+                source_areas=(),
+                verified_spans=0,
+                rejected_quotes=0,
+                note="Skipped due to blocking extraction warning.",
+            )
+        if not hasattr(self.answerer, "extract_research_core"):
+            return ResearchCore(), build_core_meta(
+                ResearchCore(),
+                status="SKIPPED",
+                source_areas=(),
+                verified_spans=0,
+                rejected_quotes=0,
+                note="Answerer has no research_core extractor.",
+            )
+        limit = (
+            self.answerer.max_core_chars()
+            if hasattr(self.answerer, "max_core_chars")
+            else MAX_CORE_CHARS
+        )
+        selection = select_core_text(inputs.pages, area_map, limit=limit)
+        if not selection.pages_text:
+            return ResearchCore(), build_core_meta(
+                ResearchCore(),
+                status="EMPTY",
+                source_areas=(),
+                verified_spans=0,
+                rejected_quotes=0,
+                note="No text available for research_core extraction.",
+            )
+        run.model_call_attempts += 1
+        try:
+            draft = await self.answerer.extract_research_core(selection.pages_text)
+        except (LLMError, TimeoutError) as exc:
+            reason = failure_reason(exc).value
+            run.notes.append(f"Research core extraction not run ({reason})")
+            return ResearchCore(), build_core_meta(
+                ResearchCore(),
+                status="FAILED",
+                source_areas=selection.source_areas,
+                verified_spans=0,
+                rejected_quotes=0,
+                note=reason,
+            )
+        core, verified, rejected = verify_research_core(
+            draft, inputs.pages, selection.allowed_ranges
+        )
+        if rejected:
+            run.notes.append(f"Research core dropped {rejected} unverified quote(s)")
+        return core, build_core_meta(
+            core,
+            status="VERIFIED" if verified else "EMPTY",
+            source_areas=selection.source_areas,
+            verified_spans=verified,
+            rejected_quotes=rejected,
+        )
+
     async def run(
         self,
         case_id: str,
@@ -478,12 +566,20 @@ class S1Executor:
             preset_only_ids=preset_only,
             style_hint_ids=self.style_hint_ids(),
         )
-        language = await self._language(inputs, reasons, classification, params)
-        source_types = await self._source_types(inputs, reasons, params, run)
-        context = HandlerContext(
-            inputs, params, language, work_type, inputs.supervisor_preset, source_types
-        )
         area_map = areas(inputs.pages, inputs.extraction_complete)
+        core, core_meta = await self._research_core(inputs, area_map, reasons, run)
+        run.research_core = core
+        run.research_core_meta = core_meta
+        effective_inputs = (
+            inputs.model_copy(update={"research_core": core})
+            if core != inputs.research_core
+            else inputs
+        )
+        language = await self._language(effective_inputs, reasons, classification, params)
+        source_types = await self._source_types(effective_inputs, reasons, params, run)
+        context = HandlerContext(
+            effective_inputs, params, language, work_type, inputs.supervisor_preset, source_types
+        )
         outcomes: dict[str, Outcome] = {}
         groups: dict[str, list[Mapping]] = {}
         sent_ranges: dict[str, tuple[tuple[int, int, int], ...]] = {}
@@ -506,7 +602,7 @@ class S1Executor:
             ]
             batch_outcomes, batch_allowed = await self._model_outcomes(
                 rendered,
-                inputs,
+                effective_inputs,
                 area_map,
                 run,
                 sample_size=sample_size,
@@ -1051,6 +1147,52 @@ class GatewayAnswerer:
         if len(ids) != len(set(ids)) or set(ids) - allowed:
             raise LLMError(502, "S1_BATCH_IDS_INVALID")
         return parsed
+
+    def max_core_chars(self) -> int:
+        """Fit research_core input text inside the model's conservative byte-token window."""
+        ctx = self._context_length()
+        if ctx is None:
+            return MAX_CORE_CHARS
+        shell = [
+            {"role": "system", "content": RESEARCH_CORE_SYSTEM},
+            {"role": "user", "content": json.dumps({"pages": {}}, ensure_ascii=False)},
+        ]
+        overhead = estimate_input_tokens(shell, ResearchCoreDraft.model_json_schema())
+        available = ctx - CORE_OUTPUT_TOKENS - overhead - 256
+        return max(400, min(MAX_CORE_CHARS, int(available * 0.78)))
+
+    async def extract_research_core(self, pages: Mapping[int, str]) -> ResearchCoreDraft:
+        payload = {"pages": {str(p): t for p, t in pages.items()}}
+        ctx = self._context_length()
+        if ctx is not None:
+            schema = ResearchCoreDraft.model_json_schema()
+            trimmed = dict(payload["pages"])
+            while trimmed:
+                payload["pages"] = trimmed
+                messages = [
+                    {"role": "system", "content": RESEARCH_CORE_SYSTEM},
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                ]
+                est = estimate_input_tokens(messages, schema) + CORE_OUTPUT_TOKENS
+                if est <= ctx:
+                    break
+                ratio = max(
+                    0.2,
+                    (ctx - CORE_OUTPUT_TOKENS - 512) / max(est - CORE_OUTPUT_TOKENS, 1) * 0.9,
+                )
+                new_trimmed = {
+                    k: v[: max(100, int(len(v) * ratio))]
+                    for k, v in trimmed.items()
+                    if len(v) > 100
+                }
+                if new_trimmed == trimmed:
+                    trimmed.pop(next(reversed(trimmed)))
+                else:
+                    trimmed = new_trimmed
+            payload["pages"] = trimmed
+        return await self._complete(
+            RESEARCH_CORE_SYSTEM, payload, ResearchCoreDraft, CORE_OUTPUT_TOKENS
+        )
 
     async def classify_sources(self, entries: list[str]) -> SourceVerdict:
         selected = entries[:MAX_SOURCE_ENTRIES]

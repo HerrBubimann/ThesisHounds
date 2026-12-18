@@ -446,6 +446,8 @@ class S1ResultsResponse(StrictModel):
     model_call_attempts: int = Field(default=0, ge=0)
     budget: dict
     measurements: dict[str, float]
+    # Phase 2.3 verified research_core spans with explicit MODEL_INTERPRETATION provenance.
+    research_core: dict = Field(default_factory=dict)
     # Standard rule after gate 2: counts and K.o./block candidates; tendencies hidden, no points.
     standard_rule: dict | None = None
     standard_rule_status: Literal["COMPUTED", "GATE_2_PENDING"]

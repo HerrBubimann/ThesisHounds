@@ -57,6 +57,10 @@ DOMAIN_ERROR_MESSAGES = {
         "Es läuft keine eigene Zeitmessung. Bitte den Status aktualisieren."
     ),
     (403, "MANUAL_ONLY_AI_DISABLED"): "Im rein menschlichen Modus sind KI-Funktionen gesperrt.",
+    (403, "S1_EXECUTOR_DISABLED"): (
+        "Schicht 1 (Katalog-Executor) ist in dieser Konfiguration deaktiviert."
+    ),
+    (409, "S1_RESULTS_UNAVAILABLE"): "Für diesen Fall liegen keine Schicht-1-Ergebnisse vor.",
     (403, "ORIGINAL_PDF_NOT_CLEARED_FOR_PREVIEW"): (
         "Die Original-PDF ist nicht mehr für die Vorschau freigegeben. "
         "Bitte die Textansicht verwenden und den Pilotkatalog prüfen lassen."

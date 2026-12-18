@@ -2,13 +2,16 @@
 
 import time
 from contextlib import contextmanager
+from unittest.mock import patch
 
 import pytest
 from app.assessments.s1_executor import S1Executor
 from app.config import Settings
 from app.main import create_app
 from fastapi.testclient import TestClient
+from streamlit.testing.v1 import AppTest
 
+from frontend.api_client import DOMAIN_ERROR_MESSAGES, BackendError
 from tests.fixtures import CONFIG
 from tests.fixtures.assessments import human_submission
 
@@ -109,6 +112,8 @@ def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path,
         assert payload["budget"]["used_model_calls"] == payload["model_calls"]
         assert 0 < payload["budget"]["reserved_tokens"] <= payload["budget"]["max_tokens"]
         assert len(payload["findings"]) == 113 and payload["s1_results_sha256"]
+        assert payload["research_core"]["provenance"] == "MODEL_INTERPRETATION"
+        assert payload["research_core"]["semantic_truth_verified"] is False
         assert {f["layer"] for f in payload["findings"]} == {"S1"}
         assert all(f["provenance"][0]["advisory_only"] for f in payload["sub_checks"])
         assert set(payload["gate_routes"].values()) <= {"2a", "2b"}
@@ -173,3 +178,122 @@ def test_unknown_gate_model_leaves_gate_2_pending_without_breaking_startup(tmp_p
         workflow = client.app.state.runtime.assessments
         workflow.config.agents.s1_gate_model = "not-registered"
         assert workflow._s1_gate_model("qwen") is None
+
+
+def _ui_backend(client, calls):
+    def backend(method, target, **kwargs):
+        calls.append((method, target))
+        response = client.request(method, target, **kwargs)
+        if response.is_error:
+            body = response.json() if response.content else {}
+            code = body.get("code") if isinstance(body, dict) else None
+            msg = DOMAIN_ERROR_MESSAGES.get(
+                (response.status_code, code), "Aktion nicht freigegeben"
+            )
+            raise BackendError(msg)
+        return response.json()
+
+    return backend
+
+
+def test_frontend_shows_human_questions_pre_release_and_s1_cockpit_post_release(tmp_path):
+    # Pre-release: human checklist toggle works with 0 AI content; /s1-results is never called.
+    with case(tmp_path / "pre", flag=True, release=False, preset="palleduhn_2026") as (
+        client,
+        path,
+        _,
+    ):
+        assert client.get(path).json()["supervisor_preset"] == "palleduhn_2026"
+        calls: list[tuple[str, str]] = []
+        backend = _ui_backend(client, calls)
+        with (
+            patch("frontend.assessment_review.request_backend", side_effect=backend),
+            patch("frontend.api_client.request_backend", side_effect=backend),
+        ):
+            ui = AppTest.from_string(
+                "from frontend.assessment_review import render_assessment_review\n"
+                "render_assessment_review()",
+                default_timeout=15,
+            )
+            ui.session_state.assessment_id = path.rsplit("/", 1)[-1]
+            ui.run()
+            assert not ui.exception
+            assert not any(t.endswith("/s1-results") for _, t in calls)
+            assert any("Palleduhn 2026" in m.value for m in ui.markdown)
+            toggle = next(t for t in ui.toggle if "13 Gutachter-Leitfragen" in t.label)
+            toggle.set_value(True).run()
+            assert not ui.exception
+            assert any(t.endswith("/human-questions") for _, t in calls)
+            assert any("1.2-M1" in m.value for m in ui.markdown)
+            assert any("2.5-M1" in m.value for m in ui.markdown)
+            assert not any(t.endswith("/s1-results") for _, t in calls)
+
+    # Post-release with S1 enabled: Layer-1 tab loads /s1-results on opt-in, no grades/points.
+    with case(tmp_path / "post_on", flag=True, release=True, preset="palleduhn_2026") as (
+        client,
+        path,
+        _,
+    ):
+        calls = []
+        backend = _ui_backend(client, calls)
+        with (
+            patch("frontend.assessment_review.request_backend", side_effect=backend),
+            patch("frontend.api_client.request_backend", side_effect=backend),
+        ):
+            ui = AppTest.from_string(
+                "from frontend.assessment_review import render_comparison, request_backend\n"
+                f"render_comparison({path!r}, request_backend('GET', {path!r}))",
+                default_timeout=15,
+            ).run()
+            assert not ui.exception
+            assert "Schicht 1 (Katalog)" in [tab.label for tab in ui.tabs]
+            assert not any(t.endswith("/s1-results") for _, t in calls)
+            s1_toggle = next(t for t in ui.toggle if "Schicht-1-Ergebnisse" in t.label)
+            s1_toggle.set_value(True).run()
+            assert not ui.exception
+            assert any(t.endswith("/s1-results") for _, t in calls)
+            assert any(m.label == "Geprüfte Fragen (S1)" and m.value == "113" for m in ui.metric)
+            assert any("MODEL_INTERPRETATION" in c.value for c in ui.caption)
+            assert any("Palleduhn 2026" in c.value for c in ui.caption)
+            assert not ui.error
+
+    # Post-release with S1 disabled (default): neutral info message, no red error banner.
+    with case(tmp_path / "post_off", flag=False, release=True) as (client, path, _):
+        calls = []
+        backend = _ui_backend(client, calls)
+        with (
+            patch("frontend.assessment_review.request_backend", side_effect=backend),
+            patch("frontend.api_client.request_backend", side_effect=backend),
+        ):
+            ui = AppTest.from_string(
+                "from frontend.assessment_review import render_comparison, request_backend\n"
+                f"render_comparison({path!r}, request_backend('GET', {path!r}))",
+                default_timeout=15,
+            ).run()
+            assert not ui.exception
+            s1_toggle = next(t for t in ui.toggle if "Schicht-1-Ergebnisse" in t.label)
+            s1_toggle.set_value(True).run()
+            assert not ui.exception
+            assert not ui.error
+            assert any("deaktiviert" in i.value for i in ui.info)
+
+
+def test_s1_cockpit_never_renders_or_calls_backend_in_manual_only_or_pre_release():
+    calls = []
+
+    def forbidden(method, target, **kwargs):
+        calls.append((method, target))
+        raise AssertionError("S1 route must not be called")
+
+    for record in (
+        {"ai_released": False, "mode": "AI_ASSISTED"},
+        {"ai_released": True, "mode": "MANUAL_ONLY"},
+    ):
+        ui = AppTest.from_string(
+            "from frontend.s1_view import render_s1_cockpit\n"
+            f"render_s1_cockpit('/api/v1/assessments/x', {record!r}, lambda *a, **k: None)",
+            default_timeout=10,
+        ).run()
+        assert not ui.exception
+        assert not ui.toggle
+        assert not calls
