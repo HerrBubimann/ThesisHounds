@@ -228,6 +228,7 @@ def test_relevance_and_kind_follow_the_concept():
     assert relevance("Exzellenz", Answer.NOT_FULFILLED, False) == "MEDIUM"  # R3
     assert relevance("Exzellenz", Answer.FULFILLED, False) == "LOW"
     assert relevance("Kern", Answer.NOT_FULFILLED, True) == "LOW"  # preset findings
+    assert relevance("Exzellenz", Answer.NOT_FULFILLED, False, style_hint=True) == "LOW"
     assert finding_kind("Kern", Answer.FULFILLED) == "OBSERVATION"  # no automatic strength
     assert finding_kind("Exzellenz", Answer.FULFILLED) == "STRENGTH"
 
@@ -263,7 +264,14 @@ def test_every_finding_is_validated_and_layer_one():
             assert item.evidence_ids and all(e.startswith("s1:") for e in item.evidence_ids)
     rows = findings(result)
     assert len(rows) == 113 and all(f.layer == "S1" for f in rows.values())
-    assert {f.module for f in rows.values()} <= {"s1.regel", "s1.ki", "s1.ki_regel"}
+    assert {f.module for f in rows.values()} <= {
+        "s1.regel",
+        "s1.ki",
+        "s1.ki_regel",
+        "s1.palleduhn_stil",
+    }
+    assert rows["4.3-E3"].module == "s1.palleduhn_stil"
+    assert rows["4.3-E3"].relevance == "LOW"
     assert rows["1.1-K1"].is_core_question is True
     assert rows["1.1-E1"].is_core_question is False
 

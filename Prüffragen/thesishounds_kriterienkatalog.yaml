@@ -155,7 +155,7 @@ parameter:
     status: vorschlag
     offene_frage: OF-07
     kapitel: Kap. 7.1.3 Nr. 11, S. 74; Kap. 8.2.2, S. 91
-    beschreibung: 'Eigene Formulierung der Textteil-Definition (Palleduhn-Kapitelverweis offen, E2). Gemessen wird vom ersten
+    beschreibung: 'Eigene Formulierung der Textteil-Definition (fachliche Bestätigung offen, E2). Gemessen wird vom ersten
       Hauptkapitel bis vor das Literaturverzeichnis. Lässt sich der Abzug von Abbildungen und Tabellen aus dem Text nicht sicher
       bestimmen, gilt der Wert nur als Brutto-Hinweis und nie als Verstoß. Die Gesamtseitenzahl der PDF ist nie der Umfang.'
   umfang_toleranz:
@@ -363,7 +363,7 @@ relevance_rules:
     wenn: Exzellenzfrage nicht erfüllt, teilweise erfüllt, widersprüchlich oder unklar
     relevanz: MEDIUM
   - id: R4
-    wenn: Frage nur durch das Betreuer-Preset veranlasst (preset_only)
+    wenn: Frage nur durch das Betreuer-Preset veranlasst (preset_only) oder als reiner Stilhinweis gekennzeichnet (stilhinweis)
     relevanz: LOW
     standardregel: ausgeschlossen
   - id: R5
@@ -404,7 +404,7 @@ presets:
     - id: quellengruppierung
       beschreibung: Gruppierung des Quellenverzeichnisses (mündliche Auskünfte immer separat).
       frage_id: 4.2-E4
-      pruefung: keine
+      pruefung: text
       kapitel: Kap. 7.1.3, S. 75
     - id: anfuehrungszeichen
       beschreibung: Form der Anführungszeichen, z. B. gerade Zeichen.
@@ -414,12 +414,12 @@ presets:
     - id: datumsformat
       beschreibung: Datumsformat im Text und in den Quellen.
       frage_id: 4.2-E4
-      pruefung: keine
+      pruefung: text
       kapitel: Kap. 8.2.2, S. 97
     - id: abkuerzungsverzeichnis
       beschreibung: Umfang des Abkürzungsverzeichnisses (Fachabkürzungen oder alle Abkürzungen).
       frage_id: 4.2-E2
-      pruefung: keine
+      pruefung: text
       kapitel: Kap. 8.2.3, S. 98–99
     - id: bildrahmen
       beschreibung: Rahmen um Abbildungen.
@@ -429,7 +429,7 @@ presets:
     - id: forschungsfrage_pa
       beschreibung: Forschungsfrage bei PA1 und PA2 optional, bei BA Pflicht (berührt OF-05).
       frage_id: 1.1-V1
-      pruefung: keine
+      pruefung: text
       kapitel: Kap. 6.2.3, S. 52
     - id: gender_hinweis
       beschreibung: Hinweis zur geschlechtergerechten Sprache in der Einleitung.
@@ -561,6 +561,42 @@ palleduhn_deltas:
     pruefaspekt: QUALITY
     formulierung: Im Textteil gilt ein generelles Verbot der Ich- und Wir-Form und personalisierter Formulierungen. Ausnahmen
       sind Vorwort, Danksagung, Erklärungen und wörtliche Zitate.
+  - id: D11
+    frage_id: 1.1-K1
+    kategorie: '!'
+    kapitel: Kap. 7.1.1.1, S. 67–68
+    pruefaspekt: EXISTENCE
+    formulierung: Problemstellung und Motivation werden in der Einleitung sachlich herausgearbeitet und nicht durch eine
+      ausufernde Unternehmensvorstellung ersetzt.
+  - id: D12
+    frage_id: 2.2-K1
+    kategorie: '!'
+    kapitel: Kap. 6.2.3, S. 51–53
+    pruefaspekt: EXISTENCE
+    formulierung: Die angewandte wissenschaftliche Methodik wird klar benannt und im Vorgehen nachvollziehbar mit Zielsetzung
+      oder Forschungsfrage verknüpft.
+  - id: D13
+    frage_id: 2.6-K2
+    kategorie: '!'
+    kapitel: Kap. 7.1.1.3, S. 70–71
+    pruefaspekt: EXISTENCE
+    formulierung: Fazit und Ausblick ordnen die erzielten Ergebnisse fachlich ein und trennen sie sauber von neuen, im Hauptteil
+      nicht untersuchten Themen.
+  - id: D14
+    frage_id: 4.2-E4
+    kategorie: '!'
+    kapitel: Kap. 7.1.3, S. 75; Kap. 9.2, S. 103
+    pruefaspekt: CONSISTENCY
+    formulierung: Das Literaturverzeichnis ist einheitlich formatiert, durchgehend sortiert und führt bei Autorennamen keine
+      akademischen Titel.
+  - id: D15
+    frage_id: 4.3-E3
+    kategorie: Stil
+    stilhinweis: true
+    kapitel: Kap. 8.1.2, S. 84–88
+    pruefaspekt: QUALITY
+    formulierung: Hinweise zu Absatzstruktur, Satzlänge und sprachlicher Straffung gelten als reine Stilhinweise mit niedriger
+      Relevanz ohne Einfluss auf die Standardregel.
 bloecke:
 - id: 1
   name: Themenerfassung und Strukturierung

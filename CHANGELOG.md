@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-18 — Schicht 1: M0-/M2-Abschluss (`W1`–`W15` & Palleduhn-Deltas `D11`–`D15`)
+- M0-Workstream-Entscheidungen (`W1`, `W2`, `W3`, `W6`, `W8`, `W15`, `SCRUM-66`) in `docs/entscheidungen_und_offene_fragen.md` dokumentiert.
+- Katalog `0.3.1-entwurf`: Palleduhn-Deltas um `D11`–`D15` ergänzt (`1.1`, `2.2`, `2.6`, `4.2` sowie `Stil`-Hinweis `D15` auf `4.3-E3` mit Modul `s1.palleduhn_stil`, Relevanz `LOW` und Ausschluss aus Gate 2 und Standardregel), `R4` entsprechend präzisiert, `pruefung: text` für die vier textgeprüften Preset-Optionen nachgezogen und veralteten Hinweis bei `textteil_definition` bereinigt.
+
 ## 2026-12-18 — Schicht 1: `research_core`-Extraktion (Phase 2.3) & Cockpit-Integration
 - Zentrale Phase-2.3-`research_core`-Extraktion (`backend/app/assessments/s1_research_core.py`): 1 begrenzter LLM-Call über Einleitung + Front-Matter-Abstract (Fallback: erste Seiten, dynamisch auf `model.context_length` begrenzt) mit sofortiger Python-Offset-Verifikation via `find_quote`, Abwurf unverifizierter Zitate und expliziter `MODEL_INTERPRETATION`-Provenienz (`semantic_truth_verified: false`), eingespeist in die S1-Kriterienbatches und additiv in `S1ResultsResponse` (`research_core`); `DemoProvider` liefert im Mock-Modus ehrlich leer.
 - Frontend-Cockpit (`frontend/s1_view.py`, `frontend/assessment_review.py`): zuschaltbare statische Checkliste der 13 `MENSCH`-Fragen vor Freigabe (`/human-questions`, 0 KI-Inhalt), sichtbares `supervisor_preset` in Fallstatus und Fallkopf sowie Post-Release-Tab `Schicht 1 (Katalog)` (Opt-in auf `/s1-results`, vor Freigabe und in `MANUAL_ONLY` gesperrt, Zählungen ohne Tendenzen/Punkte, `research_core`, gefilterte Befunde, Preset-Abweichungen und Sub-Checks).

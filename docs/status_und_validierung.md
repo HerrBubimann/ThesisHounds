@@ -80,6 +80,8 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 | `validate_katalog.py … --nur-intern` | **bestanden** — `OK 23, WARNUNG 2 (S6, S15, vorbestehend), FEHLER 0, INFO 1` |
 | `infrastructure/scripts/check_documentation.py` / `privacy_dlp.py` | **bestanden** — `0 problems` / `0 prohibited indexed paths` |
 
+*Nachlauf M0-/M2-Abschluss (`W1`–`W15` in `entscheidungen_und_offene_fragen.md`, Deltas `D11`–`D15` inkl. `Stil`-Relevanz `LOW` in `s1_executor.py`):* gezielte S1- & Vertrags-Suite **`297 passed`** (`tests/unit/test_s1_*.py`, `test_thesishounds2_contracts.py`, `test_s1_routes.py`, `test_s1_boundary.py`), `validate_katalog.py --nur-intern` (`OK 23, WARNUNG 2, FEHLER 0, 3 Presets, 15 Deltas`), `ruff`, `check_documentation.py` (`18 files, 285 local links, 0 problems`) und `privacy_dlp.py` bestanden.
+
 *Vorherige Läufe desselben Tages:* Commit `b984877` (Paket A/B): `1793 passed, 8 skipped`, Coverage **86,38 %**; Commit `6ba95d9` (Review PR #15 + Gate 2): `1759 passed, 8 skipped`, Coverage **86,5 %**; `test_provisioning_boundary.py` `11 failed, 4 passed` (`DOCKER_COMPOSE_REQUIRED`).
 
 ### 2.0.1 Vorheriger Validierungslauf — Ground-Truth-Dokumentationskonsolidierung (16.12.2026)

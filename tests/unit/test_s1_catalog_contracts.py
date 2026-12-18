@@ -63,7 +63,21 @@ def test_no_palleduhn_original_text_markers_in_catalog():
     # Own wording only; SCRUM-20 chapter references, approval still open (no original text).
     deltas = CATALOG.data["palleduhn_deltas"]
     assert deltas["status"] == "vorschlag"
-    assert {d["id"] for d in deltas["eintraege"]} == {f"D{i:02}" for i in range(1, 11)}
+    assert {d["id"] for d in deltas["eintraege"]} == {f"D{i:02}" for i in range(1, 16)}
+    assert {d["kategorie"] for d in deltas["eintraege"]} == {"!", "?", "Stil"}
+    covered_criteria = {d["frage_id"].split("-", 1)[0] for d in deltas["eintraege"]}
+    assert {
+        "1.1",
+        "1.3",
+        "2.2",
+        "2.6",
+        "3.1",
+        "4.1",
+        "4.2",
+        "4.3",
+        "4.4",
+        "4.5",
+    } <= covered_criteria
     assert all(d["kapitel"].startswith("Kap.") and d["formulierung"] for d in deltas["eintraege"])
     assert not any("originaltext" in d or "zitat" in d for d in deltas["eintraege"])
 

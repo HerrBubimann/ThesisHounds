@@ -222,9 +222,15 @@ def requirement(question: Mapping, work_type: str) -> str:
     return typ[work_type] if isinstance(typ, dict) else typ
 
 
-def relevance(question_type: str, answer: Answer, preset_only: bool) -> str:
-    """Catalog relevance_rules.v2 (concept v1.3 Kap. 5): R1..R6. Preset findings are always LOW."""
-    if preset_only or answer in {Answer.FULFILLED, Answer.NOT_VERIFIABLE, Answer.NOT_APPLICABLE}:
+def relevance(
+    question_type: str, answer: Answer, preset_only: bool, *, style_hint: bool = False
+) -> str:
+    """Catalog relevance_rules.v2 (concept v1.3 Kap. 5): R1..R6. Preset/style findings are LOW."""
+    if (
+        preset_only
+        or style_hint
+        or answer in {Answer.FULFILLED, Answer.NOT_VERIFIABLE, Answer.NOT_APPLICABLE}
+    ):
         return "LOW"  # R4, R5, R6
     if question_type == "Kern":
         return "HIGH" if answer == Answer.NOT_FULFILLED else "MEDIUM"  # R1, R2
@@ -242,9 +248,11 @@ def finding_kind(question_type: str, answer: Answer) -> str:
     return "QUESTION"
 
 
-def gate_route(question_type: str, answer: Answer, preset_only: bool) -> str | None:
+def gate_route(
+    question_type: str, answer: Answer, preset_only: bool, *, style_hint: bool = False
+) -> str | None:
     """Gate 2b for NOT_FULFILLED core questions, 2a for strength candidates (concept v1.3)."""
-    if preset_only:
+    if preset_only or style_hint:
         return None
     if answer == Answer.NOT_FULFILLED and question_type == "Kern":
         return "2b"
@@ -611,6 +619,7 @@ class S1Executor:
             )
             outcomes.update(batch_outcomes)
             sent_ranges.update(batch_allowed)
+        style_hints = run.style_hint_ids
         items = []
         for qid, outcome in outcomes.items():
             question = render_question(self.catalog.questions[qid], params)
@@ -618,7 +627,9 @@ class S1Executor:
             # Only model answers go to gate 2; a rule measurement has no claim to re-read.
             model_answer = not outcome.rule_version and outcome.reason is None
             if model_answer and (
-                route := gate_route(kind_type, outcome.answer, qid in preset_only)
+                route := gate_route(
+                    kind_type, outcome.answer, qid in preset_only, style_hint=qid in style_hints
+                )
             ):
                 run.gate_routes[qid] = route
                 items.append(GateItem(question, route, outcome))
@@ -921,7 +932,12 @@ class S1Executor:
             description=f"{question['id']}: {question['frage']}",
             rationale=result.rationale,
             potential_impact=f"Affects criterion {question['criterion_id']} ({kind_type} question)",
-            relevance=relevance(kind_type, result.answer, only_preset),
+            relevance=relevance(
+                kind_type,
+                result.answer,
+                only_preset,
+                style_hint=question["id"] in self.style_hint_ids(),
+            ),
             evidence_certainty="MEDIUM" if located else "LOW",
             certainty_reason="A quote match establishes the location only, not the claim."
             if located
