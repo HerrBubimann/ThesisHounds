@@ -69,6 +69,7 @@ def build_status(
         "criteria_completed": len(record.ai) if record.ai_released else 0,
         "criteria_total": len(record.profile.criteria),
         "deployment_mode": settings.deployment_mode,
+        "supervisor_preset": record.supervisor_preset,
         "public_research": False,
         "ai_scoring": False,
         "classification": record.classification,

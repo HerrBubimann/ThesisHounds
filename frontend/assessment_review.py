@@ -13,6 +13,7 @@ from frontend.navigation import PILOT_ENGINES, close_assessment
 from frontend.report_export import draft_html
 from frontend.retention import render_retention
 from frontend.revision_editor import revision_editor, submit_change
+from frontend.s1_view import preset_label, render_human_questions, render_s1_cockpit
 from frontend.viewmodels import (
     HUMAN_FIELD_LIMITS,
     case_title,
@@ -82,6 +83,7 @@ def render_case_header(path, record):
         "Fall " + str(record.get("id", path.rsplit("/", 1)[-1]))[:8],
         document_label(record.get("document_id")),
         label(record.get("mode", "AI_ASSISTED")),
+        "Preset: " + preset_label(record.get("supervisor_preset")),
         "Zuletzt geändert " + format_timestamp(record.get("updated_at")),
     )
     assessment_phase(record)
@@ -344,6 +346,7 @@ def render_human(path, criteria):
         "beweist weder das Lesen noch das Verständnis der Arbeit."
     )
     render_academic_context(path)
+    render_human_questions(path, request_backend)
     preview = st.session_state.get(path + "_import_preview")
     with st.expander(
         "Vorhandene Bewertung importieren (JSON, YAML, PDF, DOCX)", expanded=bool(preview)
@@ -849,10 +852,11 @@ def render_decision_workspace(path, record, comparison):
 def render_comparison(path, record):
     comparison = request_backend("GET", path + "/comparison")
     writable = record["state"] != "FINALIZED"
-    overview, evidence, decisions, report, more = st.tabs(
+    overview, evidence, layer1, decisions, report, more = st.tabs(
         [
             "Übersicht",
             "Belege & Befunde",
+            "Schicht 1 (Katalog)",
             "Entscheidungen",
             "Gutachten",
             "Weitere Prüfungen",
@@ -865,6 +869,8 @@ def render_comparison(path, record):
     with evidence:
         review_explorer(path, record, comparison)
         render_finding_feedback(path, comparison, writable=writable)
+    with layer1:
+        render_s1_cockpit(path, record, request_backend)
     with decisions:
         render_decision_workspace(path, record, comparison)
         if comparison.get("reviewer_workspace"):

@@ -80,6 +80,11 @@ def lint() -> None:
     run("lint", PY, "-m", "ruff", "check", ".")
     run("syntax", PY, "-m", "compileall", "-q", "backend", "frontend", "infrastructure", "tests")
     run("documentation", PY, "infrastructure/scripts/check_documentation.py")
+    run(
+        "catalog",
+        PY, "Prüffragen/validate_katalog.py", "Prüffragen/thesishounds_kriterienkatalog.yaml",
+        "--nur-intern",
+    )  # fmt: skip
 
 
 def format_check() -> None:

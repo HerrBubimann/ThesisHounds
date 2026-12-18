@@ -35,7 +35,8 @@ flowchart LR
   V1 --> V23["Blind Review, NLI & V2/V3 Gegenprüfung"]
   V23 --> V4["V4 Exakte Dubletten & Konflikte"]
   V4 --> V5["V5 Extraktive Synthese (0 extra LLM-Calls)"]
-  V5 --> Seal["KI-Snapshot unter Embargo"]
+  V5 --> S1["Schicht 1 (optional, eigenes Budget)"]
+  S1 --> Seal["KI-Snapshot unter Embargo"]
   Human --> Freeze["Unveränderlicher HUMAN_INITIAL_REVIEW"]
   Seal --> Gate{"AssessmentWorkflow.released()"}
   Freeze --> Gate
@@ -51,13 +52,14 @@ flowchart LR
 | Komponente | Verantwortung (IST) |
 |---|---|
 | `main.py` | FastAPI-App-Factory, Lifespan, `PinnedInferenceTransport`, Security-Header-Middleware, `RequestBodyLimitMiddleware`, Sanitizing-Exception-Handler, `/health`, `/api/v1/security/status`. |
-| `api/assessments.py` | Alle 40 fallbezogenen Endpunkte unter `/api/v1/assessments` mit strikten Pydantic-Antwortmodellen. |
+| `api/assessments.py` | Alle 42 fallbezogenen Endpunkte unter `/api/v1/assessments` mit strikten Pydantic-Antwortmodellen. |
 | `api/routes.py`, `api/control.py`, `api/hpc.py` | Basis-/Providerstatus, Legacy-Steuerung (`/runs`, `/agents`, `/system/resources`) und HPC-Batch-Router (`/api/v1/hpc/*`). |
 | `workflows/assessment_workflow.py` | Zentrale Fallsteuerung: Anlage, ACL, Zustandsübergänge, Freeze, `released()`-Embargo, Ledger, Entwurf, Finalisierung, TTL/Löschung. |
 | `assessments/record.py`, `state.py`, `integrity.py` | Kopierbare Fall-Records, orthogonale Zustandsmaschinen, Bindungs- und Live-Integritätsprüfungen. |
 | `assessments/contracts.py`, `verification.py` | `UnifiedFinding` (`unified-finding.v1`), `QuestionResult` (`question-result.v1`, 7-Stufen-`Answer`), `VersionManifest` (9 Felder), `VerificationEvent`, konservative V1–V5-Projektion. |
 | `assessments/evidence_graph.py`, `evidence_store.py`, `migrations/001_evidence.sql` | Versionierter Evidenzgraph (`build_graph`/`enrich_graph`), relationaler SQLite-Evidenzspeicher, atomare Job-Claims/Leases, `decision_event`-Spiegel. |
-| `assessments/catalog.py`, `methods.py` | DHBW-Katalogidentität (`4/18/126`: 13 `HUMAN_REQUIRED`, 113 `BLOCKED_APPROVAL`) und `MethodRegistry` (11 `DRAFT`-Profile unter `config/method_profiles/`). |
+| `assessments/catalog.py`, `methods.py` | DHBW-Katalogidentität (`4/18/126`: 13 `HUMAN_REQUIRED`, ohne Schicht-1-Lauf 113 `BLOCKED_APPROVAL`; mit Lauf `REVIEWED` bzw. `NOT_RUN` bei gescheitertem Aufruf) und `MethodRegistry` (11 `DRAFT`-Profile unter `config/method_profiles/`). |
+| `assessments/s1_executor.py`, `s1_gate.py`, `s1_handlers.py`, `s1_doc_handlers.py`, `s1_source_handlers.py`, `s1_text_handlers.py`, `s1_checks.py`, `s1_subchecks.py`, `standard_rule.py` | Schicht 1 (Entwurf, `ENABLE_S1_EXECUTOR`, Default aus): 113 automatisierbare Katalogfragen, 31 Regel-Handler, KI-Fragen gebündelt je Kriterium mit Text aus den per Überschrift erkannten Suchbereichen; Gate 1 (Zitat aus dem Suchbereich der Frage, Normalisierung, max. drei Sätze) in Python; Gate 2 (`s1_gate.py`, zweites Modell eines anderen Herstellers, eigenes Budget): 2a prüft blind, ob das Zitat einer erfüllten Exzellenzfrage die Aussage trägt (plus NLI-Flags), 2b sucht Gegenbelege zu nicht erfüllten Kernfragen im Rest der Arbeit; Gate 2 kann nur bestätigen oder herabstufen, ein Fehlschlag lässt die Antwort `PENDING`. Danach Standardregel ohne I/O, ohne Punkte, Tendenz nur hinter `show_tendency`. |
 | `assessments/ai_review.py`, `rubric_understanding.py`, `quality_gate.py`, `independent_verification.py`, `counter_evidence.py`, `error_taxonomy.py` | Kriteriumsweiser Zweitreview, `AcademicContext`, 10-stufiges Quality Gate, blinde Gegenprüfung, 6-stufige Absenz-Taxonomie, 13 wissenschaftliche Fehlerklassen. |
 | `assessments/scientific_consistency.py`, `adversarial_verification.py`, `report.py` | Wissenschaftliche Claims/Relationen, begrenzte Gegenprüfung, deterministischer Bericht (`human-confirmed-report.v1`). |
 | `agents/adaptive_assessment.py`, `agents/academic_review.py`, `assessments/routine_checks.py` | Semantischer Methoden-Planner, lokales Prüfbündel (Wissenschaft, Formalia/Quellen, Sprache, Retrieval, Zitierstil, `numerical_consistency()`). |
@@ -106,7 +108,8 @@ Auch `status()` validiert eine behauptete Freigabe vor jeder Analyseprojektion. 
 | `GET /assessments`, `GET /assessments/{id}` | Ausschließlich neutraler Ausführungszustand & Katalogmetadaten; **keine** Modelltexte, Fehlerdetails, Befundanzahlen, Graphzahlen, Relevanzsignale, Noten oder dynamischen Pläne. |
 | `GET /document`, `GET /original-pdf` | Nur autorisiertes Quelldokument; keinerlei generierte Annotationen. |
 | `GET/POST /human-review`, `/import-preview` | Nur eigene menschliche Eingaben; niemals KI-Inhalte. |
-| `GET /comparison`, `/scientific-evidence`, `/provenance`, `/findings/{id}/evidence` | **HTTP 409** (bei Integritätsbruch ebenfalls blockiert). |
+| `GET /comparison`, `/scientific-evidence`, `/provenance`, `/s1-results`, `/findings/{id}/evidence` | **HTTP 409** (bei Integritätsbruch ebenfalls blockiert). |
+| `GET /human-questions` | Nur statischer Katalogtext der 13 `MENSCH`-Fragen, keine KI-Inhalte. |
 | `GET/POST /academic-checks`, `/academic-decisions`, `/discussion`, `/finding-feedback`, `/reviewer-notes`, `/review-methods`, `/reviewer-time` | **HTTP 409** (Dokument-Sicherheit `/document-security` erst nach menschlichem Freeze prüfbar). |
 | `GET /draft`, `POST /finalize`, `GET /decision-ledger` (assistiert) | **HTTP 409** (`MANUAL_ONLY` erlaubt menschlichen Ledger/Entwurf direkt nach Freeze). |
 | `POST /api/v1/chat` | Gesperrt auf feste Konnektivitäts-Fixture (`{"prompt": "Test"}`); beliebiger Falltext abgewiesen. |
@@ -265,7 +268,8 @@ Jede erfolgreiche und fehlgeschlagene HTTP-Antwort setzt verbindlich `Cache-Cont
 | `app.py` | App-Shell (`layout="wide"`), lädt `/api/v1/security/status`, zeigt Testmodus-Banner, steuert 12 Seiten, bewahrt Sitzungsentwürfe bei Backend-Ausfall. |
 | `navigation.py` | Sidebar-Routing (`WORK_PAGES`/`TECH_PAGES`), Sitzungs-`assessment_id`, Engine-Label-Projektion (`LOCAL_OLLAMA_PILOT`, `LOCAL_VLLM_PILOT`, `LOCAL_MAGNITUDE_PILOT`, sonst Mock). |
 | `pages.py` | `Dashboard`, 5-Schritte-Anlageassistent, Fallliste, `Quellenprüfung`, `DHBW-Richtlinien`, `Model Center`, `Evaluation Lab`, `Security Center`, `Systemstatus` (1-s-Fragment), `Einstellungen` (Layout + explizites Sitzungsleeren). |
-| `assessment_review.py` | Fallkopf/Stepper/Nächster Schritt, KI-Status (5-s-Fragment), Erstbewertung inkl. `academic-context`-Ansicht, `human-review/start`, Importvorschau & JSON-Sitzungsbackup, `MANUAL_ONLY`, Freigabe, 5 Post-Release-Tabs, `reviewer_workspace` (Timer, Notizen, 9 Methodenfamilien), `scientific_evidence`, `document-security`, `draft`, `case_admin`. |
+| `assessment_review.py` | Fallkopf/Stepper/Nächster Schritt inkl. aktivem Betreuer-Preset, KI-Status (5-s-Fragment), Erstbewertung inkl. `academic-context`-Ansicht und statischer 13-`MENSCH`-Fragen-Checkliste (`/human-questions`), `human-review/start`, Importvorschau & JSON-Sitzungsbackup, `MANUAL_ONLY`, Freigabe, 6 Post-Release-Tabs (inkl. `Schicht 1 (Katalog)`), `reviewer_workspace` (Timer, Notizen, 9 Methodenfamilien), `scientific_evidence`, `document-security`, `draft`, `case_admin`. |
+| `s1_view.py` | Schicht-1-Cockpitansichten: zuschaltbare Pre-Release-Checkliste der 13 `MENSCH`-Fragen (`/human-questions`, 0 KI-Inhalt) und Post-Release-Ansicht für `/s1-results` (`research_core` mit `MODEL_INTERPRETATION`-Hinweis, Standardregel-Zählungen ohne Tendenz/Punkte, gefilterte S1-Befunde, Preset-Abweichungen, Sub-Checks und SCRUM-21-Budget; in `MANUAL_ONLY` und vor Freigabe gesperrt). |
 | `evidence.py` | `document_reader` (Textleser + seitenübergreifende Suche + `extraction_warnings` + `render_original_pdf` via `st.pdf`), `review_explorer` (3 Spalten oder 3 Tabs, Delta-Toggle default AUS, Filter), `finding_card` (Beleg/Gegenbeleg nebeneinander, Quality-Gate/NLI/Blind-Expander), `evidence_card`. |
 | `sources.py` | Lokaler Quelleninspektor (nur freigegebene Fälle): Literaturfilter, DOI/ISBN/Snapshot-SHA-256/Retraction-Abdeckung, Originalspanne auf Klick. |
 | `hpc.py` | Seite `HPC Batch`: prüft `/api/v1/hpc/config`, startet Jobs (`POST /api/v1/hpc/jobs`), zeigt Statuskarten, Log-Tail, Cancel/Delete und `summary.json`/`results.jsonl` (erste 50 Einträge). |
@@ -289,8 +293,8 @@ Im **IST** bietet jeder geöffnete Fall einen einheitlichen Kopf (Titel, Klassif
 
 | Dimension | Live-Frontend IST (14.12.2026) | Gesamtkonzept v1.3 Cockpit SOLL ([Gesamtkonzept](gesamtkonzept.md)) | Gap / Abgleich |
 |---|---|---|---|
-| **Anlage & Betreuer-Preset** | 5-Schritte-Assistent (`PA1`/`PA2`/`BA`, `DS-AI`/`WI`, Jahrgang, Server-Dokument, Beispiel-/Experimentprofil, Modus). | Ergänzt **`supervisor_preset`** (Default `"Neutral"`) für Palleduhn-„?“-Regeln, hash-gebunden und als Preset-Badge sichtbar. | `supervisor_preset` fehlt in Wizard, Schema und Cockpit. |
-| **Erstbewertung** | Beispielprofile (3 Kriterien) bzw. PA1-Experimentprofil; volles Kriterienformular. | **4 Blöcke · 18 DHBW-Kriterien** + kompakte Checkliste der **13 `MENSCH`-Fragen** (`1.2-M1`, `2.5`, `4.4-M1` etc.). | 126-Fragen-Katalog derzeit nur lesend unter `scientific_evidence` (`113 BLOCKED_APPROVAL`, `13 HUMAN_REQUIRED`). |
+| **Anlage & Betreuer-Preset** | 5-Schritte-Assistent (`PA1`/`PA2`/`BA`, `DS-AI`/`WI`, Jahrgang, Server-Dokument, Beispiel-/Experimentprofil, Modus, **`supervisor_preset`** Default `neutral`); aktives Preset im Fallkopf sichtbar und in Provenienz/Snapshot gebunden. | Ergänzt **`supervisor_preset`** (Default `"Neutral"`) für Palleduhn-„?“-Regeln, hash-gebunden und als Preset-Badge sichtbar. | In Wizard, Fallstatus, Provenienz und Schicht-1-Cockpit angebunden; fachliche Freigabe der Palleduhn-Werte (`SCRUM-20`) steht aus. |
+| **Erstbewertung** | Beispielprofile (3 Kriterien) bzw. PA1-Experimentprofil; volles Kriterienformular + zuschaltbare statische Checkliste der **13 `MENSCH`-Fragen** (`/human-questions`, 0 KI-Inhalt). | **4 Blöcke · 18 DHBW-Kriterien** + kompakte Checkliste der **13 `MENSCH`-Fragen** (`1.2-M1`, `2.5`, `4.4-M1` etc.). | 13-`MENSCH`-Checkliste vor Freigabe nutzbar; 18-Kriterien-Hauptformular und 113 Katalogfragen erst nach Fachfreigabe (`ENABLE_S1_EXECUTOR` im Entwurf, Default aus). |
 | **Cockpit-Reihenfolge & PDF** | 5 Tabs; **neutrale Belege & Gegenbelege zuerst**, Delta-Vergleich per Checkbox **standardmäßig AUS**; Textleser + `st.pdf` ohne synchronisierte Highlight-Boxen. | **Evidenz vor Tendenz** + 4-Blöcke-Ansicht, harte Befunde sofort mit Beleg, `CHALLENGED`/unsichere Befunde eingeklappt, synchronisierte PDF-Markierung, Tendenz nur hinter Flag `OF-10` (Punkte AUS `G12`). | Anti-Bias-Default (Evidenz zuerst, Delta opt-in) im IST vorhanden; 4-Blöcke-Gruppierung, PDF-Bounding-Box-Sync und `OF-10`-Flag fehlen. |
 | **Spezial-Ansichten** | `Quellenprüfung` als eigene Seite + Tab `Weitere Prüfungen`; keine Claim-Tracing-Belegkarte und kein Kolloquiums-Tab. | **4 Spezial-Tabs im Cockpit:** (1) Belegkarte (Claim-Tracing), (2) Literatur, (3) Kolloquiums-Fragen (5–10), (4) Prüfprotokoll (G10 + Verwerfungs-Trichter). | Teildaten vorhanden (`scientific_evidence`, `provenance`, `document-security`), dedizierte Tabs/Agenten noch offen. |
 | **Methodenfamilien** | **9** hardcodierte Familien in `assessment_review.py`. | **13** versionierte Profile (IST-Config: **11** `DRAFT`-YAMLs). | Frontend-Auswahl an Konfigurationsregistry binden. |
@@ -305,7 +309,7 @@ Alle 65 Live-Endpunkte wurden direkt gegen `backend/app/main.py` sowie `backend/
 
 - **Transport-Pinning (`PinnedBackendTransport`):** Zulässig sind ausschließlich `("http", "backend", 8000) -> {"172.30.10.2"}`, `("http", "localhost", 8000) -> {"127.0.0.1", "::1"}`, `("http", "127.0.0.1", 8000) -> {"127.0.0.1"}`, `("http", "::1", 8000) -> {"::1"}`. Einzelner DNS-Lookup an geprüfte IP gepinnt, `trust_env=False`, `retries=0`, `follow_redirects=False`. Userinfo, Query-Strings, Fragmente, `//`-Pfade, Methoden außerhalb `{GET, POST, DELETE}`, Kwargs außerhalb `{"json"}` sowie Pfade außerhalb `/health` oder `/api/v1/*` werden abgewiesen.
 - **Timeouts & Größenlimits:** `GET`/`DELETE` fest **15 s**; `POST` via `FRONTEND_REQUEST_TIMEOUT` (Default **320 s**, `0 < t <= 1800`, muss `LLM_CHAT_TIMEOUT + LLM_STATUS_TIMEOUT` übersteigen); maximale Antwortgröße **8.000.000 Bytes**. `request_pdf` verlangt Pfadende `"/original-pdf"`, `Content-Type: application/pdf` und `%PDF-`-Header.
-- **Sanitisierte Fehlerübersetzung:** Rohe Backend-`detail`-Texte, HTML oder Stacktraces werden nie angezeigt. Feste deutsche Meldungen decken **HTTP `401`, `403`, `404`, `405`, `408`, `409`, `413`, `422`, `423` (Dokumentsicherheitssperre), `429`, `502`, `503`, `504`** sowie 16 exakte `(status, code)`-Einträge in `DOMAIN_ERROR_MESSAGES` ab (u. a. `(409, "REVIEW_REVISION_CONFLICT")`, `(403, "ORIGINAL_PDF_NOT_CLEARED_FOR_PREVIEW")`, `(403, "MANUAL_ONLY_AI_DISABLED")`, `(422, "REVIEW_IMPORT_CONFIRMATION_REQUIRED")`).
+- **Sanitisierte Fehlerübersetzung:** Rohe Backend-`detail`-Texte, HTML oder Stacktraces werden nie angezeigt. Feste deutsche Meldungen decken **HTTP `401`, `403`, `404`, `405`, `408`, `409`, `413`, `422`, `423` (Dokumentsicherheitssperre), `429`, `502`, `503`, `504`** sowie 18 exakte `(status, code)`-Einträge in `DOMAIN_ERROR_MESSAGES` ab (u. a. `(409, "REVIEW_REVISION_CONFLICT")`, `(403, "ORIGINAL_PDF_NOT_CLEARED_FOR_PREVIEW")`, `(403, "MANUAL_ONLY_AI_DISABLED")`, `(403, "S1_EXECUTOR_DISABLED")`, `(409, "S1_RESULTS_UNAVAILABLE")`, `(422, "REVIEW_IMPORT_CONFIRMATION_REQUIRED")`).
 
 #### Kern-, System- und Legacy-Steuerungsendpunkte (`main.py`, `routes.py`, `control.py` — 18 Routen)
 
@@ -331,7 +335,7 @@ Alle 65 Live-Endpunkte wurden direkt gegen `backend/app/main.py` sowie `backend/
 
 ### Fallbezogene Endpunkte
 
-Prefix: `/api/v1/assessments` (`backend/app/api/assessments.py` — **40 Routen**). Alle Endpunkte prüfen Objekt-ACL; fehlende oder fremde `{assessment_id}` liefern einheitlich **HTTP 404**.
+Prefix: `/api/v1/assessments` (`backend/app/api/assessments.py` — **42 Routen**). Alle Endpunkte prüfen Objekt-ACL; fehlende oder fremde `{assessment_id}` liefern einheitlich **HTTP 404**.
 
 | Methode | Pfad-Suffix | Zweck & Schutzgrenzen |
 |---|---|---|
@@ -341,18 +345,20 @@ Prefix: `/api/v1/assessments` (`backend/app/api/assessments.py` — **40 Routen*
 | `POST` | `/rules-preview` | Validierte Vorschau der Mosbacher Richtlinien für `(program, cohort, work_type)` (keine Freigabe). |
 | `POST` | `/academic-context/template` | Arbeitsunabhängigen `PENDING`-`AcademicContext`-Entwurf für Profil/Studiengang/Jahrgang erzeugen. |
 | `POST` | `/academic-context/approve` | Typisierten `AcademicContext` freigeben; erfordert serverseitiges Recht `approve_rubric` (Demo: **403**, Drift/Fehler: **409**). |
-| `GET` | `/{assessment_id}` | Neutraler öffentlicher Fallstatus inkl. `expires_at` (keine embargo-geschützten KI-Inhalte/Zahlen). |
+| `GET` | `/{assessment_id}` | Neutraler öffentlicher Fallstatus inkl. `expires_at` und `supervisor_preset` (keine embargo-geschützten KI-Inhalte/Zahlen). |
 | `GET` | `/{assessment_id}/academic-context` | Zugewiesener eingefrorener Kriterien-/Erwartungsstand vor Erstbewertung (ohne KI-Bewertungen und ohne Ankerbeispiele). |
 | `GET` | `/{assessment_id}/document` | Zugewiesener extrahierter Dokumenttext. |
 | `GET` | `/{assessment_id}/original-pdf` | Erneut geprüfte `PUBLIC`-Pilot-PDF (`application/pdf`, `inline; filename="review-document.pdf"`); 404 bei synthetischen Fixtures, **403** bei Sicherheitsindikatoren, **409** bei Versionsdrift. |
 | `POST` | `/{assessment_id}/human-review/start` | Idempotenter Start-Zeitstempel der menschlichen Erstbewertung. |
 | `POST` / `GET` | `/{assessment_id}/human-review` | Vollständige unabhängige Erstbewertung einfrieren (`HUMAN_INITIAL_REVIEW`) / eigenen eingefrorenen Snapshot lesen. |
 | `POST` / `GET` / `DELETE` | `/{assessment_id}/human-review/import-preview` | Lokale JSON/YAML/PDF/DOCX-Importvorschau erzeugen (0 KI, 422 bei Ablehnung, 409 nach Freeze/Drift) / abrufen / verwerfen. |
-| `POST` | `/{assessment_id}/ai-review` | Unabhängigen KI-Zweig asynchron starten (HTTP 202; 403 in `MANUAL_ONLY`). |
+| `POST` | `/{assessment_id}/ai-review` | Unabhängigen KI-Zweig asynchron starten (HTTP 202; 403 in `MANUAL_ONLY`). Mit `ENABLE_S1_EXECUTOR` läuft darin Schicht 1 mit eigenem Aufruf-/Tokenbudget (`s1_max_model_calls`, `s1_max_tokens`); ein Fehler setzt nur `s1_status: FAILED`, nie den KI-Zweig auf `FAILED`. |
 | `POST` | `/{assessment_id}/release` | Explizite Vergleichsfreigabe (`{confirmed: true}`) nach beiden vollständigen Snapshots. |
 | `GET` | `/{assessment_id}/comparison` | **Gegatet durch `released()` (409 vor Freigabe):** Vergleichsprojektion inkl. `review_worklist` (`ReviewWorklistResponse`) und `scientific_evidence`. |
 | `GET` | `/{assessment_id}/scientific-evidence` | **Gegatet durch `released()` (409):** `ScientificEvidenceResponse` (Graph-Spannen, 126-Fragen-Abdeckung, Relationen, V1–V5-Events, ungültige Fundstellen nur im Prüfprotokoll). |
-| `GET` | `/{assessment_id}/provenance` | **Gegatet durch `released()` (409):** Vollständiges Provenienz- und Ressourcenmanifest inkl. `adaptive_planning`. |
+| `GET` | `/{assessment_id}/provenance` | **Gegatet durch `released()` (409):** Vollständiges Provenienz- und Ressourcenmanifest inkl. `adaptive_planning`, `supervisor_preset` und `s1_results_sha256`. |
+| `GET` | `/{assessment_id}/s1-results` | **Gegatet durch `released()` (409), danach `ENABLE_S1_EXECUTOR` (403):** liest nur das im unabhängigen KI-Lauf einmal berechnete Schicht-1-Ergebnis (`S1ResultsResponse`: Coverage, Befunde, Teilprüfungen, `research_core` mit `MODEL_INTERPRETATION`-Provenienz, `gate_routes`, `gate_report`, Standardregel-Zählungen, Budget mit gemessenem Verbrauch, Digest); kein Lauf über GET, ohne Ergebnis **409** `S1_RESULTS_UNAVAILABLE`. |
+| `GET` | `/{assessment_id}/human-questions` | Die 13 `MENSCH`-Fragen als statischer Katalogtext für die Gutachter-Checkliste; vor Freigabe lesbar, ohne KI-Inhalt (`ai_answer_allowed: false`). |
 | `GET` | `/{assessment_id}/findings/{finding_id}/evidence` | **Gegatet durch `released()` (409):** Einzelbelegkarte mit Originaltext und Gegenbeleg-Kandidaten. |
 | `GET` / `POST` | `/{assessment_id}/academic-checks`, `/{assessment_id}/academic-decisions` | **Gegatet durch `released()` (409):** Lokale Formal-/Quellenprüfungen abrufen / menschliche Annahme- oder Ablehnungsentscheidung speichern. |
 | `GET` / `POST` | `/{assessment_id}/document-security`, `/{assessment_id}/document-security/review` | Dokumentsicherheits-Scanbefunde prüfen & menschliche Freigabeentscheidung nach Erstbewertung erfassen. |

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import re
 
 import httpx
 
@@ -39,9 +40,168 @@ def python_offset(text, units):
     raise ValueError("LANGUAGE_TOOL_OFFSET_DENIED")
 
 
+QUOTED = re.compile(r'„[^“\n]{1,2000}“|“[^”\n]{1,2000}”|"[^"\n]{1,2000}"')
+CODE_OR_FORMULA = re.compile(
+    r"```[\s\S]{0,4000}?```|`[^`\n]{1,500}`|\$\$[\s\S]{0,1000}?\$\$|\$[^$\n]{1,300}\$"
+)
+# Catalog 4.3-K1/E1: count spelling, grammar and punctuation categories only (no style/typography).
+COUNTED_CATEGORIES = frozenset(
+    {
+        "TYPOS",
+        "GRAMMAR",
+        "PUNCTUATION",
+        "CASING",
+        "COMPOUNDING",
+        "CONFUSED_WORDS",
+        "RECHTSCHREIBUNG",
+        "GRAMMATIK",
+        "ZEICHENSETZUNG",
+        "GROSS_KLEINSCHREIBUNG",
+    }
+)
+EXCLUDED_ISSUE_TYPES = frozenset({"style", "locale-violation", "register", "non-conformance"})
+
+
+def is_counted_match(match: dict) -> bool:
+    """True if a LanguageTool match belongs to spelling, grammar or punctuation."""
+    rule = match.get("rule")
+    if not isinstance(rule, dict):
+        return True
+    category = rule.get("category")
+    category_id = category.get("id") if isinstance(category, dict) else None
+    if isinstance(category_id, str) and category_id.strip():
+        return category_id.strip().upper() in COUNTED_CATEGORIES
+    issue_type = rule.get("issueType")
+    if isinstance(issue_type, str) and issue_type.strip():
+        return issue_type.strip().lower() not in EXCLUDED_ISSUE_TYPES
+    return True
+
+
+async def post_check(client, text, language):
+    """One bounded POST to the local server. Raises ValueError on any limit or schema breach."""
+    async with client.stream(
+        "POST",
+        LOCAL_CHECK_URL,
+        data={"text": text, "language": language, "enabledOnly": "false"},
+    ) as response:
+        if response.status_code != 200:
+            raise ValueError("LOCAL_LANGUAGE_TOOL_UNAVAILABLE")
+        raw = bytearray()
+        async for data in response.aiter_bytes():
+            raw.extend(data)
+            if len(raw) > 1_000_000:
+                raise ValueError("LANGUAGE_TOOL_RESPONSE_LIMIT")
+    matches = json.loads(raw).get("matches", [])
+    if not isinstance(matches, list) or len(matches) > 1000:
+        raise ValueError("LANGUAGE_TOOL_MATCH_LIMIT")
+    return matches
+
+
 class LocalLanguageTool:
     def __init__(self, *, enabled=False, transport=None):
         self.enabled, self.transport = enabled, transport
+
+    async def check_pages(
+        self,
+        pages,
+        *,
+        classification,
+        language="de-DE",
+        terminology=(),
+        max_pages=60,
+        min_chars=500,
+    ):
+        """Count language findings per page (catalog 4.3). Bounded, local, no grade effect.
+
+        Only pages with at least ``min_chars`` of text count as text pages. TODO(OF-07): the text
+        part definition is open. ``complete`` is True only if every text page was fully checked.
+        Quoted passages and ``terminology`` are not counted.
+        """
+        result = {
+            "status": "DISABLED",
+            "pages": {},
+            "matches": [],
+            "quote_counts": {},
+            "pages_total": 0,
+            "pages_checked": 0,
+            "complete": False,
+            "counted_categories": sorted(COUNTED_CATEGORIES),
+            "skipped_style_matches": 0,
+            "text_part_definition": "ALL_PAGES_WITH_TEXT",
+            "automatic_grade_effect": False,
+            "model_inference": False,
+        }
+        if not self.enabled:
+            return result
+        if classify(classification) != Classification.PUBLIC:
+            raise LLMError(403, "LANGUAGE_TOOL_PRIVATE_PROCESSING_NOT_RELEASED")
+        if language not in {"de-DE", "en-US", "en-GB"}:
+            raise LLMError(422, "LANGUAGE_TOOL_LANGUAGE_DENIED")
+        text_pages = {p: t for p, t in sorted(pages.items()) if len(t.strip()) >= min_chars}
+        result["pages_total"] = len(text_pages)
+        selected = list(text_pages.items())[:max_pages]
+        truncated = len(selected) < len(text_pages)
+        try:
+            async with (
+                asyncio.timeout(60),
+                httpx.AsyncClient(
+                    transport=self.transport or LocalLanguageTransport(),
+                    follow_redirects=False,
+                    trust_env=False,
+                    timeout=5,
+                ) as client,
+            ):
+                for page, text in selected:
+                    if len(text) > 15000:
+                        text, truncated = text[:15000], True
+                    skipped_spans = [m.span() for m in QUOTED.finditer(text)] + [
+                        m.span() for m in CODE_OR_FORMULA.finditer(text)
+                    ]
+                    count = 0
+                    for match in await post_check(client, text, language):
+                        offset, length = match["offset"], match["length"]
+                        if type(offset) is not int or type(length) is not int or length <= 0:
+                            raise ValueError("LANGUAGE_TOOL_OFFSET_DENIED")
+                        if not is_counted_match(match):
+                            result["skipped_style_matches"] += 1
+                            continue
+                        start = python_offset(text, offset)
+                        end = python_offset(text, offset + length)
+                        quote = text[start:end]
+                        if quote in terminology or any(
+                            a <= start and end <= b for a, b in skipped_spans
+                        ):
+                            continue
+                        count += 1
+                        if quote in result["quote_counts"] or len(result["quote_counts"]) < 2000:
+                            result["quote_counts"][quote] = result["quote_counts"].get(quote, 0) + 1
+                        if len(result["matches"]) < 100:
+                            result["matches"].append(
+                                {
+                                    "page": page,
+                                    "start": start,
+                                    "end": end,
+                                    "quote": quote,
+                                    "rule_id": str(match.get("rule", {}).get("id", "UNKNOWN"))[
+                                        :100
+                                    ],
+                                }
+                            )
+                    result["pages"][page] = count
+        except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):
+            return {
+                **result,
+                "status": "UNAVAILABLE_REQUIRES_HUMAN",
+                "pages": {},
+                "matches": [],
+                "quote_counts": {},
+            }
+        return {
+            **result,
+            "status": "COMPLETED_PAGE_CHECK",
+            "pages_checked": len(result["pages"]),
+            "complete": not truncated and len(result["pages"]) == len(text_pages),
+        }
 
     async def check(self, document, criterion, *, language="de-DE", terminology=()):
         result = {

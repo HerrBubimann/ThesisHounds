@@ -5,6 +5,7 @@ import json
 import time
 from contextlib import suppress
 from copy import deepcopy
+from dataclasses import asdict
 from uuid import uuid4
 
 from app.agents.academic_review import AcademicReviewServices
@@ -34,6 +35,9 @@ from app.assessments.report import build_report, combined_view
 from app.assessments.reviewer_activity import add_note, close_session, update_time
 from app.assessments.revisions import require_revision
 from app.assessments.rubric_understanding import AcademicContextRegistry
+from app.assessments.s1_executor import GatewayAnswerer, GatewayTermFilter, S1Executor
+from app.assessments.s1_gate import GatewayGate
+from app.assessments.s1_inputs import LayoutMetrics, S1Inputs
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentRequest,
@@ -51,6 +55,7 @@ from app.assessments.scientific_consistency import (
     reproducibility_report,
     update_evidence,
 )
+from app.assessments.standard_rule import evaluate
 from app.assessments.state import (
     AIReviewState,
     HumanReviewPhase,
@@ -246,6 +251,7 @@ class AssessmentWorkflow:
             classification=combine("PUBLIC", profile.data_classification),
             budget=CallBudget(self.config.limits.max_model_calls, self.config.limits.max_tokens),
             document=document,
+            supervisor_preset=request.supervisor_preset,
         )
         try:
             record.academic_context = self.academic_contexts.resolve(
@@ -529,6 +535,7 @@ class AssessmentWorkflow:
                     "review": record.scientific_review,
                 }
             )
+            await self._run_s1(record, document)
             transition_ai(record, AIReviewState.COMPLETED)
             record.ai_snapshot = review_snapshot(
                 record, "AI_INDEPENDENT_REVIEW", [f.model_dump() for f in record.ai]
@@ -570,6 +577,182 @@ class AssessmentWorkflow:
             "job_coverage": self.evidence_store.coverage(record.id),
             "catalog_status": "DRAFT_APPROVAL_REQUIRED",
             "classification": record.classification,
+        }
+
+    def human_questions(self, assessment_id: str) -> dict:
+        """The 13 MENSCH questions for the reviewer checklist.
+
+        Static catalog text without any AI content, so it is available before release and
+        needed by the independent human review. It only needs the case ACL.
+        """
+        record = self.get(assessment_id)
+        return {
+            "work_type": record.profile.work_type,
+            "catalog_version": self.scientific_catalog.version,
+            "questions": self.scientific_catalog.human_questions(record.profile.work_type),
+            "ai_answer_allowed": False,
+        }
+
+    async def _run_s1(self, record: Assessment, document) -> None:
+        """Layer 1 inside the independent AI review (B4), once, with its own call budget.
+
+        Only the document and the case preset enter; no human input. A failure marks S1 as
+        FAILED and never fails the independent review itself.
+        """
+        if not self.settings.enable_s1_executor:
+            record.s1_status = "DISABLED"
+            return
+        limits = self.config.limits
+        model = self.config.agents.s1_model or self.config.agents.synthesis_model
+        label = InformationLabel(
+            document.classification, document.analysis_id, frozenset({document.document_id})
+        )
+        budget = CallBudget(limits.s1_max_model_calls, limits.s1_max_tokens)
+        adapter = (self.gateway, model, "synthesis", document.classification, budget, label)
+        gate_budget = CallBudget(limits.s1_gate_max_model_calls, limits.s1_gate_max_tokens)
+        gate_model = self._s1_gate_model(model)
+        gate = (
+            GatewayGate(
+                self.gateway, gate_model, "reviewer", document.classification, gate_budget, label
+            )
+            if gate_model
+            else None
+        )
+        executor = S1Executor(
+            self.scientific_catalog,
+            answerer=GatewayAnswerer(*adapter),
+            language_tool=self.academic.language_tool,
+            term_filter=GatewayTermFilter(*adapter),
+            model_id=model,
+            gate=gate,
+            nli_backend=self.nli_backend,
+        )
+        raw_layout = (document.security_inspection or {}).get("layout")
+        layout_metrics = None
+        if isinstance(raw_layout, dict):
+            try:
+                layout_metrics = LayoutMetrics.model_validate(
+                    {
+                        **raw_layout,
+                        "printed_pages": {
+                            int(k): v for k, v in (raw_layout.get("printed_pages") or {}).items()
+                        },
+                        "image_area_by_page": {
+                            int(k): v
+                            for k, v in (raw_layout.get("image_area_by_page") or {}).items()
+                        },
+                    }
+                )
+            except (TypeError, ValueError):
+                layout_metrics = None
+        inputs = S1Inputs(
+            pages=dict(document.pages),
+            extraction_warnings=list(document.extraction_warnings),
+            extraction_complete=document.complete,
+            supervisor_preset=record.supervisor_preset,
+            layout_metrics=layout_metrics,
+        )
+        try:
+            async with asyncio.timeout(limits.agent_timeout_seconds):
+                run = await executor.run(
+                    record.id,
+                    record.profile.work_type,
+                    inputs,
+                    classification=document.classification,
+                )
+            scope_deviation = self._scope_deviation(run)
+            rule = evaluate(
+                self.scientific_catalog.data,
+                run.work_type,
+                run.standard_inputs(),
+                preset_only=run.preset_only_ids,
+                style_hints=run.style_hint_ids,
+                scope_deviation=scope_deviation,
+            )
+            pending = sum(a.status == "PENDING" for a in run.gate_report.answers)
+            results = {
+                "work_type": run.work_type,
+                "catalog_version": run.catalog_version,
+                "supervisor_preset": record.supervisor_preset,
+                "model_id": model,
+                "question_coverage": self.scientific_catalog.coverage(run.work_type, run.results),
+                "findings": [f.model_dump(mode="json") for f in run.findings],
+                "sub_checks": [f.model_dump(mode="json") for f in run.sub_checks],
+                "gate_routes": dict(run.gate_routes),
+                "gate_model_id": gate_model,
+                "gate_report": run.gate_report.model_dump(mode="json")["answers"],
+                "notes": list(run.notes),
+                "model_calls": run.model_calls,
+                "model_call_attempts": run.model_call_attempts,
+                "gate_model_calls": run.gate_model_calls,
+                "budget": {
+                    "max_model_calls": limits.s1_max_model_calls,
+                    "max_tokens": limits.s1_max_tokens,
+                    "used_model_calls": budget.calls,
+                    "reserved_tokens": budget.reserved_tokens,
+                    "gate_max_model_calls": limits.s1_gate_max_model_calls,
+                    "gate_max_tokens": limits.s1_gate_max_tokens,
+                    "gate_used_model_calls": gate_budget.calls,
+                    "gate_reserved_tokens": gate_budget.reserved_tokens,
+                    "status": "PROVISIONAL_UNTIL_SCRUM_21",
+                },
+                "measurements": run.measurements,
+                "research_core": run.research_core_meta,
+                # Counts only; tendencies stay hidden (OF-10), no points, no grade.
+                "standard_rule": asdict(rule),
+                "standard_rule_status": "GATE_2_PENDING" if pending else "COMPUTED",
+                "catalog_status": "DRAFT_APPROVAL_REQUIRED",
+                "automatic_grade_effect": False,
+                "classification": record.classification,
+            }
+        except (TimeoutError, LLMError, ValueError, KeyError, TypeError, OSError) as exc:
+            record.s1_results, record.s1_status = {}, "FAILED"
+            self.event(record, "S1_FAILED", failure=review_failure(exc))
+            return
+        record.s1_results, record.s1_status = results, "COMPLETED"
+        record.provenance_snapshot["s1_results_sha256"] = content_digest(results)
+        self.event(record, "S1_COMPLETED")
+
+    def _scope_deviation(self, run) -> float | None:
+        """Relative deviation of the measured text-part extent from the work-type bounds (4.4)."""
+        measured = run.measurements.get("4.4-K2") or run.measurements.get("4.4-K3")
+        bounds = (
+            self.scientific_catalog.data.get("parameter", {})
+            .get("umfang_seiten", {})
+            .get("wert", {})
+            .get(run.work_type)
+        )
+        if measured is None or not bounds or len(bounds) != 2:
+            return None
+        low, high = float(bounds[0]), float(bounds[1])
+        if measured < low and low > 0:
+            return round((low - measured) / low, 4)
+        if measured > high and high > 0:
+            return round((measured - high) / high, 4)
+        return 0.0
+
+    def _s1_gate_model(self, model: str) -> str | None:
+        """Gate 2 needs a model of another manufacturer; otherwise it stays pending."""
+        gate_model = self.config.agents.s1_gate_model
+        if not gate_model:
+            return None
+        try:
+            first = self.config.models.get(model, "synthesis")
+            second = self.config.models.get(gate_model, "reviewer")
+        except (LLMError, KeyError, ValueError):
+            return None
+        return gate_model if first.manufacturer != second.manufacturer else None
+
+    def s1_results(self, assessment_id: str) -> dict:
+        """Layer-1 results stored by the independent review. Read-only (M2): released() first."""
+        record = self.released(assessment_id)
+        if not self.settings.enable_s1_executor:
+            raise LLMError(403, "S1_EXECUTOR_DISABLED")
+        if record.s1_status != "COMPLETED" or not record.s1_results:
+            raise LLMError(409, "S1_RESULTS_UNAVAILABLE")
+        return {
+            **deepcopy(record.s1_results),
+            "s1_results_sha256": record.provenance_snapshot.get("s1_results_sha256"),
         }
 
     def release_ai(self, assessment_id: str) -> dict:

@@ -21,6 +21,8 @@ class AssessmentRequest(StrictModel):
     )
     program: Literal["data_science_ai", "wirtschaftsinformatik"] = "data_science_ai"
     cohort: str | None = Field(default=None, pattern=r"^(DS|WI)[0-9]{2}$")
+    # Supervisor preset for layer 1 (M3); bound into the case snapshot at creation.
+    supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"] = "neutral"
 
 
 class HumanInput(StrictModel):

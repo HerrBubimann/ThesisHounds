@@ -32,6 +32,9 @@ class QuestionResult(StrictModel):
     counter_evidence_ids: list[str] = Field(default_factory=list)
     rule_version: str = ""
     rationale: str = Field(min_length=1)
+    # Additive (S1): fester Grund aus catalog.nicht_pruefbar_gruende. Bleibt leer, sofern
+    # die Antwort nicht NOT_VERIFIABLE ist. Der Executor erzwingt ihn, das Modell nicht.
+    not_verifiable_reason: str = ""
 
     @model_validator(mode="after")
     def evidence_semantics(self):
@@ -103,6 +106,17 @@ class UnifiedFinding(StrictModel):
     provenance: list[dict] = Field(min_length=1)
     versions: VersionManifest
     colloquium_question: str = ""
+    # Additive (S1, TODO(W8): Feldnamen mit Stakeholdern bestätigen). Defaults halten
+    # gespeicherte Befunde und die Round-Trip-Validierung in verification.py gültig.
+    question_id: str = ""
+    is_core_question: bool | None = None
+    preset_only: bool = False
+
+    @model_validator(mode="after")
+    def preset_findings_stay_low(self):
+        if self.preset_only and self.relevance != "LOW":
+            raise ValueError("Preset-only findings are always LOW relevance")
+        return self
 
 
 class VerificationEvent(StrictModel):

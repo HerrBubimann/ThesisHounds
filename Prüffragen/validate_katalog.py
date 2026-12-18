@@ -44,7 +44,34 @@ KRITERIUM_FELDER = [
     "einschaetzung",
 ]
 OPTIONAL_FELDER = {"hinweis"}
-FRAGE_FELDER = ["id", "typ", "frage", "methode", "suchbereich", "beleg", "nicht_anwendbar_wenn"]
+FRAGE_FELDER = [
+    "id",
+    "typ",
+    "frage",
+    "methode",
+    "pruefaspekt",
+    "suchbereich",
+    "beleg",
+    "nicht_anwendbar_wenn",
+]
+PRUEFASPEKTE = {"EXISTENCE", "QUALITY", "CONSISTENCY"}
+PFLICHT_GRUENDE = {
+    "LAYOUT_DATA_UNAVAILABLE",
+    "LOCKED_APPENDIX",
+    "EXTRACTION_UNRELIABLE",
+    "SOURCE_UNAVAILABLE",
+    "RULE_NOT_APPROVED",
+    "OPEN_PARAMETER",
+    "CONTEXT_INCOMPLETE",
+    "SERVICE_DISABLED",
+    "MODEL_UNAVAILABLE",
+    "BUDGET_EXHAUSTED",
+    "NO_HANDLER",
+}
+PRESET_IDS = {"neutral", "palleduhn_2026", "individuell"}
+DELTA_KATEGORIEN = {"!", "Stil", "?"}
+MAX_DELTA_ZEICHEN = 400  # eigene Formulierung, keine längeren Originalpassagen
+RELEVANZ = {"LOW", "MEDIUM", "HIGH"}
 METHODEN = {"KI", "REGEL", "KI+REGEL", "MENSCH"}
 BELEGE_JE_METHODE = {
     "KI": {"zitat", "bereich"},
@@ -143,52 +170,15 @@ def tokens(text: str) -> set[str]:
 
 
 # ------------------------------------------------------------------- Regeln (Implementierung)
+# Validator und Laufzeit rechnen mit demselben Modul, damit sie nie auseinanderlaufen.
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "backend"))
+from app.assessments import standard_rule as regel_modul  # noqa: E402
 
-def standard_stufe(k_ja: int, k_n: int, e_ja: int, e_n: int, ko: bool) -> str:
-    """Implementiert regel_standard exakt wie im Katalog beschrieben (von unten nach oben)."""
-    if k_n == 0:
-        return "offen"
-    K = k_ja / k_n
-    if K < 0.5 or ko:
-        return "--"
-    if K < 1:
-        return "-"
-    if e_n == 0:
-        return "+"  # Sonderfall keine_exzellenzfrage_anwendbar
-    E = e_ja / e_n
-    if E < 1 / 3:
-        return "o"
-    if E < 2 / 3:
-        return "+"
-    return "++"
-
-
-RANG = {"--": 0, "-": 1, "o": 2, "+": 3, "++": 4}
-
-
-def spanne(stufe_ja: str, stufe_nein: str) -> str:
-    """G3: unklare Antworten einmal als ja, einmal als nein werten."""
-    if stufe_ja == stufe_nein:
-        return stufe_ja
-    if "offen" in (stufe_ja, stufe_nein):
-        return "offen"
-    a, b = sorted([stufe_ja, stufe_nein], key=RANG.get)
-    return f"{a} bis {b}" if RANG[b] - RANG[a] == 1 else "offen"
-
-
-def umfang_stufe(abweichung: str, zustimmung: str, e1: str) -> str:
-    """Implementiert die eigene Regel von 4.4.
-
-    abweichung: keine|klein|gross; zustimmung: ja|nein|unbekannt.
-    """
-    if abweichung != "keine" and zustimmung == "unbekannt":
-        return "offen"
-    im_bereich = abweichung == "keine" or zustimmung == "ja"
-    if not im_bereich:
-        return "-" if abweichung == "klein" else "--"
-    return "++" if e1 in ("ja", "nicht_anwendbar") else "+"
-
+RANG = regel_modul.RANK
+standard_stufe = regel_modul.standard_level
+spanne = regel_modul.level_range
+umfang_stufe = regel_modul.scope_level
 
 # --------------------------------------------------------------------------- Durchgang 1: Bogen
 
@@ -405,6 +395,8 @@ def durchgang_intern(katalog: dict) -> None:
         for f in k["pruefragen"]:
             ids.append(f["id"])
             erwartet = [x for x in FRAGE_FELDER if x in f or x != "nicht_anwendbar_wenn"]
+            if f.get("pruefaspekt") not in PRUEFASPEKTE:
+                fehler.append(f"{f['id']}: pruefaspekt {f.get('pruefaspekt')}")
             if list(f.keys()) != erwartet:
                 fehler.append(f"{f['id']}: Felder {list(f.keys())}")
             m = re.fullmatch(r"(\d\.\d)-([KEVM])(\d)", f["id"])
@@ -505,6 +497,11 @@ def durchgang_intern(katalog: dict) -> None:
         if isinstance(k["regel"], dict):
             texte += list(k["regel"]["stufen"].values())
         texte.append(k["ko"]["bedingung"])
+        texte.append(str(k.get("hinweis", "")))  # Methodenhinweise dürfen Parameter benennen
+    # Palleduhn-Deltas dürfen Parameter benennen (z. B. die Negativliste für 3.1-K2).
+    texte += [
+        d.get("formulierung", "") for d in katalog.get("palleduhn_deltas", {}).get("eintraege", [])
+    ]
     referenziert = set()
     for t in texte:
         referenziert |= set(re.findall(r"\{([a-z_]+)\}", t))
@@ -816,18 +813,162 @@ def durchgang_intern(katalog: dict) -> None:
     )
 
 
+def durchgang_erweiterungen(katalog: dict) -> None:
+    """S22–S25: Felder ab Katalog 0.3.0 (Prüfaspekt, Gründe, Relevanz, Presets)."""
+    fragen = [f for _, k in kriterien(katalog) for f in k["pruefragen"]]
+    anzahl = {a: sum(f.get("pruefaspekt") == a for f in fragen) for a in sorted(PRUEFASPEKTE)}
+    fehler = [] if katalog.get("pruefaspekt", {}).get("status") == "vorschlag" else ["Status"]
+    fehler += [f["id"] for f in fragen if f.get("pruefaspekt") not in PRUEFASPEKTE]
+    check(
+        "S22",
+        "Jede Prüffrage hat einen Prüfaspekt aus meta.dimensionen (Status vorschlag)",
+        OK if not fehler and set(katalog["meta"]["dimensionen"]) == PRUEFASPEKTE else FAIL,
+        anzahl if not fehler else fehler,
+    )
+
+    gruende = set(katalog.get("nicht_pruefbar_gruende", {}).get("gruende", {}))
+    check(
+        "S23",
+        "Enum der nicht_prüfbar-Gründe vollständig und beschrieben",
+        OK
+        if PFLICHT_GRUENDE <= gruende
+        and all(katalog["nicht_pruefbar_gruende"]["gruende"][g] for g in gruende)
+        else FAIL,
+        f"{len(gruende)} Gründe"
+        if PFLICHT_GRUENDE <= gruende
+        else f"fehlt: {sorted(PFLICHT_GRUENDE - gruende)}",
+    )
+
+    regeln = katalog.get("relevance_rules", {})
+    fehler = []
+    if not regeln.get("version") or regeln.get("status") != "vorschlag":
+        fehler.append("Version oder Status")
+    ids = [r.get("id") for r in regeln.get("regeln", [])]
+    if not ids or len(ids) != len(set(ids)):
+        fehler.append("Regel-IDs fehlen oder doppelt")
+    fehler += [r["id"] for r in regeln.get("regeln", []) if r.get("relevanz") not in RELEVANZ]
+    preset_regel = [
+        r for r in regeln.get("regeln", []) if r.get("standardregel") == "ausgeschlossen"
+    ]
+    if not preset_regel or any(r["relevanz"] != "LOW" for r in preset_regel):
+        fehler.append("Preset-Befunde müssen LOW sein und aus der Standardregel ausgeschlossen")
+    check(
+        "S24",
+        "Versionierte relevance_rules; Preset-Befunde LOW und außerhalb der Standardregel",
+        OK if not fehler else FAIL,
+        f"{regeln.get('version')}, {len(ids)} Regeln" if not fehler else fehler,
+    )
+
+    presets = katalog.get("presets", {})
+    eintraege = {p.get("id"): p for p in presets.get("eintraege", [])}
+    fehler = []
+    if set(eintraege) != PRESET_IDS:
+        fehler.append(f"Preset-IDs {sorted(map(str, eintraege))}")
+    if presets.get("standard") != "neutral":
+        fehler.append("Default muss neutral sein")
+    optionen = {o["id"] for o in presets.get("fragezeichen_optionen", {}).get("eintraege", [])}
+    werte = set(presets.get("optionswerte", {}))
+    for preset in eintraege.values():
+        if set(preset.get("optionen", {})) != optionen:
+            fehler.append(f"Preset {preset['id']}: Optionen weichen von fragezeichen_optionen ab")
+        if not set(preset.get("optionen", {}).values()) <= werte:
+            fehler.append(f"Preset {preset['id']}: unbekannter Optionswert")
+    deltas = katalog.get("palleduhn_deltas", {})
+    if deltas.get("status") not in {"offen", "vorschlag"}:
+        fehler.append("palleduhn_deltas.status")
+    fragen_ids = {f["id"] for f in fragen}
+    kategorien = set(deltas.get("kategorien", {})) or DELTA_KATEGORIEN
+    delta_ids = [d.get("id") for d in deltas.get("eintraege", [])]
+    if len(delta_ids) != len(set(delta_ids)):
+        fehler.append("Delta-IDs doppelt")
+    for d in deltas.get("eintraege", []):
+        if d.get("frage_id") not in fragen_ids:
+            fehler.append(f"Delta {d.get('id')}: unbekannte Frage {d.get('frage_id')}")
+        if "kapitel" not in d or not d.get("formulierung"):
+            fehler.append(f"Delta {d.get('id')}: Kapitelverweis oder eigene Formulierung fehlt")
+        if "kategorie" in d and d["kategorie"] not in kategorien:
+            fehler.append(f"Delta {d.get('id')}: Kategorie {d['kategorie']}")
+        if len(str(d.get("formulierung", ""))) > MAX_DELTA_ZEICHEN or re.search(
+            r"[„“”»«\"]", str(d.get("formulierung", ""))
+        ):
+            fehler.append(
+                f"Delta {d.get('id')}: kein wörtliches Zitat, höchstens kurze Formulierung"
+            )
+        if d.get("kategorie") == "Stil" and not d.get("stilhinweis"):
+            fehler.append(f"Delta {d.get('id')}: Stil braucht stilhinweis")
+    check(
+        "S25",
+        "Presets neutral/palleduhn_2026/individuell; Deltas mit Kapitelverweis und Formulierung",
+        OK if not fehler else FAIL,
+        f"{len(eintraege)} Presets, {len(deltas.get('eintraege', []))} Deltas"
+        if not fehler
+        else fehler,
+    )
+
+    # S26: Bezüge. Presets und Deltas dürfen nur existierende Parameter, Optionen und Felder nennen.
+    parameter = katalog.get("parameter", {})
+    fehler = []
+    for preset in eintraege.values():
+        fehler += [
+            f"Preset {preset['id']}: soll {name} ist keine Option"
+            for name in preset.get("soll", {})
+            if name not in optionen
+        ]
+    for platzhalter in sorted(
+        {p for f in fragen for p in re.findall(r"\{([a-z_]+)\}", f.get("frage", ""))}
+    ):
+        if platzhalter not in parameter:
+            fehler.append(f"Platzhalter {platzhalter} ohne Parameter")
+    # Keine feste Feldanzahl: die Liste kommt aus SCRUM-20. Offen (null) ist zulässig, dann liefert
+    # 4.1-K1 „nicht prüfbar“. Eine eingetragene Liste muss eindeutig und nicht leer sein.
+    deckblatt = parameter.get("deckblatt_pflichtangaben", {})
+    felder = deckblatt.get("wert") or []
+    if deckblatt.get("wert") is None and deckblatt.get("status") != "offen":
+        fehler.append("deckblatt_pflichtangaben: ohne Liste muss der Status offen sein")
+    if len(set(felder)) != len(felder):
+        fehler.append("deckblatt_pflichtangaben: doppelte Felder")
+    if "Matrikelnummer" not in parameter.get("deckblatt_pflichtangaben", {}).get("verbot", []):
+        fehler.append("deckblatt_pflichtangaben: Matrikelverbot fehlt")
+    if not parameter.get("quellen_negativliste", {}).get("wert"):
+        fehler.append("quellen_negativliste fehlt")
+    for name in ("textteil_definition", "deckblatt_pflichtangaben", "quellen_negativliste"):
+        if parameter.get(name, {}).get("status") not in {"vorschlag", "offen", "dhbw_vorgabe"}:
+            fehler.append(f"Parameter {name}: Status")
+    for option in presets.get("fragezeichen_optionen", {}).get("eintraege", []):
+        if option.get("frage_id") not in fragen_ids:
+            fehler.append(f"Preset-Option {option.get('id')}: frage_id fehlt oder unbekannt")
+    check(
+        "S26",
+        "Platzhalter, Preset-Soll und Palleduhn-Parameter verweisen nur auf Vorhandenes",
+        OK if not fehler else FAIL,
+        (f"{len(felder)} Deckblattfelder" if felder else "Deckblattfelder offen (SCRUM-20)")
+        if not fehler
+        else fehler,
+    )
+
+
 # --------------------------------------------------------------------------- main
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("katalog")
-    ap.add_argument("bogen_pdf")
+    ap.add_argument("bogen_pdf", nargs="?")
+    ap.add_argument(
+        "--nur-intern",
+        action="store_true",
+        help="Nur die internen S-Checks, ohne Gutachtenbogen-PDF (für CI).",
+    )
     ap.add_argument("--json")
     args = ap.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")  # Windows consoles default to cp1252
+    if not args.nur_intern and not args.bogen_pdf:
+        ap.error("bogen_pdf ist erforderlich, außer mit --nur-intern")
     katalog = yaml.safe_load(Path(args.katalog).read_text(encoding="utf-8"))
-    durchgang_bogen(katalog, Path(args.bogen_pdf))
+    if not args.nur_intern:
+        durchgang_bogen(katalog, Path(args.bogen_pdf))
     durchgang_intern(katalog)
+    durchgang_erweiterungen(katalog)
     breite = max(len(e["titel"]) for e in ERGEBNISSE)
     for e in ERGEBNISSE:
         print(f"{e['id']:<4} {e['status']:<8} {e['titel']:<{breite}}  {e['details']}")
