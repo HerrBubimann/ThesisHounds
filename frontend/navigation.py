@@ -2,6 +2,8 @@
 
 import streamlit as st
 
+from frontend import api_client
+
 WORK_PAGES = (
     "Dashboard",
     "Neue Begutachtung",
@@ -27,6 +29,8 @@ PILOT_ENGINES = {
 
 
 def inference_label(inference):
+    if inference == "HPC_VLLM_PILOT":
+        return "Modellpilot auf dem HPC-Cluster (vLLM, auf Abruf)"
     engine = PILOT_ENGINES.get(inference)
     return f"lokaler Modellpilot ({engine})" if engine else "Mock-Inferenz"
 
@@ -48,6 +52,34 @@ def close_assessment():
     for name in ("assessment_id", "evidence_finding", "review_workspace_focus"):
         st.session_state.pop(name, None)
     navigate("Meine Begutachtungen")
+
+
+HPC_PHASE_ICONS = {"READY": "🟢", "FAILED": "🔴", "OFF": "⚪", "HIDDEN": "⚪"}
+
+
+def hpc_status_caption():
+    """One line about the on-demand cluster job; the backend answers from memory."""
+    try:
+        status = api_client.request_backend("GET", "/api/v1/hpc/serving")
+    except api_client.BackendError:
+        st.caption("🔴 HPC-Status nicht abrufbar")
+        return
+    if not status.get("enabled"):
+        return
+    icon = HPC_PHASE_ICONS.get(status.get("phase"), "🟡")
+    st.caption(f"{icon} HPC: {status.get('message', '')}")
+
+
+def hpc_failure_reason() -> str | None:
+    """Reason text of a failed on-demand cluster service, or None. Failures are not
+    embargoed by the backend and carry no generated content."""
+    try:
+        status = api_client.request_backend("GET", "/api/v1/hpc/serving")
+    except api_client.BackendError:
+        return None
+    if status.get("enabled") and status.get("phase") == "FAILED":
+        return status.get("message") or None
+    return None
 
 
 def sidebar(security):
@@ -84,6 +116,8 @@ def sidebar(security):
         st.divider()
         if security:
             st.caption("DEVELOPMENT · " + inference_label(security.get("inference")))
+            if security.get("inference") == "HPC_VLLM_PILOT":
+                hpc_status_caption()
             st.caption("Local-Only · externe Recherche gesperrt")
             st.caption(
                 "Gemeinsame Demo-Identität; keine Hochschulanmeldung. Keine vertraulichen Arbeiten."

@@ -161,12 +161,62 @@ def _render_results(job_id: str) -> None:
             st.info("Noch keine Ergebnisdateien vorhanden.")
 
 
+def _serving_section() -> None:
+    """On-demand model service used by every KI call in HPC mode (no content shown)."""
+    try:
+        status = api_client.request_backend("GET", f"{_BASE}/serving")
+    except BackendError as exc:
+        st.error(str(exc))
+        return
+    if not status.get("enabled"):
+        return
+    st.subheader("Modelldienst auf dem Cluster")
+    phase = status.get("phase", "")
+    text = status.get("message", "")
+    if phase == "FAILED":
+        st.error(text)
+    elif phase == "READY":
+        st.success(text)
+    else:
+        st.info(text)
+    if status.get("embargo"):
+        st.caption("Während einer unveröffentlichten Erstbewertung werden Jobdetails verborgen.")
+        return
+    columns = st.columns(4)
+    columns[0].metric("Phase", phase or "–")
+    columns[1].metric("Knoten", status.get("node") or "–")
+    columns[2].metric("Restlaufzeit", status.get("time_left") or "–")
+    columns[3].metric("Leerlauf-Ende", f"{status.get('idle_minutes', '–')} min")
+    start, stop = st.columns(2)
+    if start.button(
+        "Modelldienst jetzt starten",
+        disabled=phase not in {"OFF", "FAILED"},
+        help="Optional: startet den GPU-Job vor einer Analyse, damit sie nicht warten muss.",
+    ):
+        try:
+            api_client.request_backend("POST", f"{_BASE}/serving/start")
+        except BackendError as exc:
+            st.error(str(exc))
+        st.rerun()
+    if stop.button(
+        "Jetzt beenden (GPU freigeben)",
+        disabled=phase in {"OFF", "STOPPING"},
+    ):
+        try:
+            api_client.request_backend("POST", f"{_BASE}/serving/stop")
+        except BackendError as exc:
+            st.error(str(exc))
+        st.rerun()
+    st.divider()
+
+
 def render_hpc_batch() -> None:
     page_header(
         "HPC Batch",
         "SLURM-Inferenzjobs auf dem DHBW-Mosbach-Cluster einreichen und verfolgen.",
         area="Technik",
     )
+    _serving_section()
 
     # Configuration check
     try:

@@ -124,3 +124,66 @@ def sse(model, content='{"value":"synthetic"}'):
         b"".join(b"data: " + json.dumps(v).encode() + b"\r\n\r\n" for v in values)
         + b"data: [DONE]\r\n\r\n"
     )
+
+
+HPC_MODEL_ROOT = "/home/synthetic/thesishounds/models/synthetic-vllm"
+
+
+def setup_hpc_vllm(tmp_path):
+    """Same synthetic manifest, served through the loopback HPC tunnel (no local weights)."""
+    settings, model, document_id = setup_vllm(tmp_path)
+    model = model.model_copy(update={"approved_endpoint": "http://127.0.0.1:8001"})
+    (settings.config_dir / "models.yaml").write_text(
+        yaml.safe_dump({"models": [model.model_dump()]}), "utf-8"
+    )
+    settings = Settings(
+        **{
+            **settings.model_dump(),
+            "vllm_hpc_serving": True,
+            "vllm_base_url": "http://127.0.0.1:8001",
+            "vllm_auth_token": "synthetic-hpc-session-key-0123456789",
+            "vllm_artifact_dir": None,
+        },
+        _env_file=None,
+    )
+    return settings, model, document_id
+
+
+class ReadySession:
+    """Synthetic stand-in for HPCServingSession after a successful attestation."""
+
+    def __init__(self, model, *, ready=True, files=None, root=HPC_MODEL_ROOT):
+        self.ready = ready
+        self.attested_files = dict(model.serving_artifact.files) if files is None else files
+        self.model_root = root
+        self.uses = self.lost = 0
+
+    def unavailable(self):
+        from app.llm.errors import LLMError
+
+        return LLMError(503, "SYNTHETIC_IDLE [HPC_SERVING_IDLE]")
+
+    async def ensure(self):
+        if not self.ready:
+            raise self.unavailable()
+
+    def use(self):
+        from contextlib import asynccontextmanager
+
+        @asynccontextmanager
+        async def scope():
+            self.uses += 1
+            await self.ensure()
+            yield
+
+        return scope()
+
+    def connection_lost(self):
+        self.lost += 1
+
+
+def hpc_discovery(model, path):
+    value = discovery(model, path)
+    if path == "/v1/models":
+        value["data"][0]["root"] = HPC_MODEL_ROOT
+    return value

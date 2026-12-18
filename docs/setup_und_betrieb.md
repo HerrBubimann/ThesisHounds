@@ -1,6 +1,6 @@
 # Setup, Betrieb, Model Serving & HPC-Cluster
 
-> **Dokumentstatus:** Kanonisches Betriebs- und Deployment-Runbook (**IST-Stand 14.12.2026**, v0.2.0).
+> **Dokumentstatus:** Kanonisches Betriebs- und Deployment-Runbook (**IST-Stand 17.12.2026**, v0.2.0).
 > Standardbetrieb: `SECURITY_MODE=DEVELOPMENT` mit `INFERENCE_MODE=mock` (keine Modellgewichte, kein externer DB-Server, kein Broker). Vertrauliche Arbeiten und `UNIVERSITY_SECURE` bleiben gesperrt; `compose.university.yaml` ist **keine** Startfreigabe.
 > Verwandte Dokumente: [Architektur & Verträge](architektur_und_vertraege.md) · [Gesamtkonzept](gesamtkonzept.md) · [Sicherheit & Datenschutz](sicherheit_und_datenschutz.md) · [Entwicklung & CI](entwicklung_und_ci.md) · [Status & Validierung](status_und_validierung.md) · [Entscheidungen & Offene Fragen](entscheidungen_und_offene_fragen.md).
 
@@ -219,7 +219,7 @@ Nativ erfordert ein Ollama-Pilot `INFERENCE_MODE=local_pilot`, `PILOT_MODEL_ID`,
 ### 4.4 Hardware-Inventar & Sizing-Abgleich (IST vs. Gesamtkonzept v1.3 SCRUM-21 SOLL)
 
 - **Beobachtete Entwickler-Workstation (29.11.2026 via `infrastructure/scripts/inspect_inference_hardware.py`):** Windows 11 AMD64, 32 logische CPUs, ~61,4 GiB RAM (`65.938.980.864 B`), 1× **NVIDIA RTX 3080 (10.240 MiB VRAM**, Snapshot 6.894 MiB frei, Compute Capability **8.6**, Treiber 621.40, CUDA UMD 13.5), ~175,7 GB freier Speicher. **FP16-Grenze:** Ein 8B-Modell in unquantisiertem FP16 (vLLM-Pilotpflicht) benötigt bereits ~16 GB Rohgewichte + KV-Cache + Workspace und **passt nicht in 10 GiB VRAM**.
-- **DHBW-Mosbach-HPC-Cluster (nur Batch, nur `PUBLIC`/synthetisch):** `volta01` (1×/4× Tesla V100) und `epyc01` (`amdcpu`, 1× **NVIDIA A100 80 GB PCIe**).
+- **DHBW-Mosbach-HPC-Cluster (Batch und zeitlich begrenzter Modelldienst, nur `PUBLIC`/synthetisch):** `volta01` (1×/4× Tesla V100) und `epyc01` (`amdcpu`, 1× **NVIDIA A100 80 GB PCIe**).
 - **Hochschul-Produktionshardware:** **Unbekannt und unabgenommen** (offene IT-Lieferungen siehe Abschnitt 5).
 
 | Rolle / Stufe | Repo-IST (`config/models.yaml`) | Gesamtkonzept v1.3 SOLL (`SCRUM-21`, unbestätigt) | Hardware-, Engine- & Freigabe-Lücke |
@@ -274,15 +274,116 @@ MAX_CONCURRENT_MODEL_REQUESTS=1
 
 ## DHBW HPC-Cluster Batch-Workflow
 
-`infrastructure/scripts/hpc_run.py` führt selbstbeendende SLURM-Batch-Jobs auf dem DHBW-Mosbach-Cluster `slurmfront.ai.lehre.mosbach.dhbw.de` aus (Grundlage: GitLab-Wiki `auch/hpc-doku`).
+`infrastructure/scripts/hpc_run.py` führt selbstbeendende SLURM-Batch-Jobs auf dem
+DHBW-Mosbach-Cluster `slurmfront.ai.lehre.mosbach.dhbw.de` aus (Grundlage:
+GitLab-Wiki `auch/hpc-doku`). Der gesondert abgestimmte App-Modelldienst ist ebenfalls
+ein zeitlich begrenzter SLURM-Job; er ist kein dauerhafter Server.
 
-- **Cluster-Grenzen & Datenschutz:** Dauerhafte Server-Prozesse sind verboten. Bei `infer` läuft eine Engine ausschließlich job-lokal auf Loopback und wird beim Jobende sauber beendet (erfordert dennoch Abstimmung mit dem Cluster-Administrator). **Keine vertraulichen Arbeiten hochladen:** Der Cluster ist keine freigegebene `UNIVERSITY_SECURE`-Infrastruktur; ausschließlich synthetische oder freigegebene öffentliche Testdaten verwenden.
+- **Cluster-Grenzen & Datenschutz:** Dauerhafte Server-Prozesse sind verboten.
+  Batch-Engines laufen ausschließlich während ihres Jobs; der unten beschriebene
+  App-Modelldienst endet nach Leerlauf oder Zeitlimit und ist mit dem Clusteradministrator
+  abgestimmt. **Keine vertraulichen Arbeiten hochladen:** Der Cluster ist keine
+  freigegebene `UNIVERSITY_SECURE`-Infrastruktur; ausschließlich synthetische oder
+  freigegebene öffentliche Testdaten verwenden.
 
 ### Einmalige Einrichtung
 
 1. DHBW-Lehre-VPN verbinden.
 2. HPC-Passwort im VPN über Keycloak setzen: `https://vecna.ai.lehre.mosbach.dhbw.de:8443/realms/HPC/account`.
-3. Setup ausführen (`make hpc-setup` oder `.\.venv\Scripts\python.exe infrastructure/scripts/hpc_run.py setup`): speichert `HPC_USER` in gitignorierter `.env.hpc` und hinterlegt den dedizierten SSH-Key `~/.ssh/thesishounds_hpc_ed25519` (Admin-Kontakt bei Key-Login-Fragen: `alexander.auch@mosbach.dhbw.de`).
+3. Vor `setup`, `run` oder `infer` den Login-Knoten mit einem vom Administrator
+   bestätigten ED25519-Fingerprint pinnen. Verbindungen verwenden
+   `StrictHostKeyChecking=yes` und `~/.ssh/thesishounds_known_hosts`; unbekannte oder
+   geänderte Schlüssel werden nicht automatisch akzeptiert:
+   ```powershell
+   .\.venv\Scripts\python.exe infrastructure\scripts\hpc_run.py trust --fingerprint SHA256:<slurmfront>
+   ```
+4. Setup ausführen (`make hpc-setup` oder
+   `.\.venv\Scripts\python.exe infrastructure/scripts/hpc_run.py setup`): speichert
+   `HPC_USER` in `%APPDATA%\ThesisHounds\hpc.env` (Linux:
+   `$XDG_CONFIG_HOME/thesishounds/hpc.env`) und hinterlegt den dedizierten SSH-Key
+   `~/.ssh/thesishounds_hpc_ed25519` (Admin-Kontakt bei Key-Login-Fragen:
+   `alexander.auch@mosbach.dhbw.de`). Eine vorhandene `.env.hpc` wird übergangsweise
+   gelesen; neue Konfiguration gehört außerhalb des Checkouts.
+
+### App-Modelldienst auf Abruf
+
+Für `run_dev.py --inference hpc` laufen Oberfläche und Backend lokal. Jeder
+KI-Modellaufruf geht über `AssessmentWorkflow` → `LLMGateway` → `VLLMProvider` zu
+`127.0.0.1:8001`; dahinter liegt ein SSH-Tunnel über `slurmfront` zu einem vLLM-Job
+(`th-serve`) auf `epyc01`. Es gibt keinen Mock-, lokalen oder externen Fallback. Bei
+Nichterreichbarkeit schlägt die KI-Prüfung sichtbar fehl. Ohne diese Option bleibt der
+Standard Mock.
+
+Der Job startet nur für Modellaufrufe, nicht für Status-, Discovery- oder
+Reconnect-Prüfungen. vLLM lauscht auf einem Unix-Socket in einem privaten Verzeichnis;
+der Tunnel verbindet diesen mit localhost-Port 8001. Der Job attestiert den
+Modell-Snapshot per SHA-256 gegen das freigegebene `serving_artifact`, endet nach
+Leerlauf (standardmäßig 10 Minuten) oder spätestens am Zeitlimit. `HPCServingSession`
+hält den Dienst während eines Laufs; bei Tunnelabbruch verbindet der Wächter mit
+Backoff erneut zum laufenden Job, ohne einen neuen einzureichen.
+
+**Voraussetzungen und Einrichtung:**
+
+1. Zusätzlich zum Login-Knoten `epyc01` mit einem vom Administrator bestätigten
+   Fingerprint pinnen:
+   ```powershell
+   .\.venv\Scripts\python.exe infrastructure\scripts\hpc_run.py trust --node epyc01 --fingerprint SHA256:<epyc01>
+   ```
+2. Im eigenen Cluster-Home vLLM 0.34.0 und das freigegebene Modell installieren.
+   Modellmanifest (`qwen3-8b.sha256`) und Konfigurationskopie stammen aus dem externen
+   Pilotpaket; Modell- und Engine-Installationen anderer Konten sind nicht zugänglich.
+   Die Installation benötigt etwa 16 GB; vorher im Team abstimmen. Für Qwen3-8B ist die
+   freigegebene Revision `b968826d9c46dd6066d109eabc6255188de91218`:
+   ```bash
+   python3 -m venv ~/thesishounds/engines/vllm
+   ~/thesishounds/engines/vllm/bin/pip install vllm==0.34.0
+   # qwen3-8b.sha256 aus dem Pilotpaket nach ~/thesishounds/models/ kopieren
+   REV=b968826d9c46dd6066d109eabc6255188de91218
+   mkdir -p ~/thesishounds/models/qwen3-8b && cd ~/thesishounds/models/qwen3-8b
+   while read -r sum file; do
+     curl -fL --proto '=https' -o "$file" "https://huggingface.co/Qwen/Qwen3-8B/resolve/$REV/$file"
+   done < ../qwen3-8b.sha256
+   sha256sum -c ../qwen3-8b.sha256
+   ```
+   Im Snapshot dürfen nur die Manifestdateien liegen. Jede Zusatzdatei wird abgewiesen.
+3. Das Pilotpaket außerhalb des Repositorys ablegen und ein synthetisches oder
+   autorisiert öffentliches Testdokument im kontrollierten PUBLIC-Pilot registrieren.
+   Die freigegebenen IDs sind `qwen3_hpc` und `pa1-hpc-pilot`; keine eigenen Registry-,
+   Profil- oder Freigabewerte erfinden.
+4. `%APPDATA%\ThesisHounds\serving.env` auf den Pilot setzen:
+   ```ini
+   CONFIG_DIR=C:\ThesisHoundsPilot\config
+   PILOT_MODEL_ID=qwen3_hpc
+   PILOT_PROFILE_ID=pa1-hpc-pilot
+   PILOT_DOCUMENT_DIR=C:\ThesisHoundsPilot\documents
+   ```
+   Die Modell- und Enginepfade können dort mit `HPC_MODEL_PATH` und `HPC_ENGINE_BIN`
+   auf die Installation im eigenen Cluster-Home zeigen; Jobzeitlimit und Leerlauffrist
+   werden über `HPC_TIME_LIMIT` und `HPC_IDLE_MINUTES` begrenzt.
+5. `hpc_run.py serve-check --json` ausführen. Login, gepinnte Hostschlüssel, Engine,
+   Modell und Rechenknoten müssen geprüft sein, bevor die App gestartet wird.
+
+Start:
+
+```powershell
+.\.venv\Scripts\python.exe infrastructure\scripts\run_dev.py --inference hpc --open
+```
+
+Optional kann der Dienst über **Technik & Verwaltung → HPC Batch → Modelldienst jetzt
+starten** vorgewärmt werden. Die Statuszeile zeigt Warteschlange, Laden, Bereitschaft
+oder den Fehlergrund; **Jetzt beenden (GPU freigeben)** beziehungsweise `Strg+C` gibt
+den Job frei, sobald SLURM das Ende bestätigt hat. Schlägt die Verbindung oder das
+Abbrechen fehl, bleibt die Job-ID im sichtbaren Fehlerstatus erhalten; die Oberfläche
+meldet die GPU dann nicht als freigegeben. Pro HPC-Konto darf nur eine App-Instanz
+laufen; parallele Instanzen können denselben `th-serve`-Job ersetzen. Status und
+Bedienung bleiben während der unveröffentlichten Erstbewertung embargo-neutral.
+
+Der PUBLIC-Pilot, die Modellfreigabe, unabhängige menschliche Erstbewertung,
+explizite Freigabe und `MANUAL_ONLY` gelten unverändert. Eine funktionierende
+Clusterverbindung ist keine Erlaubnis für vertrauliche Arbeiten. Der Sitzungsschlüssel
+wird nach dem Einlesen im Job gelöscht; der tatsächliche Status der noch offenen
+Prozesslisten-Exposition und der übrigen Live-Prüfungen steht im
+[Validierungsnachweis](status_und_validierung.md#hpc-modellaufruf-auf-abruf-17-dezember-2026).
 
 ### SLURM-GPU-Presets & Ablauf
 

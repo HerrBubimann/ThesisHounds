@@ -21,6 +21,7 @@ RuntimeDependency = Annotated[AnalysisRuntime, Depends(get_runtime)]
 async def model_status(runtime: RuntimeDependency) -> dict:
     return {
         "models": await runtime.model_status(),
+        "remote_service": runtime.serving_status(),
         "engine_comparison": {
             "default_engine": "OLLAMA",
             "active_engine": "MOCK" if runtime.mocked else runtime.provider_key.upper(),

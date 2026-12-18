@@ -2,7 +2,7 @@ import asyncio
 import json
 import math
 from collections.abc import Callable
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from dataclasses import dataclass
 from typing import TypeVar
 
@@ -136,6 +136,20 @@ class LLMGateway:
             if acquired:
                 self.slots.release()
             self.outstanding -= 1
+
+    @asynccontextmanager
+    async def hold(self):
+        """Keep on-demand providers (HPC serve job) available for a whole run.
+
+        Startup waits happen here, before any admission slot is taken, so queued
+        calls do not time out while the cluster job is still loading.
+        """
+        async with AsyncExitStack() as stack:
+            for provider in self.providers.values():
+                hold = getattr(provider, "hold", None)
+                if hold is not None:
+                    await stack.enter_async_context(hold())
+            yield
 
     def is_mocked(self, model_id: str | None = None) -> bool:
         from app.llm.providers.magnitude import MagnitudeProvider
