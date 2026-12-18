@@ -1,167 +1,204 @@
-# DHBW-Katalog und Schicht 1 (S1)
+# DHBW Mosbach – Quellen, Bewertungsprofile & Kriterienkatalog
 
-Stand: 17.12.2026. Technische Beschreibung des Katalogs `0.3.0-entwurf`, der Standardregel
-und des 126-Fragen-Executors. **Alles hier ist ein Entwurf ohne Stakeholder-Freigabe.**
-Die einzige Definition der Fragen ist [thesishounds_kriterienkatalog.yaml](../Prüffragen/thesishounds_kriterienkatalog.yaml);
-Struktur und Freigabestatus stehen in [der Katalogübersicht](../Prüffragen/thesishounds_bewertungsframework_konzept.md).
+> **Status:** Entwurf / Bestandsdokumentation · Abgleich **16.12.2026** (Quellenabruf **26.11.2026 UTC**, Katalog `0.2.0-entwurf` Stand **12.12.2026**).
+> **Es wurde keine fachliche, rechtliche oder organisatorische Hochschulfreigabe erteilt.** Alle institutionellen Quellen, Kohortenprofile und Katalogregeln bleiben bis zur dokumentierten menschlichen Freigabe unverbindliche Kandidaten (`CANDIDATE` / `DRAFT`). Ein technisch freigegebener `AcademicContext` macht keine unbestätigte Hochschulquelle amtlich.
 
-## Katalog 0.3.0
+Dieses Dokument ist die kanonische Ground Truth für die Mosbacher Quellenprovenienz, die Profilauflösung (`InstitutionalRegistry`), den Operator-Import (`KnowledgeStore`) sowie die Struktur des 4/18/126-Kriterienkatalogs. Alle offenen Freigabeentscheidungen (`OF-01` bis `OF-14`, `E1` bis `E6`, `SCRUM-20`/`32`) werden gebündelt in [entscheidungen_und_offene_fragen.md](entscheidungen_und_offene_fragen.md) geführt.
 
-Neu gegenüber 0.2.0 (alle Frage-IDs und 4/18/126 sind unverändert; die Verteilung ist
-20 REGEL, 19 KI+REGEL, 74 KI, 13 MENSCH, weil 4.3-E2 laut W3 von KI zu KI+REGEL wechselte):
+---
 
-| Feld | Inhalt |
-|---|---|
-| `pruefaspekt` je Frage | EXISTENCE, QUALITY oder CONSISTENCY, wird als `QuestionResult.dimension` übernommen. Die Zuordnung ist ein maschineller Vorschlag und fachlich zu bestätigen (W2). |
-| `nicht_pruefbar_gruende` | Feste Gründe für NOT_VERIFIABLE: LAYOUT_DATA_UNAVAILABLE, LOCKED_APPENDIX, EXTRACTION_UNRELIABLE, SOURCE_UNAVAILABLE, RULE_NOT_APPROVED, OPEN_PARAMETER, CONTEXT_INCOMPLETE, SERVICE_DISABLED, NO_HANDLER |
-| `relevance_rules` | Versioniert (`relevance-rules.v1`), Regeln R1 bis R6. Preset-Befunde sind immer LOW und gehen nie in die Standardregel ein. |
-| `presets` | `neutral` (Default), `palleduhn_2026`, `individuell` mit den „?“-Optionen `zitierstil`, `anfuehrungszeichen`, `bildrahmen` (Status offen). Siehe [Entscheidungen M0](entscheidungen_und_offene_fragen.md). |
-| `palleduhn_deltas` | D01–D09 als eigene Formulierungen (`vorschlag`), Kategorien `!` und `?`; Kapitelverweise bleiben mangels Original offen. Nur ausdrücklich als `Stil` markierte Einträge erhalten `s1.palleduhn_stil`. |
+## 1. Siebenstufige Mosbacher Quellenhierarchie & Profilauflösung
 
-Deutsch und Enum: „nicht prüfbar“ entspricht `NOT_VERIFIABLE`. Es ist nie „nein“
-(`NOT_FULFILLED`) und zählt in der Standardregel wie „unklar“.
+Innerhalb des rechtlichen Rahmens der jeweils anwendbaren Studien- und Prüfungsordnung gilt für DHBW Mosbach eine strikte siebenstufige Rangfolge:
 
-`validate_katalog.py` hat dafür die Checks S22 bis S26 (einschließlich Preset-Soll,
-Deckblatt-Feldern und Platzhaltern). Ohne Gutachtenbogen läuft er mit
-`--nur-intern`; CI und `run_ci.py lint` nutzen diesen Modus:
+1. **Anwendbare Studien- und Prüfungsordnung (StuPrO)** (verbindlicher Prüfungsrechtsrahmen; konkrete Jahrgangs- und Übergangsvorschriften vom Prüfungsamt zu bestätigen).
+2. **Studiengang DS/KI Mosbach für den konkreten Jahrgang** (höchste fachliche Priorität innerhalb der StuPrO).
+3. **Mosbacher Bewertungs-/Gutachtenbogen** (Fassung `18.11.2020` vs. `09.01.2023` offen → `OF-12`).
+4. **Ausdrücklich delegierte WI-Mosbach-Vorgaben** (DS-Seite erklärt die referenzierten WI-Richtlinien ausdrücklich auch für Data Science für maßgeblich).
+5. **Fakultätsrichtlinie Fakultät Wirtschaft Mosbach** (Version 5.0, Stand 18.07.2023).
+6. **DHBW-weite Ergänzungen** (z. B. Vertraulichkeitsmerkblatt).
+7. **Allgemeine wissenschaftliche Standards** *(Vorgaben anderer DHBW-Standorte dienen höchstens als unverbindliche Orientierung und werden niemals automatisch verbindlich).*
+
+### Exakte Auflösungsregeln (`InstitutionalRegistry.resolve`)
+
+`InstitutionalRegistry.resolve` löst ausschließlich über das exakte Tripel **`(program, cohort, work_type)`** auf:
+
+| Studiengang | Jahrgang | Arbeit | Öffentliche Kandidaten | Noch fehlend / Blocker |
+|---|---|---|---|---|
+| DS/KI Mosbach | `DS25` | `PA1` | DS-Seite, PA1-Paket, gemeinsames Formular, Fakultät 5.0 | StuPrO-/Versionsbindung, Konfliktentscheidung, menschliche Freigabe |
+| DS/KI Mosbach | `DS24` | `PA2` | DS-Seite, PA2-Paket, gemeinsames Formular, Fakultät 5.0 | Wie oben; widersprüchlichen Moodle-Jahrgang (`DS23` im `DS24`-Abschnitt) klären |
+| DS/KI Mosbach | `DS23` | `BA` | DS-Seite, BA-Paket & BA-Regeln 2026, gemeinsames Formular, Fakultät 5.0 | Dokumentkopf „Stand 2024“ vs. Titel „2026“ und Seitenzählung klären |
+| DS/KI Mosbach | andere | alle | Kein übertragbares Profil | Originalvorgaben für genaue Kombination |
+| WI Mosbach | alle | alle | **Kein eigenständiges Profil** | Programmeigene Bestätigung; DS→WI-Delegation ist **nicht reziprok** und legitimiert keine umgekehrte Profilübertragung |
+| andere Standorte | alle | alle | Höchstens Orientierung | Niemals automatisch verbindlich |
+
+**Verbindliche Auflösungs- und Isolationsinvarianten:**
+
+- **Kein Cross-Cohort-Fallback & kein Kopieren zwischen Arbeitstypen:** Vorgaben aus `PA1` werden niemals still auf `PA2` oder `BA` übertragen; fehlende Kohortenprofile fallen nicht auf andere Jahrgänge zurück.
+- **Kein automatisches „Latest“:** Existieren zwei freigegebene Profil- oder Kontextversionen für denselben Scope, wird nicht automatisch nach Datum oder Versionsnummer gewählt — es ist eine explizite Operator-Reconciliation erforderlich.
+- **Aktivierungsblocker:** Unbekannte Gültigkeit, fehlende Prüfsumme, fehlende menschliche Freigabe oder offene Quellenkonflikte blockieren die Aktivierung. Menschliche Konfliktentscheidungen hängen zwingend am Profilhash und können den Prüfungsrechtsrahmen (Stufe 1) niemals überstimmen.
+- **Verbergen nicht-öffentlicher Quellen:** Nicht-öffentliche Quellen werden im `DEVELOPMENT`-Katalog weder inhaltlich noch als Metadaten ausgegeben; eine behauptete höhere Clearance öffnet diesen Bestand nicht.
+- **Ablageorte im Repository:** Die drei öffentlichen Mosbacher Kandidatenprofile liegen unter `config/institutions/dhbw/mosbach/data_science_ai/profiles/{pa1,pa2,ba}.yaml` (das Verzeichnis `config/institutions/dhbw/mosbach/wirtschaftsinformatik/` enthält bewusst noch kein Profil). Die ausführbare Demo nutzt davon getrennt explizit gekennzeichnete synthetische Beispielprofile unter `config/assessment_profiles/{pa1,pa2,ba}.yaml`.
+
+---
+
+## 2. Öffentliche Quellen-Provenienz (Abruf 26.11.2026 UTC)
+
+Alle folgenden Einträge dokumentieren den öffentlichen Abruf vom **26.11.2026 UTC** (lokale Implementierung/Tests: 27.11.2026 Europe/Berlin; unveränderter Inventarabgleich: 28.11.2026). Es wurden ausschließlich öffentliche Hochschulunterlagen geöffnet. Die Archive und extrahierten Originaltexte liegen ausschließlich in ignorierten lokalen Arbeitsverzeichnissen außerhalb der Repository-Auslieferung. Das Original der Projekt-PowerPoint liegt nicht vor.
+
+### 2.1 Übersicht der geprüften öffentlichen Hochschulquellen
+
+| Originalquelle | Tatsächliche Prüfung (26.11.2026 UTC) | Anwendung & Status |
+|---|---|---|
+| [DS/KI: Projekt- und Bachelorarbeiten](https://www.mosbach.dhbw.de/studium/studienangebot-bachelor/data-science-kuenstliche-intelligenz/projekt-und-bachelorarbeiten/) | HTML gelesen, Byteabruf & SHA-256; alle 3 verlinkten ZIP-Pakete öffentlich abgerufen, alle 18 PDF-/Word-Inhalte lokal extrahiert | Höchste fachliche Priorität innerhalb der StuPrO; exakte Bindung `PA1/DS25`, `PA2/DS24`, `BA/DS23` (`CANDIDATE`) |
+| [WI-Richtlinien / Box (Palleduhn)](https://app.box.com/s/mcqho6icl8) | Mit Webwerkzeug nicht zugänglich; Dokumentversion und Inhalt nicht bestätigt | **`MANUAL_IMPORT_REQUIRED`** — keine Umgehung, kein erfundener Inhalt, kein Hash |
+| [Fakultätsrichtlinie 5.0](https://www.mosbach.dhbw.de/fileadmin/user_upload/dhbw/ressorts/esc/Lehrende/Richtlinien_Version2023-07-18.pdf) | 33 Seiten im Webwerkzeug gelesen (Stand 18.07.2023); direkter Byteabruf fehlgeschlagen (`HTTPError`) | Kandidat, **SHA-256 unbekannt** (kein Hash aus Webtextdarstellung ausgegeben); neuere Fassung & Jahrgangsbindung unbestätigt |
+| [Studienverlauf DS/KI](https://www.mosbach.dhbw.de/studium/studienangebot-bachelor/studienverlauf-organisatorisches-1/) | Rahmenstudienplan (`26-09-21` / 21.09.2026), Kurzbeschreibung (`2025-04-07` / 07.04.2025) und Modulhandbuch im Webwerkzeug geöffnet | Studienkontext; nicht als aktiver Katalog importiert, keine abgeleiteten Notengewichte |
+| [DHBW-Dokumentensammlung](https://www.dhbw.de/die-dhbw/dokumente/) | Seite, StuPrO Wirtschaft 26/2026, allgemeine StuPrO 21/2025 und Vertraulichkeitsblatt Mai 2026 geöffnet | Kohortenspezifische Anwendbarkeit und Übergangsvorschriften vom Prüfungsamt zu bestätigen |
+| [KOWISSA Serviceportfolio](https://www.mosbach.dhbw.de/service-einrichtungen/education-support-center/kompetenzzentrum-wissenschaftliches-arbeiten/serviceportfolio/) | Erreichbar; Pflege der Mosbacher Richtlinien und Angebote beschrieben | Ergänzende Orientierung; keine daraus abgeleiteten Bewertungskriterien |
+
+### 2.2 Dokumentierte Top-Level-Quellenstände & SHA-256-Prüfsummen
+
+| Quellen-ID | Original-URL | SHA-256 / Abrufbefund |
+|---|---|---|
+| `ba-ds23` | [Unterlagen_Bachelorarbeit_DS23.zip](https://www.mosbach.dhbw.de/fileadmin/user_upload/dhbw/studiengaenge/wi/bachelorarbeit/Unterlagen_Bachelorarbeit_DS23.zip) | `7463e01ede60309f17b037b443346d088ae7022b32ad5779c564287184f61d2e` |
+| `pa2-ds24` | [Unterlagen_Projektarbeit2_DS24.zip](https://www.mosbach.dhbw.de/fileadmin/user_upload/dhbw/studiengaenge/ds/Unterlagen_Projektarbeit2_DS24.zip) | `365623e8031412c32320ff59620be163e61e356f4605fcf3adf756483e00ff09` |
+| `pa1-ds25` | [Unterlagen_Projektarbeit1_DS25.zip](https://www.mosbach.dhbw.de/fileadmin/user_upload/dhbw/studiengaenge/ds/Unterlagen_Projektarbeit1_DS25.zip) | `dd7b73139eaaf876233068c5bdf28e67261d59a691ee71ce84493996d525b532` |
+| `ds-work-page` | [projekt-und-bachelorarbeiten/](https://www.mosbach.dhbw.de/studium/studienangebot-bachelor/data-science-kuenstliche-intelligenz/projekt-und-bachelorarbeiten/) | `af393b6d2de7a086f76fc984b5b18e0e22fcf711501861525231992531d0a412` |
+| `faculty-5-0` | [Richtlinien_Version2023-07-18.pdf](https://www.mosbach.dhbw.de/fileadmin/user_upload/dhbw/ressorts/esc/Lehrende/Richtlinien_Version2023-07-18.pdf) | **`HTTPError`** *(direkter Byteabruf fehlgeschlagen; kein Hash erfunden)* |
+| `confidentiality-may-2026` | [Infoblatt_Vertraulichkeit.pdf](https://www.dhbw.de/fileadmin/user_upload/Dokumente/Qualitaetsmanagement/Infoblatt_Vertraulichkeit.pdf) | `7d0128920e3c8e0828b932d4d895c03127f4e8490f3656c3f1951b1cedb11639` |
+
+### 2.3 Vollständiges öffentliches Paketinventar (18 Mitgliedsdateien)
+
+Alle 18 öffentlichen Hochschulvorlagen (keine vertraulichen studentischen Arbeiten) wurden lokal textuell extrahiert. Identische Dateien über mehrere Pakete hinweg bleiben über denselben Hash nachvollziehbar (z. B. `Gutachtenformular_PA-BA_09.01.2023.dotx`, `Aufsetzen einer LateX-Umgebung.pdf`, `DHBW_MOS_Expose.pdf`).
+
+#### Paket `ba-ds23`
+
+| Öffentliches Mitglied | Bytes | SHA-256 |
+|---|---:|---|
+| `BacArbeitenTermineInfos.pdf` | 360672 | `8bf2830653a2f28f70a4d4237e1940557caf4d961882cc2bb099519d20edbc58` |
+| `Aufsetzen einer LateX-Umgebung.pdf` | 105831 | `d84132988a1061c663956d90c1c40abf2d570e301a3c8d0d67709be49ebeb2b0` |
+| `Bachelorarbeit_Vergabeformular.pdf` | 490486 | `c67a7496e593f626a0c219cdef2c54e0e199b23035c88bb57f98f4ceb013675a` |
+| `DHBW_MOS_Expose.pdf` | 111885 | `9832994cbfbae1f303f5dcc28c744701e28d1eea47d6a63e28a8b8f9a2c98960` |
+| `Gutachtenformular_PA-BA_09.01.2023.dotx` | 67942 | `d073a2dfe703f5d42d678315b70a8ecec76e441580f7f84a12be712ce3873ca9` |
+| `WI_DS-Regeln-Bachelorarbeiten-2026.pdf` | 217162 | `5499288fc52ac73d73af0955d92846062d3e3efbc57998a6331ab52a17b7d533` |
+
+#### Paket `pa2-ds24`
+
+| Öffentliches Mitglied | Bytes | SHA-256 |
+|---|---:|---|
+| `ProjektarbeitenTermineInfos_PA2.pdf` | 297533 | `91c7e5078ece3839fd939c4ce002440620ac2fc5314bd5afe43d9473123e2f52` |
+| `Aufsetzen einer LateX-Umgebung.pdf` | 105831 | `d84132988a1061c663956d90c1c40abf2d570e301a3c8d0d67709be49ebeb2b0` |
+| `Projektarbeit_2_Vergabe.docx` | 27891 | `076b8ecba27c27f0b677755610911291e523ae35d3c66cfd49b895d6cf3b4f28` |
+| `Projektarbeit_2_Vergabe.pdf` | 33369 | `6adf499510f1ce97b6ba59e5c98d339ec3147d962bb74c69aa9125ccabddf2f2` |
+| `DHBW_MOS_Expose.pdf` | 111885 | `9832994cbfbae1f303f5dcc28c744701e28d1eea47d6a63e28a8b8f9a2c98960` |
+| `Gutachtenformular_PA-BA_09.01.2023.dotx` | 67942 | `d073a2dfe703f5d42d678315b70a8ecec76e441580f7f84a12be712ce3873ca9` |
+
+#### Paket `pa1-ds25`
+
+| Öffentliches Mitglied | Bytes | SHA-256 |
+|---|---:|---|
+| `ProjektarbeitenTermineInfos_PA1.pdf` | 294141 | `5c81233e4a91722fec7736e235c8d6052fb390ab430b29d4a226ba99febea622` |
+| `Aufsetzen einer LateX-Umgebung.pdf` | 105831 | `d84132988a1061c663956d90c1c40abf2d570e301a3c8d0d67709be49ebeb2b0` |
+| `Projektarbeit_1_Vergabe.docx` | 28334 | `d676eae340a38f396428febd85b1ebadcafbce447e36b31d8bdbd27747d976c5` |
+| `Projektarbeit_1_Vergabe.pdf` | 17437 | `c53ba36638002c109b2508bb14063890ffb2b69727bf25744dff3d8aada3013c` |
+| `DHBW_MOS_Expose.pdf` | 111885 | `9832994cbfbae1f303f5dcc28c744701e28d1eea47d6a63e28a8b8f9a2c98960` |
+| `Gutachtenformular_PA-BA_09.01.2023.dotx` | 67942 | `d073a2dfe703f5d42d678315b70a8ecec76e441580f7f84a12be712ce3873ca9` |
+
+*(Historischer Hinweis: Originalhashes bleiben unverändert erhalten; aktuelle externe Erreichbarkeit wurde bei späteren Dokumentationsabgleichen nicht erneut abgefragt. Die Einträge ersetzen keine institutionelle Freigabe.)*
+
+---
+
+## 3. Dokumentierte Quellenkonflikte (müssen bis zur Klärung sichtbar bleiben)
+
+Priorität in der Quellenhierarchie ersetzt keine menschliche Konfliktentscheidung. Alle vier folgenden Konflikte blockieren eine normative Aktivierung bis zur fachlichen Klärung:
+
+| # | Konfliktbereich | Befund in den öffentlichen Quellen | Verbindlicher Umgang im System |
+|---|---|---|---|
+| **K1** | **PA1/PA2 Seitenumfang & Abstracts vs. Fakultätsrichtlinie 5.0** | `PA1/DS25` und `PA2/DS24` fordern **20–30 Inhaltsseiten unter Ausschluss** von Abbildungen, Tabellen, Verzeichnissen und Anhängen sowie **verpflichtende DE- und EN-Abstracts (je 100–200 Wörter)**. Die Fakultätsrichtlinie 5.0 schließt Abbildungen/Tabellen dagegen **ein** und beschreibt Abstracts als **optional**. | Konflikt sichtbar ausweisen; keine automatische Vorrangauflösung ohne hash-gebundene Freigabe (`OF-07`). |
+| **K2** | **BA/DS23 Seitenumfang & „Stand 2024“ vs. Titel „2026“** | `BacArbeitenTermineInfos.pdf` (S. 2) und `WI_DS-Regeln-Bachelorarbeiten-2026.pdf` (S. 1) nennen **40–60 Seiten**, jedoch sind die Zählweisen beider Dateien und der Fakultätsrichtlinie 5.0 nicht eindeutig identisch; zudem trägt das Regel-PDF im Kopf **„Stand 2024“** bei Titel **„2026“**. | Abstract-Wortgrenzen aus PA1/PA2 werden **nicht** auf BA übertragen; Zählweise und Versionsstand bleiben offen (`OF-07`). |
+| **K3** | **Gutachtenformular 2020 vs. 2023 & Palleduhn-Abgrenzung** | Das in allen drei Paketen identische `Gutachtenformular_PA-BA_09.01.2023.dotx` (4 Blöcke 20/40/30/10, Detailkriterien-Gewichte `null`) rechnet mit halben Punkten, während der Katalog-Basisentwurf auf der Fassung **18.11.2020** aufbaut (`OF-12`). Das öffentliche Formular ist **nicht** als das im Professorengespräch genannte Palleduhn-Original bestätigt. | Punkte-/Notenskala wird nur als Fundstelle registriert; automatische Notenberechnung ist gesperrt; Beispiel- oder Formularregeln dürfen niemals als Palleduhn-Original ausgegeben werden. |
+| **K4** | **PA2-Jahrgangstippfehler, Moodle & organisatorische Nachweise** | Die PA2-Webseite nennt an einer Stelle `DS23` innerhalb des `DS24`-Abschnitts; Moodle-Verweise sind zugangsbeschränkt; Themenanmeldung und Exposé sind organisatorische Nachweise, die sich nicht zuverlässig aus einem Thesis-PDF ableiten lassen. | Kein Termin-/Kursraumautomatismus; Themenanmeldung, Exposé und Unterschriften bleiben `MANUAL_REVIEW_REQUIRED`. |
+
+---
+
+## 4. Operator-Import, Speichergrenzen & Mess-Guardrails
+
+### 4.1 Offline-Importablauf für autorisierte lokale Operatoren
+
+1. Öffentliche Herkunft, Lizenz und genaue Dokumentversion unabhängig prüfen.
+2. Metadaten nach `SourceDocument` bereitstellen (Standardklassifizierung ist `RESTRICTED`, muss begründet auf öffentlich gesetzt werden).
+3. Ausschließlich ausdrücklich öffentliche Dateien offline über die CLI importieren:
 
 ```powershell
-python Prüffragen/validate_katalog.py Prüffragen/thesishounds_kriterienkatalog.yaml --nur-intern
+$env:PYTHONPATH='backend'
+.venv\Scripts\python.exe -m app.knowledge.cli public-guideline.pdf metadata.yaml `
+  --store C:\ApprovedPublicLibrary --curator reviewer-id --public-provenance-reviewed
 ```
 
-## Schicht 1: Eingaben und Ausgaben
+4. Der Import bleibt im Status **`CANDIDATE`**. Unterstützte Formate (`PDF`, `DOCX`, `DOTX`, `XLSX`, `Markdown`, `HTML`, `YAML`, `JSON`) werden begrenzt lokal extrahiert — ohne Makro- oder Formelauswertung, ohne externe Ressourcen, ohne OCR, ohne Anspruch auf visuelle Vollständigkeit oder zuverlässige Seitengeometrie.
+5. Kriterien und Zahlen manuell mit den Originalfundstellen abgleichen. Das Palleduhn-Original darf erst nach tatsächlicher Bereitstellung identifiziert werden.
+6. Gültigkeit, Jahrgang, StuPrO und Konflikte durch zuständige Personen bestätigen. Separate **`HumanApproval`**-Belege binden Reviewer, Zeitpunkt und vollständigen Inhaltshash.
 
-Schicht 1 liest nur den Basis-Extrakt, `research_core` und `extraction_warnings`
-(`S1Inputs` in `backend/app/assessments/s1_inputs.py`). Das Modell hat kein Feld für
-menschliche Eingaben oder Schicht-2-Kanten. Bis P1 und P4 liefern, gelten synthetische
-Mocks in `tests/fixtures/synthetic/` (`s1_research_core.json`, `s1_gate_status.json`).
+### 4.2 Harte Speicher-, Server- und Messgrenzen
 
-| Von | Bedeutung |
-|---|---|
-| P1 | `pages`, `research_core` (Seite, Offset, Zitat), feste Warncodes, `supervisor_preset` am Fall-Snapshot (Default neutral) |
-| P4 | Gate-Status je Frage (`GateReport`), später `quote_supports_claim` |
+- **Kein HTTP-Import / keine Repo-Approvals im Entwicklungsserver:** Der Entwicklungsserver bietet **keinen** HTTP-Endpunkt für Import oder Freigabe und lädt keine Approval-Dateien aus dem Repository. Eine CLI-Parameterangabe ist kein Hochschul-SSO-Rollennachweis und autorisiert keine vertraulichen Importe.
+- **Ablage außerhalb des Repositorys (`KnowledgeStore`):** Originalhash, Extraktion und Metadaten liegen in einer privaten Verzeichnisstruktur außerhalb des Git-Repositorys (geschützt durch exklusive Dateierstellung sowie Symlink-, Traversal- und ZIP-Expansionsprüfungen). Geprüfte öffentliche Bibliotheksbestände haben einen eigenen Lebenszyklus getrennt von flüchtigen Begutachtungsdaten; private Bibliotheken und analyseübergreifende RAG-Indizes sind nicht freigegeben.
+- **Kriterieninterpretationen (`AcademicContext`):** Versionierte PUBLIC-Kontexte unter `config/institutions/dhbw/mosbach/academic_context/` werden paarweise als `context-<sha256>.json` + `approval-<sha256>.json` abgelegt (max. 200.000 Bytes; Freigabe erfordert serverseitige Berechtigung `approve_rubric`, welche die Demo-Identität `synthetic-demo` nicht besitzt). Studentische Arbeiten dürfen dort niemals gespeichert werden (Details in [architektur_und_vertraege.md](architektur_und_vertraege.md)).
+- **Mess-Guardrails für formale Prüfungen:** `PASS`/`FAIL` entsteht nur bei aktiver Regel und zuverlässigem Messwert. Seitenumfangsprüfungen erfordern eine geprüfte, dokumenthashgebundene Inhaltssegmentierung — **die rohe Gesamtseitenzahl eines PDFs wird niemals als Inhaltsumfang ausgegeben**. Die Abstractzählung berücksichtigt nur explizit abgegrenzte Textblöcke (unsichere Seitenumbrüche zählen nicht als vollständiges Abstract). Unklare Grenzen, Layout, Unterschriften und organisatorische Nachweise bleiben stets `MANUAL_REVIEW_REQUIRED`.
 
-Warncodes werden auf Gründe abgebildet (`WARNING_TO_REASON`): `LOCKED_APPENDIX` nur für
-Fragen mit Suchbereich Anhang, `EXTRACTION_UNRELIABLE` für alle Fragen, `LAYOUT_DATA_UNAVAILABLE`
-und die heutigen Freitextwarnungen für `LAYOUT_DATA_UNAVAILABLE`.
+---
 
-Der Executor (`s1_executor.py`) beantwortet 113 Fragen. Die 13 MENSCH-Fragen erhalten nie
-eine KI-Antwort (Test `test_executor_answers_113_questions_and_never_asks_the_13_human_ones`).
-Sie sind über `GET /api/v1/assessments/{id}/human-questions` abrufbar: statischer
-Katalogtext, keine KI-Ausgabe, daher auch vor der Freigabe für die unabhängige Erstbewertung.
+## 5. DHBW-Kriterienkatalog (4 Blöcke · 18 Kriterien · 126 Fragen)
 
-| Methode | Verhalten |
-|---|---|
-| REGEL | Registry mit 20 einzeln versionierten Handlern für Deckblatt, Überschriften, Nummerierung, Brutto-Textteil/Umfang, Kapitelanteile, Verzeichnisse, Quellen-Negativliste, Zitationsverknüpfungen und Sprache. `rule_version` wird in `QuestionResult` und Befundversion übernommen. |
-| KI | `GatewayAnswerer` bündelt je Kriterium über `LLMGateway` und das Schema `KiBatch`. Nur angefragte IDs sind zulässig; fremde oder doppelte IDs verwerfen den Batch. Fehlende Antworten bleiben UNCLEAR. „ja“ braucht ein Zitat im tatsächlich übergebenen Auszug. Kein Treffer und „nein“ bleiben UNCLEAR. |
-| KI+REGEL | Erst der Handler. Messwert-Fragen ohne Handler bleiben NOT_VERIFIABLE (NO_HANDLER) und gehen nicht ans Modell. |
+Einzige maschinenlesbare Quelle für Kriterien, unveränderliche Frage-IDs, Typzuordnungen (`PA1`/`PA2`/`BA`), Parameter und Regelentwürfe ist [thesishounds_kriterienkatalog.yaml](../Prüffragen/thesishounds_kriterienkatalog.yaml) (aktuell Version `0.2.0-entwurf`, Stand 12.12.2026). Dieses Dokument führt bewusst keine zweite Kopie der 126 Einzeltexte.
 
-Ein Zitat-Treffer belegt nur den Ort. Negativ (`NOT_FULFILLED`) erzeugt Schicht 1 bisher nie,
-weil Regeln und Schwellen Entwürfe sind (TODO(OF-14)). Ein Fund wird als Locator
-`s1:<Seite>:<Start>:<Ende>` geführt (TODO(P1): Abbildung auf Graph-Span-IDs).
+### 5.1 Struktur, Methodenverteilung & Regelzuordnung
 
-Ohne Layoutdaten bleiben 4.1-K3, 4.1-E1 und 4.2-K2 nicht prüfbar; 4.1-E2 braucht
-zusätzlich den noch offenen Parameter `formatvorgaben`. Die gesetzte
-`textteil_definition` ermöglicht Brutto-Messungen für 4.4-K1 bis K3, 1.3-E2/E4.
-Auch ohne erkannte Bildunterschrift ist kein Netto-Abzug gesichert. Brutto-Werte
-belegen kein Erreichen des Mindestumfangs und keinen Verstoß gegen den Höchstumfang.
-Eine Brutto-Obergrenze unter dem Maximum kann dessen Einhaltung stützen.
+| Block | Max. P. | Kriterien (ID & Kurzname) | Fragen | REGEL | KI+REGEL | KI | MENSCH | Besonderheit / Regeltyp |
+|---|---:|---|---:|---:|---:|---:|---:|---|
+| **1 · Themenerfassung und Strukturierung** | **20** | `1.1` Problemstellung & Zielsetzung (8) · `1.2` Erfassung des Themas (7) · `1.3` Gliederung (8) · `1.4` Aktualität & Praxisrelevanz (6) | **29** | 3 | 3 | 22 | 1 | Alle `standard` (bester Pilotblock) |
+| **2 · Themenbearbeitung** | **40** | `2.1` Begriffe & Terminologie (7) · `2.2` Untersuchungsmethodik (7) · `2.3` Schlüssige Umsetzung & Argumentation (8) · `2.4` Analyse vorgefundener Lösungsmuster (8) · **`2.5` Eigenständige Ansätze (7)** · `2.6` Kritische Reflexion & Ausblick (7) | **44** | 0 | 1 | 36 | 7 | **`2.5` komplett `nur_befunde` (strikt menschliche Bewertung)** |
+| **3 · Quellenauswahl und Quellenauswertung** | **30** | `3.1` Wissenschaftliche Quellen (7) · `3.2` Praxisnahe Informationen (7) · `3.3` Kritische Distanz (7) | **21** | 2 | 6 | 11 | 2 | Alle `standard` |
+| **4 · Formale Aspekte** | **10** | `4.1` Äußere Form (7) · `4.2` Verzeichnisse (7) · `4.3` Sprache & Stil (5) · **`4.4` Umfang (5)** · `4.5` Zitiertechnik (8) | **32** | 15 | 8 | 6 | 3 | **`4.4` eigene Umfangsregel** (Toleranz + `4.4-M1`); `4.5-M1` externes Plagiats-Tool |
+| **Gesamt** | **100** | **18 Kriterien (unveränderliche IDs `1.1`–`4.5`)** | **126** | **20** | **18** | **75** | **13** | `PA1`/`PA2`/`BA`-Steuerung über `V`-Präfix im YAML |
 
-`sub_checks` enthält getrennte Befunde zu KI-Erklärung, deutscher Zusammenfassung,
-englischem Abstract, Matrikelnummer auf dem Deckblatt und gewählten Preset-Optionen.
-Sie erzeugen keine weiteren Fragen, Coverage-Zeilen oder Standardregel-Eingaben.
-Ein fehlender Suchtreffer beweist keine Abwesenheit; Extraktionswarnungen sperren
-auch diese Teilprüfungen und alle Modell-/LanguageTool-Aufrufe.
+**Die 13 unveränderlichen `MENSCH`-Fragen (Gutachter-Checkliste, keine KI-Antworten):**
 
-D08 ändert die allgemeine Einheitlichkeitsprüfung 4.5-K2 nicht: Sie zählt weiterhin
-normal. Nur der zusätzliche Sollvergleich „Harvard ohne Fußnoten“ ist `preset_only`
-mit Relevanz LOW. Die übrigen `!`-Deltas behalten ihr methodisches Modul.
-Kurze Delta-Hinweise in eigener Formulierung stehen als Prompt-Kontext bereit.
+- Block 1: `1.2-M1` (fachlich richtige Themenerfassung / Aufgabenstellung)
+- Block 2: `2.1-M1` (fachliche Korrektheit der Terminologie), `2.2-M1` (fachliche Methodeneignung), `2.3-M1` (logische Schlüssigkeit), `2.4-M1` (fachlich zutreffende Bewertung der Lösungsmuster), `2.5-M1` (tatsächliche Eigenständigkeit), `2.5-M2` (fachliche Tragfähigkeit & Umsetzbarkeit), `2.6-M1` (fachliche Plausibilität des Ausblicks)
+- Block 3: `3.1-M1` (fehlende maßgebliche Standardwerke), `3.3-M1` (inhaltlich korrekte Quellenwiedergabe)
+- Block 4: `4.1-M1` (unterschriebene Selbstständigkeitserklärung), `4.4-M1` (Betreuer-Zustimmung zur Umfangsabweichung), `4.5-M1` (Plagiatsverdacht über Hochschul-Tool, `OF-13`)
 
-Befunde sind `UnifiedFinding` mit `layer="S1"`, den festen Modulen `s1.regel`, `s1.ki`
-oder `s1.ki_regel`, `question_id`, `is_core_question` und `preset_only`. Die neuen Felder
-haben Defaults, bestehende Daten bleiben gültig.
+### 5.2 Aktueller IST-Status, Antwortvertrag & Validierung
 
-## Feature-Flag und Routen
+- **IST-Disposition (`ScientificCatalog`):** Alle 126 unveränderlichen IDs sind im Code verankert (`backend/app/assessments/catalog.py` prüft hart `4 / 18 / 126` sowie `{REGEL: 20, KI+REGEL: 18, KI: 75, MENSCH: 13}`). Aktuell werden **13 Fragen als `HUMAN_REQUIRED`** und **113 Fragen als `BLOCKED_APPROVAL`** geführt (`automatische_aggregation_aktiv: false`). Es gibt noch keinen freigegebenen automatischen 126-Fragen-Executor; die ausführbare Demo verwendet eigene synthetische Beispielprofile.
+- **7-Stufen-Antwortvertrag & Dimensionen:** Jede automatisierte Katalogfrage nutzt die sieben Zustände `FULFILLED`, `PARTIAL`, `NOT_FULFILLED`, `CONTRADICTORY`, `UNCLEAR`, `NOT_APPLICABLE`, `NOT_VERIFIABLE` sowie eine der drei Dimensionen `EXISTENCE`, `QUALITY`, `CONSISTENCY` (Details in [gesamtkonzept.md](gesamtkonzept.md)). Historische `legacy_antworten` dürfen nicht still in alte Ja/Nein-Aggregationen eingehen; im YAML enthaltene Tendenzen, Gewichte, Schwellenwerte, K.o.-Auslöser und Punkteumrechnungen sind deaktivierte Entwürfe und erzeugen keine KI-Note.
+- **Validierungs-CLI ([validate_katalog.py](../Prüffragen/validate_katalog.py)):** Prüft die YAML-Struktur und führt — ausschließlich bei tatsächlich lokal vorliegendem Original-PDF — einen Abgleich gegen den DHBW-Gutachtenbogen aus:
 
-| Schalter / Route | Verhalten |
-|---|---|
-| `ENABLE_S1_EXECUTOR` (Default `false`) | Ohne Flag liefert `ScientificCatalog.coverage()` unverändert 13 HUMAN_REQUIRED und 113 BLOCKED_APPROVAL. |
-| `GET /{id}/s1-results` | Ruft zuerst `released()` auf (409 bis zur Freigabe), danach das Flag (403 `S1_EXECUTOR_DISABLED`). Das Ergebnis wird je Fall berechnet und zwischengespeichert; additive Felder `sub_checks`, `model_calls` und `model_call_attempts`. |
-| `GET /{id}/human-questions` | Nur Fall-ACL, kein `released()`, weil kein generierter Inhalt. |
-| `ENABLE_S1_HUMAN_PRECHECK` (Default `false`, wirkt nur mit `ENABLE_S1_EXECUTOR`) | `s1-results` enthält zusätzlich `human_prechecks`: je MENSCH-Frage (außer 4.4-M1) ein Hinweis mit lokalisierter Textstelle. Kein Urteil, kein `QuestionResult`, keine Aufnahme in Coverage oder Standardregel. Die Frage bleibt `HUMAN_REQUIRED`. |
+```powershell
+python Prüffragen/validate_katalog.py Prüffragen/thesishounds_kriterienkatalog.yaml <Original-Gutachtenbogen.pdf>
+```
 
-Eine echte KI-Antwort auf die 13 MENSCH-Fragen gibt es bewusst nicht. Sie bräuchte eine
-freigegebene Katalogänderung (OF-09), die Verteilung 20/19/74/13 und der Test auf 13
-`HUMAN_REQUIRED` würden sich ändern.
+Ohne das Original-PDF wird kein erfolgreicher Bogenabgleich behauptet. Automatisierte Vertragstests (`tests/unit/test_institutional_rules.py`, `tests/security/test_academic_privacy.py`, `CAT-01` / `CAT-02`) sichern Identität, Frageanzahl, Methodenverteilung, Arbeitstypen und Sperrzustände ab (siehe [status_und_validierung.md](status_und_validierung.md)).
 
-Die Berechnung läuft heute nach der Freigabe aus dem unveränderten Dokument, nicht im
-unabhängigen KI-Zweig. Sie liest keine menschlichen Eingaben, daher bleibt die
-Unabhängigkeit gewahrt. TODO(P3/P4): Modellroute für S1 festlegen, derzeit Rolle
-`synthesis` (Modell `agents.synthesis_model`).
+### 5.3 Palleduhn-v0.2.0-Roadmap (Gesamtkonzept v1.3 · `SCRUM-20` / `SCRUM-32`)
 
-Die Bündelung benötigt etwa 15 bis 18 Aufrufversuche für die automatischen Fragen;
-`model_call_attempts` zählt diese Versuche, `model_calls` die vom Gateway tatsächlich
-zugelassenen Frageaufrufe (ohne optionale menschliche Vorprüfung und Fachbegrifffilter).
-S1 teilt sich das Fallbudget mit dem bisherigen KI-Lauf. Dessen Restbudget kann
-weitere Aufrufe sperren (429 → SERVICE_DISABLED/NOT_VERIFIABLE). Eine Budget- oder
-Orchestrierungsfreigabe steht aus; Limits werden nicht automatisch erhöht.
+Im Zielbild ([gesamtkonzept.md](gesamtkonzept.md)) wird der Katalog nach offizieller Bereitstellung und Freigabe um das kuratierte **Palleduhn-2026-Overlay (Option B)** erweitert:
 
-`ENABLE_LOCAL_LANGUAGE_TOOL` bleibt getrennt und ebenfalls aus. LanguageTool läuft
-lokal (`http://127.0.0.1:8081/v2/check`) und nur für PUBLIC-Dokumente. Die Fehlerquote je
-Seite zählt ausschließlich abgegrenzte Textteilseiten mit mindestens 500 Zeichen,
-ohne Zitate und Fachbegriffe. Ein Modell darf nur bereits markierte Zeichenfolgen als
-Fachbegriff streichen. Betrieb: [lokale Infrastruktur](research/local_scientific_infrastructure.md);
-die Server-Doku beschreibt den lokalen Java-Server (<https://dev.languagetool.org/http-server>).
-Vorblätter, Verzeichnisse und Anhänge gehören nicht zur Seitenbasis. Fehlen belastbare
-Grenzen oder ist die Extraktion unvollständig, wird keine Quote berechnet. Die
-Seitenzählung ist weiterhin eine Textheuristik; OF-07 sowie die Kalibrierung der
-Fehlergrenzen und Fehlerraten nach OF-11/OF-14 brauchen fachliche Bestätigung.
+- **`„!“`-Pflichtregeln** ergänzen deterministische `REGEL`- und hybride `KI+REGEL`-Prüfungen (u. a. Textteil-Definition, Deckblatt-/Layoutvorgaben, 2026er Pflichtteile, Quellen-Negativliste, Verbot akademischer Titel im Literaturverzeichnis, Ich/Wir-Filter).
+- **Stilhinweise** werden als nicht-wertende `LOW`-Formhinweise eingebunden; optionale **`„?“`-Regeln** werden ausschließlich über das vom Gutachter gewählte `supervisor_preset` (Default `Neutral`) aktiviert und als `Preset-Abweichung` getrennt ausgewiesen.
+- **Harte Compliance-Grenze (`SCRUM-32`):** Das Original-PDF der Palleduhn-Richtlinie wird niemals im Git-Repository gespeichert und nicht per Volltext-RAG indiziert. Nach Einpflege der Palleduhn-Deltas sind Neuzählung und vollständige Revalidierung mit `validate_katalog.py` erforderlich.
 
-## Standardregel
+Sämtliche offenen Katalog- und Palleduhn-Entscheidungen (**`OF-01` bis `OF-14`**, **`E1` bis `E6`**, **`SCRUM-20`/`32`**) sowie die zugehörigen Stakeholder-Freigaben sind zentral in [entscheidungen_und_offene_fragen.md](entscheidungen_und_offene_fragen.md) dokumentiert.
 
-`backend/app/assessments/standard_rule.py` ist reines Python ohne I/O und rechnet nur auf
-Antworten, die Gate 1 bzw. 2b bestanden haben (`QuestionInput.gate_passed`).
+---
 
-- Stufe je Kriterium nach `regel_standard`. Unklare Antworten werden einmal als ja und einmal
-  als nein gezählt (G3). Ergebnis ist ein Wert, eine Spanne oder „offen“.
-- K.o. je Kriterium (nur bei sicherem „nein“ in beiden Läufen), G8 je Block als
-  „Kandidat extremer Mangel“ (nie automatische Ablehnung).
-- Sonderregeln: 2.5 nur Befunde, 4.4 eigene Stufenregel mit Zustimmung (4.4-M1) als
-  menschlicher Eingabe.
-- Nachvollziehbar je Kriterium: gezählte Kern- und Exzellenz-IDs, ausgeschlossene IDs,
-  unklare IDs, K.o.-Bedingung, `rule_version` (`standard-rule.v1`).
-- `show_tendency` (Default `False`, TODO(OF-10)) blendet Tendenzen aus. `enable_points`
-  (Default `False`) löst bei `True` einen Fehler aus; Punkte sind nicht freigegeben (TODO(OF-01)).
-- Der Validator importiert `standard_level`, `level_range` und `scope_level` aus diesem Modul,
-  Validator (S11 bis S14) und Laufzeit rechnen also mit denselben Funktionen
-  (`test_validator_and_runtime_use_the_same_functions`).
-- Palleduhn-Stilhinweise (`stilhinweis: true` in `palleduhn_deltas`) und Preset-Abweichungen
-  (`preset_only`) werden über `evaluate(style_hints=..., preset_only=...)` ausgeschlossen
-  (`excluded`: `STYLE_HINT`, `PRESET_ONLY`) und nie gezählt.
-- Nachrechnen in 30 Sekunden: jedes Kriterium nennt `k_n`, `k_yes_min`/`k_yes_max` (unklar als
-  nein bzw. ja), dasselbe für E, die Stufen beider Läufe (`level_if_unclear_no`/`_yes`), `form`
-  (`stufe`, `spanne`, `offen`, `keine`), die IDs (`yes_ids`, `no_ids`, `unclear_ids`, `excluded`),
-  `rule_version`, `catalog_version` und eine Zeile `summary`, z. B.
-  `1.1 (standard): K 3/3, E 1-2/5, K.o. no -> o bis +`. Rechnung: K = 3/3 = 1; E = 1/5 = 0,2
-  (unklar als nein) ergibt `o`, E = 2/5 = 0,4 (unklar als ja) ergibt `+`; Spanne `o bis +`.
+## 6. Weiterführende kanonische Dokumente
 
-## Offene Punkte und Defaults
-
-| ID | Stand im Code |
-|---|---|
-| W1 | Sieben Zustände im Code, Abbildung auf fünf Werte (`to_five_values`). Nur ja, nein und nicht anwendbar entscheiden; PARTIAL, CONTRADICTORY, UNCLEAR und NOT_VERIFIABLE zählen als unklar (`# TODO(W1)`). |
-| W2 | D01–D09 und getrennte Unterprüfungen; 126 IDs unverändert, Quelle und Kapitelverweise offen. |
-| W3 | 4.3-E2 ist KI+REGEL. Der Handler zählt ich, wir und man außerhalb von Zitaten: höchstens eine Perspektive gilt als erfüllt, mehrere bleiben UNCLEAR, weil ein begründeter Wechsel nicht zählbar ist. |
-| W6 | Ohne Layoutdaten NOT_VERIFIABLE (LAYOUT_DATA_UNAVAILABLE). |
-| W8 | `question_id`, `is_core_question`, `preset_only` am `UnifiedFinding` (`# TODO(W8)`). |
-| OF-01 bis OF-14 | Unverändert offen, nur konfigurierbar. |
-
-In diesem Repository sind W1 bis W15 (außer W01 bis W08 der Brainstorming-Nachverfolgung mit
-anderer Bedeutung), E1 bis E6, SCRUM-20 und SCRUM-32 nicht definiert. Das 6-Kriterien-Limit
-(W15) steht an fünf Stellen im Code und bleibt unberührt, Details in
-[Entscheidungen M0](entscheidungen_und_offene_fragen.md). Offen sind außerdem die Quelle für
-Palleduhn-Kapitelverweise und E3 (Wer wählt das Preset?). Die Umlaute in den drei DS-Profilen
-sind korrigiert. Die Umstellung der
-Fakultätsrichtlinie-5.0-Regeln auf Palleduhn/DS ist noch nicht erfolgt, weil sie die
-Institutionsprofile betrifft und die Quelle fehlt.
+- Gesamtkonzept v1.3 (SOLL, G1–G12, IST-vs.-SOLL-Abgleich): [gesamtkonzept.md](gesamtkonzept.md) · [gesamtkonzept_workflow.html](gesamtkonzept_workflow.html)
+- Technische Verträge, `AcademicContext` & Katalog-Integration: [architektur_und_vertraege.md](architektur_und_vertraege.md)
+- Alle offenen Fragen (`OF-01..14`, `E1..E6`), ADRs & Freigabe-Blocker: [entscheidungen_und_offene_fragen.md](entscheidungen_und_offene_fragen.md)
+- IST-Status, Validierung & Traceability (`CAT-01`/`CAT-02`): [status_und_validierung.md](status_und_validierung.md)
+- Datenschutz, Sperrvermerk & Quellenklassifikation: [sicherheit_und_datenschutz.md](sicherheit_und_datenschutz.md)
+- Master-Index: [README.md](README.md)

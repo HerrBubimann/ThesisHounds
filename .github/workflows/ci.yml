@@ -1,6 +1,6 @@
 # ThesisHounds CI. The job `thesishounds-ci-gate` is the single required status check for main.
 # Only source code, locked dependencies and synthetic test data are processed here:
-# no real theses, no secrets, no external LLM calls, no GPU. See docs/ci-cd.md.
+# no real theses, no secrets, no external LLM calls, no GPU. See docs/entwicklung_und_ci.md.
 name: CI
 
 on:

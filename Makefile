@@ -23,7 +23,7 @@ format:
 	$(PYTHON) -m ruff check --fix .
 	$(PYTHON) -m ruff format .
 
-# DHBW HPC cluster (docs/infrastructure/hpc.md). Example:
+# DHBW HPC cluster (docs/setup_und_betrieb.md#dhbw-hpc-cluster-batch-workflow). Example:
 #   make hpc-run GPU=a100 TIME=02:00:00 CMD="python my_benchmark.py"
 GPU ?= none
 TIME ?= 01:00:00
