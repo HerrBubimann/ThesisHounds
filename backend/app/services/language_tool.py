@@ -41,6 +41,40 @@ def python_offset(text, units):
 
 
 QUOTED = re.compile(r'„[^“\n]{1,2000}“|“[^”\n]{1,2000}”|"[^"\n]{1,2000}"')
+CODE_OR_FORMULA = re.compile(
+    r"```[\s\S]{0,4000}?```|`[^`\n]{1,500}`|\$\$[\s\S]{0,1000}?\$\$|\$[^$\n]{1,300}\$"
+)
+# Catalog 4.3-K1/E1: count spelling, grammar and punctuation categories only (no style/typography).
+COUNTED_CATEGORIES = frozenset(
+    {
+        "TYPOS",
+        "GRAMMAR",
+        "PUNCTUATION",
+        "CASING",
+        "COMPOUNDING",
+        "CONFUSED_WORDS",
+        "RECHTSCHREIBUNG",
+        "GRAMMATIK",
+        "ZEICHENSETZUNG",
+        "GROSS_KLEINSCHREIBUNG",
+    }
+)
+EXCLUDED_ISSUE_TYPES = frozenset({"style", "locale-violation", "register", "non-conformance"})
+
+
+def is_counted_match(match: dict) -> bool:
+    """True if a LanguageTool match belongs to spelling, grammar or punctuation."""
+    rule = match.get("rule")
+    if not isinstance(rule, dict):
+        return True
+    category = rule.get("category")
+    category_id = category.get("id") if isinstance(category, dict) else None
+    if isinstance(category_id, str) and category_id.strip():
+        return category_id.strip().upper() in COUNTED_CATEGORIES
+    issue_type = rule.get("issueType")
+    if isinstance(issue_type, str) and issue_type.strip():
+        return issue_type.strip().lower() not in EXCLUDED_ISSUE_TYPES
+    return True
 
 
 async def post_check(client, text, language):
@@ -91,6 +125,8 @@ class LocalLanguageTool:
             "pages_total": 0,
             "pages_checked": 0,
             "complete": False,
+            "counted_categories": sorted(COUNTED_CATEGORIES),
+            "skipped_style_matches": 0,
             "text_part_definition": "ALL_PAGES_WITH_TEXT",
             "automatic_grade_effect": False,
             "model_inference": False,
@@ -118,16 +154,23 @@ class LocalLanguageTool:
                 for page, text in selected:
                     if len(text) > 15000:
                         text, truncated = text[:15000], True
-                    quoted = [m.span() for m in QUOTED.finditer(text)]
+                    skipped_spans = [m.span() for m in QUOTED.finditer(text)] + [
+                        m.span() for m in CODE_OR_FORMULA.finditer(text)
+                    ]
                     count = 0
                     for match in await post_check(client, text, language):
                         offset, length = match["offset"], match["length"]
                         if type(offset) is not int or type(length) is not int or length <= 0:
                             raise ValueError("LANGUAGE_TOOL_OFFSET_DENIED")
+                        if not is_counted_match(match):
+                            result["skipped_style_matches"] += 1
+                            continue
                         start = python_offset(text, offset)
                         end = python_offset(text, offset + length)
                         quote = text[start:end]
-                        if quote in terminology or any(a <= start and end <= b for a, b in quoted):
+                        if quote in terminology or any(
+                            a <= start and end <= b for a, b in skipped_spans
+                        ):
                             continue
                         count += 1
                         if quote in result["quote_counts"] or len(result["quote_counts"]) < 2000:

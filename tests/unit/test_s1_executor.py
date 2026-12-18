@@ -387,6 +387,60 @@ def test_language_tool_stays_off_for_private_documents_and_when_disabled():
     assert off["4.3-K1"].not_verifiable_reason == "SERVICE_DISABLED"
 
 
+def test_language_tool_counts_only_spelling_grammar_punctuation_and_skips_code():
+    def handler(request):
+        matches = [
+            {
+                "offset": 0,
+                "length": 4,
+                "message": "Typo",
+                "rule": {"id": "GERMAN_SPELLER_RULE", "category": {"id": "TYPOS"}},
+            },
+            {
+                "offset": 5,
+                "length": 4,
+                "message": "Style hint",
+                "rule": {"id": "STYLE_WORD", "category": {"id": "STYLE"}},
+            },
+            {
+                "offset": 10,
+                "length": 4,
+                "message": "Typography hint",
+                "rule": {"id": "TYPO_RULE", "category": {"id": "TYPOGRAPHY"}},
+            },
+            {
+                "offset": 16,
+                "length": 7,
+                "message": "Inside inline code",
+                "rule": {"id": "GERMAN_SPELLER_RULE", "category": {"id": "TYPOS"}},
+            },
+        ]
+        return httpx.Response(200, json={"matches": matches})
+
+    tool = LocalLanguageTool(enabled=True, transport=httpx.MockTransport(handler))
+    page_text = "Fehl wort test `foo_bar` " + PROSE * 4
+    result = asyncio.run(tool.check_pages({1: page_text}, classification="PUBLIC"))
+    assert result["status"] == "COMPLETED_PAGE_CHECK"
+    assert result["pages"][1] == 1  # only the TYPOS match outside inline code counts
+    assert result["skipped_style_matches"] == 2
+    assert "TYPOS" in result["counted_categories"] and "GRAMMAR" in result["counted_categories"]
+
+
+def test_language_tool_partial_sample_stays_unclear_with_scope_note():
+    tool = language_tool(2)
+    # Force an incomplete sample by setting a page above the 15,000-char cap.
+    pages = thesis(**{f"p{FIRST}": "1 Einleitung\n" + ("Beispielsatz im Textteil. " * 700)})
+    res = run(
+        S1Executor(catalog(), language_tool=tool),
+        S1Inputs(pages=pages, extraction_complete=True),
+        classification="PUBLIC",
+    )
+    item = by_id(res)["4.3-K1"]
+    assert item.answer == Answer.UNCLEAR
+    assert "sample only" in item.rationale
+    assert "4.3-K1" in res.measurements
+
+
 # ----------------------------------------------------------------------------- presets and modules
 
 

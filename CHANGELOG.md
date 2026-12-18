@@ -1,8 +1,9 @@
 # Changelog
 
-## 2026-12-18 — Schicht 1: M0-/M2-Abschluss (`W1`–`W15` & Palleduhn-Deltas `D11`–`D15`)
+## 2026-12-18 — Schicht 1: M0–M5 Abschluss (`W1`–`W15`, Deltas `D11`–`D15`, LanguageTool-Kategorien & Doku)
 - M0-Workstream-Entscheidungen (`W1`, `W2`, `W3`, `W6`, `W8`, `W15`, `SCRUM-66`) in `docs/entscheidungen_und_offene_fragen.md` dokumentiert.
 - Katalog `0.3.1-entwurf`: Palleduhn-Deltas um `D11`–`D15` ergänzt (`1.1`, `2.2`, `2.6`, `4.2` sowie `Stil`-Hinweis `D15` auf `4.3-E3` mit Modul `s1.palleduhn_stil`, Relevanz `LOW` und Ausschluss aus Gate 2 und Standardregel), `R4` entsprechend präzisiert, `pruefung: text` für die vier textgeprüften Preset-Optionen nachgezogen und veralteten Hinweis bei `textteil_definition` bereinigt.
+- LanguageTool `4.3` (`language_tool.py`, `s1_executor.py`): `check_pages` zählt nur Rechtschreib-, Grammatik- und Zeichensetzungskategorien (`TYPOS`, `GRAMMAR`, `PUNCTUATION`, `CASING`, `COMPOUNDING`, `CONFUSED_WORDS`) und überspringt Inline-Code und Formeln; `GatewayTermFilter` umfasst explizit auch Eigennamen und Code-Bezeichner. `docs/dhbw_und_katalog.md` um die M3-`NOT_VERIFIABLE`-Übersichtstabelle und den M5-Kalibrierungshinweis (`fehler_je_seite_grenze`, `OF-11`/`OF-14`) ergänzt.
 
 ## 2026-12-18 — Schicht 1: `research_core`-Extraktion (Phase 2.3) & Cockpit-Integration
 - Zentrale Phase-2.3-`research_core`-Extraktion (`backend/app/assessments/s1_research_core.py`): 1 begrenzter LLM-Call über Einleitung + Front-Matter-Abstract (Fallback: erste Seiten, dynamisch auf `model.context_length` begrenzt) mit sofortiger Python-Offset-Verifikation via `find_quote`, Abwurf unverifizierter Zitate und expliziter `MODEL_INTERPRETATION`-Provenienz (`semantic_truth_verified: false`), eingespeist in die S1-Kriterienbatches und additiv in `S1ResultsResponse` (`research_core`); `DemoProvider` liefert im Mock-Modus ehrlich leer.
