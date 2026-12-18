@@ -19,8 +19,8 @@ class BatchRecorder:
         self.calls = []
         self.mode = mode
 
-    async def answer_many(self, questions, pages_by_id):
-        self.calls.append((questions, pages_by_id))
+    async def answer_many(self, questions, pages, context):
+        self.calls.append((questions, pages, context))
         answers = [
             KiBatchItem(question_id=q["id"], result="ja", page=2, quote=TEXT) for q in questions
         ]
@@ -55,12 +55,12 @@ def test_batches_are_per_criterion_bounded_and_preserve_ids_and_handler_versions
     result = execute(recorder)
     assert 15 <= result.model_calls == len(recorder.calls) <= 18
     asked = []
-    for questions, pages_by_id in recorder.calls:
+    for questions, pages, context in recorder.calls:
         assert len({q["criterion_id"] for q in questions}) == 1
         asked += [q["id"] for q in questions]
         assert not any(q["methode"] == "MENSCH" for q in questions)
-        pages = next(iter(pages_by_id.values()))
-        assert sum(map(len, pages.values())) <= 12000
+        assert sum(map(len, pages.values())) <= 12000 + 100
+        assert set(context["question_pages"]) == {q["id"] for q in questions}
     assert len(asked) == len(set(asked))
     assert len(result.results) == 113
     for item in result.results:
@@ -78,7 +78,7 @@ def test_bad_batches_fail_closed_and_omissions_are_unclear(mode):
         assert first.answer == Answer.UNCLEAR
     else:
         assert first.answer == Answer.NOT_VERIFIABLE
-        assert first.not_verifiable_reason == "SERVICE_DISABLED"
+        assert first.not_verifiable_reason == "MODEL_UNAVAILABLE"
     assert not first.evidence_ids
     assert not any(r.question_id == "4.4-M1" for r in result.results)
 
@@ -140,11 +140,11 @@ def test_gateway_batch_schema_hints_and_id_validation(bad):
     adapter = GatewayAnswerer(Gateway(), "model", "synthesis", "PUBLIC", object(), None)
     if bad:
         with pytest.raises(LLMError, match="S1_BATCH_IDS_INVALID"):
-            asyncio.run(adapter.answer_many([question], {"1.1-K1": {2: TEXT}}))
+            asyncio.run(adapter.answer_many([question], {2: TEXT}))
     else:
-        asyncio.run(adapter.answer_many([question], {"1.1-K1": {2: TEXT}}))
+        asyncio.run(adapter.answer_many([question], {2: TEXT}))
     payload = json.loads(calls[0][0][3][1]["content"])
-    assert set(payload) == {"questions", "pages"}
+    assert set(payload) == {"questions", "research_core", "pages"}
     assert payload["questions"][0]["hint"] == "Synthetischer Hinweis"
     assert calls[0][1]["output_type"] is KiBatch
 

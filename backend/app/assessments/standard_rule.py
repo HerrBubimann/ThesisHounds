@@ -94,8 +94,9 @@ class BlockResult:
     block_id: int
     candidate_extreme_defect: bool
     reasons: tuple[str, ...]
-    rated: int
-    at_minimum: int
+    # None while tendencies are hidden: the counts would reveal them (G8 b is then withheld).
+    rated: int | None
+    at_minimum: int | None
 
 
 @dataclass(frozen=True)
@@ -193,10 +194,8 @@ def _ko_hit(
     if measure := _MEASURE.fullmatch(condition):
         value, factor, name = measure.group(1), int(measure.group(2)), measure.group(3)
         limit = params.get(name)
-        if limit is None:
-            return variant == "nein"  # open parameter: unknown, worst case only in the "no" run
-        if measures.get(value) is None:
-            return variant == "nein"
+        if limit is None or measures.get(value) is None:
+            return False  # M10: not measurable is no K.o.; the criterion carries a note instead
         return measures[value] > factor * limit
     terms = _NEIN.findall(condition)
     if not terms or _NEIN.sub("", condition).replace("UND", "").strip():
@@ -250,6 +249,11 @@ def _evaluate_criterion(
     condition = criterion["ko"]["bedingung"]
     ko_by_variant = {v: _ko_hit(condition, votes, measures, params, v) for v in ("ja", "nein")}
     notes: list[str] = []
+    if measure := _MEASURE.fullmatch(condition):
+        if params.get(measure.group(3)) is None:
+            notes.append(f"K.o. not measurable: parameter {measure.group(3)} is open")
+        elif measures.get(measure.group(1)) is None:
+            notes.append(f"K.o. not measurable: no measurement for {measure.group(1)}")
 
     def share(ids, *, unclear_as_yes):
         return sum(
@@ -381,7 +385,10 @@ def _scope_levels(votes, deviation, params, consent, notes):
 # ----------------------------------------------------------------------------- blocks and report
 
 
-def _blocks(criteria: tuple[CriterionResult, ...]) -> tuple[BlockResult, ...]:
+def _blocks(
+    criteria: tuple[CriterionResult, ...], *, show_tendency: bool
+) -> tuple[BlockResult, ...]:
+    """G8 block candidates. G8 b depends on tendencies and is withheld while they are hidden."""
     blocks = []
     for block_id in sorted({c.block_id for c in criteria}):
         members = [c for c in criteria if c.block_id == block_id]
@@ -391,10 +398,16 @@ def _blocks(criteria: tuple[CriterionResult, ...]) -> tuple[BlockResult, ...]:
         if any(c.ko_certain for c in members):  # G8 a: only if certain in both runs
             ids = ", ".join(c.criterion_id for c in members if c.ko_certain)
             reasons.append(f"K.o. met: {ids}")
-        if rated and 2 * len(at_minimum) >= len(rated):  # G8 b (proposal, OF-04)
+        if show_tendency and rated and 2 * len(at_minimum) >= len(rated):  # G8 b (OF-04)
             reasons.append(f"At least half of the rated criteria are '--' ({len(at_minimum)})")
         blocks.append(
-            BlockResult(block_id, bool(reasons), tuple(reasons), len(rated), len(at_minimum))
+            BlockResult(
+                block_id,
+                bool(reasons),
+                tuple(reasons),
+                len(rated) if show_tendency else None,
+                len(at_minimum) if show_tendency else None,
+            )
         )
     return tuple(blocks)
 
@@ -435,7 +448,7 @@ def evaluate(
         for block in catalog["bloecke"]
         for c in block["kriterien"]
     )
-    blocks = _blocks(criteria)  # computed on the real values, independent of the display switch
+    blocks = _blocks(criteria, show_tendency=config.show_tendency)
     if not config.show_tendency:
         criteria = tuple(
             replace(

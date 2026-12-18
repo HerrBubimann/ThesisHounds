@@ -248,6 +248,7 @@ class AssessmentWorkflow:
             classification=combine("PUBLIC", profile.data_classification),
             budget=CallBudget(self.config.limits.max_model_calls, self.config.limits.max_tokens),
             document=document,
+            supervisor_preset=request.supervisor_preset,
         )
         try:
             record.academic_context = self.academic_contexts.resolve(
@@ -531,6 +532,7 @@ class AssessmentWorkflow:
                     "review": record.scientific_review,
                 }
             )
+            await self._run_s1(record, document)
             transition_ai(record, AIReviewState.COMPLETED)
             record.ai_snapshot = review_snapshot(
                 record, "AI_INDEPENDENT_REVIEW", [f.model_dump() for f in record.ai]
@@ -588,62 +590,85 @@ class AssessmentWorkflow:
             "ai_answer_allowed": False,
         }
 
-    async def s1_results(self, assessment_id: str) -> dict:
-        """Layer-1 question results. Generated content: released() first, then the flag."""
-        record = self.released(assessment_id)
+    async def _run_s1(self, record: Assessment, document) -> None:
+        """Layer 1 inside the independent AI review (B4), once, with its own call budget.
+
+        Only the document and the case preset enter; no human input. A failure marks S1 as
+        FAILED and never fails the independent review itself.
+        """
         if not self.settings.enable_s1_executor:
-            raise LLMError(403, "S1_EXECUTOR_DISABLED")
-        document = record.document
-        if not record.s1_results:
-            label = InformationLabel(
-                document.classification, document.analysis_id, frozenset({document.document_id})
-            )
-            model = self.config.agents.synthesis_model
-            adapter = (
-                self.gateway,
-                model,
-                "synthesis",
-                document.classification,
-                record.budget,
-                label,
-            )
-            executor = S1Executor(
-                self.scientific_catalog,
-                answerer=GatewayAnswerer(*adapter),
-                language_tool=self.academic.language_tool,
-                term_filter=GatewayTermFilter(*adapter),
-                model_id=model,
-            )
-            inputs = S1Inputs(
-                pages=dict(document.pages),
-                extraction_warnings=list(document.extraction_warnings),
-                extraction_complete=document.complete,
-                # TODO(P1): supervisor_preset comes from the hash-bound case snapshot.
-                supervisor_preset=getattr(record, "supervisor_preset", "neutral"),
-            )
-            run = await executor.run(
-                record.id,
-                record.profile.work_type,
-                inputs,
-                classification=document.classification,
-                human_precheck=self.settings.enable_s1_human_precheck,
-            )
-            record.s1_results = {
+            record.s1_status = "DISABLED"
+            return
+        limits = self.config.limits
+        model = self.config.agents.s1_model or self.config.agents.synthesis_model
+        label = InformationLabel(
+            document.classification, document.analysis_id, frozenset({document.document_id})
+        )
+        budget = CallBudget(limits.s1_max_model_calls, limits.s1_max_tokens)
+        adapter = (self.gateway, model, "synthesis", document.classification, budget, label)
+        executor = S1Executor(
+            self.scientific_catalog,
+            answerer=GatewayAnswerer(*adapter),
+            language_tool=self.academic.language_tool,
+            term_filter=GatewayTermFilter(*adapter),
+            model_id=model,
+        )
+        inputs = S1Inputs(
+            pages=dict(document.pages),
+            extraction_warnings=list(document.extraction_warnings),
+            extraction_complete=document.complete,
+            supervisor_preset=record.supervisor_preset,
+        )
+        try:
+            async with asyncio.timeout(limits.agent_timeout_seconds):
+                run = await executor.run(
+                    record.id,
+                    record.profile.work_type,
+                    inputs,
+                    classification=document.classification,
+                )
+            results = {
                 "work_type": run.work_type,
                 "catalog_version": run.catalog_version,
+                "supervisor_preset": record.supervisor_preset,
+                "model_id": model,
                 "question_coverage": self.scientific_catalog.coverage(run.work_type, run.results),
                 "findings": [f.model_dump(mode="json") for f in run.findings],
-                "human_prechecks": [f.model_dump(mode="json") for f in run.human_prechecks],
                 "sub_checks": [f.model_dump(mode="json") for f in run.sub_checks],
+                "gate_routes": dict(run.gate_routes),
+                "notes": list(run.notes),
                 "model_calls": run.model_calls,
                 "model_call_attempts": run.model_call_attempts,
+                "budget": {
+                    "max_model_calls": limits.s1_max_model_calls,
+                    "max_tokens": limits.s1_max_tokens,
+                    "status": "PROVISIONAL_UNTIL_SCRUM_21",
+                },
                 "measurements": run.measurements,
-                "standard_rule_status": "REQUIRES_GATE_1_2B",
+                "standard_rule_status": "REQUIRES_GATE_2",
                 "catalog_status": "DRAFT_APPROVAL_REQUIRED",
                 "automatic_grade_effect": False,
                 "classification": record.classification,
             }
-        return deepcopy(record.s1_results)
+        except (TimeoutError, LLMError, ValueError, KeyError, TypeError, OSError) as exc:
+            record.s1_results, record.s1_status = {}, "FAILED"
+            self.event(record, "S1_FAILED", failure=review_failure(exc))
+            return
+        record.s1_results, record.s1_status = results, "COMPLETED"
+        record.provenance_snapshot["s1_results_sha256"] = content_digest(results)
+        self.event(record, "S1_COMPLETED")
+
+    def s1_results(self, assessment_id: str) -> dict:
+        """Layer-1 results stored by the independent review. Read-only (M2): released() first."""
+        record = self.released(assessment_id)
+        if not self.settings.enable_s1_executor:
+            raise LLMError(403, "S1_EXECUTOR_DISABLED")
+        if record.s1_status != "COMPLETED" or not record.s1_results:
+            raise LLMError(409, "S1_RESULTS_UNAVAILABLE")
+        return {
+            **deepcopy(record.s1_results),
+            "s1_results_sha256": record.provenance_snapshot.get("s1_results_sha256"),
+        }
 
     def release_ai(self, assessment_id: str) -> dict:
         self.access.require(assessment_id, "review")

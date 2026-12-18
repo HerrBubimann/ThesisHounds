@@ -2,14 +2,14 @@
 
 Every registered handler carries its own ``rule_version``. A question without a handler answers
 honestly with NOT_VERIFIABLE and a fixed reason (``NO_HANDLER``, ``LAYOUT_DATA_UNAVAILABLE`` or
-``OPEN_PARAMETER``). Handlers produce FULFILLED, PARTIAL, UNCLEAR or NOT_VERIFIABLE only. A negative
-answer needs an approved rule and threshold; failed searches or measured deviations stay UNCLEAR
-(TODO(OF-14): enable NOT_FULFILLED for approved rules). Locators name located spans;
-a quote match establishes location only. TODO(P1): map them to evidence-graph span ids.
+``OPEN_PARAMETER``). A handler returns NOT_FULFILLED only through ``violated``: located evidence
+or a complete measurement shows the defect, with search scope, reason and rule version (B1).
+A failed search stays UNCLEAR. Locators name located spans; a match establishes location only.
+TODO(P1): map locators to evidence-graph span ids.
 """
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 
 from app.assessments.contracts import Answer
@@ -26,7 +26,6 @@ from app.assessments.s1_doc_handlers import (
     handle_figure_table_lists,
     handle_list_entries,
     handle_mentions_have_entries,
-    handle_scientific_share,
     handle_section_length,
     handle_textteil_defined,
 )
@@ -38,10 +37,28 @@ from app.assessments.s1_handler_types import (
     absent,
     locator,
     unverifiable,
+    violated,
 )
 from app.assessments.s1_inputs import NotVerifiableReason, S1Inputs
+from app.assessments.s1_source_handlers import (
+    handle_journal_article,
+    handle_page_references,
+    handle_recent_sources,
+    handle_sample_share,
+    handle_scientific_share,
+    handle_single_work_share,
+    handle_source_count,
+    handle_source_types,
+)
+from app.assessments.s1_text_handlers import (
+    handle_abbreviations,
+    handle_figure_sources,
+    handle_literal_quotes,
+    handle_main_part_share,
+    handle_perspective,
+    handle_subsections,
+)
 from app.knowledge.formal import HEADINGS
-from app.services.language_tool import QUOTED
 
 __all__ = [
     "HANDLER_VERSION",
@@ -60,20 +77,47 @@ __all__ = [
     "unverifiable",
 ]
 
-HANDLER_VERSION = "s1-handlers.v1"
+HANDLER_VERSION = "s1-handlers.v2"
+DEFAULT_TERM_SHARE = 0.3
+_TERM = re.compile(r"^[\w][\w.+#/-]{1,40}$")
 
 
 # ----------------------------------------------------------------------------- language (4.3)
 
 
+def bounded_terms(counts: dict[str, int], proposed, max_share: float) -> tuple[set[str], str]:
+    """Accept the model's technical terms only within limits (H8).
+
+    A term must be one flagged single word. If the accepted terms would remove more than
+    ``max_share`` of all flagged findings, the whole proposal is dropped: the model (or a prompt
+    injection in the text) cannot push the error rate towards zero.
+    """
+    terms = {t for t in proposed if t in counts and _TERM.match(t)}
+    rejected = len(set(proposed) - terms)
+    total = sum(counts.values())
+    removed = sum(counts[t] for t in terms)
+    if total and removed / total > max_share:
+        return set(), (
+            f"term filter dropped: it would remove {removed} of {total} findings "
+            f"(limit {max_share:.0%})"
+        )
+    note = f"{rejected} proposed terms rejected (not a flagged single word)" if rejected else ""
+    return terms, note
+
+
 async def measure_language(
-    inputs: S1Inputs, tool, *, classification: str, term_filter: TermFilter | None = None
+    inputs: S1Inputs,
+    tool,
+    *,
+    classification: str,
+    term_filter: TermFilter | None = None,
+    max_term_share: float = DEFAULT_TERM_SHARE,
 ) -> LanguageStats:
     """Errors per page via the local LanguageTool. An LLM may only drop flagged technical terms.
 
-    The filter sees only quotes that LanguageTool flagged and may only return a subset of them,
-    so it can never invent or add findings. It can only lower the error rate; the number of
-    filtered findings is reported.
+    The filter sees only quotes that LanguageTool flagged and may only return a bounded subset of
+    them (``bounded_terms``), so it can never invent findings or empty the count. The filtered
+    terms are reported with the result.
     """
     if not inputs.extraction_complete:
         return LanguageStats(status="EXTRACTION_UNRELIABLE")
@@ -88,8 +132,9 @@ async def measure_language(
     counts: dict[str, int] = raw["quote_counts"]
     errors_raw = sum(raw["pages"].values())
     terms: set[str] = set()
+    note = ""
     if term_filter and counts:
-        terms = set(await term_filter(sorted(counts))) & set(counts)
+        terms, note = bounded_terms(counts, set(await term_filter(sorted(counts))), max_term_share)
     filtered = sum(counts[q] for q in terms)
     spans = tuple(locator(p, *ranges[p]) for p in sorted(raw["pages"])[:50])
     return LanguageStats(
@@ -101,6 +146,8 @@ async def measure_language(
         pages_total=raw["pages_total"],
         complete=raw["complete"],
         evidence_ids=spans,
+        filtered_terms=tuple(sorted(terms))[:50],
+        filter_note=note,
     )
 
 
@@ -123,65 +170,45 @@ def _language(factor: float):
             return unverifiable(NotVerifiableReason.EXTRACTION_UNRELIABLE, "No text page found")
         text = (
             f"{stats.errors} findings on {stats.pages_checked} of {stats.pages_total} text pages "
-            f"({stats.rate:.2f} per page, {stats.filtered} technical terms filtered)"
+            f"({stats.rate:.2f} per page; {stats.errors_raw} before filtering, "
+            f"{stats.filtered} removed as technical terms: {list(stats.filtered_terms)[:20]})"
         )
-        if stats.complete and stats.rate < limit * factor:
+        if stats.filter_note:
+            text += f"; {stats.filter_note}"
+        scope = ("gesamt",)
+        threshold = float(limit) * factor
+        if not stats.complete:
+            return Outcome(
+                Answer.UNCLEAR,
+                text + "; sample only",
+                stats.evidence_ids,
+                scope,
+                measurement=stats.rate,
+            )
+        if stats.rate < threshold:
             return Outcome(
                 Answer.FULFILLED,
                 text,
-                evidence_ids=stats.evidence_ids,
-                search_scope=("gesamt",),
+                stats.evidence_ids,
+                scope,
                 measurement=stats.rate,
             )
-        # Sample only, or at/above the draft threshold: a negative needs an approved threshold.
-        # TODO(OF-14): thresholds are proposals until calibrated.
-        suffix = "; sample only" if not stats.complete else "; draft threshold reached"
-        return Outcome(
-            Answer.UNCLEAR,
-            text + suffix,
-            evidence_ids=stats.evidence_ids,
-            search_scope=("gesamt",),
-            measurement=stats.rate,
+        return violated(
+            ctx,
+            f"{text}; at or above {threshold:g} per page (draft threshold, OF-11/OF-14)",
+            stats.evidence_ids,
+            scope,
+            "Complete LanguageTool count at or above the threshold",
+            stats.rate,
         )
 
     return handler
 
 
-def handle_perspective(ctx: HandlerContext) -> Outcome:
-    """Count ich/wir/man outside quotations; changes of perspective need human review."""
-    pages = {p: t for p, t in ctx.inputs.pages.items() if len(t.strip()) >= 500}
-    if not pages or not ctx.inputs.extraction_complete:
-        return unverifiable(NotVerifiableReason.EXTRACTION_UNRELIABLE, "No reliable text pages")
-    counts = dict.fromkeys(("ich", "wir", "man"), 0)
-    evidence = []
-    for page, text in sorted(pages.items()):
-        quoted = [m.span() for m in QUOTED.finditer(text)]
-        for match in re.finditer(r"\b(ich|wir|man)\b", text, re.I):
-            if any(a <= match.start() and match.end() <= b for a, b in quoted):
-                continue
-            counts[match.group().lower()] += 1
-            if len(evidence) < 20:
-                evidence.append(locator(page, match.start(), match.end()))
-    if not evidence:
-        page = min(pages)
-        evidence = [locator(page, 0, len(pages[page]))]
-    mixed = sum(n > 0 for n in counts.values()) > 1
-    text = ", ".join(f"{key}={value}" for key, value in counts.items())
-    if mixed:
-        text += "; perspective change requires human review"
-    return Outcome(
-        Answer.UNCLEAR if mixed else Answer.FULFILLED,
-        text,
-        tuple(evidence),
-        ("gesamt",),
-        measurement=float(sum(counts.values())),
-    )
-
-
 # ----------------------------------------------------------------------------- presence, structure
 
 
-def _find(pages: Mapping[int, str], key: str):
+def _find(pages, key: str):
     pattern = re.compile(r"(?im)^(?:#{1,3}\s*)?(?:" + HEADINGS[key] + r")\s*$")
     for page, text in sorted(pages.items()):
         if match := pattern.search(text):
@@ -202,37 +229,9 @@ def handle_contents_and_bibliography(ctx: HandlerContext) -> Outcome:
 
 def handle_declaration(ctx: HandlerContext) -> Outcome:
     if found := _find(ctx.inputs.pages, "declaration"):
-        # Presence of the heading only; signature and validity stay with the human (4.1-K2).
+        # Presence of the heading only; signature and validity stay with the human (4.1-M1).
         return Outcome(Answer.FULFILLED, "Declaration heading located", (found,), ("gesamt",))
     return absent(ctx, ("gesamt",), "Declaration")
-
-
-_HEADING = re.compile(r"(?m)^(\d+(?:\.\d+){0,3})\.?[ \t]+([A-ZÄÖÜ][^\n]{2,90}?)(?:[ \t.]+\d+)?$")
-
-
-def handle_subsections(ctx: HandlerContext) -> Outcome:
-    """1.3-K2: every divided level has at least two subsections (numbering only)."""
-    numbers: dict[str, str] = {}
-    for page, text in sorted(ctx.inputs.pages.items()):
-        for match in _HEADING.finditer(text):
-            numbers.setdefault(match.group(1), locator(page, match.start(), match.end()))
-    if not numbers:
-        return absent(ctx, ("verzeichnisse",), "Numbered headings")
-    children: dict[str, set[str]] = {}
-    for number in numbers:
-        if "." in number:
-            children.setdefault(number.rsplit(".", 1)[0], set()).add(number)
-    single = sorted(parent for parent, kids in children.items() if len(kids) == 1)
-    evidence = tuple(numbers[n] for n in sorted(numbers)[:20])
-    if single:
-        # A violation is a candidate only; a numbering regex is no approved negative rule.
-        return Outcome(
-            Answer.UNCLEAR,
-            f"Candidate: single subsection under {', '.join(single)}",
-            evidence,
-            ("verzeichnisse",),
-        )
-    return Outcome(Answer.FULFILLED, "Every divided level has two or more subsections", evidence)
 
 
 # ----------------------------------------------------------------------------- registry
@@ -247,39 +246,46 @@ class HandlerSpec:
     rule_version: str
 
 
-def _spec(question_id: str, run: Callable[[HandlerContext], Outcome], version: str) -> HandlerSpec:
-    return HandlerSpec(question_id, run, f"s1-rule.{version}.v1")
+def _spec(question_id: str, run, version: str, revision: int = 3) -> HandlerSpec:
+    return HandlerSpec(question_id, run, f"s1-rule.{version}.v{revision}")
 
 
 REGISTRY: dict[str, HandlerSpec] = {
     spec.question_id: spec
     for spec in (
-        _spec("1.3-K2", handle_subsections, "numbering"),
+        _spec("1.3-K2", handle_subsections, "outline"),
         _spec("1.3-E2", handle_chapter_share, "chapter-share"),
+        _spec("1.3-E3", handle_main_part_share, "main-part-share", 1),
         _spec("1.3-E4", handle_section_length, "section-length"),
-        _spec("3.1-K2", handle_scientific_share, "negative-list"),
+        _spec("3.1-K1", handle_source_count, "source-count", 1),
+        _spec("3.1-K2", handle_scientific_share, "scientific-share", 1),
+        _spec("3.1-K3", handle_sample_share, "sample-share", 1),
+        _spec("3.1-V1", handle_journal_article, "journal-article", 1),
+        _spec("3.1-E1", handle_recent_sources, "recent-sources", 1),
+        _spec("3.1-E2", handle_source_types, "source-types", 1),
+        _spec("3.3-E2", handle_single_work_share, "single-work-share", 1),
         _spec("4.1-K1", handle_cover, "cover-fields"),
         _spec("4.1-K2", handle_declaration, "declaration-heading"),
         _spec("4.2-K1", handle_contents_and_bibliography, "headings"),
         _spec("4.2-K3", handle_figure_table_lists, "figure-table-lists"),
         _spec("4.2-E1", handle_list_entries, "list-entries"),
+        _spec("4.2-E2", handle_abbreviations, "abbreviations", 1),
         _spec("4.2-E3", handle_appendix_references, "appendix"),
         _spec("4.2-E4", handle_bibliography_format, "bibliography-order"),
         _spec("4.3-K1", _language(1.0), "language-rate"),
         _spec("4.3-E1", _language(0.5), "language-rate-half"),
-        _spec("4.3-E2", handle_perspective, "perspective"),
+        _spec("4.3-E2", handle_perspective, "first-person", 1),
         _spec("4.4-K1", handle_textteil_defined, "text-part"),
         _spec("4.4-K2", handle_extent_minimum, "extent-min"),
         _spec("4.4-K3", handle_extent_maximum, "extent-max"),
         _spec("4.5-K1", handle_mentions_have_entries, "citation-link"),
         _spec("4.5-K2", handle_citation_consistency, "citation-style"),
+        _spec("4.5-K3", handle_literal_quotes, "literal-quotes", 1),
         _spec("4.5-E1", handle_entries_are_cited, "entries-cited"),
+        _spec("4.5-E2", handle_figure_sources, "figure-sources", 1),
+        _spec("4.5-E3", handle_page_references, "page-references", 1),
     )
 }
-for _qid in ("4.3-K1", "4.3-E1", "4.4-K1", "4.4-K2", "4.4-K3", "1.3-E2", "1.3-E4"):
-    REGISTRY[_qid] = replace(
-        REGISTRY[_qid], rule_version=REGISTRY[_qid].rule_version.replace(".v1", ".v2")
-    )
 # Name kept for callers that only need to know whether a handler exists.
 RULE_HANDLERS: dict[str, Callable[[HandlerContext], Outcome]] = {
     qid: spec.run for qid, spec in REGISTRY.items()

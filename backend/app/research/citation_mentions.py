@@ -1,12 +1,21 @@
-"""Offline citation style presets and consistency measurements for layer 1 (text only).
+"""Offline in-text citation parsing, presets and consistency measurements for layer 1 (text only).
 
 Bibliography entries come from ``extract_citations``; in-text mentions are found here because the
 shared extractor only knows the short ``(Autor 2024)`` form. Nothing here establishes that a source
 supports a claim and nothing contacts a network: a match only links a mention to an entry.
 
-Presets: ``neutral`` checks only that one style is used throughout. ``palleduhn_2026`` expects
-Harvard (author-year) without footnotes. Deviations from a preset are preset-only findings and
-never enter the standard rule.
+Recognised forms (one ``Mention`` per cited work, also inside multiple citations):
+- ``HARVARD``: author-year in parentheses, ``(Müller 2020, S. 5)``,
+  ``(vgl. Meier 2019; Schulz 2021)``
+- ``HARVARD_BRACKET``: the Palleduhn form, ``[Müller (2020), S. 5]``,
+  ``[Meier (2019); Schulz (2021)]``
+- ``NUMERIC``: ``[12]``, ``[3, S. 4]``
+- ``FOOTNOTE``: footnote lines that start with a number and ``Vgl.``/``Ebd.``
+
+Presets: ``neutral`` checks only that one style is used throughout. ``palleduhn_2026`` expects an
+author-year style without footnotes. Deviations from a preset are preset-only findings and never
+enter the standard rule. (Named ``citation_mentions`` to stay apart from the CSL bridge in
+``app.services.citation_style``.)
 """
 
 import re
@@ -18,20 +27,34 @@ from app.research.citations import extract_citations
 from app.security.classification import Classification
 
 HARVARD = "HARVARD"
+HARVARD_BRACKET = "HARVARD_BRACKET"
 NUMERIC = "NUMERIC"
 FOOTNOTE = "FOOTNOTE"
+AUTHOR_YEAR = frozenset({HARVARD, HARVARD_BRACKET})
 
 CITATION_PRESETS: dict[str, dict] = {
     "neutral": {"expected": None, "forbidden": frozenset()},
-    "palleduhn_2026": {"expected": HARVARD, "forbidden": frozenset({FOOTNOTE})},
+    # SCRUM-20 Kap. 9.3.1: author (year) in square brackets with page, no footnotes.
+    "palleduhn_2026": {
+        "expected": frozenset({HARVARD_BRACKET}),
+        "forbidden": frozenset({FOOTNOTE, NUMERIC}),
+    },
 }
 
 _NAME = r"[A-ZÄÖÜ][\wÀ-ž'-]+"
-_HARVARD = re.compile(
-    rf"\((?:vgl\.\s*|siehe\s*)?(?P<author>{_NAME})(?:\s+et al\.|\s+u\.\s?a\.)?"
-    rf"(?:\s*(?:&|und)\s*{_NAME})?,?\s+(?P<year>\d{{4}})[a-z]?"
-    r"(?:,\s*S\.\s*\d+(?:\s*[-–]\s*\d+|\s*ff?\.)?)?\)"
+_PAGE = r"(?:,?\s*(?:S\.|p\.|pp\.)\s*\d+(?:\s*[-–]\s*\d+|\s*ff?\.)?)"
+# One cited work inside a parenthesis or bracket group, e.g. "vgl. Müller et al. 2020, S. 5"
+# or "Müller (2020), S. 5". The year may stand in its own parentheses (Palleduhn form).
+_PART = re.compile(
+    rf"^(?:vgl\.|siehe|s\.|so auch|ähnlich)?\s*(?P<author>{_NAME})"
+    rf"(?:\s+et\s+al\.|\s+u\.\s?a\.)?(?:\s*(?:&|und|/)\s*{_NAME})*"
+    r",?\s*\(?(?P<year>(?:19|20)\d{2})[a-z]?\)?"
+    rf"(?P<page>{_PAGE})?\s*$"
 )
+_GROUPS = {
+    HARVARD: re.compile(r"\((?P<body>[^()\n]{4,300})\)"),
+    HARVARD_BRACKET: re.compile(r"\[(?P<body>[^\[\]\n]{4,300})\]"),
+}
 _NUMERIC = re.compile(r"\[(?P<number>\d{1,3})(?:,\s*S\.\s*\d+)?\]")
 _FOOTNOTE = re.compile(
     r"(?m)^\s*(?P<number>\d{1,3})\s+(?:Vgl\.|Vergleiche|Siehe|Ebd\.|a\. ?a\. ?O\.)"
@@ -50,6 +73,7 @@ class Mention:
     author: str = ""
     year: int | None = None
     number: str = ""
+    has_page: bool = False
 
 
 @dataclass(frozen=True)
@@ -109,6 +133,38 @@ def bibliography_start(pages: Mapping[int, str]) -> tuple[int, int] | None:
     return found
 
 
+def _author_year(text: str, page: int) -> list[Mention]:
+    """Author-year mentions; every work of a multiple citation becomes its own mention."""
+    found: list[Mention] = []
+    taken: list[tuple[int, int]] = []
+    for style in (HARVARD_BRACKET, HARVARD):
+        for group in _GROUPS[style].finditer(text):
+            if any(a <= group.start() < b for a, b in taken):
+                continue  # e.g. the "(2020)" inside "[Müller (2020)]"
+            offset = group.start("body")
+            parts = []
+            for raw in re.finditer(r"[^;]+", group.group("body")):
+                if match := _PART.match(raw.group().strip()):
+                    parts.append((raw, match))
+            if not parts:
+                continue
+            taken.append(group.span())
+            for raw, match in parts:
+                lead = len(raw.group()) - len(raw.group().lstrip())
+                found.append(
+                    Mention(
+                        style,
+                        page,
+                        offset + raw.start() + lead,
+                        offset + raw.start() + lead + len(raw.group().strip()),
+                        author=match.group("author"),
+                        year=int(match.group("year")),
+                        has_page=bool(match.group("page")),
+                    )
+                )
+    return found
+
+
 def mentions(pages: Mapping[int, str]) -> list[Mention]:
     """In-text citations before the bibliography heading, in document order."""
     stop = bibliography_start(pages)
@@ -118,32 +174,29 @@ def mentions(pages: Mapping[int, str]) -> list[Mention]:
             break
         if stop and page == stop[0]:
             text = text[: stop[1]]
-        for match in _HARVARD.finditer(text):
+        found += _author_year(text, page)
+        for match in _NUMERIC.finditer(text):
             found.append(
                 Mention(
-                    HARVARD,
+                    NUMERIC,
                     page,
                     match.start(),
                     match.end(),
-                    author=match.group("author"),
-                    year=int(match.group("year")),
+                    number=match.group("number"),
+                    has_page="S." in match.group(),
                 )
-            )
-        for match in _NUMERIC.finditer(text):
-            found.append(
-                Mention(NUMERIC, page, match.start(), match.end(), number=match.group("number"))
             )
         for match in _FOOTNOTE.finditer(text):
             found.append(
                 Mention(FOOTNOTE, page, match.start(), match.end(), number=match.group("number"))
             )
-    return found
+    return sorted(found, key=lambda m: (m.page, m.start))
 
 
 def matches(mention: Mention, entry: Entry) -> bool:
     if mention.style == NUMERIC:
         return bool(mention.number) and mention.number == (entry.number or entry.id)
-    if mention.style == HARVARD:
+    if mention.style in AUTHOR_YEAR:
         return bool(entry.author) and (
             norm(mention.author) == norm(entry.author) and mention.year == entry.year
         )
@@ -170,4 +223,4 @@ def preset_deviations(preset: str, found: list[Mention]) -> list[Mention]:
     rule = CITATION_PRESETS.get(preset, CITATION_PRESETS["neutral"])
     if rule["expected"] is None:
         return []
-    return [m for m in found if m.style in rule["forbidden"] or m.style != rule["expected"]]
+    return [m for m in found if m.style in rule["forbidden"] or m.style not in rule["expected"]]

@@ -31,6 +31,10 @@ class ExecutionLimits(BaseModel):
     run_timeout_seconds: float = Field(default=3600, gt=0, le=14400)
     max_model_calls: int = Field(default=32, ge=1, le=100)
     max_tokens: int = Field(default=100000, ge=100, le=1000000)
+    # Layer 1 (S1) runs in the independent AI review with its own budget (B4). Provisional
+    # until the SCRUM-21 measurement: the gateway estimates one token per UTF-8 byte.
+    s1_max_model_calls: int = Field(default=24, ge=1, le=100)
+    s1_max_tokens: int = Field(default=350000, ge=100, le=1000000)
     max_output_tokens: int = Field(default=2048, ge=128, le=4096)
     max_retries: int = Field(default=1, ge=0, le=2)
     max_conflict_reviews: int = Field(default=2, ge=0, le=6)
@@ -56,6 +60,8 @@ class AgentsConfig(BaseModel):
     orchestrator_model: str
     synthesis_model: str
     single_model: str
+    # S1 working model (SCRUM-21); None falls back to the synthesis model.
+    s1_model: str | None = None
     default_supervisors: list[Category]
     supervisors: list[SupervisorDefinition]
 
@@ -92,6 +98,8 @@ class RuntimeConfig:
         self.agents.single_model = settings.pilot_model_id
         self.agents.orchestrator_model = settings.pilot_model_id
         self.agents.synthesis_model = settings.pilot_model_id
+        if self.agents.s1_model is not None:
+            self.agents.s1_model = settings.pilot_model_id
         self.agents.supervisors = [
             s.model_copy(update={"model_id": settings.pilot_model_id})
             for s in self.agents.supervisors
@@ -124,6 +132,8 @@ class RuntimeConfig:
         )
         self.models.get(self.agents.orchestrator_model, "orchestrator")
         self.models.get(self.agents.synthesis_model, "synthesis")
+        if self.agents.s1_model:
+            self.models.get(self.agents.s1_model, "synthesis")
         for supervisor in self.agents.supervisors:
             self.models.get(supervisor.model_id, supervisor.id)
         if not set(self.agents.default_supervisors) <= {s.id for s in self.agents.supervisors}:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-18 — Schicht 1: Nacharbeit Review PR #15 und SCRUM-20
+- Begründetes `NOT_FULFILLED` mit Suchbereich, Grund und Regelversion (Handler über `violated`, KI-„nein“ mit Beleg oder vollständig gesendetem Suchbereich); Zitate zählen nur aus dem Suchbereich der Frage (Gate 1, Normalisierung, Mindestlänge, max. drei Sätze). Gate-Routing 2a/2b nach Konzept v1.3; Relevanz `relevance-rules.v2`, erfüllte Kernfragen sind keine Stärke.
+- Textauswahl über erkannte Kapitel und `research_core` mit fairer Aufteilung je Frage. Schicht 1 läuft im unabhängigen KI-Lauf mit eigenem Budget und optionalem `agents.s1_model`; `/s1-results` liest nur das gespeicherte Ergebnis. `supervisor_preset` kommt aus dem Fall und steht in der Provenienz.
+- Gescheiterte Aufrufe sind `NOT_RUN` (`MODEL_UNAVAILABLE`/`BUDGET_EXHAUSTED`) statt `REVIEWED`. 11 neue Handler (u. a. Quellenanteile, Stichprobe, Ich/Wir-Form, Abkürzungen, Abbildungsquellen, Seitenangaben), insgesamt 31. Palleduhn-Zitierform `[Autor (Jahr), S. x]` und Mehrfachzitate (`research/citation_mentions.py`). K.o. ohne Messwert ist „nicht messbar“; Blockmarkierung verrät bei ausgeblendeter Tendenz nichts.
+- Katalog `0.3.1-entwurf`: SCRUM-20-Deckblattfelder, Negativliste, alle 9 „?“-Optionen, Deltas `D01`–`D10` mit Kapitelverweisen, Prüfaspekte fachlich zugeordnet, Ich/Wir-Frage `4.3-E2` angepasst. Vorprüfung der `MENSCH`-Fragen und `ENABLE_S1_HUMAN_PRECHECK` entfernt.
+
 ## 2026-12-17 — Schicht 1: Katalog 0.3.0, Standardregel und Executor
 - Katalog `0.3.0-entwurf`: `pruefaspekt` je Frage, Gründe für „nicht prüfbar“, versionierte Relevanzregeln, Presets und leere Palleduhn-Deltas. Frage-IDs und 4/18/126 unverändert.
 - `validate_katalog.py`: Checks S22 bis S25 und Modus `--nur-intern`, in CI und `run_ci.py lint`.

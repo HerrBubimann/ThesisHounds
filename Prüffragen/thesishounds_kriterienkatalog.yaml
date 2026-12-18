@@ -4,8 +4,8 @@
 
 meta:
   name: ThesisHounds Bewertungsframework – Kriterienkatalog
-  version: 0.3.0-entwurf
-  stand: '2026-12-17'
+  version: 0.3.1-entwurf
+  stand: '2026-12-18'
   automatische_aggregation_aktiv: false
   ausfuehrung: 'FREIGABE OFFEN: 126 Fragen werden dispositioniert, nicht automatisch ausgeführt. Bestehende Regeln sind Legacy-Entwürfe und dürfen sieben Zustände nicht aggregieren.'
   dimensionen: [EXISTENCE, QUALITY, CONSISTENCY]
@@ -154,7 +154,7 @@ parameter:
       zaehlung: PDF-Seiten anteilig; brutto, solange Abbildungen und Tabellen nicht abgezogen werden können
     status: vorschlag
     offene_frage: OF-07
-    kapitel: null
+    kapitel: Kap. 7.1.3 Nr. 11, S. 74; Kap. 8.2.2, S. 91
     beschreibung: 'Eigene Formulierung der Textteil-Definition (Palleduhn-Kapitelverweis offen, E2). Gemessen wird vom ersten
       Hauptkapitel bis vor das Literaturverzeichnis. Lässt sich der Abzug von Abbildungen und Tabellen aus dem Text nicht sicher
       bestimmen, gilt der Wert nur als Brutto-Hinweis und nie als Verstoß. Die Gesamtseitenzahl der PDF ist nie der Umfang.'
@@ -164,41 +164,58 @@ parameter:
     beschreibung: Grenze zwischen „-“ und „--“ bei Abweichung vom Seitenumfang, relativ zur verletzten Grenze.
   deckblatt_pflichtangaben:
     wert:
-    - Thema der Arbeit
+    - DHBW-Name
     - Art der Arbeit
-    - Hochschule
-    - Standort
-    - Studiengang
-    - Studienrichtung
-    - Kurs
+    - Titel
     - Verfasser*in
-    - Ausbildungsbetrieb
-    - Wissenschaftliche Betreuung
-    - Betriebliche Betreuung
+    - Studiengang
     - Bearbeitungszeitraum
-    - Abgabedatum
-    - Studienjahr
-    - Praxisphase
-    - Zweitgutachtung
+    - Kurs
+    - Studiengangsleitung
+    - Wissenschaftliche Betreuung
+    - E-Mail wissenschaftliche Betreuung
+    - Unternehmen
+    - Unternehmensadresse
+    - Unternehmensbetreuung
+    - E-Mail Unternehmensbetreuung
+    nur_studiengang: {Profil: [WI]}
+    optional: [Sperrvermerk]
     status: vorschlag
     offene_frage: OF-08
-    kapitel: null
+    herkunft: SCRUM-20
+    kapitel: Kap. 7.1.3, S. 76
     verbot: [Matrikelnummer]
-    beschreibung: 'Eigene Zusammenstellung von 16 Feldern als Vorschlag (Palleduhn-Kapitelverweis offen, E2; Abgleich mit dem
-      Original und der Richtlinie des Studiengangs steht aus). Die Matrikelnummer darf nicht auf dem Deckblatt stehen
-      (Compliance-Check). Ein Treffer belegt nur die Fundstelle der Bezeichnung, nicht die Richtigkeit der Angabe.'
+    beschreibung: 'Pflichtangaben des Deckblatts laut SCRUM-20 (Palleduhn Kap. 7.1.3): 16 Angaben, davon das Profil nur im
+      Studiengang WI und der Sperrvermerk optional. DHBW-Logo und -Name werden über den Namen erkannt (Bilder werden nicht
+      gelesen). Die Matrikelnummer darf nicht auf dem Deckblatt stehen (Compliance-Teilprüfung). Ein Treffer belegt nur die
+      Fundstelle der Bezeichnung, nicht die Richtigkeit der Angabe.'
   quellen_negativliste:
-    wert: [Wikipedia, Blog, Forum, YouTube, Reddit, Quora, Facebook, Instagram, LinkedIn, X (Twitter), Medium, ChatGPT, Chatbot]
+    wert: [Wikipedia, Skripte, Trivialliteratur, Schulungsunterlagen]
     status: vorschlag
-    kapitel: null
-    beschreibung: 'Quellenarten, die nicht als wissenschaftliche Quelle zählen (eigene Zusammenstellung, Vorschlag). Die Liste
-      begrenzt den Anteil wissenschaftlicher Quellen nach oben. Ob ein anderer Eintrag wissenschaftlich ist, entscheidet die
-      Klassifikation, nicht die Liste.'
+    herkunft: SCRUM-20
+    kapitel: Kap. 9.2, S. 104–105
+    beschreibung: 'Nicht zitierwürdige Quellenarten laut SCRUM-20 (Wikipedia bzw. Wikimedia, Vorlesungsskripte,
+      Trivialliteratur, in der Regel Schulungsunterlagen). Wikipedia, Skripte und Schulungsunterlagen werden über
+      Bezeichnungen im Eintrag erkannt; Trivialliteratur lässt sich aus dem Eintragstext nicht sicher erkennen und bleibt der
+      Klassifikation bzw. der Gutachter:in überlassen. Die Liste begrenzt den Anteil wissenschaftlicher Quellen nach oben.'
+  max_anteil_fachbegriffe:
+    wert: 0.3
+    status: vorschlag
+    offene_frage: OF-11
+    beschreibung: 'Höchster Anteil der LanguageTool-Funde, den der Fachbegriff-Filter (Sprachmodell) aus der Fehlerzählung
+      streichen darf. Liegt der Vorschlag des Modells darüber, wird der Filter verworfen und die ungefilterte Quote verwendet.
+      Nur einzelne Wörter können Fachbegriffe sein. Die gestrichenen Funde werden immer ausgewiesen.'
   formatvorgaben:
-    wert: null
-    status: offen
-    offene_frage: OF-08
-    beschreibung: Seitenränder, Schriftgröße und Zeilenabstand laut Richtlinie des Studiengangs.
+    wert:
+      seitenraender_cm: 2.5
+      schrift: Serifenschrift, Standard Times New Roman
+      schriftgroesse_pt: [11, 12]
+      zeilenabstand: [1.4, 1.5]
+    status: vorschlag
+    herkunft: SCRUM-20
+    kapitel: Kap. 8.2.2, S. 91–95
+    beschreibung: Seitenränder, Schrift und Zeilenabstand laut SCRUM-20 (Palleduhn, Vorrang vor der Fakultätsrichtlinie 5.0).
+      Ohne verlässliche Layoutdaten bleibt 4.1-E2 nicht prüfbar (LAYOUT_DATA_UNAVAILABLE, W6).
 globale_regeln:
 - id: G1
   titel: Trennung von Befund und Bewertung
@@ -321,12 +338,20 @@ nicht_pruefbar_gruende:
     OPEN_PARAMETER: Ein benötigter Parameter ist offen (z. B. textteil_definition, OF-07).
     CONTEXT_INCOMPLETE: Der für die Frage nötige Kontext liegt unvollständig vor (z. B. fehlende Kapitel oder Seiten).
     SERVICE_DISABLED: Ein benötigter lokaler Dienst ist nicht aktiviert (z. B. LanguageTool).
+    MODEL_UNAVAILABLE: Der Modellaufruf ist fehlgeschlagen oder lieferte eine ungültige Antwort. Die Frage gilt als nicht
+      ausgeführt, nicht als geprüft.
+    BUDGET_EXHAUSTED: Das Aufruf- oder Tokenbudget der Schicht 1 war erschöpft. Die Frage gilt als nicht ausgeführt.
     NO_HANDLER: Für diese Frage gibt es noch keine geprüfte Messmethode.
 relevance_rules:
-  version: relevance-rules.v1
+  version: relevance-rules.v2
   status: vorschlag
-  beschreibung: 'Relevanz eines Befunds aus einer Prüffrage. Gilt für UnifiedFinding.relevance. Preset-Befunde sind immer
-    LOW und gehen nie in die Standardregel ein.'
+  beschreibung: 'Relevanz eines Befunds aus einer Prüffrage nach Konzept v1.3 Kap. 5. Gilt für UnifiedFinding.relevance.
+    Preset-Befunde sind immer LOW und gehen nie in die Standardregel ein. Eine erfüllte Frage ist kein Befund „Stärke“;
+    nur eine erfüllte Exzellenzfrage wird als Stärken-Kandidat (STRENGTH) ausgegeben und durchläuft Gate 2a.'
+  gate_2:
+    2a: Stärken-Kandidaten (erfüllte Exzellenzfragen) – trägt das Zitat die Deutung (quote_supports_claim)?
+    2b: Nicht erfüllte Kernfragen (NOT_FULFILLED) – Gegenbeleg-Suche im Rest der Arbeit.
+    sonst: Alle übrigen Antworten passieren nur Gate 1 (Python-Belegprüfung) und gehen direkt in die Standardregel.
   regeln:
   - id: R1
     wenn: Kernfrage nicht erfüllt (NOT_FULFILLED) oder K.o.-Auslöser erfüllt
@@ -336,7 +361,7 @@ relevance_rules:
     relevanz: MEDIUM
   - id: R3
     wenn: Exzellenzfrage nicht erfüllt, teilweise erfüllt, widersprüchlich oder unklar
-    relevanz: LOW
+    relevanz: MEDIUM
   - id: R4
     wenn: Frage nur durch das Betreuer-Preset veranlasst (preset_only)
     relevanz: LOW
@@ -359,37 +384,112 @@ presets:
     STRENG: Die Ausprägung des Presets wird geprüft; Abweichungen sind Befunde mit preset_only.
     GUTACHTER: Die Gutachter:in legt den Wert je Fall fest (E3).
   fragezeichen_optionen:
-    status: offen
-    beschreibung: 'Optionen, die ein Preset steuern kann („?“). Eigene Bezeichnungen nach dem Konzept; die Zuordnung zu Kapiteln
-      der Vorgabe fehlt, bis die Quelle bereitgestellt ist. Pflichtprüfungen („!“) gelten immer und gehören nicht hierher.'
+    status: vorschlag
+    vollstaendig: true
+    herkunft: SCRUM-20 (Abschnitt 4.3)
+    beschreibung: 'Die neun Optionen, die ein Preset steuern kann („?“), nach SCRUM-20. Pflichtprüfungen („!“) gelten immer
+      und gehören nicht hierher. frage_id nennt die Prüffrage, an der ein Preset-Befund verankert wird; pruefung sagt, ob
+      die Option aus dem Text prüfbar ist (text), Layoutdaten braucht (layout) oder nur dokumentiert wird (keine).'
     eintraege:
+    - id: richtlinien_basis
+      beschreibung: Maßgebliche Richtlinie (Palleduhn, alternativ Theisen 2021).
+      frage_id: 4.1-E2
+      pruefung: keine
+      kapitel: Kap. 3.2.2, S. 19–20
     - id: zitierstil
-      beschreibung: Zitierweise, z. B. Harvard ohne Fußnoten.
-      kapitel: null
+      beschreibung: Zitierweise und Fußnoten (Palleduhn-Form Autor (Jahr) mit Seite in eckigen Klammern, ohne Fußnoten).
+      frage_id: 4.5-K2
+      pruefung: text
+      kapitel: Kap. 9.3.1, S. 107–109
+    - id: quellengruppierung
+      beschreibung: Gruppierung des Quellenverzeichnisses (mündliche Auskünfte immer separat).
+      frage_id: 4.2-E4
+      pruefung: keine
+      kapitel: Kap. 7.1.3, S. 75
     - id: anfuehrungszeichen
       beschreibung: Form der Anführungszeichen, z. B. gerade Zeichen.
-      kapitel: null
+      frage_id: 4.5-K3
+      pruefung: text
+      kapitel: Kap. 8.2.2 (g), S. 96
+    - id: datumsformat
+      beschreibung: Datumsformat im Text und in den Quellen.
+      frage_id: 4.2-E4
+      pruefung: keine
+      kapitel: Kap. 8.2.2, S. 97
+    - id: abkuerzungsverzeichnis
+      beschreibung: Umfang des Abkürzungsverzeichnisses (Fachabkürzungen oder alle Abkürzungen).
+      frage_id: 4.2-E2
+      pruefung: keine
+      kapitel: Kap. 8.2.3, S. 98–99
     - id: bildrahmen
       beschreibung: Rahmen um Abbildungen.
-      kapitel: null
+      frage_id: 4.1-E1
+      pruefung: layout
+      kapitel: Kap. 8.2.4 (j), S. 102
+    - id: forschungsfrage_pa
+      beschreibung: Forschungsfrage bei PA1 und PA2 optional, bei BA Pflicht (berührt OF-05).
+      frage_id: 1.1-V1
+      pruefung: keine
+      kapitel: Kap. 6.2.3, S. 52
+    - id: gender_hinweis
+      beschreibung: Hinweis zur geschlechtergerechten Sprache in der Einleitung.
+      frage_id: 1.1-K1
+      pruefung: text
+      kapitel: Kap. 7.1.1.1, S. 67
   eintraege:
   - id: neutral
     name: Neutral
-    beschreibung: Optionale Vorgaben werden nur auf Durchgängigkeit geprüft.
-    optionen: {zitierstil: DURCHGAENGIG, anfuehrungszeichen: DURCHGAENGIG, bildrahmen: DURCHGAENGIG}
+    beschreibung: Optionale Vorgaben werden nur auf Durchgängigkeit geprüft oder nicht als Fehler gewertet.
+    optionen:
+      richtlinien_basis: AUS
+      zitierstil: DURCHGAENGIG
+      quellengruppierung: AUS
+      anfuehrungszeichen: DURCHGAENGIG
+      datumsformat: DURCHGAENGIG
+      abkuerzungsverzeichnis: AUS
+      bildrahmen: AUS
+      forschungsfrage_pa: AUS
+      gender_hinweis: AUS
   - id: palleduhn_2026
     name: Palleduhn 2026
     beschreibung: Die „?“-Optionen des Betreuers nach den Palleduhn-Vorgaben werden mitgeprüft. Der Wortlaut steht nicht im Repository.
-    optionen: {zitierstil: STRENG, anfuehrungszeichen: STRENG, bildrahmen: STRENG}
-    soll: {zitierstil: HARVARD_OHNE_FUSSNOTEN, anfuehrungszeichen: GERADE, bildrahmen: RAHMEN}
+    optionen:
+      richtlinien_basis: STRENG
+      zitierstil: STRENG
+      quellengruppierung: STRENG
+      anfuehrungszeichen: STRENG
+      datumsformat: STRENG
+      abkuerzungsverzeichnis: STRENG
+      bildrahmen: STRENG
+      forschungsfrage_pa: STRENG
+      gender_hinweis: STRENG
+    soll:
+      richtlinien_basis: PALLEDUHN
+      zitierstil: HARVARD_KLAMMER_OHNE_FUSSNOTEN
+      quellengruppierung: UNGRUPPIERT
+      anfuehrungszeichen: GERADE
+      datumsformat: TEXT_TAG_MONAT_JAHR_QUELLEN_ISO
+      abkuerzungsverzeichnis: ALLE
+      bildrahmen: RAHMEN
+      forschungsfrage_pa: OPTIONAL_PA_PFLICHT_BA
+      gender_hinweis: IN_EINLEITUNG
   - id: individuell
     name: Individuell
     beschreibung: Die Gutachter:in legt die „?“-Optionen je Fall selbst fest (E3). Bis dahin gilt AUS.
-    optionen: {zitierstil: GUTACHTER, anfuehrungszeichen: GUTACHTER, bildrahmen: GUTACHTER}
+    optionen:
+      richtlinien_basis: GUTACHTER
+      zitierstil: GUTACHTER
+      quellengruppierung: GUTACHTER
+      anfuehrungszeichen: GUTACHTER
+      datumsformat: GUTACHTER
+      abkuerzungsverzeichnis: GUTACHTER
+      bildrahmen: GUTACHTER
+      forschungsfrage_pa: GUTACHTER
+      gender_hinweis: GUTACHTER
 palleduhn_deltas:
   status: vorschlag
-  beschreibung: 'Eigene Formulierungen der Abweichungen zum Standardkatalog mit Kapitelverweis. Kein Originaltext (SCRUM-32).
-    Kapitel bleiben leer, bis die Quelle bereitgestellt ist. TODO(W2): Unterprüfungen (pruefaspekt) oder neue Fragen.'
+  beschreibung: 'Eigene Formulierungen der Abweichungen zum Standardkatalog mit Kapitelverweis nach SCRUM-20. Kein
+    Originaltext (SCRUM-32). TODO(W2): Unterprüfungen (pruefaspekt) oder neue Fragen.'
   kategorien:
     '!': Pflichtprüfung, gilt in jedem Preset.
     Stil: Stilhinweis, nur Befund, nie in der Standardregel (stilhinweis).
@@ -398,14 +498,14 @@ palleduhn_deltas:
   - id: D01
     frage_id: 4.1-K1
     kategorie: '!'
-    kapitel: null
+    kapitel: Kap. 7.1.3, S. 76
     pruefaspekt: EXISTENCE
-    formulierung: Das Deckblatt trägt die 16 Pflichtangaben aus dem Parameter deckblatt_pflichtangaben. Eine Matrikelnummer
-      auf dem Deckblatt ist ein Befund.
+    formulierung: Das Deckblatt trägt die Pflichtangaben aus dem Parameter deckblatt_pflichtangaben (Liste aus SCRUM-20,
+      noch offen). Eine Matrikelnummer auf dem Deckblatt ist ein Befund.
   - id: D02
     frage_id: 4.1-K2
     kategorie: '!'
-    kapitel: null
+    kapitel: Kap. 6.2.5, S. 56–58; Kap. 7.1.3
     pruefaspekt: EXISTENCE
     formulierung: Neben der ehrenwörtlichen Erklärung gehören eine Erklärung zur Nutzung von KI-Werkzeugen, eine deutsche
       Zusammenfassung und ein englisches Abstract zu den Pflichtteilen 2026. Die Unterschrift bleibt eine menschliche Prüfung
@@ -413,47 +513,54 @@ palleduhn_deltas:
   - id: D03
     frage_id: 4.4-K1
     kategorie: '!'
-    kapitel: null
+    kapitel: Kap. 7.1.3 Nr. 11, S. 74; Kap. 8.2.2, S. 91
     pruefaspekt: CONSISTENCY
     formulierung: Der Textteil umfasst keine Abbildungen, Tabellen, Verzeichnisse und Anhänge. Lässt er sich aus dem Text nicht
       sicher bestimmen, gibt es nur einen Brutto-Hinweis.
   - id: D04
     frage_id: 4.4-K2
     kategorie: '!'
-    kapitel: null
+    kapitel: Kap. 7.1.3 Nr. 11, S. 74; Kap. 8.2.2, S. 91
     pruefaspekt: EXISTENCE
     formulierung: Der Mindestumfang bezieht sich auf den Textteil nach der Textteil-Definition, nie auf die Gesamtseitenzahl.
   - id: D05
     frage_id: 4.4-K3
     kategorie: '!'
-    kapitel: null
+    kapitel: Kap. 7.1.3 Nr. 11, S. 74; Kap. 8.2.2, S. 91
     pruefaspekt: EXISTENCE
     formulierung: Der Höchstumfang bezieht sich auf den Textteil nach der Textteil-Definition, nie auf die Gesamtseitenzahl.
   - id: D06
     frage_id: 1.3-E2
     kategorie: '!'
-    kapitel: null
+    kapitel: Kap. 7.1.3 Nr. 11, S. 74
     pruefaspekt: QUALITY
     formulierung: Der Anteil eines Hauptkapitels wird am Textteil nach der Textteil-Definition gemessen.
   - id: D07
     frage_id: 1.3-E4
     kategorie: '!'
-    kapitel: null
+    kapitel: Kap. 7.1.3 Nr. 11, S. 74
     pruefaspekt: EXISTENCE
     formulierung: Der Mindestumfang eines Abschnitts wird am Textumfang ohne Abbildungen und Tabellen gemessen.
   - id: D08
     frage_id: 4.5-K2
     kategorie: '?'
-    kapitel: null
+    kapitel: Kap. 9.3.1, S. 107–109
     pruefaspekt: CONSISTENCY
     formulierung: Optionale Vorgabe des Betreuers zum Zitierstil. Im Preset palleduhn_2026 gilt Harvard ohne Fußnoten, im
       Preset neutral nur die Durchgängigkeit.
   - id: D09
     frage_id: 3.1-K2
     kategorie: '!'
-    kapitel: null
+    kapitel: Kap. 9.2, S. 104–105
     pruefaspekt: QUALITY
     formulierung: Quellen aus der Negativliste (Parameter quellen_negativliste) zählen nicht als wissenschaftliche Quellen.
+  - id: D10
+    frage_id: 4.3-E2
+    kategorie: '!'
+    kapitel: Kap. 8.1.2, S. 84–87
+    pruefaspekt: QUALITY
+    formulierung: Im Textteil gilt ein generelles Verbot der Ich- und Wir-Form und personalisierter Formulierungen. Ausnahmen
+      sind Vorwort, Danksagung, Erklärungen und wörtliche Zitate.
 bloecke:
 - id: 1
   name: Themenerfassung und Strukturierung
@@ -510,7 +617,7 @@ bloecke:
       frage: Benennt die Zielsetzung ein angestrebtes Ergebnis, das sich von der Problembeschreibung unterscheidet (nicht
         nur das Problem in anderen Worten)?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [einleitung]
       beleg: zitat
     - id: 1.1-V1
@@ -540,7 +647,7 @@ bloecke:
       typ: Exzellenz
       frage: Dient die Forschungsfrage erkennbar der Zielsetzung, d. h. beantwortet sie einen Teil dessen, was das Ziel verlangt?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [einleitung]
       beleg: zitat
       nicht_anwendbar_wenn: Die Arbeit enthält keine Forschungsfrage.
@@ -601,14 +708,14 @@ bloecke:
       frage: Wird jeder inhaltliche Bestandteil des Titels (einschließlich Untertitel) in mindestens einem Kapitel oder Abschnitt
         behandelt?
       methode: KI+REGEL
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [deckblatt, verzeichnisse, hauptteil]
       beleg: bereich
     - id: 1.2-K2
       typ: Kern
       frage: Wird jedes in der Zielsetzung oder Forschungsfrage genannte Element im Hauptteil bearbeitet?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [einleitung, hauptteil]
       beleg: bereich
     - id: 1.2-K3
@@ -616,7 +723,7 @@ bloecke:
       frage: Behandeln Titel und Zielsetzung denselben Gegenstand, d. h. geht die Zielsetzung weder über den Titel hinaus
         noch an ihm vorbei?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [deckblatt, einleitung]
       beleg: zitat
     - id: 1.2-V1
@@ -638,14 +745,14 @@ bloecke:
       typ: Exzellenz
       frage: Lässt sich jedes Hauptkapitel mindestens einem Element der Zielsetzung oder Forschungsfrage zuordnen?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [verzeichnisse, hauptteil]
       beleg: bereich
     - id: 1.2-M1
       typ: Mensch
       frage: Ist das Thema fachlich richtig erfasst, d. h. liegt kein grundlegendes Missverständnis der Aufgabenstellung vor?
       methode: MENSCH
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: keiner
     pruefart: KOMBI
@@ -702,7 +809,7 @@ bloecke:
       typ: Kern
       frage: Hat jede unterteilte Gliederungsebene mindestens zwei Unterpunkte (kein Abschnitt 2.1 ohne 2.2)?
       methode: REGEL
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [verzeichnisse]
       beleg: messwert
     - id: 1.3-K3
@@ -710,7 +817,7 @@ bloecke:
       frage: Folgen die Hauptkapitel einer nachvollziehbaren Reihenfolge von Problem über Grundlagen und Analyse zum Ergebnis,
         ohne dass ein Kapitel Inhalte voraussetzt, die erst später eingeführt werden?
       methode: KI
-      pruefaspekt: QUALITY
+      pruefaspekt: CONSISTENCY
       suchbereich: [verzeichnisse, gesamt]
       beleg: bereich
     - id: 1.3-K4
@@ -725,7 +832,7 @@ bloecke:
       frage: Sind alle Kapitelüberschriften inhaltlich aussagekräftig, d. h. gibt es keine rein generischen Überschriften
         wie „Allgemeines“, „Sonstiges“ oder „Hauptteil“?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [verzeichnisse]
       beleg: bereich
     - id: 1.3-E2
@@ -740,14 +847,14 @@ bloecke:
       frage: Ist der Analyse- bzw. Hauptteil mindestens so umfangreich (in Seiten) wie die Grundlagen- und Theoriekapitel
         zusammen?
       methode: KI+REGEL
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [verzeichnisse]
       beleg: messwert
     - id: 1.3-E4
       typ: Exzellenz
       frage: Umfasst jeder nummerierte Abschnitt mindestens {min_seiten_unterabschnitt} Seiten Text?
       methode: REGEL
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [verzeichnisse]
       beleg: messwert
     pruefart: KOMBI
@@ -798,7 +905,7 @@ bloecke:
       frage: Benennt die Arbeit einen konkreten Praxisbezug (Unternehmen, Abteilung, Prozess oder Anwendungsfall), auf den
         sich das Thema bezieht?
       methode: KI
-      pruefaspekt: QUALITY
+      pruefaspekt: EXISTENCE
       suchbereich: [einleitung]
       beleg: zitat
     - id: 1.4-K2
@@ -829,7 +936,7 @@ bloecke:
       frage: Wird die Aktualität mit mindestens einer Quelle belegt, die höchstens {aktualitaet_jahre} Jahre vor dem Abgabejahr
         erschienen ist?
       methode: KI+REGEL
-      pruefaspekt: QUALITY
+      pruefaspekt: EXISTENCE
       suchbereich: [einleitung, literaturverzeichnis]
       beleg: zitat
     - id: 1.4-E2
@@ -925,7 +1032,7 @@ bloecke:
       frage: Wird jeder zentrale Begriff im Hauptteil in der definierten Bedeutung verwendet (geprüft je Begriff an bis zu
         drei Fundstellen)?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [hauptteil]
       beleg: zitat
     - id: 2.1-V1
@@ -955,7 +1062,7 @@ bloecke:
       typ: Mensch
       frage: Werden Fachbegriffe fachlich korrekt verwendet?
       methode: MENSCH
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: keiner
     pruefart: KOMBI
@@ -1098,21 +1205,21 @@ bloecke:
       frage: Nimmt das Fazit ausdrücklich Bezug auf die Forschungsfrage bzw. Zielsetzung aus der Einleitung und beantwortet
         sie?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [fazit, einleitung]
       beleg: zitat
     - id: 2.3-K2
       typ: Kern
       frage: Behandelt jedes Hauptkapitel inhaltlich, was seine Überschrift ankündigt?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [hauptteil]
       beleg: bereich
     - id: 2.3-K3
       typ: Kern
       frage: Greift der Analyse- bzw. Hauptteil mindestens einmal ausdrücklich auf Inhalte der Grundlagenkapitel zurück?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [hauptteil]
       beleg: zitat
     - id: 2.3-K4
@@ -1245,14 +1352,14 @@ bloecke:
       typ: Exzellenz
       frage: Wird aus der Bewertung ausdrücklich eine Konsequenz für den eigenen Lösungsansatz oder die Empfehlung abgeleitet?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [hauptteil, fazit]
       beleg: zitat
     - id: 2.4-M1
       typ: Mensch
       frage: Sind die Bewertungen der Lösungsmuster fachlich zutreffend?
       methode: MENSCH
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [grundlagen, hauptteil]
       beleg: keiner
     pruefart: KOMBI
@@ -1340,14 +1447,14 @@ bloecke:
       typ: Mensch
       frage: Ist der Beitrag tatsächlich eigenständig, also nicht aus Quellen oder vom Praxispartner übernommen?
       methode: MENSCH
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: keiner
     - id: 2.5-M2
       typ: Mensch
       frage: Ist der Ansatz fachlich tragfähig und in der Praxis realistisch umsetzbar?
       methode: MENSCH
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: keiner
     pruefart: MENSCH
@@ -1417,7 +1524,7 @@ bloecke:
       typ: {PA1: Exzellenz, PA2: Exzellenz, BA: Kern}
       frage: Werden die eigenen Ergebnisse mit Aussagen aus der Literatur oder mit den Erwartungen aus der Einleitung verglichen?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [fazit, hauptteil]
       beleg: zitat
     - id: 2.6-E1
@@ -1529,7 +1636,7 @@ bloecke:
       frage: Verweist in einer Zufallsstichprobe von {stichprobe_zitate} Quellenverweisen aus den Grundlagenkapiteln mindestens
         der Anteil {min_anteil_wiss_in_stichprobe} auf wissenschaftliche Quellen?
       methode: KI+REGEL
-      pruefaspekt: CONSISTENCY
+      pruefaspekt: QUALITY
       suchbereich: [grundlagen, literaturverzeichnis]
       beleg: messwert
     - id: 3.1-V1
@@ -1560,7 +1667,7 @@ bloecke:
       typ: Mensch
       frage: Fehlen für das Thema maßgebliche Standardwerke oder Grundlagenquellen, ist die Literatur also problemadäquat?
       methode: MENSCH
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [literaturverzeichnis]
       beleg: keiner
     pruefart: KOMBI
@@ -1627,7 +1734,7 @@ bloecke:
       typ: Kern
       frage: Werden Praxisinformationen im Analyse- bzw. Hauptteil inhaltlich ausgewertet, statt nur in der Einleitung erwähnt?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [hauptteil]
       beleg: zitat
     - id: 3.2-V1
@@ -1642,7 +1749,7 @@ bloecke:
       typ: Exzellenz
       frage: Werden Praxisinformationen ausdrücklich mit theoretischen Konzepten oder Literatur verknüpft?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [hauptteil]
       beleg: zitat
     - id: 3.2-E2
@@ -1719,7 +1826,7 @@ bloecke:
         Quellen als Position der Quelle kenntlich gemacht (z. B. „X argumentiert, dass …“), statt als gesicherte Tatsache
         formuliert?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [grundlagen]
       beleg: zitat
     - id: 3.3-V1
@@ -1727,7 +1834,7 @@ bloecke:
       frage: Stellt die Arbeit zu mindestens einem zentralen Punkt unterschiedliche oder widersprüchliche Positionen aus der
         Literatur gegenüber?
       methode: KI
-      pruefaspekt: CONSISTENCY
+      pruefaspekt: EXISTENCE
       suchbereich: [grundlagen, hauptteil]
       beleg: zitat
     - id: 3.3-E1
@@ -1735,14 +1842,14 @@ bloecke:
       frage: Bewertet die Arbeit ausdrücklich die Belastbarkeit mindestens einer Quelle (z. B. Methode, Stichprobe, Interessenlage,
         Alter)?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [grundlagen, hauptteil]
       beleg: zitat
     - id: 3.3-E2
       typ: Exzellenz
       frage: Entfallen auf jedes einzelne Werk höchstens {max_anteil_einzelwerk} aller Quellenverweise in den Grundlagenkapiteln?
       methode: REGEL
-      pruefaspekt: CONSISTENCY
+      pruefaspekt: QUALITY
       suchbereich: [grundlagen]
       beleg: messwert
     - id: 3.3-E3
@@ -1756,7 +1863,7 @@ bloecke:
       typ: Mensch
       frage: Werden die verwendeten Quellen inhaltlich korrekt wiedergegeben?
       methode: MENSCH
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [gesamt]
       beleg: keiner
     pruefart: KOMBI
@@ -1947,7 +2054,7 @@ bloecke:
       frage: Enthält ein Abkürzungsverzeichnis jede im Text verwendete Fachabkürzung (also jede Abkürzung, die kein Allgemeinwort
         wie „z. B.“ oder „usw.“ ist)?
       methode: KI+REGEL
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [verzeichnisse, gesamt]
       beleg: messwert
       nicht_anwendbar_wenn: Im Text werden keine Fachabkürzungen verwendet.
@@ -1996,13 +2103,14 @@ bloecke:
     kurzname: Sprache und Stil
     wortlaut: korrekte Anwendung der Regeln der Rechtschreibung, Grammatik und Interpunktion, angemessener sprachlicher Stil
     hinweis: Fehler zählt ein lokal betriebenes Rechtschreib- und Grammatikprüfwerkzeug, nicht das Sprachmodell. Die KI filtert
-      nur Fehlalarme (Fachbegriffe, Eigennamen, wörtliche Zitate).
+      nur Fehlalarme (Fachbegriffe, Eigennamen), höchstens den Anteil max_anteil_fachbegriffe der Funde; wörtliche Zitate
+      zählt das Werkzeug ohnehin nicht.
     nicht_relevant: nie
     stufen:
       --: Die Fehlerquote liegt über dem Dreifachen der Grenze; der Text ist dadurch schwer lesbar.
       o: Die Fehlerquote liegt unter der Grenze, und der Text ist sachlich formuliert, aber die Fehlerquote erreicht nicht
-        die Hälfte der Grenze, oder Schreibperspektive bzw. Absatzbau sind uneinheitlich.
-      ++: Die Fehlerquote liegt unter der Hälfte der Grenze, der Text ist sachlich, die Schreibperspektive einheitlich, und
+        die Hälfte der Grenze, oder der Text verwendet die Ich- bzw. Wir-Form oder der Absatzbau ist uneinheitlich.
+      ++: Die Fehlerquote liegt unter der Hälfte der Grenze, der Text ist sachlich, verzichtet auf die Ich- und Wir-Form, und
         jeder Absatz behandelt einen zusammenhängenden Gedanken.
     niveau:
       status: vorschlag
@@ -2014,7 +2122,7 @@ bloecke:
       typ: Kern
       frage: Liegt die Zahl der Rechtschreib-, Grammatik- und Zeichensetzungsfehler je Seite Textteil unter {fehler_je_seite_grenze}?
       methode: KI+REGEL
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: messwert
     - id: 4.3-K2
@@ -2022,22 +2130,22 @@ bloecke:
       frage: Ist der Text in einer Stichprobe von {stichprobe_absaetze} Absätzen aus verschiedenen Kapiteln sachlich formuliert,
         also ohne Umgangssprache und ohne wertende Übertreibungen ohne Beleg?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: zitat
     - id: 4.3-E1
       typ: Exzellenz
       frage: Liegt die Fehlerquote unter der Hälfte von {fehler_je_seite_grenze}?
       methode: KI+REGEL
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: messwert
     - id: 4.3-E2
       typ: Exzellenz
-      frage: Wird in der Stichprobe eine einheitliche Schreibperspektive verwendet, d. h. kein unbegründeter Wechsel zwischen
-        „ich“, „wir“ und „man“?
+      frage: Verzichtet der Textteil auf die Ich- und Wir-Form (ausgenommen wörtliche Zitate, Erklärungen, Vorwort und
+        Anhänge wie Interviewtranskripte)?
       methode: KI+REGEL
-      pruefaspekt: CONSISTENCY
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: zitat
     - id: 4.3-E3
@@ -2045,7 +2153,7 @@ bloecke:
       frage: Behandelt in der Stichprobe jeder Absatz einen zusammenhängenden Gedanken, d. h. keine Ein-Satz-Absätze und keine
         Absätze mit mehreren unverbundenen Themen?
       methode: KI
-      pruefaspekt: EXISTENCE
+      pruefaspekt: QUALITY
       suchbereich: [gesamt]
       beleg: zitat
     pruefart: KOMBI
@@ -2093,7 +2201,7 @@ bloecke:
       typ: Kern
       frage: Lässt sich der Textteil nach {textteil_definition} eindeutig bestimmen, sodass der Umfang gemessen werden kann?
       methode: REGEL
-      pruefaspekt: CONSISTENCY
+      pruefaspekt: EXISTENCE
       suchbereich: [verzeichnisse, gesamt]
       beleg: messwert
     - id: 4.4-K2
@@ -2212,14 +2320,14 @@ bloecke:
       frage: Enthält in einer Stichprobe von {stichprobe_absaetze} Absätzen aus den Grundlagenkapiteln jeder Absatz, der Fachwissen
         aus der Literatur wiedergibt, mindestens einen Quellenverweis?
       methode: KI
-      pruefaspekt: CONSISTENCY
+      pruefaspekt: EXISTENCE
       suchbereich: [grundlagen]
       beleg: zitat
     - id: 4.5-E1
       typ: Exzellenz
       frage: Wird jeder Eintrag im Literaturverzeichnis mindestens einmal im Text zitiert?
       methode: REGEL
-      pruefaspekt: EXISTENCE
+      pruefaspekt: CONSISTENCY
       suchbereich: [gesamt, literaturverzeichnis]
       beleg: messwert
     - id: 4.5-E2
@@ -2235,7 +2343,7 @@ bloecke:
       typ: Exzellenz
       frage: Enthalten Verweise auf Zahlenangaben und Definitionen aus Quellen mit Seitenzählung eine Seitenangabe?
       methode: KI+REGEL
-      pruefaspekt: CONSISTENCY
+      pruefaspekt: EXISTENCE
       suchbereich: [gesamt]
       beleg: messwert
     - id: 4.5-M1

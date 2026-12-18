@@ -7,22 +7,34 @@ import httpx
 import pytest
 from app.assessments.catalog import ScientificCatalog
 from app.assessments.contracts import Answer
+from app.assessments.s1_checks import areas, find_quote, quote_problem
 from app.assessments.s1_executor import (
     GatewayAnswerer,
     GatewayTermFilter,
     KiAnswer,
+    KiBatch,
+    KiBatchItem,
     S1Executor,
+    SourceVerdict,
     TermVerdict,
-    excerpt,
-    find_quote,
+    failure_reason,
+    finding_kind,
+    relevance,
+    select,
 )
 from app.assessments.s1_inputs import GateReport, S1Inputs
 from app.assessments.standard_rule import StandardRuleConfig, evaluate
 from app.llm.errors import LLMError
 from app.services.language_tool import LocalLanguageTool
 
+from tests.fixtures.s1_thesis import FIRST, PROSE, thesis
+
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "synthetic"
 QUOTE = "Problem: Die Musterfabrik prüft Bauteile heute vollständig manuell."
+INTRO = "Das Problem der Modellfabrik ist die manuelle Prüfung aller gefertigten Bauteile."
+OUTRO = "Die Arbeit zeigt eine klare Grenze der kleinen synthetischen Stichprobe auf."
+DEFECT = "Eine Forschungsfrage wird in dieser Einleitung bewusst nicht formuliert."
+HUMAN = {q for q, v in ScientificCatalog().questions.items() if v["methode"] == "MENSCH"}
 
 
 def inputs(**updates):
@@ -30,6 +42,16 @@ def inputs(**updates):
     raw.pop("_comment")
     raw["pages"] = {int(k): v for k, v in raw["pages"].items()}
     return S1Inputs.model_validate({**raw, **updates})
+
+
+def document(intro=INTRO, **updates):
+    pages = thesis(
+        **{
+            f"p{FIRST}": "1 Einleitung\n" + intro + " " + PROSE,
+            f"p{FIRST + 22}": "4 Fazit\n" + OUTRO + " " + PROSE,
+        }
+    )
+    return S1Inputs(pages=pages, extraction_complete=True, **updates)
 
 
 def catalog():
@@ -41,75 +63,247 @@ def run(executor, source=None, **kwargs):
 
 
 class Recorder:
-    def __init__(self, result="ja", quote=QUOTE, page=2):
-        self.questions, self.answer = [], KiAnswer(result=result, quote=quote, page=page)
+    """Single-question answerer (one call per question)."""
 
-    async def __call__(self, question, pages, mode="answer"):
+    def __init__(self, result="ja", quote=QUOTE, page=2, reasoning=""):
+        self.questions = []
+        self.answer = KiAnswer(result=result, quote=quote, page=page, reasoning=reasoning)
+
+    async def __call__(self, question, pages):
         self.questions.append(question["id"])
         return self.answer
+
+
+class Scripted:
+    """Bundled answerer: one call per criterion, scripted answers per question id."""
+
+    def __init__(self, answers=None, error=None):
+        self.answers, self.error = answers or {}, error
+        self.calls, self.model_calls = [], 0
+
+    async def answer_many(self, questions, pages, context):
+        self.calls.append(([q["id"] for q in questions], dict(pages), context))
+        if self.error:
+            raise self.error
+        self.model_calls += 1
+        return KiBatch(
+            answers=[
+                KiBatchItem(question_id=q["id"], **self.answers[q["id"]].model_dump())
+                for q in questions
+                if q["id"] in self.answers
+            ]
+        )
+
+
+def by_id(result):
+    return {r.question_id: r for r in result.results}
+
+
+def findings(result):
+    return {f.question_id: f for f in result.findings}
+
+
+# ----------------------------------------------------------------------------- scope and coverage
 
 
 def test_executor_answers_113_questions_and_never_asks_the_13_human_ones():
     recorder = Recorder()
     result = run(S1Executor(catalog(), answerer=recorder))
-    human = {q for q, v in catalog().questions.items() if v["methode"] == "MENSCH"}
-    assert len(result.results) == 113 and len(human) == 13
-    assert not human & {r.question_id for r in result.results}
-    assert not human & set(recorder.questions)
+    assert len(result.results) == 113 and len(HUMAN) == 13
+    assert not HUMAN & {r.question_id for r in result.results}
+    assert not HUMAN & set(recorder.questions)
     rows = catalog().coverage("PA1", result.results)
     assert sum(r["disposition"] == "HUMAN_REQUIRED" for r in rows) == 13
     assert sum(r["disposition"] == "REVIEWED" for r in rows) == 113
 
 
-def test_every_result_is_validated_or_honestly_unclear_or_not_verifiable_with_reason():
-    result = run(S1Executor(catalog(), answerer=Recorder()))
-    for item in result.results:
-        assert item.answer in {
-            Answer.FULFILLED,
-            Answer.PARTIAL,
-            Answer.UNCLEAR,
-            Answer.NOT_VERIFIABLE,
-        }
-        if item.answer == Answer.NOT_VERIFIABLE:
-            assert item.not_verifiable_reason
-        if item.answer in {Answer.FULFILLED, Answer.PARTIAL}:
-            assert item.evidence_ids and all(e.startswith("s1:") for e in item.evidence_ids)
-    findings = {f.question_id: f for f in result.findings}
-    assert len(findings) == 113 and all(f.layer == "S1" for f in findings.values())
-    assert {f.module for f in findings.values()} <= {"s1.regel", "s1.ki", "s1.ki_regel"}
-    assert findings["1.1-K1"].is_core_question is True
-    assert findings["1.1-E1"].is_core_question is False
-    assert all(
-        f.relevance == "LOW" for f in findings.values() if f.verification_status != "PENDING"
+def test_failed_calls_are_not_run_with_distinct_reasons_never_reviewed():
+    # H6 and M11: an exhausted budget and an unavailable model are different, and both NOT_RUN.
+    budget = LLMError(429, "Modellaufruf- oder Tokenbudget ist ausgeschöpft.")
+    assert failure_reason(budget) == "BUDGET_EXHAUSTED"
+    assert failure_reason(LLMError(429, "MODEL_QUEUE_FULL")) == "MODEL_UNAVAILABLE"
+    assert failure_reason(TimeoutError()) == "MODEL_UNAVAILABLE"
+    for error, reason in [(budget, "BUDGET_EXHAUSTED"), (LLMError(502, "x"), "MODEL_UNAVAILABLE")]:
+        result = run(S1Executor(catalog(), answerer=Scripted(error=error)), document())
+        item = by_id(result)["1.1-K1"]
+        assert (item.answer, item.not_verifiable_reason) == (Answer.NOT_VERIFIABLE, reason)
+        rows = {r["question_id"]: r for r in catalog().coverage("PA1", result.results)}
+        assert rows["1.1-K1"]["disposition"] == "NOT_RUN"
+        assert rows["4.2-K1"]["disposition"] == "REVIEWED"  # rule handlers still ran
+
+
+def test_missing_model_is_service_disabled():
+    first = by_id(run(S1Executor(catalog())))["1.1-K1"]
+    assert (first.answer, first.not_verifiable_reason) == (
+        Answer.NOT_VERIFIABLE,
+        "SERVICE_DISABLED",
     )
 
 
-def test_quote_match_gives_location_but_missing_quote_stays_unclear():
-    source = inputs()
-    assert find_quote(source.pages, QUOTE, 2) == (2, 13, 80)
-    assert find_quote(source.pages, "kurz", 2) is None  # too short to locate anything
-    for answer, quote in [
-        ("ja", "Dieser Satz steht nirgends in der Arbeit."),
-        ("ja", ""),
-        ("nein", QUOTE),
-    ]:
-        recorder = Recorder(answer, quote)
-        result = run(S1Executor(catalog(), answerer=recorder))
-        first = next(r for r in result.results if r.question_id == "1.1-K1")
-        assert first.answer == Answer.UNCLEAR and not first.evidence_ids
-    found = run(S1Executor(catalog(), answerer=Recorder()))
-    assert next(r for r in found.results if r.question_id == "1.1-K1").evidence_ids == [
-        "s1:2:13:80"
-    ]
+# ----------------------------------------------------------------------------- gate 1 (B1, B2, M5)
+
+
+def test_yes_needs_a_quote_from_the_questions_own_search_area():
+    inside = Scripted({"1.1-K1": KiAnswer(result="ja", quote=INTRO, page=FIRST)})
+    item = by_id(run(S1Executor(catalog(), answerer=inside), document()))["1.1-K1"]
+    assert item.answer == Answer.FULFILLED and item.evidence_ids[0].startswith(f"s1:{FIRST}:")
+    # B2: a verbatim quote from the conclusion does not prove an introduction question.
+    outside = Scripted({"1.1-K1": KiAnswer(result="ja", quote=OUTRO, page=FIRST + 22)})
+    item = by_id(run(S1Executor(catalog(), answerer=outside), document()))["1.1-K1"]
+    assert item.answer == Answer.UNCLEAR and not item.evidence_ids
+
+
+def test_no_is_possible_with_a_reason_and_a_located_quote_or_the_whole_area():
+    # B1: NOT_FULFILLED with search scope, reason and rule version.
+    reason = "Die Einleitung nennt keine Forschungsfrage."
+    with_quote = Scripted(
+        {"1.1-K1": KiAnswer(result="nein", quote=DEFECT, page=FIRST, reasoning=reason)}
+    )
+    result = run(S1Executor(catalog(), answerer=with_quote), document(intro=DEFECT))
+    item = by_id(result)["1.1-K1"]
+    assert item.answer == Answer.NOT_FULFILLED
+    assert item.absence_reason == reason and item.search_scope == ["einleitung"]
+    assert item.rule_version and item.evidence_ids
+    assert result.gate_routes["1.1-K1"] == "2b"  # core NOT_FULFILLED goes to gate 2b
+    finding = findings(result)["1.1-K1"]
+    assert finding.kind == "CRITICISM" and finding.relevance == "HIGH"
+    assert "GATE_2B_REQUIRED" in finding.uncertainties
+
+    whole_area = Scripted({"1.1-K1": KiAnswer(result="nein", reasoning=reason)})
+    item = by_id(run(S1Executor(catalog(), answerer=whole_area), document()))["1.1-K1"]
+    assert item.answer == Answer.NOT_FULFILLED and not item.evidence_ids
+
+
+@pytest.mark.parametrize(
+    "answer, source",
+    [
+        (KiAnswer(result="nein"), None),  # no reason
+        (KiAnswer(result="nein", reasoning="fehlt"), {1: "Ohne Kapitel. " + PROSE}),  # no area
+        (KiAnswer(result="nein", quote="Nicht im Dokument vorhandener Satz mit Worten."), None),
+    ],
+)
+def test_no_without_reason_area_or_located_quote_stays_unclear(answer, source):
+    source = S1Inputs(pages=source, extraction_complete=True) if source else document()
+    item = by_id(run(S1Executor(catalog(), answerer=Scripted({"1.1-K1": answer})), source))
+    assert item["1.1-K1"].answer == Answer.UNCLEAR
+
+
+def test_no_over_an_incomplete_extraction_stays_unclear():
+    reason = "Die Einleitung nennt keine Forschungsfrage."
+    answerer = Scripted({"1.1-K1": KiAnswer(result="nein", reasoning=reason)})
+    source = document().model_copy(update={"extraction_complete": False})
+    assert by_id(run(S1Executor(catalog(), answerer=answerer), source))["1.1-K1"].answer == (
+        Answer.UNCLEAR
+    )
+
+
+def test_quote_rules_normalize_and_bound_the_quote():
+    # M4: typographic quotes, soft hyphens and line-break hyphenation still match.
+    pages = {
+        1: "Er sagt „Die Modell-\nfabrik prüft alle Bau\u00adteile sorgfältig und vollständig“."
+    }
+    assert find_quote(pages, '"Die Modellfabrik prüft alle Bauteile sorgfältig und', 1)
+    # M5: a minimum length and at most three sentences.
+    assert quote_problem("Zu kurz.")
+    assert quote_problem("Eins ist hier. Zwei ist hier. Drei ist hier. Vier ist auch noch hier.")
+    assert not quote_problem(INTRO)
+    assert find_quote(pages, "kurz", 1) is None
 
 
 def test_not_applicable_needs_catalog_exception_and_located_quote():
     result = run(
         S1Executor(catalog(), answerer=Recorder("nicht_anwendbar")), inputs(extraction_warnings=[])
     )
-    by_id = {r.question_id: r for r in result.results}
-    assert by_id["4.4-E1"].answer == Answer.NOT_APPLICABLE  # has nicht_anwendbar_wenn
-    assert by_id["1.1-K1"].answer == Answer.UNCLEAR  # no exception defined
+    items = by_id(result)
+    assert items["4.4-E1"].answer == Answer.NOT_APPLICABLE  # has nicht_anwendbar_wenn
+    assert items["1.1-K1"].answer == Answer.UNCLEAR  # no exception defined
+
+
+# ----------------------------------------------------------------------------- relevance (H4)
+
+
+def test_relevance_and_kind_follow_the_concept():
+    assert relevance("Kern", Answer.NOT_FULFILLED, False) == "HIGH"
+    assert relevance("Kern", Answer.UNCLEAR, False) == "MEDIUM"
+    assert relevance("Exzellenz", Answer.NOT_FULFILLED, False) == "MEDIUM"  # R3
+    assert relevance("Exzellenz", Answer.FULFILLED, False) == "LOW"
+    assert relevance("Kern", Answer.NOT_FULFILLED, True) == "LOW"  # preset findings
+    assert finding_kind("Kern", Answer.FULFILLED) == "OBSERVATION"  # no automatic strength
+    assert finding_kind("Exzellenz", Answer.FULFILLED) == "STRENGTH"
+
+
+def test_strengths_go_to_gate_2a_and_count_only_after_it():
+    answerer = Scripted(
+        {
+            "1.1-K1": KiAnswer(result="ja", quote=INTRO, page=FIRST),
+            "1.1-E1": KiAnswer(result="ja", quote=INTRO, page=FIRST),
+        }
+    )
+    result = run(S1Executor(catalog(), answerer=answerer), document())
+    assert findings(result)["1.1-E1"].kind == "STRENGTH"
+    assert result.gate_routes["1.1-E1"] == "2a" and "1.1-K1" not in result.gate_routes
+    pending = result.standard_inputs(GateReport())
+    assert pending["1.1-K1"].gate_passed and not pending["1.1-E1"].gate_passed
+    gate = GateReport.model_validate(
+        {"answers": [{"question_id": "1.1-E1", "gate": "2a", "status": "PASSED"}]}
+    )
+    assert result.standard_inputs(gate)["1.1-E1"].gate_passed
+    report = evaluate(
+        catalog().data, "PA1", result.standard_inputs(gate), config=StandardRuleConfig(True)
+    )
+    assert report.automatic_grade_effect is False
+
+
+def test_every_finding_is_validated_and_layer_one():
+    result = run(S1Executor(catalog(), answerer=Recorder()))
+    for item in result.results:
+        if item.answer == Answer.NOT_VERIFIABLE:
+            assert item.not_verifiable_reason
+        if item.answer in {Answer.FULFILLED, Answer.PARTIAL}:
+            assert item.evidence_ids and all(e.startswith("s1:") for e in item.evidence_ids)
+    rows = findings(result)
+    assert len(rows) == 113 and all(f.layer == "S1" for f in rows.values())
+    assert {f.module for f in rows.values()} <= {"s1.regel", "s1.ki", "s1.ki_regel"}
+    assert rows["1.1-K1"].is_core_question is True
+    assert rows["1.1-E1"].is_core_question is False
+
+
+# ----------------------------------------------------------------------------- selection (B3)
+
+
+def test_batch_text_comes_from_the_chapters_of_the_search_area():
+    answerer = Scripted()
+    run(S1Executor(catalog(), answerer=answerer), document())
+    ids, pages, context = next(c for c in answerer.calls if "1.1-K1" in c[0])
+    assert set(pages) == {FIRST, FIRST + 1, FIRST + 2}  # 1.1 searches the introduction only
+    assert sum(len(t) for t in pages.values()) <= 12000 + 200
+    assert context["question_pages"]["1.1-K1"] == [FIRST, FIRST + 1, FIRST + 2]
+    assert set(context["research_core"]) <= {
+        "problem",
+        "ziel",
+        "hauptfragen",
+        "teilfragen",
+        "abgrenzung",
+    }
+
+
+def test_selection_marks_an_area_covered_only_if_it_was_sent_completely():
+    area_map = areas(document().pages, True)
+    question = {"id": "x", "suchbereich": ["hauptteil"]}
+    assert not select([question], area_map).covered["x"]  # 13 pages exceed the batch
+    assert select([{"id": "y", "suchbereich": ["einleitung"]}], area_map).covered["y"]
+    assert not select([{"id": "z", "suchbereich": ["anhang"]}], area_map).covered["z"]
+    # Fair share: a later question still gets text from its own area.
+    many = [{"id": f"g{i}", "suchbereich": ["gesamt"]} for i in range(3)]
+    late = {"id": "late", "suchbereich": ["fazit"]}
+    chosen = select([*many, late], area_map)
+    late_pages = {p for p, _, _ in chosen.allowed["late"]}
+    assert late_pages and late_pages <= {FIRST + 22, FIRST + 23, FIRST + 24}
+    assert not chosen.covered["late"]
+    assert sum(e - s for p, s, e in {r for rs in chosen.allowed.values() for r in rs}) <= 12000
+
+
+# ----------------------------------------------------------------------------- blocked inputs
 
 
 def test_extraction_loss_and_locked_appendix_are_not_verifiable_not_no():
@@ -126,52 +320,24 @@ def test_extraction_loss_and_locked_appendix_are_not_verifiable_not_no():
     assert reasons["4.4-E1"] == "LOCKED_APPENDIX" and reasons["1.1-K1"] == ""
 
 
-def test_missing_model_or_failed_call_is_not_verifiable_with_reason():
-    none = run(S1Executor(catalog()))
-    first = next(r for r in none.results if r.question_id == "1.1-K1")
-    assert (first.answer, first.not_verifiable_reason) == (
-        Answer.NOT_VERIFIABLE,
-        "SERVICE_DISABLED",
+def test_context_incomplete_makes_every_answer_not_verifiable_with_that_reason():
+    result = run(
+        S1Executor(catalog(), answerer=Recorder()),
+        inputs(extraction_warnings=["CONTEXT_INCOMPLETE"]),
     )
-
-    async def failing(question, pages):
-        raise LLMError(429, "BUDGET")
-
-    failed = run(S1Executor(catalog(), answerer=failing))
-    assert (
-        next(r for r in failed.results if r.question_id == "1.1-K1").answer == Answer.NOT_VERIFIABLE
-    )
+    assert {r.answer for r in result.results} == {Answer.NOT_VERIFIABLE}
+    assert {r.not_verifiable_reason for r in result.results} == {"CONTEXT_INCOMPLETE"}
 
 
-def test_rule_handlers_measure_what_is_measurable_and_admit_the_rest():
-    result = run(S1Executor(catalog()))
-    by_id = {r.question_id: r for r in result.results}
-    assert by_id["4.2-K1"].answer == Answer.FULFILLED  # headings located in the mock
-    assert by_id["4.1-K3"].not_verifiable_reason == "LAYOUT_DATA_UNAVAILABLE"
-    assert by_id["4.4-K2"].answer == Answer.UNCLEAR
-    assert "gross" in by_id["4.4-K2"].rationale
-    assert by_id["4.5-K1"].answer == Answer.UNCLEAR  # no in-text citation in the fixture
-    assert by_id["4.3-K1"].not_verifiable_reason == "SERVICE_DISABLED"
-    assert all(r.answer != Answer.NOT_FULFILLED for r in result.results)  # no unapproved negatives
+def test_rule_handlers_measure_and_layout_questions_stay_not_verifiable():
+    items = by_id(run(S1Executor(catalog()), document()))
+    assert items["4.2-K1"].answer == Answer.FULFILLED
+    assert items["4.1-K3"].not_verifiable_reason == "LAYOUT_DATA_UNAVAILABLE"
+    assert items["4.4-K1"].answer == Answer.FULFILLED  # M10: no longer always unclear
+    assert items["4.3-K1"].not_verifiable_reason == "SERVICE_DISABLED"
 
 
-def test_presence_absence_is_never_a_proven_no():
-    source = inputs(pages={1: "Eine Seite ohne Verzeichnisse."}, extraction_complete=True)
-    result = run(S1Executor(catalog()), source)
-    item = next(r for r in result.results if r.question_id == "4.2-K1")
-    assert item.answer == Answer.UNCLEAR
-
-
-def language_inputs():
-    page = ("Dies ist ein sehr langer Beispieltext. " * 20).strip()
-    return inputs(
-        pages={
-            1: "1 Einleitung\n" + page,
-            2: page,
-            3: "Literaturverzeichnis\nMuster, A. (2024): Beispiel.",
-        },
-        extraction_complete=True,
-    )
+# ----------------------------------------------------------------------------- language (4.3)
 
 
 def language_tool(matches_per_page):
@@ -184,45 +350,36 @@ def language_tool(matches_per_page):
     return LocalLanguageTool(enabled=True, transport=httpx.MockTransport(handler))
 
 
-def language_result(tool, term_filter=None, classification="PUBLIC"):
+def language_run(tool, term_filter=None, classification="PUBLIC"):
     executor = S1Executor(catalog(), language_tool=tool, term_filter=term_filter)
-    return {
-        r.question_id: r
-        for r in run(executor, language_inputs(), classification=classification).results
-    }
+    return run(executor, document(), classification=classification)
 
 
 def test_language_rate_per_page_with_complete_check_is_measured():
-    clean = language_result(language_tool(0))
-    assert clean["4.3-K1"].answer == Answer.FULFILLED and clean["4.3-E1"].answer == Answer.FULFILLED
-    assert clean["4.3-K1"].evidence_ids
-    one = asyncio.run(
-        S1Executor(catalog(), language_tool=language_tool(1)).run(
-            "case", "PA1", language_inputs(), classification="PUBLIC"
-        )
-    )
-    assert {r.question_id: r.answer for r in one.results}["4.3-K1"] == Answer.UNCLEAR
-    assert one.measurements["4.3-K1"] == 1.0  # one finding per page
+    clean = by_id(language_run(language_tool(0)))
+    assert clean["4.3-K1"].answer == Answer.FULFILLED and clean["4.3-K1"].evidence_ids
+    one = language_run(language_tool(1))
+    assert by_id(one)["4.3-K1"].answer == Answer.NOT_FULFILLED  # 1.0 per page reaches the limit
+    assert one.measurements["4.3-K1"] == 1.0
 
 
-def test_term_filter_can_only_drop_flagged_strings_and_lowers_the_rate():
+def test_term_filter_cannot_push_the_rate_to_zero():
     async def drop_everything(quotes):
         return set(quotes) | {"never flagged"}
 
-    filtered = asyncio.run(
-        S1Executor(catalog(), language_tool=language_tool(1), term_filter=drop_everything).run(
-            "case", "PA1", language_inputs(), classification="PUBLIC"
-        )
-    )
-    assert filtered.measurements["4.3-K1"] == 0.0
-    assert {r.question_id: r.answer for r in filtered.results}["4.3-K1"] == Answer.FULFILLED
+    filtered = language_run(language_tool(1), term_filter=drop_everything)
+    assert filtered.measurements["4.3-K1"] == 1.0  # H8: proposal dropped, rate unchanged
+    assert "dropped" in by_id(filtered)["4.3-K1"].rationale
 
 
 def test_language_tool_stays_off_for_private_documents_and_when_disabled():
-    private = language_result(language_tool(0), classification="RESTRICTED")
+    private = by_id(language_run(language_tool(0), classification="RESTRICTED"))
     assert private["4.3-K1"].not_verifiable_reason == "SERVICE_DISABLED"
-    off = language_result(LocalLanguageTool(enabled=False))
+    off = by_id(language_run(LocalLanguageTool(enabled=False)))
     assert off["4.3-K1"].not_verifiable_reason == "SERVICE_DISABLED"
+
+
+# ----------------------------------------------------------------------------- presets and modules
 
 
 def test_preset_only_questions_are_skipped_for_neutral_and_low_for_presets():
@@ -239,117 +396,9 @@ def test_preset_only_questions_are_skipped_for_neutral_and_low_for_presets():
     neutral = run(S1Executor(plain, answerer=Recorder()))
     assert "1.1-E1" not in {r.question_id for r in neutral.results}
     other = run(S1Executor(plain, answerer=Recorder()), inputs(supervisor_preset="palleduhn_2026"))
-    finding = next(f for f in other.findings if f.question_id == "1.1-E1")
+    finding = findings(other)["1.1-E1"]
     assert finding.preset_only is True and finding.relevance == "LOW"
-    assert other.preset_only_ids == {"1.1-E1"}
-
-
-def test_standard_rule_counts_only_answers_that_passed_the_gate():
-    result = run(S1Executor(catalog(), answerer=Recorder()))
-    nothing = result.standard_inputs(GateReport())
-    assert not any(v.gate_passed for v in nothing.values())
-    gate = GateReport.model_validate(
-        {
-            "answers": [
-                {"question_id": q, "status": "PASSED"} for q in ("1.1-K1", "1.1-K2", "1.1-K3")
-            ]
-        }
-    )
-    report = evaluate(
-        catalog().data,
-        "PA1",
-        result.standard_inputs(gate),
-        config=StandardRuleConfig(show_tendency=True),
-    )
-    assert report.automatic_grade_effect is False
-    first = next(c for c in report.criteria if c.criterion_id == "1.1")
-    assert first.ko_certain is False and "1.1-K1" in first.core_ids
-
-
-def test_excerpt_is_bounded_and_selects_by_area():
-    pages = {n: "x" * 4000 for n in range(1, 10)}
-    assert sum(len(t) for t in excerpt(pages, ["gesamt"]).values()) <= 6000
-    assert list(excerpt(pages, ["einleitung"])) == [1, 2]
-    assert list(excerpt(pages, ["fazit"]))[0] == 7
-
-
-def test_gateway_adapters_send_only_document_data_and_return_subsets():
-    calls = []
-
-    class Gateway:
-        async def complete(self, *args, **kwargs):
-            calls.append((args, kwargs))
-            output = kwargs["output_type"]
-            parsed = (
-                KiAnswer(result="unklar")
-                if output is KiAnswer
-                else TermVerdict(terms=["GPU", "invented"])
-            )
-            return SimpleNamespace(), parsed
-
-    adapter = (Gateway(), "model", "synthesis", "PUBLIC", object(), None)
-    question = catalog().questions["1.1-K1"]
-    answer = asyncio.run(GatewayAnswerer(*adapter)(question, {2: "Text"}))
-    terms = asyncio.run(GatewayTermFilter(*adapter)(["GPU", "Fehlr"]))
-    assert answer.result == "unklar" and terms == {"GPU"}
-    payload = json.loads(calls[0][0][3][1]["content"])
-    assert set(payload) == {"question", "exception_if_not_applicable", "search_areas", "pages"}
-    assert calls[0][1]["output_type"] is KiAnswer
-
-
-@pytest.mark.parametrize("bad", ["points", "grade"])
-def test_model_answer_schema_has_no_grade_or_points_fields(bad):
-    assert bad not in KiAnswer.model_fields and bad not in TermVerdict.model_fields
-
-
-def test_human_precheck_is_off_by_default_and_never_produces_answers():
-    plain = run(S1Executor(catalog(), answerer=Recorder()))
-    assert plain.human_prechecks == []
-
-
-def test_human_precheck_gives_hints_but_the_13_questions_stay_human_only():
-    recorder = Recorder()
-    result = run(S1Executor(catalog(), answerer=recorder), human_precheck=True)
-    human = {q for q, v in catalog().questions.items() if v["methode"] == "MENSCH"}
-    hints = {f.question_id: f for f in result.human_prechecks}
-    assert set(hints) == human - {"4.4-M1"}  # consent is organizational, no hint possible
-    assert all(f.module == "s1.vorpruefung" and f.layer == "S1" for f in hints.values())
-    assert all(f.relevance == "LOW" and f.verification_status == "PENDING" for f in hints.values())
-    assert all("HUMAN_DECISION_REQUIRED" in f.uncertainties for f in hints.values())
-    assert all(
-        f.description.split(": ", 1)[1].startswith("Vorprüfung ohne Urteil") for f in hints.values()
-    )
-    assert hints["2.5-M1"].evidence_ids == ["s1:2:13:80"]  # location only
-    # No results, no coverage change, no standard-rule input for human questions.
-    assert not human & {r.question_id for r in result.results}
-    assert not human & {f.question_id for f in result.findings}
-    rows = catalog().coverage("PA1", result.results)
-    assert sum(r["disposition"] == "HUMAN_REQUIRED" for r in rows) == 13
-    inputs_for_rule = result.standard_inputs(GateReport())
-    assert not human & set(inputs_for_rule)
-
-
-def test_human_precheck_without_located_quote_has_no_evidence_and_failures_are_skipped():
-    unlocated = run(
-        S1Executor(catalog(), answerer=Recorder("ja", "Dieser Satz steht nirgends in der Arbeit.")),
-        human_precheck=True,
-    )
-    assert unlocated.human_prechecks
-    assert all(not f.evidence_ids for f in unlocated.human_prechecks)
-
-    async def failing(question, pages, mode="answer"):
-        raise LLMError(429, "BUDGET")
-
-    assert run(S1Executor(catalog(), answerer=failing), human_precheck=True).human_prechecks == []
-
-
-def test_context_incomplete_makes_every_answer_not_verifiable_with_that_reason():
-    result = run(
-        S1Executor(catalog(), answerer=Recorder()),
-        inputs(extraction_warnings=["CONTEXT_INCOMPLETE"]),
-    )
-    assert {r.answer for r in result.results} == {Answer.NOT_VERIFIABLE}
-    assert {r.not_verifiable_reason for r in result.results} == {"CONTEXT_INCOMPLETE"}
+    assert other.preset_only_ids == {"1.1-E1"} and "1.1-E1" not in other.gate_routes
 
 
 def test_module_names_follow_method_delta_and_preset():
@@ -402,29 +451,36 @@ def test_style_hint_deltas_are_exported_for_the_standard_rule_exclusion():
     assert first.excluded["1.1-E2"] == "STYLE_HINT"
 
 
-def perspective_results(text, **updates):
-    page = (text + " ") * 30
-    source = inputs(pages={1: page, 2: page}, extraction_complete=True, extraction_warnings=[])
-    source = source.model_copy(update=updates)
-    result = run(S1Executor(catalog(), answerer=Recorder()), source)
-    return {r.question_id: r for r in result.results}["4.3-E2"]
+# ----------------------------------------------------------------------------- gateway adapters
 
 
-def test_w3_perspective_question_is_ki_plus_regel_and_counts_pronouns():
-    assert catalog().questions["4.3-E2"]["methode"] == "KI+REGEL"
-    one = perspective_results("Wir untersuchen das Verfahren und zeigen unser Vorgehen.")
-    assert one.answer == Answer.FULFILLED and one.evidence_ids
-    impersonal = perspective_results("Das Verfahren wird untersucht und das Vorgehen gezeigt.")
-    assert impersonal.answer == Answer.FULFILLED and impersonal.evidence_ids
-    mixed = perspective_results("Ich untersuche das Verfahren. Man erkennt, wir zeigen es.")
-    assert mixed.answer == Answer.UNCLEAR and "ich=" in mixed.rationale
-    quoted = perspective_results(
-        "Das Verfahren wird gezeigt, „ich sehe es, wir auch, man sieht es“."
-    )
-    assert quoted.answer == Answer.FULFILLED  # quotations are not counted
+def test_gateway_adapters_send_only_document_data_and_return_subsets():
+    calls = []
+
+    class Gateway:
+        async def complete(self, *args, **kwargs):
+            calls.append((args, kwargs))
+            output = kwargs["output_type"]
+            parsed = {
+                KiAnswer: KiAnswer(result="unklar"),
+                TermVerdict: TermVerdict(terms=["GPU", "invented"]),
+                SourceVerdict: SourceVerdict(entries=[{"index": 0, "type": "MONOGRAPHIE"}]),
+            }[output]
+            return SimpleNamespace(), parsed
+
+    adapter = (Gateway(), "model", "synthesis", "PUBLIC", object(), None)
+    question = catalog().questions["1.1-K1"]
+    answer = asyncio.run(GatewayAnswerer(*adapter)(question, {2: "Text"}))
+    terms = asyncio.run(GatewayTermFilter(*adapter)(["GPU", "Fehlr"]))
+    sources = asyncio.run(GatewayAnswerer(*adapter).classify_sources(["Eintrag"]))
+    assert answer.result == "unklar" and terms == {"GPU"}
+    assert sources.entries[0].type == "MONOGRAPHIE"
+    payload = json.loads(calls[0][0][3][1]["content"])
+    assert set(payload) == {"question", "exception_if_not_applicable", "search_areas", "pages"}
+    assert calls[0][1]["output_type"] is KiAnswer
 
 
-def test_w3_perspective_without_text_pages_is_not_verifiable():
-    item = {r.question_id: r for r in run(S1Executor(catalog())).results}["4.3-E2"]
-    assert item.answer == Answer.NOT_VERIFIABLE
-    assert item.not_verifiable_reason == "EXTRACTION_UNRELIABLE"
+@pytest.mark.parametrize("bad", ["points", "grade"])
+def test_model_answer_schema_has_no_grade_or_points_fields(bad):
+    for model in (KiAnswer, TermVerdict, SourceVerdict):
+        assert bad not in model.model_fields

@@ -303,3 +303,31 @@ def test_hidden_tendency_keeps_counts_but_no_levels():
     assert c.form == "stufe" and c.tendency is None and c.status == "HIDDEN"
     assert c.level_if_unclear_yes is None and c.summary == c.counts_text
     assert (c.k_n, c.e_n) == (3, 5)
+
+
+# --------------------------------------------------------------------------- review fixes
+
+
+@pytest.mark.parametrize(
+    "measurement, params",
+    [(None, {"fehler_je_seite_grenze": 1.0}), (4.0, {"fehler_je_seite_grenze": None})],
+)
+def test_ko_without_measurement_or_parameter_is_not_measurable_not_possible(measurement, params):
+    # M10: a missing LanguageTool count or an open threshold never raises a K.o.
+    rows = answers()
+    rows["4.3-K1"] = QuestionInput(
+        "4.3-K1", Answer.NOT_VERIFIABLE, gate_passed=True, measurement=measurement
+    )
+    c = criterion(evaluate(CATALOG.data, "PA1", rows, config=SHOW, params=params), "4.3")
+    assert not c.ko_possible and not c.ko_certain
+    assert any("K.o. not measurable" in note for note in c.notes)
+
+
+def test_hidden_tendency_does_not_leak_through_block_marks():
+    rows = answers(Answer.UNCLEAR)
+    shown = evaluate(CATALOG.data, "PA1", answers(Answer.NOT_FULFILLED), config=SHOW)
+    assert any("'--'" in r for b in shown.blocks for r in b.reasons)
+    hidden = evaluate(CATALOG.data, "PA1", answers(Answer.NOT_FULFILLED))
+    assert all(b.rated is None and b.at_minimum is None for b in hidden.blocks)
+    assert not any("'--'" in r for b in hidden.blocks for r in b.reasons)
+    assert all(b.rated is None for b in evaluate(CATALOG.data, "PA1", rows).blocks)

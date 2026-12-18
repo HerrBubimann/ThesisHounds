@@ -44,6 +44,8 @@ class DemoProvider:
             data = {"result": "unklar", "reasoning": "MOCK: keine fachliche Bewertung."}
         elif "terms" in properties:
             data = {"terms": []}
+        elif "entries" in properties:
+            data = {"entries": []}  # S1 source types: every entry stays UNKLAR
         elif "understanding" in properties:
             data = {
                 "understanding": {},

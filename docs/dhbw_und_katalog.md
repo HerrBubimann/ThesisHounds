@@ -1,6 +1,6 @@
 # DHBW Mosbach – Quellen, Bewertungsprofile & Kriterienkatalog
 
-> **Status:** Entwurf / Bestandsdokumentation · Abgleich **16.12.2026** (Quellenabruf **26.11.2026 UTC**, Katalog `0.2.0-entwurf` Stand **12.12.2026**).
+> **Status:** Entwurf / Bestandsdokumentation · Abgleich **16.12.2026** (Quellenabruf **26.11.2026 UTC**, Katalog `0.3.1-entwurf` Stand **18.12.2026**).
 > **Es wurde keine fachliche, rechtliche oder organisatorische Hochschulfreigabe erteilt.** Alle institutionellen Quellen, Kohortenprofile und Katalogregeln bleiben bis zur dokumentierten menschlichen Freigabe unverbindliche Kandidaten (`CANDIDATE` / `DRAFT`). Ein technisch freigegebener `AcademicContext` macht keine unbestätigte Hochschulquelle amtlich.
 
 Dieses Dokument ist die kanonische Ground Truth für die Mosbacher Quellenprovenienz, die Profilauflösung (`InstitutionalRegistry`), den Operator-Import (`KnowledgeStore`) sowie die Struktur des 4/18/126-Kriterienkatalogs. Alle offenen Freigabeentscheidungen (`OF-01` bis `OF-14`, `E1` bis `E6`, `SCRUM-20`/`32`) werden gebündelt in [entscheidungen_und_offene_fragen.md](entscheidungen_und_offene_fragen.md) geführt.
@@ -151,7 +151,7 @@ $env:PYTHONPATH='backend'
 
 ## 5. DHBW-Kriterienkatalog (4 Blöcke · 18 Kriterien · 126 Fragen)
 
-Einzige maschinenlesbare Quelle für Kriterien, unveränderliche Frage-IDs, Typzuordnungen (`PA1`/`PA2`/`BA`), Parameter und Regelentwürfe ist [thesishounds_kriterienkatalog.yaml](../Prüffragen/thesishounds_kriterienkatalog.yaml) (aktuell Version `0.2.0-entwurf`, Stand 12.12.2026). Dieses Dokument führt bewusst keine zweite Kopie der 126 Einzeltexte.
+Einzige maschinenlesbare Quelle für Kriterien, unveränderliche Frage-IDs, Typzuordnungen (`PA1`/`PA2`/`BA`), Parameter und Regelentwürfe ist [thesishounds_kriterienkatalog.yaml](../Prüffragen/thesishounds_kriterienkatalog.yaml) (aktuell Version `0.3.1-entwurf`, Stand 18.12.2026). Dieses Dokument führt bewusst keine zweite Kopie der 126 Einzeltexte.
 
 ### 5.1 Struktur, Methodenverteilung & Regelzuordnung
 
@@ -160,8 +160,8 @@ Einzige maschinenlesbare Quelle für Kriterien, unveränderliche Frage-IDs, Typz
 | **1 · Themenerfassung und Strukturierung** | **20** | `1.1` Problemstellung & Zielsetzung (8) · `1.2` Erfassung des Themas (7) · `1.3` Gliederung (8) · `1.4` Aktualität & Praxisrelevanz (6) | **29** | 3 | 3 | 22 | 1 | Alle `standard` (bester Pilotblock) |
 | **2 · Themenbearbeitung** | **40** | `2.1` Begriffe & Terminologie (7) · `2.2` Untersuchungsmethodik (7) · `2.3` Schlüssige Umsetzung & Argumentation (8) · `2.4` Analyse vorgefundener Lösungsmuster (8) · **`2.5` Eigenständige Ansätze (7)** · `2.6` Kritische Reflexion & Ausblick (7) | **44** | 0 | 1 | 36 | 7 | **`2.5` komplett `nur_befunde` (strikt menschliche Bewertung)** |
 | **3 · Quellenauswahl und Quellenauswertung** | **30** | `3.1` Wissenschaftliche Quellen (7) · `3.2` Praxisnahe Informationen (7) · `3.3` Kritische Distanz (7) | **21** | 2 | 6 | 11 | 2 | Alle `standard` |
-| **4 · Formale Aspekte** | **10** | `4.1` Äußere Form (7) · `4.2` Verzeichnisse (7) · `4.3` Sprache & Stil (5) · **`4.4` Umfang (5)** · `4.5` Zitiertechnik (8) | **32** | 15 | 8 | 6 | 3 | **`4.4` eigene Umfangsregel** (Toleranz + `4.4-M1`); `4.5-M1` externes Plagiats-Tool |
-| **Gesamt** | **100** | **18 Kriterien (unveränderliche IDs `1.1`–`4.5`)** | **126** | **20** | **18** | **75** | **13** | `PA1`/`PA2`/`BA`-Steuerung über `V`-Präfix im YAML |
+| **4 · Formale Aspekte** | **10** | `4.1` Äußere Form (7) · `4.2` Verzeichnisse (7) · `4.3` Sprache & Stil (5) · **`4.4` Umfang (5)** · `4.5` Zitiertechnik (8) | **32** | 15 | 9 | 5 | 3 | **`4.4` eigene Umfangsregel** (Toleranz + `4.4-M1`); `4.5-M1` externes Plagiats-Tool |
+| **Gesamt** | **100** | **18 Kriterien (unveränderliche IDs `1.1`–`4.5`)** | **126** | **20** | **19** | **74** | **13** | `PA1`/`PA2`/`BA`-Steuerung über `V`-Präfix im YAML |
 
 **Die 13 unveränderlichen `MENSCH`-Fragen (Gutachter-Checkliste, keine KI-Antworten):**
 
@@ -172,7 +172,9 @@ Einzige maschinenlesbare Quelle für Kriterien, unveränderliche Frage-IDs, Typz
 
 ### 5.2 Aktueller IST-Status, Antwortvertrag & Validierung
 
-- **IST-Disposition (`ScientificCatalog`):** Alle 126 unveränderlichen IDs sind im Code verankert (`backend/app/assessments/catalog.py` prüft hart `4 / 18 / 126` sowie `{REGEL: 20, KI+REGEL: 18, KI: 75, MENSCH: 13}`). Aktuell werden **13 Fragen als `HUMAN_REQUIRED`** und **113 Fragen als `BLOCKED_APPROVAL`** geführt (`automatische_aggregation_aktiv: false`). Es gibt noch keinen freigegebenen automatischen 126-Fragen-Executor; die ausführbare Demo verwendet eigene synthetische Beispielprofile.
+- **IST-Disposition (`ScientificCatalog`):** Alle 126 unveränderlichen IDs sind im Code verankert (`backend/app/assessments/catalog.py` prüft hart `4 / 18 / 126` sowie `{REGEL: 20, KI+REGEL: 19, KI: 74, MENSCH: 13}`; `4.3-E2` wurde nach W3 von KI zu KI+REGEL). Ohne Schicht-1-Lauf werden **13 Fragen als `HUMAN_REQUIRED`** und **113 Fragen als `BLOCKED_APPROVAL`** geführt (`automatische_aggregation_aktiv: false`).
+- **Schicht-1-Executor (Entwurf, `ENABLE_S1_EXECUTOR`, Default aus):** Beantwortet die 113 automatisierbaren Fragen im unabhängigen KI-Lauf (31 REGEL-/KI+REGEL-Handler, KI-Fragen gebündelt je Kriterium); die 13 `MENSCH`-Fragen werden nie von der KI beantwortet oder vorgeprüft. Coverage je Frage: `REVIEWED`, `NOT_RUN` (Modellaufruf gescheitert oder Budget erschöpft, `MODEL_UNAVAILABLE`/`BUDGET_EXHAUSTED`) oder `HUMAN_REQUIRED`. `NOT_FULFILLED` ist nur mit gefundenem Beleg oder vollständiger Messung, Suchbereich, Grund und Regelversion möglich; ein erfolgloser Suchlauf bleibt `UNCLEAR`, Extraktionsverlust `NOT_VERIFIABLE`. Ergebnisse bleiben ohne Punkte und ohne Note.
+- **Prüfaspekte (`pruefaspekt`):** Je Frage fachlich zugeordnet (52 `EXISTENCE`, 44 `QUALITY`, 30 `CONSISTENCY`); Konsistenzfragen wie `1.1-E2`, `1.2-K3`, `1.2-E2`, `2.3-K1` tragen `CONSISTENCY`.
 - **7-Stufen-Antwortvertrag & Dimensionen:** Jede automatisierte Katalogfrage nutzt die sieben Zustände `FULFILLED`, `PARTIAL`, `NOT_FULFILLED`, `CONTRADICTORY`, `UNCLEAR`, `NOT_APPLICABLE`, `NOT_VERIFIABLE` sowie eine der drei Dimensionen `EXISTENCE`, `QUALITY`, `CONSISTENCY` (Details in [gesamtkonzept.md](gesamtkonzept.md)). Historische `legacy_antworten` dürfen nicht still in alte Ja/Nein-Aggregationen eingehen; im YAML enthaltene Tendenzen, Gewichte, Schwellenwerte, K.o.-Auslöser und Punkteumrechnungen sind deaktivierte Entwürfe und erzeugen keine KI-Note.
 - **Validierungs-CLI ([validate_katalog.py](../Prüffragen/validate_katalog.py)):** Prüft die YAML-Struktur und führt — ausschließlich bei tatsächlich lokal vorliegendem Original-PDF — einen Abgleich gegen den DHBW-Gutachtenbogen aus:
 
@@ -182,13 +184,15 @@ python Prüffragen/validate_katalog.py Prüffragen/thesishounds_kriterienkatalog
 
 Ohne das Original-PDF wird kein erfolgreicher Bogenabgleich behauptet. Automatisierte Vertragstests (`tests/unit/test_institutional_rules.py`, `tests/security/test_academic_privacy.py`, `CAT-01` / `CAT-02`) sichern Identität, Frageanzahl, Methodenverteilung, Arbeitstypen und Sperrzustände ab (siehe [status_und_validierung.md](status_und_validierung.md)).
 
-### 5.3 Palleduhn-v0.2.0-Roadmap (Gesamtkonzept v1.3 · `SCRUM-20` / `SCRUM-32`)
+### 5.3 Palleduhn-2026-Overlay (`SCRUM-20` / `SCRUM-32`, Status `vorschlag`)
 
-Im Zielbild ([gesamtkonzept.md](gesamtkonzept.md)) wird der Katalog nach offizieller Bereitstellung und Freigabe um das kuratierte **Palleduhn-2026-Overlay (Option B)** erweitert:
+Die Inhalte aus `SCRUM-20` sind in eigener Formulierung (ohne Originaltext) im Katalog hinterlegt; Werte und Regeln brauchen weiterhin die fachliche Freigabe:
 
-- **`„!“`-Pflichtregeln** ergänzen deterministische `REGEL`- und hybride `KI+REGEL`-Prüfungen (u. a. Textteil-Definition, Deckblatt-/Layoutvorgaben, 2026er Pflichtteile, Quellen-Negativliste, Verbot akademischer Titel im Literaturverzeichnis, Ich/Wir-Filter).
-- **Stilhinweise** werden als nicht-wertende `LOW`-Formhinweise eingebunden; optionale **`„?“`-Regeln** werden ausschließlich über das vom Gutachter gewählte `supervisor_preset` (Default `Neutral`) aktiviert und als `Preset-Abweichung` getrennt ausgewiesen.
-- **Harte Compliance-Grenze (`SCRUM-32`):** Das Original-PDF der Palleduhn-Richtlinie wird niemals im Git-Repository gespeichert und nicht per Volltext-RAG indiziert. Nach Einpflege der Palleduhn-Deltas sind Neuzählung und vollständige Revalidierung mit `validate_katalog.py` erforderlich.
+- **Deckblatt (`deckblatt_pflichtangaben`, Kap. 7.1.3):** 14 Felder (DHBW-Name, Art der Arbeit, Titel, Verfasser\*in, Studiengang, Bearbeitungszeitraum, Kurs, Studiengangsleitung, wissenschaftliche Betreuung mit E-Mail, Unternehmen mit Adresse, Unternehmensbetreuung mit E-Mail), `Sperrvermerk` optional; die Matrikelnummer ist verboten und wird nur als eigene Teilprüfung gemeldet.
+- **Quellen-Negativliste (`quellen_negativliste`, Kap. 9.2):** Wikipedia, Skripte, Trivialliteratur, Schulungsunterlagen. Trivialliteratur ist am Eintragstext nicht erkennbar und bleibt der Klassifikation bzw. dem Gutachter überlassen.
+- **Deltas `D01`–`D10`** mit Kapitelverweisen (u. a. `D10`: Ich/Wir-Verbot für `4.3-E2`, Kap. 8.1.2; ausgenommen wörtliche Zitate, Erklärungen, Vorwort und Anhänge).
+- **„?“-Optionen (`presets.fragezeichen_optionen`, vollständig 9):** Richtlinienbasis, Zitierstil (`[Autor (Jahr), S. x]` ohne Fußnoten), Quellengruppierung, Anführungszeichen, Datumsformat, Abkürzungsverzeichnis, Bildrahmen (Anker `4.1-E1`, Layout), Forschungsfrage in der PA, Gender-Hinweis. Presets: `neutral` (Default), `palleduhn_2026` (alle `STRENG`), `individuell` (Gutachter entscheidet). Preset-Befunde sind immer `LOW` und zählen nicht in der Standardregel.
+- **Harte Compliance-Grenze (`SCRUM-32`):** Das Original-PDF der Palleduhn-Richtlinie wird niemals im Git-Repository gespeichert und nicht per Volltext-RAG indiziert. `validate_katalog.py` (S26) prüft Deckblattfelder auf Dubletten, erlaubt `wert: null` nur bei Status `offen` und prüft jede `frage_id` der Preset-Optionen.
 
 Sämtliche offenen Katalog- und Palleduhn-Entscheidungen (**`OF-01` bis `OF-14`**, **`E1` bis `E6`**, **`SCRUM-20`/`32`**) sowie die zugehörigen Stakeholder-Freigaben sind zentral in [entscheidungen_und_offene_fragen.md](entscheidungen_und_offene_fragen.md) dokumentiert.
 

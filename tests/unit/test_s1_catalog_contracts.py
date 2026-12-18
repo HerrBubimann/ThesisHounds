@@ -26,10 +26,13 @@ def load(name):
 
 def test_catalog_has_aspects_reasons_relevance_rules_and_presets():
     data = CATALOG.data
-    assert CATALOG.version == "0.3.0-entwurf"
+    assert CATALOG.version == "0.3.1-entwurf"
     assert all(q["pruefaspekt"] in data["meta"]["dimensionen"] for q in CATALOG.questions.values())
     assert set(data["nicht_pruefbar_gruende"]["gruende"]) == {r.value for r in NotVerifiableReason}
-    assert data["relevance_rules"]["version"] == "relevance-rules.v1"
+    assert data["relevance_rules"]["version"] == "relevance-rules.v2"
+    assert set(data["relevance_rules"]["gate_2"]) >= {"2a", "2b"}
+    r3 = next(r for r in data["relevance_rules"]["regeln"] if r["id"] == "R3")
+    assert r3["relevanz"] == "MEDIUM"  # H4: excellence findings are MEDIUM, not LOW
     assert {r["id"] for r in data["relevance_rules"]["regeln"]} == {f"R{i}" for i in range(1, 7)}
     assert [p["id"] for p in data["presets"]["eintraege"]] == [
         "neutral",
@@ -57,11 +60,11 @@ def test_catalog_identity_and_human_only_disposition_are_unchanged_without_flag(
 
 
 def test_no_palleduhn_original_text_markers_in_catalog():
-    # Own wording only; chapter references and approval stay open until the source is provided.
+    # Own wording only; SCRUM-20 chapter references, approval still open (no original text).
     deltas = CATALOG.data["palleduhn_deltas"]
     assert deltas["status"] == "vorschlag"
-    assert {d["id"] for d in deltas["eintraege"]} == {f"D{i:02}" for i in range(1, 10)}
-    assert all(d["kapitel"] is None and d["formulierung"] for d in deltas["eintraege"])
+    assert {d["id"] for d in deltas["eintraege"]} == {f"D{i:02}" for i in range(1, 11)}
+    assert all(d["kapitel"].startswith("Kap.") and d["formulierung"] for d in deltas["eintraege"])
     assert not any("originaltext" in d or "zitat" in d for d in deltas["eintraege"])
 
 
@@ -194,8 +197,7 @@ def test_s1_module_names_are_fixed():
         "s1.ki_regel",
         "s1.palleduhn_stil",
         "s1.preset",
-        "s1.vorpruefung",
-    }
+    }  # H5: the advisory pre-check of human questions was removed
 
 
 def test_preset_fixture_matches_the_catalog_and_the_snapshot_binding():
@@ -223,3 +225,5 @@ def test_finding_with_gate_fixture_is_a_valid_unified_finding_for_p4():
     assert parsed.module in {m.value for m in S1Module}
     gate = GateAnswer.model_validate(data["gate_status"])
     assert gate.question_id == parsed.question_id and gate.quote_supports_claim is True
+    assert gate.gate == "2b" and parsed.kind == "CRITICISM" and parsed.relevance == "HIGH"
+    assert parsed.versions.catalog == CATALOG.version

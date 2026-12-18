@@ -15,7 +15,7 @@
 | **1. Human-First** | Unabhängige menschliche Erstbewertung, unveränderliche Snapshots (`HUMAN_INITIAL_REVIEW`), explizite serverseitige Freigabe (`AssessmentWorkflow.released()`), `MANUAL_ONLY`-Pfad (0 KI-Jobs/-Aufrufe), `PA1`/`PA2`/`BA`-Auswahl. | Gemeinsame Demo-Identität (`synthetic-demo`, `identity_verified: false`); keine Hochschul-SSO-/Mandantenabnahme. |
 | **2. Evidenzgraph** | Versionierte exakte Textspannen, Struktur-/Claim-Kandidaten und gemeinsame Graphversion (`backend/app/assessments/evidence_graph.py:build_graph/enrich_graph`; Anreicherung erzeugt neue Graphversion ohne erneute Extraktion oder Mutation von v1; semantische Kanten bleiben `INFERRED`). | Kein vollständiges semantisches Dokumentverständnis; OCR und visuelle Objektgeometrie sind begrenzt bzw. nicht abgenommen. |
 | **3. Befunde** | `UnifiedFinding`-Vertrag (`contracts.py`), erhaltene Gegenbelege, getrennte Relevanz und Evidenzsicherheit, 9-feldriges `VersionManifest`. | Legacy-Kandidaten bleiben als eigene Kompatibilitätsdaten erhalten; keine fachliche Wahrheitsgarantie (`scientific_truth_verified=False`). |
-| **4. Katalog (DHBW)** | Unveränderte 4-Blöcke-/18-Kriterien-/126-Fragen-Identität ([Kriterienkatalog](../Prüffragen/thesishounds_kriterienkatalog.yaml)) und `PA1`/`PA2`/`BA`-Zuordnungen in `ScientificCatalog`: **13 `HUMAN_REQUIRED`**, **113 `BLOCKED_APPROVAL`**. | Kein freigegebener automatischer 126-Fragen-Executor, kein Punkte-, Gewichts- oder K.o.-Maßstab; ausführbare Demo nutzt Beispielprofile (`config/assessment_profiles/`). |
+| **4. Katalog (DHBW)** | Unveränderte 4-Blöcke-/18-Kriterien-/126-Fragen-Identität ([Kriterienkatalog](../Prüffragen/thesishounds_kriterienkatalog.yaml), `0.3.1-entwurf`) und `PA1`/`PA2`/`BA`-Zuordnungen in `ScientificCatalog`: **13 `HUMAN_REQUIRED`**, ohne Schicht-1-Lauf **113 `BLOCKED_APPROVAL`**. Schicht-1-Executor (Entwurf) hinter `ENABLE_S1_EXECUTOR` (Default aus) im unabhängigen KI-Lauf mit eigenem Budget; Ergebnisse nur nach Freigabe (`/s1-results`). | Katalogwerte, Palleduhn-Deltas (`SCRUM-20`) und Schwellen sind `vorschlag`/nicht freigegeben; Gate 2a/2b (P4) ist nicht angebunden, die Standardregel zählt geroutete Antworten bis dahin als unklar; kein Punkte-, Gewichts- oder K.o.-Maßstab; ausführbare Demo nutzt Beispielprofile (`config/assessment_profiles/`). |
 | **5. Adaptive Planung** | Bestehender semantischer Planner (`adaptive_assessment.py`), verbindliche Beispielkriterien, begrenzte Zusatzmandate (`max_planned_specialists: 2`) sowie harte Aufruf-, Token- und Zeitbudgets. | **Elf Methodenprofile** in `config/method_profiles/` sind sämtlich `DRAFT` und deaktiviert (`case_study`, `content_analysis`, `design_science`, `experiment`, `expert_interviews`, `machine_learning`, `mixed_methods`, `quantitative_survey`, `software_prototype`, `systematic_review`, `utility_analysis`); keine automatische normative Aktivierung. |
 | **6. Verifikation (V1–V5)** | `verification.py:scientific_review`: V1 prüft exakte Anker; V2/V3 nutzen bestehende begrenzte semantische/adversariale Gegenprüfung (`adversarial_verification.py`); V4 gruppiert exakte Dubletten mit vollständiger Provenienz und Konfliktkandidaten; V5 erzeugt rein extraktive Synthese (0 zusätzliche LLM-Aufrufe für Graph/Synthese). | 3-Perspektiven-Panel und garantierte semantische Richtigkeit fehlen; ein Zitatmatch beweist nur die Fundstelle, nicht die Interpretation. |
 | **7. Wissenschaftliche Spuren** | Argumentations-/Claim-, Methoden-, Offline-Quellen- und Zahlen-/Balanceprüfungen (`scientific_consistency.py`, `academic_review.py`, `routine_checks.py`). | Alignment, Validität, Beitrag und Reproduzierbarkeit bleiben beleggebundene Kandidaten ohne Expertenvalidierung; dedizierte SOLL-Agenten (Claim-Tracing, Roter Faden, Advocatus-Diaboli, 3 Literatur-Agenten) noch nicht gebaut. |
@@ -38,7 +38,7 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 - **Externe Literaturdatenbanken (`OpenAlex` / `Crossref`) und Online-Recherche:** fail-closed gesperrt (`egress` default-deny).
 - **Separate Graphdatenbank (`Neo4j`) oder externer Message-Broker:** dauerhaft ausgeschlossen (SQLite im Monolithen).
 - **Produktiver Mehrbenutzerbetrieb, Mandantenfähigkeit und Hochschul-SSO:** nicht geliefert; nur Einzelprozess mit Demo-Identität.
-- **Automatischer 126-Fragen-Executor, Punkte-/Gewichts-/K.o.-Automatik und KI-Noten:** gesperrt (`113 BLOCKED_APPROVAL`, `automatische_aggregation_aktiv: false`). Ein erfolgreicher Root-Job und dispositionierte Fragen bedeuten **keine** wissenschaftlich vollständig ausgeführten 126 Prüfungen.
+- **Freigegebener 126-Fragen-Executor, Punkte-/Gewichts-/K.o.-Automatik und KI-Noten:** gesperrt (ohne Lauf `113 BLOCKED_APPROVAL`, `automatische_aggregation_aktiv: false`; der Schicht-1-Executor ist ein Entwurf hinter `ENABLE_S1_EXECUTOR`). Ein erfolgreicher Root-Job und dispositionierte Fragen bedeuten **keine** wissenschaftlich vollständig ausgeführten 126 Prüfungen.
 - **KI-Fließtext-Generator im Export:** nicht implementiert (aktuell deterministischer Entwurf aus menschlichen Entscheidungen).
 
 ### 1.3 Prioritäten-Roadmap (P0–P4) und nächste 5 Ausbauprioritäten
@@ -65,7 +65,20 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 
 > **Nachweisregel:** Hier stehen ausschließlich tatsächlich ausgeführte Prüfungen mit Datum, Umfang, Ergebnis, Rohbeleg und Grenzen. Schätzungen, Zielwerte oder nicht ausgeführte Läufe werden niemals als Ergebnis eingetragen. Mock- und lokale Windows-Läufe belegen weder reale Modell-/GPU-Qualität noch ein grünes Linux-GitHub-Actions-Gate.
 
-### 2.0 Aktueller Validierungslauf — Ground-Truth-Dokumentationskonsolidierung (16.12.2026)
+### 2.0 Aktueller Validierungslauf — Schicht 1, Nacharbeit Review PR #15 (18.12.2026)
+
+- **Branch:** `schicht-1` nach Merge von `origin/main` · **Umgebung:** Windows, `.venv` mit Python `3.12.16`, Mock-Provider, keine echten Modelle.
+- **Geänderter Umfang:** Schicht-1-Executor, Handler, Standardregel, Katalog `0.3.1-entwurf` (SCRUM-20-Werte), Workflow-Einbindung (S1 im unabhängigen KI-Lauf mit eigenem Budget, `supervisor_preset` im Fall), Antwortmodelle, Tests und Doku.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| `pytest -p no:cacheprovider --cov` ohne `tests/security/test_provisioning_boundary.py` | **bestanden** — `1746 passed, 8 skipped` (Windows-Skips: Linux-Prozessgruppen/Portbesitz, optionales Node/citeproc), Coverage **86,42 %** |
+| `pytest tests/security/test_provisioning_boundary.py` | **11 failed, 4 passed** — alle Fehlschläge `DOCKER_COMPOSE_REQUIRED` (lokal kein Docker Compose); identisch vor und nach der Änderung, nicht Schicht-1-bezogen |
+| `ruff check .` / `ruff format --check .` | **bestanden** |
+| `validate_katalog.py … --nur-intern` | **bestanden** — `OK 23, WARNUNG 2 (S6, S15, vorbestehend), FEHLER 0, INFO 1` |
+| `infrastructure/scripts/check_documentation.py` / `privacy_dlp.py` | **bestanden** — `18 files, 285 local links, 0 problems` / `0 prohibited indexed paths` |
+
+### 2.0.1 Vorheriger Validierungslauf — Ground-Truth-Dokumentationskonsolidierung (16.12.2026)
 
 - **Branch / Ausgangspunkt:** `docs/ground-truth-consolidation` abgezweigt von `main` (`0a9a6e2`) · **Umgebung:** Windows, System-Python `3.12.10` (keine `.venv` mit `pytest`/`ruff` in diesem lokalen Checkout vorhanden).
 - **Geänderter Umfang:** 119 getrackte Dokumentationsdateien (`111 .md`, `7 .html`, `1` statisches Manifest) über 15 Verzeichnisse inventarisiert; 112 überholte/redundante Dateien entfernt; 12 kanonische Ground-Truth-Dateien flach unter `docs/` (konsolidiertes **Gesamtkonzept v1.3**) erstellt; 7 bestehende Kern-/Config-Dateien aktualisiert; 9 rein dokumentarische Pfadhinweise in 6 Code-/Konfigurationsdateien (`.github/workflows/ci.yml`, `frontend/pages.py`, `infrastructure/scripts/hpc_run.py`, `Makefile`, `.env.example`, `pyproject.toml`) angepasst. **Keine Anwendungs- oder Sicherheitslogik geändert.**

@@ -1,6 +1,10 @@
 {
   "_comment": "Synthetic example of the preset list and a case snapshot binding for M0 (P1/P5).",
-  "preset_ids": ["neutral", "palleduhn_2026", "individuell"],
+  "preset_ids": [
+    "neutral",
+    "palleduhn_2026",
+    "individuell"
+  ],
   "default": "neutral",
   "case_snapshot": {
     "case_id": "case-synthetic-1",
@@ -9,8 +13,14 @@
     "snapshot_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
   },
   "options": {
+    "richtlinien_basis": "STRENG",
     "zitierstil": "STRENG",
+    "quellengruppierung": "STRENG",
     "anfuehrungszeichen": "STRENG",
-    "bildrahmen": "STRENG"
+    "datumsformat": "STRENG",
+    "abkuerzungsverzeichnis": "STRENG",
+    "bildrahmen": "STRENG",
+    "forschungsfrage_pa": "STRENG",
+    "gender_hinweis": "STRENG"
   }
 }

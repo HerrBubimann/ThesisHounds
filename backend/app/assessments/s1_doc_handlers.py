@@ -2,10 +2,12 @@
 
 Rules for every handler here:
 - A located quote or heading establishes the location only.
-- Nothing returns NOT_FULFILLED: a measured deviation or a failed search is a candidate (UNCLEAR)
-  until the rule and its threshold are approved (TODO(OF-14)). Lost extraction is NOT_VERIFIABLE.
-- The text part is measured gross. A gross value is an upper bound: it can prove "not above the
-  maximum" but never "reaches the minimum" without reliable layout measurements.
+- NOT_FULFILLED only through ``violated``: located evidence or a complete measurement shows the
+  defect, with search scope, reason and rule version, and only with complete extraction (B1).
+  A failed search stays UNCLEAR (``absent``); lost extraction is NOT_VERIFIABLE.
+- The text part is measured gross. A gross value is an upper bound of the net value: it proves
+  "not above the maximum" and "below the minimum". Without figure/table captions inside the text
+  part gross equals net by the catalog definition (``textteil_definition.zaehlung``).
 - The total page count of the PDF is never used as an extent.
 """
 
@@ -29,70 +31,82 @@ from app.assessments.s1_handler_types import (
     absent,
     locator,
     unverifiable,
+    violated,
 )
 from app.assessments.s1_inputs import NotVerifiableReason
-from app.research import citation_style as cs
+from app.research import citation_mentions as cs
 
 MAX_EVIDENCE = 20
 
 # ----------------------------------------------------------------------------- cover (4.1-K1)
 
+# Detection patterns for the cover fields of SCRUM-20 (Palleduhn Kap. 7.1.3). The required list is
+# the catalog parameter ``deckblatt_pflichtangaben``; a listed field without a pattern here makes
+# 4.1-K1 NOT_VERIFIABLE instead of guessing. E-mail fields are matched to distinct addresses.
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 COVER_FIELDS: dict[str, str] = {
-    "Thema der Arbeit": r"\bThema\b|\bTitel\b",
+    "DHBW-Name": r"DHBW|Duale Hochschule",
     "Art der Arbeit": (
-        r"Projektarbeit|Bachelorarbeit|Bachelor[- ]Thesis|Praxisarbeit|Studienarbeit|\bPA\s?[12]\b"
+        r"Projektarbeit|Bachelorarbeit|Bachelor[- ]Thesis|Praxisarbeit|Studienarbeit"
+        r"|Seminararbeit|\bPA\s?[12]\b"
     ),
-    "Hochschule": r"DHBW|Duale Hochschule|Hochschule",
-    "Standort": r"Standort|Campus|Mosbach|Heilbronn|Bad Mergentheim",
-    "Studiengang": r"Studiengang|Fakultät|Bachelor of",
-    "Studienrichtung": r"Studienrichtung|Vertiefung|Schwerpunkt",
-    "Kurs": r"\bKurs\b|Jahrgang",
-    "Verfasser*in": r"Verfasser|\bAutor|vorgelegt von|\bName\s*:",
-    "Ausbildungsbetrieb": r"Ausbildungsbetrieb|Dualer Partner|Unternehmen|\bFirma\b",
-    "Wissenschaftliche Betreuung": (
-        r"Wissenschaftlich\w*\s+(?:Betreu|Gutacht)|Erstgutachter|Erstprüfer"
-        r"|Betreuer\w*(?!.*(?:Betrieb|Unternehmen|Firma))"
-    ),
-    "Betriebliche Betreuung": (
-        r"Betrieblich\w*\s+Betreu|Betreuer\w*\s+im\s+(?:Unternehmen|Betrieb)|Fachbetreu"
-    ),
+    "Titel": r"\bThema\b|\bTitel\b",
+    "Verfasser*in": r"Verfasser|\bAutor|vorgelegt von|eingereicht von|\bName\s*:",
+    "Studiengang": r"Studiengang|Bachelor of",
     "Bearbeitungszeitraum": (
         r"Bearbeitungszeitraum|\bZeitraum\b"
         r"|\d{1,2}\.\d{1,2}\.\d{2,4}\s*(?:-|–|bis)\s*\d{1,2}\.\d{1,2}\.\d{2,4}"
     ),
-    "Abgabedatum": r"Abgabe(?:datum|termin)?|eingereicht am",
-    "Studienjahr": r"Studienjahr|Semester",
-    "Praxisphase": r"Praxisphase|Theoriephase|Praxismodul",
-    "Zweitgutachtung": r"Zweitgutacht\w*|Zweitprüfer\w*",
+    "Kurs": r"\bKurs\b",
+    "Studiengangsleitung": r"Studiengangsleit\w*",
+    "Wissenschaftliche Betreuung": (
+        r"Wissenschaftlich\w*\s+(?:Betreu|Gutacht)|Erstgutachter|Erstprüfer"
+        r"|Betreuer\w*(?!.*(?:Betrieb|Unternehmen|Firma))"
+    ),
+    "Unternehmen": r"Ausbildungsbetrieb|Dualer Partner|Unternehmen\b|\bFirma\b",
+    "Unternehmensadresse": r"\b\d{5}\s+[A-ZÄÖÜ][\wäöüß-]+|Straße|Str\.",
+    "Unternehmensbetreuung": (
+        r"Betrieblich\w*\s+Betreu|Betreuer\w*\s+im\s+(?:Unternehmen|Betrieb)|Fachbetreu"
+        r"|Unternehmensbetreu\w*"
+    ),
+    "E-Mail wissenschaftliche Betreuung": EMAIL.pattern,
+    "E-Mail Unternehmensbetreuung": EMAIL.pattern,
+    "Sperrvermerk": r"Sperrvermerk",
 }
 MATRIKEL = re.compile(r"(?i)\bMatrikel\w*|\bMatr\.?\s?-?\s?Nr\b")
 
 
-def cover_matches(page_text: str) -> tuple[dict[str, tuple[int, int]], list[tuple[int, int]]]:
-    """Cover fields (first line that names them) and Matrikel hits as (start, end) per label."""
+def cover_matches(page_text: str, fields) -> dict[str, tuple[int, int]]:
+    """Cover fields (first line that names them) as (start, end) per label."""
     lines = [(m.start(), m.end(), m.group()) for m in re.finditer(r"[^\r\n]+", page_text)]
     found: dict[str, tuple[int, int]] = {}
-    for label, pattern in COVER_FIELDS.items():
+    emails = iter(m.span() for m in EMAIL.finditer(page_text))
+    for label in fields:
+        if label.startswith("E-Mail"):
+            if (span := next(emails, None)) is not None:
+                found[label] = span
+            continue
         for start, end, line in lines:
-            if re.search(pattern, line, re.I):
+            if re.search(COVER_FIELDS[label], line, re.I):
                 found[label] = (start, end)
                 break
-    if "Thema der Arbeit" not in found:
+    if "Titel" in fields and "Titel" not in found:
         # Fallback: the first line of at least three words that names no other field.
+        others = [COVER_FIELDS[f] for f in fields if f != "Titel"]
         for start, end, line in lines:
-            others = (p for lab, p in COVER_FIELDS.items() if lab != "Thema der Arbeit")
             if len(line.split()) >= 3 and not any(re.search(p, line, re.I) for p in others):
-                found["Thema der Arbeit"] = (start, end)
+                found["Titel"] = (start, end)
                 break
-    matrikel = [(m.start(), m.end()) for m in MATRIKEL.finditer(page_text)]
-    return found, matrikel
+    return found
 
 
 def handle_cover(ctx: HandlerContext) -> Outcome:
+    """4.1-K1: required cover fields by label. The matriculation number is a separate sub-check."""
     fields = ctx.params.get("deckblatt_pflichtangaben")
     if not fields:
         return unverifiable(
-            NotVerifiableReason.OPEN_PARAMETER, "Parameter deckblatt_pflichtangaben is open"
+            NotVerifiableReason.OPEN_PARAMETER,
+            "Parameter deckblatt_pflichtangaben is open (field list from SCRUM-20 not adopted)",
         )
     unknown = [f for f in fields if f not in COVER_FIELDS]
     if unknown:
@@ -103,26 +117,22 @@ def handle_cover(ctx: HandlerContext) -> Outcome:
     if not pages:
         return unverifiable(NotVerifiableReason.EXTRACTION_UNRELIABLE, "No page text")
     page = min(pages)
-    found, matrikel = cover_matches(pages[page])
+    found = cover_matches(pages[page], fields)
     present = [f for f in fields if f in found]
     missing = [f for f in fields if f not in found]
     evidence = tuple(locator(page, *found[f]) for f in present)
-    evidence += tuple(locator(page, *span) for span in matrikel[:1])
     scope = ("deckblatt",)
     text = (
         f"{len(present)} of {len(fields)} cover fields located by label; "
-        f"missing: {missing or 'none'}"
+        f"missing: {missing or 'none'}; a label match gives the location only"
     )
-    if matrikel:
-        text += "; a matriculation number label is on the cover (not allowed)"
     measurement = float(len(present))
     if not present:
         outcome = absent(ctx, scope, "Cover fields")
         return Outcome(outcome.answer, text, evidence, scope, outcome.reason, measurement)
-    answer = Answer.FULFILLED if not missing and not matrikel else Answer.PARTIAL
-    return Outcome(
-        answer, text + "; a label match gives the location only", evidence, scope, None, measurement
-    )
+    # A missing label is a failed search, so it is PARTIAL (counted as unclear), never a "no".
+    answer = Answer.FULFILLED if not missing else Answer.PARTIAL
+    return Outcome(answer, text, evidence, scope, None, measurement)
 
 
 # ----------------------------------------------------------------------------- text part (4.4, 1.3)
@@ -147,22 +157,28 @@ def _part(ctx: HandlerContext) -> TextPart | Outcome:
 
 def _brutto(part: TextPart) -> str:
     base = f"text part {part.gross_pages} pages gross (PDF-page share, not printed page numbers)"
+    if not part.captions:
+        return base + "; no figure/table captions inside, so gross equals net"
     return (
-        base + f"; {part.captions} figure/table captions inside; deduction not determinable. "
-        "The gross value is an upper bound only, even without captions"
+        base + f"; {part.captions} figure/table captions inside; deduction not determinable, "
+        "the gross value is an upper bound only"
     )
 
 
 def handle_textteil_defined(ctx: HandlerContext) -> Outcome:
+    """4.4-K1: the text part can be delimited by the catalog definition (M10)."""
     part = _part(ctx)
     if isinstance(part, Outcome):
+        if part.reason == NotVerifiableReason.CONTEXT_INCOMPLETE:
+            # The delimitation is the question itself: a failed search is UNCLEAR.
+            return Outcome(Answer.UNCLEAR, part.rationale, (), ("verzeichnisse", "gesamt"))
         return part
-    scope = ("verzeichnisse", "gesamt")
     return Outcome(
-        Answer.UNCLEAR,
-        "Brutto-Hinweis: " + _brutto(part),
+        Answer.FULFILLED,
+        "Text part delimited from the first main chapter to the bibliography or appendix; "
+        + _brutto(part),
         part.evidence,
-        scope,
+        ("verzeichnisse", "gesamt"),
         None,
         part.gross_pages,
     )
@@ -183,14 +199,26 @@ def handle_extent_minimum(ctx: HandlerContext) -> Outcome:
         return result
     part, low, _ = result
     gross, scope = part.gross_pages, ("gesamt",)
-    if gross < low:
-        text = f"Candidate: even the gross value is below the minimum {low:g}. "
-    else:
-        text = (
-            f"Brutto-Hinweis: the gross value reaches the minimum {low:g}; "
-            "the net value is unknown. "
+    if gross < low:  # net <= gross < minimum
+        return violated(
+            ctx,
+            f"The text part is below the minimum {low:g}: {_brutto(part)}",
+            part.evidence,
+            scope,
+            "Measured extent (an upper bound) is below the minimum",
+            gross,
         )
-    return Outcome(Answer.UNCLEAR, text + _brutto(part), part.evidence, scope, None, gross)
+    if not part.captions:
+        return Outcome(
+            Answer.FULFILLED,
+            f"Minimum {low:g} reached: {_brutto(part)}",
+            part.evidence,
+            scope,
+            None,
+            gross,
+        )
+    text = f"Brutto-Hinweis: the gross value reaches the minimum {low:g}; the net value is unknown"
+    return Outcome(Answer.UNCLEAR, f"{text}. {_brutto(part)}", part.evidence, scope, None, gross)
 
 
 def handle_extent_maximum(ctx: HandlerContext) -> Outcome:
@@ -208,10 +236,18 @@ def handle_extent_maximum(ctx: HandlerContext) -> Outcome:
             None,
             gross,
         )
-    kind = "Brutto-Hinweis: gross value above"
+    if not part.captions:
+        return violated(
+            ctx,
+            f"The text part exceeds the maximum {high:g}: {_brutto(part)}",
+            part.evidence,
+            scope,
+            "Measured extent without figures/tables is above the maximum",
+            gross,
+        )
     return Outcome(
         Answer.UNCLEAR,
-        f"{kind} the maximum {high:g}. {_brutto(part)}",
+        f"Brutto-Hinweis: gross value above the maximum {high:g}. {_brutto(part)}",
         part.evidence,
         scope,
         None,
@@ -234,10 +270,15 @@ def handle_chapter_share(ctx: HandlerContext) -> Outcome:
     share = round(length / part.gross_pages, 3)
     evidence = part.evidence + (locator(heading.page, heading.start, heading.end),)
     text = (
-        f"Brutto-Hinweis: largest main chapter {heading.number} has {share:.0%} of the "
-        f"text part; limit {float(limit):.0%}. {_brutto(part)}"
+        f"largest main chapter {heading.number} has {share:.0%} of the text part; "
+        f"limit {float(limit):.0%}. {_brutto(part)}"
     )
-    return Outcome(Answer.UNCLEAR, text, evidence, ("verzeichnisse",), None, share)
+    scope = ("verzeichnisse",)
+    if part.captions:
+        return Outcome(Answer.UNCLEAR, "Brutto-Hinweis: " + text, evidence, scope, None, share)
+    if share <= float(limit):
+        return Outcome(Answer.FULFILLED, text, evidence, scope, None, share)
+    return violated(ctx, text, evidence, scope, "Measured chapter share above the limit", share)
 
 
 def handle_section_length(ctx: HandlerContext) -> Outcome:
@@ -256,9 +297,21 @@ def handle_section_length(ctx: HandlerContext) -> Outcome:
     evidence = part.evidence + tuple(
         locator(h.page, h.start, h.end) for h, _ in (short or sections)[:MAX_EVIDENCE]
     )
-    listing = ", ".join(f"{h.number} ({n:g})" for h, n in short) or "none gross"
-    text = f"Brutto-Hinweis: sections below {float(minimum):g} pages: {listing}. {_brutto(part)}"
-    return Outcome(Answer.UNCLEAR, text, evidence, ("verzeichnisse",), None, shortest)
+    scope = ("verzeichnisse",)
+    if short:  # a gross length below the minimum proves the net length is below it, too
+        listing = ", ".join(f"{h.number} ({n:g})" for h, n in short)
+        return violated(
+            ctx,
+            f"Sections below {float(minimum):g} pages: {listing}. {_brutto(part)}",
+            evidence,
+            scope,
+            "Measured section length (an upper bound) below the minimum",
+            shortest,
+        )
+    text = f"All sections reach {float(minimum):g} pages gross. {_brutto(part)}"
+    if part.captions:
+        return Outcome(Answer.UNCLEAR, "Brutto-Hinweis: " + text, evidence, scope, None, shortest)
+    return Outcome(Answer.FULFILLED, text, evidence, scope, None, shortest)
 
 
 # ----------------------------------------------------------------------------- lists (4.2)
@@ -287,6 +340,7 @@ def handle_figure_table_lists(ctx: HandlerContext) -> Outcome:
     share = len(have) / len(kinds)
     if have:
         return Outcome(Answer.PARTIAL, text, tuple(evidence), scope, None, share)
+    # The missing list is a failed heading search: candidate only.
     return Outcome(Answer.UNCLEAR, "Candidate: " + text, tuple(evidence), scope, None, share)
 
 
@@ -315,7 +369,6 @@ def handle_list_entries(ctx: HandlerContext) -> Outcome:
 
     wrong = sorted(k for k in listed if k not in body or not same(body[k][0], listed[k][0]))
     missing = sorted(k for k in body if k not in listed)
-    evidence = tuple(v[1] for v in list(listed.values())[:MAX_EVIDENCE])
     total = len(set(listed) | set(body))
     share = round(1 - len(set(wrong) | set(missing)) / max(total, 1), 3)
     if not wrong and not missing:
@@ -323,11 +376,21 @@ def handle_list_entries(ctx: HandlerContext) -> Outcome:
             "Numbers and titles of the list entries match the captions; "
             "page numbers not checked (layout data unavailable)"
         )
+        evidence = tuple(v[1] for v in list(listed.values())[:MAX_EVIDENCE])
         return Outcome(Answer.PARTIAL, text, evidence, scope, None, share)
-    text = (
-        f"Candidate: entries not matching their caption: {wrong}; captions without entry: {missing}"
+    evidence = tuple(
+        ([listed[k][1] for k in wrong if k in listed] + [body[k][1] for k in missing])[
+            :MAX_EVIDENCE
+        ]
     )
-    return Outcome(Answer.UNCLEAR, text, evidence, scope, None, share)
+    return violated(
+        ctx,
+        f"Entries not matching their caption: {wrong}; captions without entry: {missing}",
+        evidence,
+        scope,
+        "Located list entries and captions disagree",
+        share,
+    )
 
 
 def handle_appendix_references(ctx: HandlerContext) -> Outcome:
@@ -361,6 +424,7 @@ def handle_appendix_references(ctx: HandlerContext) -> Outcome:
             None,
             measurement,
         )
+    # A missing reference is a failed search (references may be worded differently).
     return Outcome(
         Answer.UNCLEAR,
         f"Candidate: appendices without reference in the text: {unreferenced}",
@@ -379,20 +443,31 @@ def handle_bibliography_format(ctx: HandlerContext) -> Outcome:
         return absent(ctx, scope, "At least two bibliography entries")
     unparsed = [e for e in entries if not (e.author and e.year) and not e.number]
     broken = cs.sort_violation(entries)
-    evidence = tuple(locator(e.page, e.start, e.end) for e in entries[:MAX_EVIDENCE])
     measurement = round(1 - len(unparsed) / len(entries), 3)
     if not unparsed and broken is None:
         text = (
             f"{len(entries)} entries parse as one style and are in order; typography is not checked"
         )
+        evidence = tuple(locator(e.page, e.start, e.end) for e in entries[:MAX_EVIDENCE])
         return Outcome(Answer.FULFILLED, text, evidence, scope, None, measurement)
-    parts = []
-    if unparsed:
-        parts.append(f"{len(unparsed)} entries not parsable")
-    if broken is not None:
-        parts.append(f"order broken at entry {broken + 1}")
+    if broken is not None and not unparsed:
+        pair = entries[broken - 1 : broken + 1]
+        return violated(
+            ctx,
+            f"Order broken at entry {broken + 1} ({pair[0].author} before {pair[1].author})",
+            tuple(locator(e.page, e.start, e.end) for e in pair),
+            scope,
+            "Located entries are out of the order of the citation style",
+            measurement,
+        )
+    evidence = tuple(locator(e.page, e.start, e.end) for e in unparsed[:MAX_EVIDENCE])
     return Outcome(
-        Answer.UNCLEAR, "Candidate: " + "; ".join(parts), evidence, scope, None, measurement
+        Answer.UNCLEAR,
+        f"Candidate: {len(unparsed)} entries not parsable, so the order cannot be checked",
+        evidence,
+        scope,
+        None,
+        measurement,
     )
 
 
@@ -426,9 +501,19 @@ def handle_mentions_have_entries(ctx: HandlerContext) -> Outcome:
     measurement = round(1 - len(unmatched) / len(matchable), 3)
     if unmatched:
         names = ", ".join(sorted({m.author or f"[{m.number}]" for m in unmatched}))
+        text = f"{len(unmatched)} of {len(matchable)} citations without entry ({names})"
+        if all(e.number or (e.author and e.year) for e in entries):
+            return violated(
+                ctx,
+                text,
+                _mention_evidence(unmatched),
+                scope,
+                "Located citations have no matching entry in a fully parsed bibliography",
+                measurement,
+            )
         return Outcome(
             Answer.UNCLEAR,
-            f"Candidate: {len(unmatched)} of {len(matchable)} citations without entry ({names})",
+            f"Candidate: {text}; some entries are not parsable",
             _mention_evidence(unmatched),
             scope,
             None,
@@ -454,7 +539,8 @@ def handle_citation_consistency(ctx: HandlerContext) -> Outcome:
     if not found:
         return absent(ctx, scope, "Citations")
     used = sorted(cs.styles(found))
-    examples = [next(m for m in found if m.style == style) for style in used]
+    counts = {style: sum(m.style == style for m in found) for style in used}
+    examples = [m for style in used for m in [m for m in found if m.style == style][:3]]
     if len(used) == 1:
         return Outcome(
             Answer.FULFILLED,
@@ -464,9 +550,19 @@ def handle_citation_consistency(ctx: HandlerContext) -> Outcome:
             None,
             1.0,
         )
+    text = f"Styles mixed: {counts}"
+    if sum(n >= 2 for n in counts.values()) >= 2:  # a single stray hit may be a parsing artefact
+        return violated(
+            ctx,
+            text,
+            _mention_evidence(examples),
+            scope,
+            "At least two citation styles each located repeatedly",
+            float(len(used)),
+        )
     return Outcome(
         Answer.UNCLEAR,
-        f"Candidate: styles mixed: {used}",
+        "Candidate: " + text,
         _mention_evidence(examples),
         scope,
         None,
@@ -494,6 +590,7 @@ def handle_entries_are_cited(ctx: HandlerContext) -> Outcome:
             measurement,
         )
     note = "; footnote citations are not linked, so the list may be too long" if footnotes else ""
+    # A missing citation is a failed search (narrative citations are not parsed): candidate only.
     return Outcome(
         Answer.UNCLEAR,
         f"Candidate: {len(uncited)} of {len(entries)} entries without citation{note}",
@@ -502,34 +599,3 @@ def handle_entries_are_cited(ctx: HandlerContext) -> Outcome:
         None,
         measurement,
     )
-
-
-# ----------------------------------------------------------------------------- sources (3.1)
-
-
-def negative_hits(entries, words) -> list:
-    pattern = re.compile("|".join(rf"(?<!\w){re.escape(w)}(?!\w)" for w in words), re.I)
-    return [e for e in entries if pattern.search(e.raw)]
-
-
-def handle_scientific_share(ctx: HandlerContext) -> Outcome:
-    """3.1-K2: Python counts and applies the negative list; classifying the rest stays open."""
-    words = ctx.params.get("quellen_negativliste")
-    if not words:
-        return unverifiable(NotVerifiableReason.OPEN_PARAMETER, "quellen_negativliste is open")
-    entries = cs.bibliography(ctx.inputs.pages)
-    scope = ("literaturverzeichnis",)
-    if not entries:
-        return absent(ctx, scope, "Bibliography entries")
-    hits = negative_hits(entries, words)
-    upper = round(1 - len(hits) / len(entries), 3)
-    minimum = ctx.params.get("min_anteil_wiss_quellen")
-    evidence = tuple(locator(e.page, e.start, e.end) for e in (hits or entries)[:MAX_EVIDENCE])
-    text = (
-        f"{len(entries)} entries, {len(hits)} on the negative list; "
-        f"the scientific share is at most {upper:.0%}. "
-        "Classifying the remaining entries is still open"
-    )
-    if minimum is not None and upper < float(minimum):
-        text = f"Candidate: even the upper bound is below {float(minimum):.0%}. " + text
-    return Outcome(Answer.UNCLEAR, text, evidence, scope, None, upper)

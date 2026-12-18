@@ -1,6 +1,8 @@
 orchestrator_model: qwen
 synthesis_model: qwen
 single_model: qwen
+# S1 working model (SCRUM-21); omit or null to use synthesis_model.
+s1_model: null
 default_supervisors: [content, methodology]
 supervisors:
   - id: content

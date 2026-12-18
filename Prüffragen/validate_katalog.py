@@ -64,12 +64,13 @@ PFLICHT_GRUENDE = {
     "OPEN_PARAMETER",
     "CONTEXT_INCOMPLETE",
     "SERVICE_DISABLED",
+    "MODEL_UNAVAILABLE",
+    "BUDGET_EXHAUSTED",
     "NO_HANDLER",
 }
 PRESET_IDS = {"neutral", "palleduhn_2026", "individuell"}
 DELTA_KATEGORIEN = {"!", "Stil", "?"}
 MAX_DELTA_ZEICHEN = 400  # eigene Formulierung, keine längeren Originalpassagen
-DECKBLATT_FELDER = 16
 RELEVANZ = {"LOW", "MEDIUM", "HIGH"}
 METHODEN = {"KI", "REGEL", "KI+REGEL", "MENSCH"}
 BELEGE_JE_METHODE = {
@@ -496,6 +497,7 @@ def durchgang_intern(katalog: dict) -> None:
         if isinstance(k["regel"], dict):
             texte += list(k["regel"]["stufen"].values())
         texte.append(k["ko"]["bedingung"])
+        texte.append(str(k.get("hinweis", "")))  # Methodenhinweise dürfen Parameter benennen
     # Palleduhn-Deltas dürfen Parameter benennen (z. B. die Negativliste für 3.1-K2).
     texte += [
         d.get("formulierung", "") for d in katalog.get("palleduhn_deltas", {}).get("eintraege", [])
@@ -917,9 +919,14 @@ def durchgang_erweiterungen(katalog: dict) -> None:
     ):
         if platzhalter not in parameter:
             fehler.append(f"Platzhalter {platzhalter} ohne Parameter")
-    felder = parameter.get("deckblatt_pflichtangaben", {}).get("wert") or []
-    if len(felder) != DECKBLATT_FELDER or len(set(felder)) != len(felder):
-        fehler.append(f"deckblatt_pflichtangaben: {len(felder)} Felder statt {DECKBLATT_FELDER}")
+    # Keine feste Feldanzahl: die Liste kommt aus SCRUM-20. Offen (null) ist zulässig, dann liefert
+    # 4.1-K1 „nicht prüfbar“. Eine eingetragene Liste muss eindeutig und nicht leer sein.
+    deckblatt = parameter.get("deckblatt_pflichtangaben", {})
+    felder = deckblatt.get("wert") or []
+    if deckblatt.get("wert") is None and deckblatt.get("status") != "offen":
+        fehler.append("deckblatt_pflichtangaben: ohne Liste muss der Status offen sein")
+    if len(set(felder)) != len(felder):
+        fehler.append("deckblatt_pflichtangaben: doppelte Felder")
     if "Matrikelnummer" not in parameter.get("deckblatt_pflichtangaben", {}).get("verbot", []):
         fehler.append("deckblatt_pflichtangaben: Matrikelverbot fehlt")
     if not parameter.get("quellen_negativliste", {}).get("wert"):
@@ -927,11 +934,16 @@ def durchgang_erweiterungen(katalog: dict) -> None:
     for name in ("textteil_definition", "deckblatt_pflichtangaben", "quellen_negativliste"):
         if parameter.get(name, {}).get("status") not in {"vorschlag", "offen", "dhbw_vorgabe"}:
             fehler.append(f"Parameter {name}: Status")
+    for option in presets.get("fragezeichen_optionen", {}).get("eintraege", []):
+        if option.get("frage_id") not in fragen_ids:
+            fehler.append(f"Preset-Option {option.get('id')}: frage_id fehlt oder unbekannt")
     check(
         "S26",
         "Platzhalter, Preset-Soll und Palleduhn-Parameter verweisen nur auf Vorhandenes",
         OK if not fehler else FAIL,
-        f"{len(felder)} Deckblattfelder" if not fehler else fehler,
+        (f"{len(felder)} Deckblattfelder" if felder else "Deckblattfelder offen (SCRUM-20)")
+        if not fehler
+        else fehler,
     )
 
 

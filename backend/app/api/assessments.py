@@ -329,8 +329,8 @@ async def scientific_evidence(assessment_id: UUID, service: Dependency):
 
 @router.get("/{assessment_id}/s1-results", response_model=S1ResultsResponse)
 async def s1_results(assessment_id: UUID, service: Dependency):
-    """Layer-1 results. Embargoed until release and off unless ENABLE_S1_EXECUTOR is set."""
-    return await service.s1_results(str(assessment_id))
+    """Layer-1 results stored by the independent review; embargoed until release (read-only)."""
+    return service.s1_results(str(assessment_id))
 
 
 @router.get("/{assessment_id}/human-questions", response_model=HumanQuestionsResponse)

@@ -24,7 +24,17 @@ class NotVerifiableReason(StrEnum):
     OPEN_PARAMETER = "OPEN_PARAMETER"
     CONTEXT_INCOMPLETE = "CONTEXT_INCOMPLETE"
     SERVICE_DISABLED = "SERVICE_DISABLED"
+    # A model call failed or returned invalid output: the question was not run (M11).
+    MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
+    # The layer-1 call or token budget was exhausted: the question was not run (M11).
+    BUDGET_EXHAUSTED = "BUDGET_EXHAUSTED"
     NO_HANDLER = "NO_HANDLER"
+
+
+# Reasons that mean "not run" rather than "checked and not verifiable" (coverage NOT_RUN, H6).
+NOT_RUN_REASONS = frozenset(
+    {NotVerifiableReason.MODEL_UNAVAILABLE, NotVerifiableReason.BUDGET_EXHAUSTED}
+)
 
 
 class FiveValue(StrEnum):
@@ -61,8 +71,6 @@ class S1Module(StrEnum):
     KI_REGEL = "s1.ki_regel"
     PALLEDUHN_STIL = "s1.palleduhn_stil"
     PRESET = "s1.preset"
-    # Addition of this implementation: advisory hints for the 13 human-only questions.
-    VORPRUEFUNG = "s1.vorpruefung"
 
 
 class ExtractionWarning(StrEnum):
@@ -127,13 +135,19 @@ class S1Inputs(StrictModel):
 
 class GateAnswer(StrictModel):
     question_id: str = Field(min_length=1)
+    # Gate 2a (strength candidates) or 2b (NOT_FULFILLED core questions), run by P4.
+    gate: Literal["2a", "2b"] | None = None
     status: Literal["PASSED", "REJECTED", "PENDING"] = "PENDING"
-    # Added by P4 (gate 1/2b); None means not yet evaluated.
+    # Added by P4 (gate 2a); None means not yet evaluated.
     quote_supports_claim: bool | None = None
 
 
 class GateReport(StrictModel):
-    """Gate 1/2b result per question; the standard rule counts only PASSED answers."""
+    """Gate 2a/2b results per question (P4). Gate 1 (Python evidence check) runs in S1 itself.
+
+    The standard rule counts an answer routed to gate 2 only if it PASSED here; every other
+    answer counts once it passed gate 1.
+    """
 
     answers: list[GateAnswer] = Field(default_factory=list)
 

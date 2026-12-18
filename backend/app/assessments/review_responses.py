@@ -350,6 +350,7 @@ class ProvenanceResponse(StrictModel):
     catalog_sha256: str
     dhbw_guideline_snapshot: dict
     academic_context: dict
+    supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"] = "neutral"
     application_version: str
     git_commit_sha: str | None
     git_evidence: str
@@ -363,6 +364,7 @@ class ProvenanceResponse(StrictModel):
     retention: str
     bibliographic_snapshot: dict
     semantic_injection_check: dict | None = None
+    s1_results_sha256: str | None = None
     classification: Classification
     current_document_matches_snapshot: bool
     ai_state: AIReviewState
@@ -424,21 +426,28 @@ class HumanQuestionsResponse(StrictModel):
 
 
 class S1ResultsResponse(StrictModel):
+    """Layer-1 results computed once in the independent AI review and served after release."""
+
     work_type: str
     catalog_version: str
+    supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"]
+    model_id: str
     question_coverage: list[dict]
     findings: list[UnifiedFinding]
-    # Advisory hints for human-only questions (empty unless ENABLE_S1_HUMAN_PRECHECK).
-    human_prechecks: list[UnifiedFinding] = Field(default_factory=list)
     sub_checks: list[UnifiedFinding] = Field(default_factory=list)
+    # Question id -> "2a" (strength candidate) or "2b" (NOT_FULFILLED core question).
+    gate_routes: dict[str, Literal["2a", "2b"]] = Field(default_factory=dict)
+    notes: list[str] = Field(default_factory=list)
     model_calls: int = Field(default=0, ge=0)
     model_call_attempts: int = Field(default=0, ge=0)
+    budget: dict
     measurements: dict[str, float]
     standard_rule: None = None
-    standard_rule_status: Literal["REQUIRES_GATE_1_2B"]
+    standard_rule_status: Literal["REQUIRES_GATE_2"]
     catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
     automatic_grade_effect: Literal[False]
     classification: Classification
+    s1_results_sha256: str | None = None
 
 
 class ScientificEvidenceResponse(StrictModel):

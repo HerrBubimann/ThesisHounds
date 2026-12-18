@@ -23,6 +23,8 @@ class Outcome:
     measurement: float | None = None
     # Set by the registry for handler answers; empty for model answers and honest gaps.
     rule_version: str = ""
+    # Required for NOT_FULFILLED: why the measured result establishes the defect (not a gap).
+    absence_reason: str = ""
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,9 @@ class LanguageStats:
     pages_total: int = 0
     complete: bool = False
     evidence_ids: tuple[str, ...] = field(default_factory=tuple)
+    # Strings the term filter removed (always shown, H8) and why a filter result was dropped.
+    filtered_terms: tuple[str, ...] = ()
+    filter_note: str = ""
 
     @property
     def rate(self) -> float | None:
@@ -48,10 +53,40 @@ class HandlerContext:
     language: LanguageStats | None = None
     work_type: str = ""
     preset: str = "neutral"
+    # Bibliography entry id -> source type (rule classification, optionally refined by the model
+    # for entries the rule left UNKLAR). Computed once per run by the executor.
+    source_types: Mapping[str, str] | None = None
 
 
 def unverifiable(reason: NotVerifiableReason, text: str) -> Outcome:
     return Outcome(Answer.NOT_VERIFIABLE, text, reason=reason)
+
+
+def violated(
+    ctx: HandlerContext,
+    rationale: str,
+    evidence: tuple[str, ...],
+    scope: tuple[str, ...],
+    reason: str,
+    measurement: float | None = None,
+) -> Outcome:
+    """Justified negative answer (B1): located evidence or a complete measurement shows a defect.
+
+    Only with complete extraction; otherwise the result stays UNCLEAR. Never used for a failed
+    search: absence of a hit is ``absent``.
+    """
+    if not ctx.inputs.extraction_complete:
+        return Outcome(
+            Answer.UNCLEAR,
+            rationale + "; extraction incomplete, so no negative answer",
+            evidence,
+            scope,
+            None,
+            measurement,
+        )
+    return Outcome(
+        Answer.NOT_FULFILLED, rationale, evidence, scope, None, measurement, absence_reason=reason
+    )
 
 
 def absent(ctx: HandlerContext, scope: tuple[str, ...], what: str) -> Outcome:

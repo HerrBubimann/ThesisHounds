@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 from app.assessments.contracts import Answer, QuestionResult
 from app.assessments.provenance import content_digest
+from app.assessments.s1_inputs import NOT_RUN_REASONS
 
 CATALOG_PATH = Path(__file__).resolve().parents[3] / "Prüffragen/thesishounds_kriterienkatalog.yaml"
 if not CATALOG_PATH.exists():
@@ -56,20 +57,28 @@ class ScientificCatalog:
                 "requirement_type": q["typ"].get(work_type)
                 if isinstance(q["typ"], dict)
                 else q["typ"],
-                "disposition": "HUMAN_REQUIRED"
-                if q["methode"] == "MENSCH"
-                else "REVIEWED"
-                if qid in values
-                else "BLOCKED_APPROVAL",
-                "reason": "Independent human judgment"
-                if q["methode"] == "MENSCH"
-                else "Validated question result"
-                if qid in values
-                else "Draft catalog; no approved per-question execution rules",
+                **self._disposition(q, values.get(qid)),
                 "answer": values[qid].answer if qid in values else None,
             }
             for qid, q in self.questions.items()
         ]
+
+    @staticmethod
+    def _disposition(question, result):
+        """H6: a failed or budget-stopped call is NOT_RUN, never REVIEWED."""
+        if question["methode"] == "MENSCH":
+            return {"disposition": "HUMAN_REQUIRED", "reason": "Independent human judgment"}
+        if result is None:
+            return {
+                "disposition": "BLOCKED_APPROVAL",
+                "reason": "Draft catalog; no approved per-question execution rules",
+            }
+        if result.not_verifiable_reason in NOT_RUN_REASONS:
+            return {
+                "disposition": "NOT_RUN",
+                "reason": f"Question was not executed ({result.not_verifiable_reason})",
+            }
+        return {"disposition": "REVIEWED", "reason": "Validated question result"}
 
     def human_questions(self, work_type):
         """The 13 MENSCH questions with catalog IDs and texts (export for the reviewer cockpit)."""
