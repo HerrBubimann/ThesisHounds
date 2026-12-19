@@ -13,7 +13,14 @@ from frontend.navigation import PILOT_ENGINES, close_assessment
 from frontend.report_export import draft_html
 from frontend.retention import render_retention
 from frontend.revision_editor import revision_editor, submit_change
-from frontend.s1_view import preset_label, render_human_questions, render_s1_cockpit
+from frontend.s1_view import (
+    load_catalog_human_inputs,
+    preset_label,
+    render_catalog_human_form,
+    render_human_aids,
+    render_human_questions,
+    render_s1_cockpit,
+)
 from frontend.viewmodels import (
     HUMAN_FIELD_LIMITS,
     case_title,
@@ -360,7 +367,9 @@ def render_human(path, criteria):
             if key + suffix not in st.session_state and previous.get(field) is not None:
                 st.session_state[key + suffix] = previous[field]
     render_human_progress(path, criteria)
+    catalog = load_catalog_human_inputs(path, request_backend)
     with st.form(path + "_independent_human_review"):
+        catalog_inputs = render_catalog_human_form(path, catalog)
         rows = []
         for index, criterion in enumerate(criteria, 1):
             key = f"{path}_{criterion['id']}"
@@ -471,6 +480,7 @@ def render_human(path, criteria):
                 )
                 return
             payload = {"criteria": rows, "release": True}
+            payload.update({k: v for k, v in catalog_inputs.items() if v})
             if preview:
                 if not import_confirmed:
                     st.warning("Import ausdrücklich prüfen und bestätigen.")
@@ -871,6 +881,7 @@ def render_comparison(path, record):
         render_finding_feedback(path, comparison, writable=writable)
     with layer1:
         render_s1_cockpit(path, record, request_backend)
+        render_human_aids(path, record, request_backend)
     with decisions:
         render_decision_workspace(path, record, comparison)
         if comparison.get("reviewer_workspace"):

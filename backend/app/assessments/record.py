@@ -76,3 +76,6 @@ class Assessment:
     s1_results: dict = field(default_factory=dict)
     s1_status: str = "NOT_RUN"
     supervisor_preset: str = "neutral"
+    # Reviewer-supplied aid material (task statement, consent text, plagiarism report). Human
+    # material only: never part of the binding, the AI branch or the standard rule.
+    human_aid_inputs: dict = field(default_factory=dict)

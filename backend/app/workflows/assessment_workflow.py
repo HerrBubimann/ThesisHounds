@@ -25,6 +25,7 @@ from app.assessments.evidence_graph import build_graph, enrich_graph
 from app.assessments.evidence_store import EvidenceStore
 from app.assessments.evidence_view import build_evidence, finding_view
 from app.assessments.feedback import feedback_state
+from app.assessments.human_aids import build_human_aids
 from app.assessments.methods import MethodRegistry
 from app.assessments.profile_registry import AssessmentProfile, ProfileRegistry
 from app.assessments.provenance import content_digest, review_snapshot, snapshot
@@ -35,7 +36,12 @@ from app.assessments.report import build_report, combined_view
 from app.assessments.reviewer_activity import add_note, close_session, update_time
 from app.assessments.revisions import require_revision
 from app.assessments.rubric_understanding import AcademicContextRegistry
-from app.assessments.s1_executor import GatewayAnswerer, GatewayTermFilter, S1Executor
+from app.assessments.s1_executor import (
+    GatewayAnswerer,
+    GatewayTermFilter,
+    S1Executor,
+    standard_inputs_from_results,
+)
 from app.assessments.s1_gate import GatewayGate
 from app.assessments.s1_inputs import LayoutMetrics, S1Inputs
 from app.assessments.schemas import (
@@ -46,6 +52,7 @@ from app.assessments.schemas import (
     DiscussionRequest,
     DocumentSecurityDecision,
     FindingFeedback,
+    HumanAidInputs,
     HumanReviewSubmission,
     MethodConfirmation,
     ReviewerNote,
@@ -55,7 +62,7 @@ from app.assessments.scientific_consistency import (
     reproducibility_report,
     update_evidence,
 )
-from app.assessments.standard_rule import evaluate
+from app.assessments.standard_rule import StandardRuleConfig, evaluate
 from app.assessments.state import (
     AIReviewState,
     HumanReviewPhase,
@@ -427,6 +434,7 @@ class AssessmentWorkflow:
         if not claim:
             record.ai_state, record.terminal = AIReviewState.FAILED, TerminalState.FAILED
             return
+        s1_task = None
         try:
             async with asyncio.timeout(limits.run_timeout_seconds):
                 if limits.semantic_injection_model_id and not record.semantic_security_checked:
@@ -468,6 +476,9 @@ class AssessmentWorkflow:
                 profile = record.profile.model_copy(deep=True)
                 record.evidence_graph = build_graph(document)
                 self.evidence_store.put_graph(record.evidence_graph)
+                # Layer 1 runs concurrently with layer 2 (B4): own copy, own budgets, and it
+                # never reads layer-2 results. Its outcome is stored only after layer 2 succeeded.
+                s1_task = asyncio.create_task(self._s1_run(record, document.model_copy(deep=True)))
                 bundle = await self.academic.run_checks(
                     document,
                     profile,
@@ -535,7 +546,7 @@ class AssessmentWorkflow:
                     "review": record.scientific_review,
                 }
             )
-            await self._run_s1(record, document)
+            self._store_s1(record, await s1_task)
             transition_ai(record, AIReviewState.COMPLETED)
             record.ai_snapshot = review_snapshot(
                 record, "AI_INDEPENDENT_REVIEW", [f.model_dump() for f in record.ai]
@@ -565,6 +576,11 @@ class AssessmentWorkflow:
                 self.evidence_store.finish(
                     record.id, record.review_job_id, claim, "", error="INDEPENDENT_REVIEW_FAILED"
                 )
+        finally:
+            if s1_task is not None and not s1_task.done():
+                s1_task.cancel()
+                with suppress(asyncio.CancelledError, Exception):
+                    await s1_task
 
     def scientific_evidence(self, assessment_id):
         record = self.released(assessment_id)
@@ -590,18 +606,69 @@ class AssessmentWorkflow:
             "work_type": record.profile.work_type,
             "catalog_version": self.scientific_catalog.version,
             "questions": self.scientific_catalog.human_questions(record.profile.work_type),
+            "criteria": self.scientific_catalog.catalog_criteria(),
             "ai_answer_allowed": False,
         }
 
-    async def _run_s1(self, record: Assessment, document) -> None:
+    def store_human_aid_inputs(self, assessment_id: str, inputs: HumanAidInputs) -> dict:
+        """Store reviewer-supplied material (Aufgabenstellung, consent, plagiarism report).
+
+        Human material: it is kept in the case only, never enters the binding, an AI prompt or
+        the standard rule, and the response repeats no content (metadata only).
+        """
+        self.access.require(assessment_id, "review")
+        record = self.get(assessment_id)
+        self.writable(record)
+        inputs = HumanAidInputs.model_validate(inputs.model_dump())
+        record.human_aid_inputs = inputs.model_dump()
+        record.classification = combine(record.classification, Classification.RESTRICTED)
+        self.event(record, "HUMAN_AID_INPUTS_STORED")
+        return self._aid_input_summary(record)
+
+    @staticmethod
+    def _aid_input_summary(record: Assessment) -> dict:
+        data = record.human_aid_inputs or {}
+        return {
+            "task_statement_present": bool(data.get("task_statement", "").strip()),
+            "supervisor_consent_present": bool(data.get("supervisor_consent_text", "").strip()),
+            "plagiarism_items": len(data.get("plagiarism_report", [])),
+            "classification": record.classification,
+        }
+
+    def human_aids(self, assessment_id: str) -> dict:
+        """Deterministic hints for the MENSCH questions; only after release (0 model calls)."""
+        record = self.released(assessment_id)
+        return {
+            **build_human_aids(
+                self.scientific_catalog,
+                record.document,
+                record.human_aid_inputs or {},
+                {a.question_id: a.answer for a in record.human.question_answers},
+            ),
+            "classification": record.classification,
+        }
+
+    def _store_s1(self, record: Assessment, outcome: tuple[str, dict, Exception | None]) -> None:
+        """Store the layer-1 outcome after layer 2 succeeded; a failure never fails the review."""
+        status, results, failure = outcome
+        record.s1_results, record.s1_status = results, status
+        if status == "FAILED":
+            self.event(record, "S1_FAILED", failure=review_failure(failure))
+        elif status == "COMPLETED":
+            record.provenance_snapshot["s1_results_sha256"] = content_digest(results)
+            self.event(record, "S1_COMPLETED")
+
+    def _rule_config(self) -> StandardRuleConfig:
+        return StandardRuleConfig(show_tendency=self.settings.s1_show_tendency)
+
+    async def _s1_run(self, record: Assessment, document) -> tuple[str, dict, Exception | None]:
         """Layer 1 inside the independent AI review (B4), once, with its own call budget.
 
-        Only the document and the case preset enter; no human input. A failure marks S1 as
-        FAILED and never fails the independent review itself.
+        Only the document and the case preset enter; no human input and no layer-2 result.
+        Runs concurrently with layer 2 and returns its outcome instead of writing the record.
         """
         if not self.settings.enable_s1_executor:
-            record.s1_status = "DISABLED"
-            return
+            return "DISABLED", {}, None
         limits = self.config.limits
         model = self.config.agents.s1_model or self.config.agents.synthesis_model
         label = InformationLabel(
@@ -665,6 +732,7 @@ class AssessmentWorkflow:
                 self.scientific_catalog.data,
                 run.work_type,
                 run.standard_inputs(),
+                config=self._rule_config(),
                 preset_only=run.preset_only_ids,
                 style_hints=run.style_hint_ids,
                 scope_deviation=scope_deviation,
@@ -704,14 +772,11 @@ class AssessmentWorkflow:
                 "catalog_status": "DRAFT_APPROVAL_REQUIRED",
                 "automatic_grade_effect": False,
                 "classification": record.classification,
+                "scope_deviation": scope_deviation,
             }
         except (TimeoutError, LLMError, ValueError, KeyError, TypeError, OSError) as exc:
-            record.s1_results, record.s1_status = {}, "FAILED"
-            self.event(record, "S1_FAILED", failure=review_failure(exc))
-            return
-        record.s1_results, record.s1_status = results, "COMPLETED"
-        record.provenance_snapshot["s1_results_sha256"] = content_digest(results)
-        self.event(record, "S1_COMPLETED")
+            return "FAILED", {}, exc
+        return "COMPLETED", results, None
 
     def _scope_deviation(self, run) -> float | None:
         """Relative deviation of the measured text-part extent from the work-type bounds (4.4)."""
@@ -753,6 +818,41 @@ class AssessmentWorkflow:
         return {
             **deepcopy(record.s1_results),
             "s1_results_sha256": record.provenance_snapshot.get("s1_results_sha256"),
+            "human_adjusted_rule": self._human_adjusted_rule(record),
+        }
+
+    def _human_adjusted_rule(self, record: Assessment) -> dict | None:
+        """Standard rule recomputed after release with the human G5 and 4.4-M1 inputs.
+
+        Read-only and deterministic (0 model calls). The stored independent result stays
+        unchanged; this only exists once both reviews are released (embargo checked before).
+        """
+        human = record.human
+        answers = {a.question_id: a.answer for a in human.question_answers}
+        not_relevant = frozenset(c.criterion_id for c in human.catalog_criteria if c.not_relevant)
+        consent = answers.get("4.4-M1")
+        consent = consent if consent in {"ja", "nein"} else None
+        if not not_relevant and consent is None:
+            return None
+        executor = S1Executor(self.scientific_catalog)  # catalog helpers only, no model
+        rule = evaluate(
+            self.scientific_catalog.data,
+            record.s1_results["work_type"],
+            standard_inputs_from_results(record.s1_results),
+            config=self._rule_config(),
+            not_relevant=not_relevant,
+            preset_only=executor.preset_only_ids(),
+            style_hints=executor.style_hint_ids(),
+            consent=consent,
+            scope_deviation=record.s1_results.get("scope_deviation"),
+        )
+        return {
+            **asdict(rule),
+            "human_inputs": {
+                "not_relevant": sorted(not_relevant),
+                "consent_4_4_m1": consent,
+            },
+            "origin": "AFTER_RELEASE_HUMAN_INPUTS",
         }
 
     def release_ai(self, assessment_id: str) -> dict:

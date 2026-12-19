@@ -214,6 +214,29 @@ class S1Run:
         }
 
 
+def standard_inputs_from_results(results: Mapping) -> dict[str, QuestionInput]:
+    """Rebuild the standard-rule inputs from stored S1 results (same gate logic as S1Run).
+
+    Used after release to recompute the rule with human G5/4.4-M1 inputs without a new model
+    call; the stored independent result itself stays unchanged.
+    """
+    passed = {
+        a["question_id"] for a in results.get("gate_report", []) if a.get("status") == "PASSED"
+    }
+    routes = results.get("gate_routes", {})
+    measurements = results.get("measurements", {})
+    return {
+        row["question_id"]: QuestionInput(
+            row["question_id"],
+            Answer(row["answer"]),
+            gate_passed=row["question_id"] not in routes or row["question_id"] in passed,
+            measurement=measurements.get(row["question_id"]),
+        )
+        for row in results.get("question_coverage", [])
+        if row.get("answer") is not None
+    }
+
+
 # ----------------------------------------------------------------------------- helpers
 
 
@@ -426,7 +449,8 @@ class S1Executor:
     def _versions(self, inputs: S1Inputs, rules: str) -> VersionManifest:
         return VersionManifest(
             document=content_digest(inputs.pages),
-            catalog=self.catalog.version,
+            # Version plus content digest: a silently edited YAML with the same version is visible.
+            catalog=f"{self.catalog.version}@sha256:{self.catalog.digest}",
             graph="none",
             extractor="s1-base-extract",
             model=self.model_id,

@@ -6,6 +6,7 @@ Strictly respects human-first and embargo invariants (G7, G11):
   no points and no hidden tendencies are displayed.
 """
 
+import json
 from collections import OrderedDict
 
 import streamlit as st
@@ -74,6 +75,155 @@ def render_human_questions(path: str, request_backend) -> None:
                     st.caption("Nicht anwendbar, wenn: " + row["not_applicable_if"])
 
 
+HUMAN_ANSWER_LABELS = {
+    "ja": "Ja",
+    "nein": "Nein",
+    "unklar": "Unklar",
+    "nicht_anwendbar": "Nicht anwendbar",
+}
+TENDENCIES = ["--", "-", "o", "+", "++"]
+
+
+def load_catalog_human_inputs(path: str, request_backend) -> dict | None:
+    """Opt-in (outside the form): load static catalog text for the layer-1 human inputs."""
+    if not st.toggle(
+        "Schicht 1 mit erfassen: 13 MENSCH-Fragen und 18 DHBW-Kriterien (optional)",
+        key=path + "_s1_human_inputs",
+        help="Ihre Antworten bleiben Teil der unabhängigen Erstbewertung. Die KI sieht sie nie; "
+        "erst nach der Freigabe wirken 'nicht relevant' (G5) und 4.4-M1 auf die Zählung.",
+    ):
+        return None
+    try:
+        return request_backend("GET", path + "/human-questions")
+    except BackendError as exc:
+        st.info(str(exc))
+        return None
+
+
+def render_catalog_human_form(path: str, catalog: dict | None) -> dict:
+    """Inside the human form: optional answers to MENSCH questions and the 18 criteria."""
+    if not catalog:
+        return {"question_answers": [], "catalog_criteria": []}
+    answers, criteria = [], []
+    with st.expander("Schicht 1 · 13 MENSCH-Fragen (nur Mensch, G7)", expanded=False):
+        for question in catalog.get("questions", []):
+            qid = question["question_id"]
+            options = [
+                o
+                for o in HUMAN_ANSWER_LABELS
+                if o != "nicht_anwendbar" or question.get("not_applicable_if")
+            ]
+            choice = st.selectbox(
+                f"{qid}: {question['question']}",
+                options,
+                index=None,
+                format_func=HUMAN_ANSWER_LABELS.get,
+                placeholder="Nicht beantwortet",
+                key=f"{path}_m_{qid}",
+            )
+            if choice:
+                answers.append({"question_id": qid, "answer": choice})
+    with st.expander("Schicht 1 · 18 DHBW-Kriterien (optional, ohne Note)", expanded=False):
+        st.caption(
+            "Eigene Tendenz je Kriterium (--, -, o, +, ++) und 'nicht relevant' nur dort, wo "
+            "der Katalog es zulässt (G5). Keine Punkte und keine Note."
+        )
+        for criterion in catalog.get("criteria", []):
+            cid = criterion["criterion_id"]
+            left, right = st.columns([3, 2])
+            tendency = left.selectbox(
+                f"{cid} · {criterion['name']}",
+                TENDENCIES,
+                index=None,
+                placeholder="Keine Angabe",
+                key=f"{path}_c_{cid}",
+            )
+            not_relevant = (
+                right.checkbox(
+                    "Nicht relevant",
+                    key=f"{path}_nr_{cid}",
+                    help=criterion.get("not_relevant_condition") or None,
+                )
+                if criterion.get("not_relevant_allowed")
+                else False
+            )
+            if tendency or not_relevant:
+                criteria.append(
+                    {"criterion_id": cid, "tendency": tendency, "not_relevant": not_relevant}
+                )
+    return {"question_answers": answers, "catalog_criteria": criteria}
+
+
+def render_human_aids(path: str, record: dict, request_backend) -> None:
+    """Post-release hints for MENSCH questions (deterministic, never an answer)."""
+    if not record.get("ai_released") or record.get("mode") == "MANUAL_ONLY":
+        return
+    st.subheader("Hilfen zu den MENSCH-Fragen (Hinweise, keine Antworten)")
+    with st.expander("Material importieren (Aufgabenstellung, Zustimmung, Plagiatsbericht)"):
+        with st.form(path + "_human_aid_inputs"):
+            task = st.text_area("Aufgabenstellung (Text)", max_chars=8000, key=path + "_aid_task")
+            consent = st.text_area(
+                "Zustimmung der Betreuer:in zur Umfangsabweichung (Text)",
+                max_chars=4000,
+                key=path + "_aid_consent",
+            )
+            report = st.text_area(
+                "Plagiatsbericht (JSON-Liste mit passage, source, similarity)",
+                max_chars=60000,
+                key=path + "_aid_report",
+            )
+            confirmed = st.checkbox(
+                "Nur synthetisches oder autorisiertes öffentliches Testmaterial",
+                key=path + "_aid_confirm",
+            )
+            if st.form_submit_button("Material speichern"):
+                try:
+                    items = json.loads(report) if report.strip() else []
+                except json.JSONDecodeError:
+                    st.warning("Plagiatsbericht ist kein gültiges JSON.")
+                    items = None
+                if items is not None and not confirmed:
+                    st.warning("Bitte bestätigen, dass nur zulässiges Testmaterial genutzt wird.")
+                elif items is not None:
+                    try:
+                        request_backend(
+                            "PUT",
+                            path + "/human-aids/inputs",
+                            json={
+                                "task_statement": task,
+                                "supervisor_consent_text": consent,
+                                "plagiarism_report": items,
+                                "synthetic_or_authorized_public_test_data": True,
+                            },
+                        )
+                        st.success("Material gespeichert.")
+                    except BackendError as exc:
+                        st.info(str(exc))
+    if not st.toggle("Hilfen laden", key=path + "_show_human_aids"):
+        return
+    try:
+        data = request_backend("GET", path + "/human-aids")
+    except BackendError as exc:
+        st.info(str(exc))
+        return
+    st.caption(data.get("disclaimer", ""))
+    for aid in data.get("aids", []):
+        with st.container(border=True):
+            st.markdown(f"**{aid['question_id']}** · {aid['aid']} · Status: {aid['status']}")
+            details = {
+                k: v
+                for k, v in aid.items()
+                if k not in {"question_id", "aid", "status", "note", "items"}
+            }
+            if details:
+                st.json(details, expanded=False)
+            for item in aid.get("items", []):
+                where = ", ".join(map(str, item["pages"])) or "nicht gefunden (UNKLAR)"
+                st.caption(f"„{item['passage']}“ · Quelle: {item['source']} · Seiten: {where}")
+            if aid.get("note"):
+                st.caption(aid["note"])
+
+
 def render_s1_cockpit(path: str, record: dict, request_backend) -> None:
     """Post-release Layer-1 view: evidence first, counts only, no grades or points."""
     if not record.get("ai_released") or record.get("mode") == "MANUAL_ONLY":
@@ -100,6 +250,18 @@ def render_s1_cockpit(path: str, record: dict, request_backend) -> None:
     _render_s1_header(data)
     _render_research_core(data.get("research_core") or {})
     _render_standard_rule(data.get("standard_rule"), data.get("standard_rule_status", ""))
+    adjusted = data.get("human_adjusted_rule")
+    if adjusted:
+        inputs = adjusted.get("human_inputs") or {}
+        st.markdown("**Neu gezählt mit Ihren Angaben nach Freigabe (G5, 4.4-M1)**")
+        st.caption(
+            "Nicht relevant: "
+            + (", ".join(inputs.get("not_relevant") or []) or "—")
+            + " · Zustimmung 4.4-M1: "
+            + (inputs.get("consent_4_4_m1") or "unbekannt")
+            + " · Das unabhängige KI-Ergebnis oben bleibt unverändert."
+        )
+        _render_standard_rule(adjusted, "AFTER_RELEASE_HUMAN_INPUTS")
     _render_s1_findings(path, data.get("findings", []), data.get("sub_checks", []))
     _render_s1_budget(data.get("budget") or {}, data.get("notes") or [])
 
@@ -197,8 +359,11 @@ def _render_standard_rule(rule: dict | None, rule_status: str) -> None:
                 "Unklar": len(item.get("unclear_ids") or []),
                 "Ausgeschlossen": len(item.get("excluded") or {}),
                 "K.o.-Kandidat": ko,
+                "Status": item.get("status", ""),
             }
         )
+        if item.get("tendency"):  # only when OF-10 is switched on locally
+            rows[-1]["Tendenz (Vorschlag)"] = item["tendency"]
     if rows:
         with st.expander("Zählung je Kriterium (18 Kriterien, ohne Tendenz)", expanded=False):
             st.dataframe(rows, hide_index=True, width="stretch")

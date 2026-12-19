@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-19 — Schicht 1: Restlücken (S1 ∥ S2, Schicht-1-Erfassung in der Erstbewertung, Hilfen zu `MENSCH`-Fragen)
+- Schicht 1 läuft parallel zu Schicht 2 (`assessment_workflow.py`: `_s1_run` als eigener Task auf einer Dokumentkopie mit eigenen Budgets, `_store_s1` erst nach erfolgreicher Schicht 2; Fehler der Schicht 2 bricht Schicht 1 ab und speichert nichts).
+- Erstbewertung: additive optionale Felder `question_answers` (13 `MENSCH`-Fragen) und `catalog_criteria` (18 DHBW-Kriterien, Tendenz oder „nicht relevant“ nur bei erlaubtem G5), katalogvalidiert (`ScientificCatalog.validate_human_inputs`, 422 `HUMAN_CATALOG_INPUT_INVALID`); `/human-questions` liefert zusätzlich `criteria`; Frontend-Erfassung per Opt-in im Erstbewertungsformular.
+- Nach Freigabe: `S1ResultsResponse.human_adjusted_rule` (Standardregel neu gezählt mit G5 und `4.4-M1`, 0 Modellaufrufe) und `scope_deviation`; das gespeicherte unabhängige Ergebnis und sein Digest bleiben unverändert.
+- `UnifiedFinding.versions.catalog` der Schicht 1 enthält Version und Katalogdigest. Schalter `S1_SHOW_TENDENCY` (`OF-10`) Default aus, außerhalb von `deployment_mode=local` beim Start abgelehnt.
+- Hilfen zu `MENSCH`-Fragen (`human_aids.py`, `PUT /human-aids/inputs`, `GET /human-aids` nur nach Freigabe): Begriffsabdeckung der Aufgabenstellung (`1.2-M1`), Bildfläche auf der Erklärungsseite (`4.1-M1`, kein Echtheitsnachweis), Zustimmungstext (`4.4-M1`), Fundorte aus Plagiatsbericht (`4.5-M1`, nur Ort). Nie Antwort, nie Regel- oder KI-Eingang.
+
 ## 2026-12-18 — Schicht 1: M0–M5 Abschluss (`W1`–`W15`, Deltas `D11`–`D15`, LanguageTool-Kategorien & Doku)
 - M0-Workstream-Entscheidungen (`W1`, `W2`, `W3`, `W6`, `W8`, `W15`, `SCRUM-66`) in `docs/entscheidungen_und_offene_fragen.md` dokumentiert.
 - Katalog `0.3.1-entwurf`: Palleduhn-Deltas um `D11`–`D15` ergänzt (`1.1`, `2.2`, `2.6`, `4.2` sowie `Stil`-Hinweis `D15` auf `4.3-E3` mit Modul `s1.palleduhn_stil`, Relevanz `LOW` und Ausschluss aus Gate 2 und Standardregel), `R4` entsprechend präzisiert, `pruefung: text` für die vier textgeprüften Preset-Optionen nachgezogen und veralteten Hinweis bei `textteil_definition` bereinigt.

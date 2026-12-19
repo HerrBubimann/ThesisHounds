@@ -416,13 +416,45 @@ class HumanQuestion(StrictModel):
     ai_answer_allowed: Literal[False]
 
 
+class CatalogCriterion(StrictModel):
+    criterion_id: str
+    block_id: int
+    name: str
+    wording: str
+    not_relevant_allowed: bool
+    not_relevant_condition: str
+
+
 class HumanQuestionsResponse(StrictModel):
-    """The 13 human-only catalog questions. Static catalog text, never AI output."""
+    """The 13 human-only catalog questions and the 18 criteria. Static catalog text only."""
 
     work_type: str
     catalog_version: str
     questions: list[HumanQuestion]
+    criteria: list[CatalogCriterion] = Field(default_factory=list)
     ai_answer_allowed: Literal[False]
+
+
+class HumanAidInputSummary(StrictModel):
+    """Metadata only; the stored human material is not echoed."""
+
+    task_statement_present: bool
+    supervisor_consent_present: bool
+    plagiarism_items: int = Field(ge=0)
+    classification: Classification
+
+
+class HumanAidsResponse(StrictModel):
+    """Deterministic hints for MENSCH questions, served after release. Never an answer."""
+
+    version: str
+    catalog_version: str
+    aids: list[dict]
+    disclaimer: str
+    ai_answer_allowed: Literal[False]
+    rule_input: Literal[False]
+    model_calls: Literal[0]
+    classification: Classification
 
 
 class S1ResultsResponse(StrictModel):
@@ -454,7 +486,11 @@ class S1ResultsResponse(StrictModel):
     catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
     automatic_grade_effect: Literal[False]
     classification: Classification
+    # Relative deviation of the text-part extent from the work-type bounds (rule 4.4 input).
+    scope_deviation: float | None = None
     s1_results_sha256: str | None = None
+    # Recomputed after release with human G5 / 4.4-M1 inputs; None without such inputs.
+    human_adjusted_rule: dict | None = None
 
 
 class ScientificEvidenceResponse(StrictModel):
