@@ -84,6 +84,22 @@ def test_filled_case_values_are_ignored_and_unclear_text_is_listed():
     assert draft["unrecognized"][0].source.page == 2
 
 
+@pytest.mark.parametrize("header", [False, True])
+def test_ticked_form_cells_in_docx_tables_are_ignored_case_values(header):
+    rows = [
+        ["▶ Synthetische Problemstellung A", "X", "", "", ""],
+        ["▶ Synthetische Zielsetzung B", "", "", "☒", ""],
+    ]
+    if header:
+        rows.insert(0, ["Prüfkriterien", "--", "-", "o", "+"])
+    data = docx_document(["1. Themenerfassung und Strukturierung", rows])
+    draft = extract(data, "docx")
+    descriptions = [e.description or e.title for e in draft["entries"]]
+    assert descriptions == ["Synthetische Problemstellung A", "Synthetische Zielsetzung B"]
+    assert not draft["unrecognized"]
+    assert "FILLED_CASE_VALUES_IGNORED" in draft["warnings"]
+
+
 def test_human_only_questions_and_missing_catalog_criteria_are_preserved():
     draft = extract(form_pdf(), "pdf")
     human = [q for q, v in CATALOG.questions.items() if v["methode"] == "MENSCH"]

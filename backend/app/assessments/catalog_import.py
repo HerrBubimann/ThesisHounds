@@ -181,6 +181,8 @@ BOILERPLATE = {
     "nicht relevant",
 }
 SCALE = re.compile(r"^[-–o+\s]+$")
+# A cell or line holding only a tick mark is a filled-in case value, never catalog text.
+TICK = re.compile(r"^[xX×✓✔✗✘☒☑]$")
 
 
 def parse_weight(raw):
@@ -300,6 +302,9 @@ class Parser:
             return
         if norm(text) in BOILERPLATE or SCALE.match(text):
             return
+        if TICK.match(text):
+            self.ignored_case_values += 1
+            return
         maximum = MAX_POINTS.search(text)
         if maximum or ACHIEVED.search(text):
             if ACHIEVED.search(text):
@@ -356,6 +361,10 @@ class Parser:
             cell = {k: (row[i] if i < len(row) else "") for k, i in columns.items()}
             if not any(row):
                 continue
+            used = set(columns.values())
+            self.ignored_case_values += sum(
+                1 for i, v in enumerate(row) if i not in used and TICK.match(clean(v))
+            )
             weight, flags = parse_weight(cell.get("weight", ""))
             first = cell["criterion"]
             others = [v for k, v in cell.items() if k != "criterion" and k != "weight" and v]

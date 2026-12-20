@@ -27,6 +27,15 @@ bzw. mehr als 200 Layoutindikatoren); diese Grenze wurde nicht abgeschwächt. De
 erkannte am extrahierten Text alle 4 Abschnitte und 18 Kriterien mit bestehenden IDs.
 Keine Browserabnahme, keine reale Modellinferenz.
 
+Nachtrag 20.12.2026: Zellen oder Zeilen, die nur ein Ankreuzzeichen enthalten (z. B. `X`,
+`☒`), werden als ausgefüllte Fallwerte ignoriert und gezählt; zuvor konnte ein Kreuz in
+einer DOCX-Tabelle ohne Kopfzeile an die Kriterienbeschreibung angehängt werden.
+Regression: `test_ticked_form_cells_in_docx_tables_are_ignored_case_values`. Lauf unter
+Windows 11, Python 3.12.10: 1649 bestanden, 10 Skips, 23 Fehlschläge; dieselben 23
+Fehlschläge treten auf der Basis `9d189a4` ohne SCRUM-61 auf (Docker-/Linux-Annahmen in
+`test_magnitude_pilot.py`, `test_vllm_pilot.py`, `test_provisioning_boundary.py`).
+`catalog_import.py` 92,9 % Coverage; Ruff bestanden.
+
 ## Studiengang- und Jahrgangserkennung im PDF-Import — 17.12.2026
 
 Neues Modul `backend/app/assessments/study_detection.py`, eingehängt in
