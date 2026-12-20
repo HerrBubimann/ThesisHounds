@@ -6,12 +6,80 @@ import json
 import pytest
 from app.assessments.catalog import ScientificCatalog
 from app.assessments.contracts import Answer
-from app.assessments.s1_executor import GatewayAnswerer, KiBatch, KiBatchItem, S1Executor
+from app.assessments.s1_checks import areas
+from app.assessments.s1_executor import GatewayAnswerer, KiBatch, KiBatchItem, S1Executor, S1Run
 from app.assessments.s1_handlers import REGISTRY, measure_language
 from app.assessments.s1_inputs import GateReport, S1Inputs
 from app.llm.errors import LLMError
 
 TEXT = "Das synthetische Verfahren wird hier anhand einer Modellfabrik untersucht."
+
+
+@pytest.mark.parametrize(
+    ("window", "reply", "expected"),
+    [
+        (4096, "nein", Answer.UNCLEAR),
+        (4096, "ja", Answer.UNCLEAR),
+        (32768, "ja", Answer.FULFILLED),
+        (32768, "nein", Answer.NOT_FULFILLED),
+        (100, "nein", Answer.NOT_VERIFIABLE),
+    ],
+)
+def test_gate_one_uses_only_the_actual_gateway_window(monkeypatch, window, reply, expected):
+    calls = []
+
+    class Gateway:
+        async def complete(self, *args, **kwargs):
+            calls.append(json.loads(args[3][1]["content"]))
+            return None, KiBatch(
+                answers=[
+                    KiBatchItem(
+                        question_id="1.1-K1",
+                        result=reply,
+                        reasoning="Die Zielsetzung fehlt.",
+                        page=2 if reply == "ja" else None,
+                        quote=TEXT if reply == "ja" else "",
+                    )
+                ]
+            )
+
+    adapter = GatewayAnswerer(Gateway(), "model", "synthesis", "PUBLIC", object(), None)
+    monkeypatch.setattr(adapter, "_context_length", lambda: window)
+    catalog = ScientificCatalog()
+    question = dict(catalog.questions["1.1-K1"], suchbereich=["gesamt"])
+    pages = {1: "Ä" * 5400, 2: TEXT}
+    inputs = S1Inputs(pages=pages, extraction_complete=True)
+    run = S1Run("synthetic", "BA", "test")
+    outcomes, allowed = asyncio.run(
+        S1Executor(catalog, answerer=adapter)._model_outcomes(
+            [question], inputs, areas(pages, True), run
+        )
+    )
+    outcome = outcomes["1.1-K1"]
+    assert outcome.answer == expected
+    if window == 100:
+        assert outcome.reason == "BUDGET_EXHAUSTED"
+        assert not calls and not allowed and run.model_call_attempts == 0
+        return
+    assert len(calls) == 1
+    payload = calls[0]
+    assert payload["pages"] == {str(p): pages[p][start:end] for p, start, end in allowed["1.1-K1"]}
+    assert payload["questions"][0]["search_area_pages"] == ([1] if window == 4096 else [1, 2])
+
+
+def test_window_exhaustion_is_not_a_reviewed_question_or_an_extraction_failure():
+    class NoSpace(BatchRecorder):
+        def batch_fits(self, questions, pages, context):
+            return False
+
+    catalog = ScientificCatalog()
+    result = execute(NoSpace())
+    rows = {r["question_id"]: r for r in catalog.coverage("BA", result.results)}
+    assert rows["1.1-K1"]["disposition"] == "NOT_RUN"
+    assert rows["1.1-K1"]["answer"] == Answer.NOT_VERIFIABLE
+    assert "BUDGET_EXHAUSTED" in rows["1.1-K1"]["reason"]
+    assert rows["1.2-M1"]["disposition"] == "HUMAN_REQUIRED"
+    assert result.model_call_attempts == 0
 
 
 class BatchRecorder:

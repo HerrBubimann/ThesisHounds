@@ -32,7 +32,7 @@ def test_catalog_has_aspects_reasons_relevance_rules_and_presets():
     assert data["relevance_rules"]["version"] == "relevance-rules.v2"
     assert set(data["relevance_rules"]["gate_2"]) >= {"2a", "2b"}
     r3 = next(r for r in data["relevance_rules"]["regeln"] if r["id"] == "R3")
-    assert r3["relevanz"] == "MEDIUM"  # H4: excellence findings are MEDIUM, not LOW
+    assert r3["relevanz"] == "MEDIUM"  # Excellence findings are MEDIUM, not LOW
     assert {r["id"] for r in data["relevance_rules"]["regeln"]} == {f"R{i}" for i in range(1, 7)}
     assert [p["id"] for p in data["presets"]["eintraege"]] == [
         "neutral",
@@ -212,7 +212,7 @@ def test_s1_module_names_are_fixed():
         "s1.ki_regel",
         "s1.palleduhn_stil",
         "s1.preset",
-    }  # H5: the advisory pre-check of human questions was removed
+    }  # The advisory pre-check of human questions was removed
 
 
 def test_preset_fixture_matches_the_catalog_and_the_snapshot_binding():

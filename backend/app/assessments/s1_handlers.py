@@ -3,7 +3,7 @@
 Every registered handler carries its own ``rule_version``. A question without a handler answers
 honestly with NOT_VERIFIABLE and a fixed reason (``NO_HANDLER``, ``LAYOUT_DATA_UNAVAILABLE`` or
 ``OPEN_PARAMETER``). A handler returns NOT_FULFILLED only through ``violated``: located evidence
-or a complete measurement shows the defect, with search scope, reason and rule version (B1).
+or a complete measurement shows the defect, with search scope, reason and rule version.
 A failed search stays UNCLEAR. Locators name located spans; a match establishes location only.
 TODO(P1): map locators to evidence-graph span ids.
 """
@@ -95,7 +95,7 @@ _TERM = re.compile(r"^[\w][\w.+#/-]{1,40}$")
 
 
 def bounded_terms(counts: dict[str, int], proposed, max_share: float) -> tuple[set[str], str]:
-    """Accept the model's technical terms only within limits (H8).
+    """Accept the model's technical terms only within limits.
 
     A term must be one flagged single word. If the accepted terms would remove more than
     ``max_share`` of all flagged findings, the whole proposal is dropped: the model (or a prompt

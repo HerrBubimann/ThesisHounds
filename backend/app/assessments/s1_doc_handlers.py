@@ -3,7 +3,7 @@
 Rules for every handler here:
 - A located quote or heading establishes the location only.
 - NOT_FULFILLED only through ``violated``: located evidence or a complete measurement shows the
-  defect, with search scope, reason and rule version, and only with complete extraction (B1).
+  defect, with search scope, reason and rule version, and only with complete extraction.
   A failed search stays UNCLEAR (``absent``); lost extraction is NOT_VERIFIABLE.
 - The text part is measured gross. A gross value is an upper bound of the net value: it proves
   "not above the maximum" and "below the minimum". Without figure/table captions inside the text
@@ -193,7 +193,7 @@ def _brutto(part: TextPart) -> str:
 
 
 def handle_textteil_defined(ctx: HandlerContext) -> Outcome:
-    """4.4-K1: the text part can be delimited by the catalog definition (M10)."""
+    """4.4-K1: the text part can be delimited by the catalog definition."""
     part = _part(ctx)
     if isinstance(part, Outcome):
         if part.reason == NotVerifiableReason.CONTEXT_INCOMPLETE:

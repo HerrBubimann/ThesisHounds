@@ -176,7 +176,7 @@ def test_tendency_is_hidden_and_points_are_disabled_by_default():
         StandardRuleConfig(enable_points=True)
 
 
-# --------------------------------------------------------------------------- M1 acceptance
+# --------------------------------------------------------------------------- rule acceptance
 
 
 def test_validator_and_runtime_use_the_same_functions():
@@ -313,7 +313,7 @@ def test_hidden_tendency_keeps_counts_but_no_levels():
     [(None, {"fehler_je_seite_grenze": 1.0}), (4.0, {"fehler_je_seite_grenze": None})],
 )
 def test_ko_without_measurement_or_parameter_is_not_measurable_not_possible(measurement, params):
-    # M10: a missing LanguageTool count or an open threshold never raises a K.o.
+    # A missing LanguageTool count or an open threshold never raises a K.o.
     rows = answers()
     rows["4.3-K1"] = QuestionInput(
         "4.3-K1", Answer.NOT_VERIFIABLE, gate_passed=True, measurement=measurement

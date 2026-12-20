@@ -1,6 +1,6 @@
 """Every registered S1 handler on a synthetic thesis: located result, justified negative, gaps.
 
-NOT_FULFILLED (B1) needs located evidence or a complete measurement, a search scope, a reason and
+NOT_FULFILLED needs located evidence or a complete measurement, a search scope, a reason and
 the rule version. A failed search stays UNCLEAR; extraction loss is NOT_VERIFIABLE.
 """
 
@@ -286,7 +286,7 @@ def test_deviation(qid):
     outcome = run_rule(qid, context(pages))
     assert outcome.answer == expected, outcome.rationale
     if expected == Answer.NOT_FULFILLED:
-        # B1: justified with scope, reason and rule version; never from a failed search.
+        # Justified with scope, reason and rule version; never from a failed search.
         assert outcome.absence_reason and outcome.search_scope and outcome.rule_version
         assert outcome.evidence_ids or outcome.measurement is not None
 
@@ -327,13 +327,13 @@ def test_cover_ignores_the_student_id_and_reports_missing_fields():
 
 
 def test_first_person_outside_the_text_part_is_allowed():
-    # H3: the declaration ("Ich versichere") and quotations are excluded.
+    # The declaration ("Ich versichere") and quotations are excluded.
     assert "Ich versichere" in thesis()[2]
     assert run_rule("4.3-E2", context(thesis())).answer == Answer.FULFILLED
 
 
 def test_term_filter_is_bounded_and_visible():
-    # H8: flagged string -> number of findings.
+    # Flagged string -> number of findings.
     counts = {"Modelfabrik": 1, "Datenbank": 1, "Lernrate": 1, "Kunde": 1, "zwei Worte": 1}
     kept, note = bounded_terms(counts, list(counts), max_share=0.3)
     assert kept == set() and "dropped" in note  # would remove too much: dropped and reported
@@ -344,7 +344,7 @@ def test_term_filter_is_bounded_and_visible():
 
 
 def test_amounts_are_no_headings():
-    # M6: "2.5 Mio. Euro" at the start of a line is body text, not chapter 2.5.
+    # "2.5 Mio. Euro" at the start of a line is body text, not chapter 2.5.
     from app.assessments.s1_checks import body_headings, is_heading_title
 
     assert not is_heading_title("Mio. Euro Umsatz wurden erzielt.")

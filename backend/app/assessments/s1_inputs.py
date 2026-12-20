@@ -24,14 +24,14 @@ class NotVerifiableReason(StrEnum):
     OPEN_PARAMETER = "OPEN_PARAMETER"
     CONTEXT_INCOMPLETE = "CONTEXT_INCOMPLETE"
     SERVICE_DISABLED = "SERVICE_DISABLED"
-    # A model call failed or returned invalid output: the question was not run (M11).
+    # A model call failed or returned invalid output: the question was not run.
     MODEL_UNAVAILABLE = "MODEL_UNAVAILABLE"
-    # The layer-1 call or token budget was exhausted: the question was not run (M11).
+    # The layer-1 call or token budget was exhausted: the question was not run.
     BUDGET_EXHAUSTED = "BUDGET_EXHAUSTED"
     NO_HANDLER = "NO_HANDLER"
 
 
-# Reasons that mean "not run" rather than "checked and not verifiable" (coverage NOT_RUN, H6).
+# Reasons that mean "not run" rather than "checked and not verifiable" (coverage NOT_RUN).
 NOT_RUN_REASONS = frozenset(
     {NotVerifiableReason.MODEL_UNAVAILABLE, NotVerifiableReason.BUDGET_EXHAUSTED}
 )

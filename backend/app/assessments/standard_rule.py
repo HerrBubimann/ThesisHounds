@@ -195,7 +195,7 @@ def _ko_hit(
         value, factor, name = measure.group(1), int(measure.group(2)), measure.group(3)
         limit = params.get(name)
         if limit is None or measures.get(value) is None:
-            return False  # M10: not measurable is no K.o.; the criterion carries a note instead
+            return False  # Missing measurements only add a note.
         return measures[value] > factor * limit
     terms = _NEIN.findall(condition)
     if not terms or _NEIN.sub("", condition).replace("UND", "").strip():

@@ -1,4 +1,4 @@
-"""Citation forms for layer 1 (H2): the Palleduhn bracket form and multiple citations."""
+"""Citation forms for layer 1: the Palleduhn bracket form and multiple citations."""
 
 from app.research import citation_mentions as cs
 

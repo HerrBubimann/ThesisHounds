@@ -118,7 +118,7 @@ def test_executor_answers_113_questions_and_never_asks_the_13_human_ones():
 
 
 def test_failed_calls_are_not_run_with_distinct_reasons_never_reviewed():
-    # H6 and M11: an exhausted budget and an unavailable model are different, and both NOT_RUN.
+    # An exhausted budget and an unavailable model are different, and both NOT_RUN.
     budget = LLMError(429, "Modellaufruf- oder Tokenbudget ist ausgeschöpft.")
     assert failure_reason(budget) == "BUDGET_EXHAUSTED"
     assert failure_reason(LLMError(429, "MODEL_QUEUE_FULL")) == "MODEL_UNAVAILABLE"
@@ -140,21 +140,21 @@ def test_missing_model_is_service_disabled():
     )
 
 
-# ----------------------------------------------------------------------------- gate 1 (B1, B2, M5)
+# ----------------------------------------------------------------------------- gate 1
 
 
 def test_yes_needs_a_quote_from_the_questions_own_search_area():
     inside = Scripted({"1.1-K1": KiAnswer(result="ja", quote=INTRO, page=FIRST)})
     item = by_id(run(S1Executor(catalog(), answerer=inside), document()))["1.1-K1"]
     assert item.answer == Answer.FULFILLED and item.evidence_ids[0].startswith(f"s1:{FIRST}:")
-    # B2: a verbatim quote from the conclusion does not prove an introduction question.
+    # A verbatim quote from the conclusion does not prove an introduction question.
     outside = Scripted({"1.1-K1": KiAnswer(result="ja", quote=OUTRO, page=FIRST + 22)})
     item = by_id(run(S1Executor(catalog(), answerer=outside), document()))["1.1-K1"]
     assert item.answer == Answer.UNCLEAR and not item.evidence_ids
 
 
 def test_no_is_possible_with_a_reason_and_a_located_quote_or_the_whole_area():
-    # B1: NOT_FULFILLED with search scope, reason and rule version.
+    # NOT_FULFILLED with search scope, reason and rule version.
     reason = "Die Einleitung nennt keine Forschungsfrage."
     with_quote = Scripted(
         {"1.1-K1": KiAnswer(result="nein", quote=DEFECT, page=FIRST, reasoning=reason)}
@@ -198,12 +198,12 @@ def test_no_over_an_incomplete_extraction_stays_unclear():
 
 
 def test_quote_rules_normalize_and_bound_the_quote():
-    # M4: typographic quotes, soft hyphens and line-break hyphenation still match.
+    # Typographic quotes, soft hyphens and line-break hyphenation still match.
     pages = {
         1: "Er sagt „Die Modell-\nfabrik prüft alle Bau\u00adteile sorgfältig und vollständig“."
     }
     assert find_quote(pages, '"Die Modellfabrik prüft alle Bauteile sorgfältig und', 1)
-    # M5: a minimum length and at most three sentences.
+    # A minimum length and at most three sentences.
     assert quote_problem("Zu kurz.")
     assert quote_problem("Eins ist hier. Zwei ist hier. Drei ist hier. Vier ist auch noch hier.")
     assert not quote_problem(INTRO)
@@ -219,7 +219,7 @@ def test_not_applicable_needs_catalog_exception_and_located_quote():
     assert items["1.1-K1"].answer == Answer.UNCLEAR  # no exception defined
 
 
-# ----------------------------------------------------------------------------- relevance (H4)
+# ----------------------------------------------------------------------------- relevance
 
 
 def test_relevance_and_kind_follow_the_concept():
@@ -276,7 +276,7 @@ def test_every_finding_is_validated_and_layer_one():
     assert rows["1.1-E1"].is_core_question is False
 
 
-# ----------------------------------------------------------------------------- selection (B3)
+# ----------------------------------------------------------------------------- selection
 
 
 def test_batch_text_comes_from_the_chapters_of_the_search_area():
@@ -341,7 +341,7 @@ def test_rule_handlers_measure_and_layout_questions_stay_not_verifiable():
     items = by_id(run(S1Executor(catalog()), document()))
     assert items["4.2-K1"].answer == Answer.FULFILLED
     assert items["4.1-K3"].not_verifiable_reason == "LAYOUT_DATA_UNAVAILABLE"
-    assert items["4.4-K1"].answer == Answer.FULFILLED  # M10: no longer always unclear
+    assert items["4.4-K1"].answer == Answer.FULFILLED  # The text part can be delimited.
     assert items["4.3-K1"].not_verifiable_reason == "SERVICE_DISABLED"
 
 
@@ -376,7 +376,7 @@ def test_term_filter_cannot_push_the_rate_to_zero():
         return set(quotes) | {"never flagged"}
 
     filtered = language_run(language_tool(1), term_filter=drop_everything)
-    assert filtered.measurements["4.3-K1"] == 1.0  # H8: proposal dropped, rate unchanged
+    assert filtered.measurements["4.3-K1"] == 1.0  # Proposal dropped, rate unchanged
     assert "dropped" in by_id(filtered)["4.3-K1"].rationale
 
 

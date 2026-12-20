@@ -317,7 +317,7 @@ def outline(pages: Mapping[int, str]) -> dict[str, str]:
     return {h.number: locator(h.page, h.start, h.end) for h in body_headings(pages)}
 
 
-# ----------------------------------------------------------------------------- search areas (B3)
+# ----------------------------------------------------------------------------- search areas
 
 GRUNDLAGEN_TITLE = re.compile(
     r"Grundlage|Theor|Stand der (?:Forschung|Technik|Literatur)|Begriff|Hintergrund|"

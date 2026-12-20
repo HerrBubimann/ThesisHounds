@@ -33,6 +33,6 @@ def test_unreliable_extraction_never_reaches_model_or_language_tool():
     executor = S1Executor(ScientificCatalog(), answerer=Denied(), language_tool=Denied())
     result = asyncio.run(executor.run("synthetic", "PA1", source))
     assert result.model_calls == 0 and result.model_call_attempts == 0
-    assert not hasattr(result, "human_prechecks")  # H5: no pre-check of human questions
+    assert not hasattr(result, "human_prechecks")  # No pre-check of human questions
     assert len(result.results) == 113
     assert all(r.answer == "NOT_VERIFIABLE" for r in result.results)

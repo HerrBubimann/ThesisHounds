@@ -37,7 +37,7 @@ class LanguageStats:
     pages_total: int = 0
     complete: bool = False
     evidence_ids: tuple[str, ...] = field(default_factory=tuple)
-    # Strings the term filter removed (always shown, H8) and why a filter result was dropped.
+    # Strings the term filter removed (always shown) and why a filter result was dropped.
     filtered_terms: tuple[str, ...] = ()
     filter_note: str = ""
 
@@ -70,7 +70,7 @@ def violated(
     reason: str,
     measurement: float | None = None,
 ) -> Outcome:
-    """Justified negative answer (B1): located evidence or a complete measurement shows a defect.
+    """Justified negative answer: located evidence or a complete measurement shows a defect.
 
     Only with complete extraction; otherwise the result stays UNCLEAR. Never used for a failed
     search: absence of a hit is ``absent``.

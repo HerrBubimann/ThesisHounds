@@ -4,7 +4,7 @@ REGEL questions run deterministic handlers. KI questions go through an injected 
 LLMGateway adapter in production, a mock in tests) with mandatory evidence. The executor is Gate 1
 for layer 1: it verifies every quote in Python against the question's own search area.
 
-Answers are symmetric (B1/B2):
+Evidence requirements for model answers:
 - "ja" counts only with a verbatim quote from the question's search area (FULFILLED).
 - "nein" counts with a verbatim quote that shows the defect, or with a reason after the whole,
   heading-delimited search area was sent (NOT_FULFILLED with scope, reason and rule version).
@@ -261,7 +261,7 @@ def relevance(
 
 
 def finding_kind(question_type: str, answer: Answer) -> str:
-    """A fulfilled question is no strength by itself; only an excellence question is (H4)."""
+    """Only a fulfilled excellence question qualifies as a strength."""
     if answer == Answer.FULFILLED:
         return "STRENGTH" if question_type == "Exzellenz" else "OBSERVATION"
     if answer == Answer.NOT_FULFILLED:
@@ -285,7 +285,7 @@ def gate_route(
 
 
 def failure_reason(exc: Exception) -> NotVerifiableReason:
-    """M11: an exhausted budget and a failed model call are different reasons, never a service."""
+    """Distinguish a depleted call budget from a failed model request."""
     if isinstance(exc, LLMError) and exc.status_code == 429 and "budget" in exc.detail.lower():
         return NotVerifiableReason.BUDGET_EXHAUSTED
     return NotVerifiableReason.MODEL_UNAVAILABLE
@@ -336,7 +336,7 @@ def select(
     sample_size: int | None = None,
     seed: int = 0,
 ) -> Selection:
-    """Choose the text of a criterion batch from the chapters of the questions' search areas (B3).
+    """Choose the text of a criterion batch from the chapters of the questions' search areas.
 
     Every question first gets an equal share of ``limit`` from its own area (so a later question
     is never left without text), then the rest is filled in question order. Sampling questions
@@ -729,21 +729,49 @@ class S1Executor:
             passages = interested_source_passages(inputs.pages, source_types)
             if passages:
                 extra_context["interested_source_passages"] = passages
-        preliminary = self._context(inputs, Selection({}, {}), questions, extra_context)
-        limit = (
-            self.answerer.max_text_chars(questions, preliminary)
-            if hasattr(self.answerer, "max_text_chars")
-            else BATCH_CHARS
-        )
-        selection = select(
-            questions,
-            area_map,
-            limit=limit,
-            pages=inputs.pages,
-            sample_size=sample_size,
-            seed=seed,
-        )
-        sent = batch_text(inputs.pages, selection)
+
+        def prepare(limit):
+            selected = select(
+                questions,
+                area_map,
+                limit=limit,
+                pages=inputs.pages,
+                sample_size=sample_size,
+                seed=seed,
+            )
+            return (
+                selected,
+                batch_text(inputs.pages, selected),
+                self._context(inputs, selected, questions, extra_context),
+            )
+
+        selection, sent, context = prepare(BATCH_CHARS)
+        # Rebuild offsets and coverage together with the payload. Gate 1 must never
+        # validate an answer against text removed to fit the model window.
+        fits = getattr(self.answerer, "batch_fits", None)
+        if fits and not fits(questions, sent, context):
+            low, high = 1, BATCH_CHARS - 1
+            best = None
+            while low <= high:
+                mid = (low + high) // 2
+                candidate = prepare(mid)
+                if candidate[1] and fits(questions, candidate[1], candidate[2]):
+                    best = candidate
+                    low = mid + 1
+                else:
+                    high = mid - 1
+            if best is None:
+                return (
+                    {
+                        q["id"]: unverifiable(
+                            NotVerifiableReason.BUDGET_EXHAUSTED,
+                            "Model context cannot fit the question batch with document text",
+                        )
+                        for q in questions
+                    },
+                    {},
+                )
+            selection, sent, context = best
         if not hasattr(self.answerer, "answer_many"):
             result = {}
             for question in questions:
@@ -757,9 +785,7 @@ class S1Executor:
             return result, selection.allowed
         run.model_call_attempts += 1
         try:
-            batch = await self.answerer.answer_many(
-                questions, sent, self._context(inputs, selection, questions, extra_context)
-            )
+            batch = await self.answerer.answer_many(questions, sent, context)
             ids = [a.question_id for a in batch.answers]
             if len(ids) != len(set(ids)) or set(ids) - {q["id"] for q in questions}:
                 raise LLMError(502, "S1_BATCH_IDS_INVALID")
@@ -857,7 +883,7 @@ class S1Executor:
         return None
 
     def _answer_outcome(self, question, answer: KiAnswer, inputs: S1Inputs, selection) -> Outcome:
-        """Gate 1 for model answers: the quote must lie in the question's own search area (B2)."""
+        """Gate 1 for model answers: the quote must lie in the question's own search area."""
         qid = question["id"]
         scope = tuple(question["suchbereich"])
         allowed = selection.allowed.get(qid, ())
@@ -1125,25 +1151,18 @@ class GatewayAnswerer:
             payload["interested_source_passages"] = context["interested_source_passages"]
         return payload
 
-    def max_text_chars(self, questions, context=None) -> int:
-        """Fit batch text inside the model's conservative byte-token context window."""
+    def batch_fits(self, questions, pages, context=None) -> bool:
+        """Check the serialized request, including page lists, schema and output reserve."""
         ctx = self._context_length()
         if ctx is None:
-            return BATCH_CHARS
-        max_tokens = self._batch_output_tokens(len(questions))
-        shell = [
+            return True
+        payload = self._batch_payload(questions, pages, context)
+        messages = [
             {"role": "system", "content": SYSTEM_BATCH},
-            {
-                "role": "user",
-                "content": json.dumps(
-                    self._batch_payload(questions, {}, context), ensure_ascii=False
-                ),
-            },
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ]
-        overhead = estimate_input_tokens(shell, KiBatch.model_json_schema())
-        available = ctx - max_tokens - overhead - 256
-        # UTF-8 umlauts and JSON escapes expand text; keep a conservative 0.78 factor.
-        return max(400, min(BATCH_CHARS, int(available * 0.78)))
+        reserved = estimate_input_tokens(messages, KiBatch.model_json_schema())
+        return reserved + self._batch_output_tokens(len(questions)) <= ctx
 
     async def __call__(self, question: Mapping, pages: Mapping[int, str]) -> KiAnswer:
         payload = {
@@ -1157,30 +1176,8 @@ class GatewayAnswerer:
     async def answer_many(self, questions, pages, context=None) -> KiBatch:
         payload = self._batch_payload(questions, pages, context)
         max_tokens = self._batch_output_tokens(len(questions))
-        ctx = self._context_length()
-        if ctx is not None:
-            schema = KiBatch.model_json_schema()
-            trimmed = dict(payload["pages"])
-            while trimmed:
-                payload["pages"] = trimmed
-                messages = [
-                    {"role": "system", "content": SYSTEM_BATCH},
-                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-                ]
-                est = estimate_input_tokens(messages, schema) + max_tokens
-                if est <= ctx:
-                    break
-                ratio = max(0.2, (ctx - max_tokens - 512) / max(est - max_tokens, 1) * 0.9)
-                new_trimmed = {
-                    k: v[: max(100, int(len(v) * ratio))]
-                    for k, v in trimmed.items()
-                    if len(v) > 100
-                }
-                if new_trimmed == trimmed:
-                    trimmed.pop(next(reversed(trimmed)))
-                else:
-                    trimmed = new_trimmed
-            payload["pages"] = trimmed
+        if not self.batch_fits(questions, pages, context):
+            raise LLMError(422, "S1_BATCH_CONTEXT_EXCEEDED")
         parsed = await self._complete(SYSTEM_BATCH, payload, KiBatch, max_tokens)
         allowed = {q["id"] for q in questions}
         ids = [a.question_id for a in parsed.answers]

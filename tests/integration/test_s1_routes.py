@@ -68,7 +68,7 @@ def test_s1_runs_in_the_independent_review_but_stays_embargoed_until_release(tmp
     with case(tmp_path, flag=True, release=False) as (client, path, record):
         assert client.post(path + "/ai-review").status_code == 202
         wait_for_ai(client, path)
-        # B4: computed once inside the independent review, before any release.
+        # Computed once inside the independent review, before any release.
         assert record.s1_status == "COMPLETED" and record.s1_results
         response = client.get(path + "/s1-results")
         assert response.status_code == 409
@@ -102,7 +102,7 @@ def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path,
         assert payload["work_type"] == work_type and payload["supervisor_preset"] == "neutral"
         rows = payload["question_coverage"]
         assert sum(r["disposition"] == "HUMAN_REQUIRED" for r in rows) == 13
-        # H7: the own S1 budget suffices; no call fails and no question is NOT_RUN.
+        # The own S1 budget suffices; no call fails and no question is NOT_RUN.
         assert sum(r["disposition"] == "REVIEWED" for r in rows) == 113
         assert not any("(429)" in f["rationale"] for f in payload["findings"])
         assert payload["model_calls"] == payload["model_call_attempts"] > 0
@@ -120,7 +120,7 @@ def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path,
         # No points and no grade anywhere: the only "points" key is the disabled null field.
         assert response.text.count('"points"') == response.text.count('"points":null') == 1
         assert 'grade"' not in response.text
-        # M2: GET only reads the stored result.
+        # GET only reads the stored result.
         assert client.get(path + "/s1-results").json() == payload
         general = client.get(path + "/scientific-evidence").json()["question_coverage"]
         assert sum(r["disposition"] == "BLOCKED_APPROVAL" for r in general) == 113
@@ -129,7 +129,6 @@ def test_s1_results_with_flag_return_validated_findings_without_grades(tmp_path,
 
 
 def test_supervisor_preset_comes_from_the_case_and_is_bound_into_the_snapshot(tmp_path):
-    # M3
     with case(tmp_path, flag=True, release=True, preset="palleduhn_2026") as (client, path, _):
         assert client.get(path + "/s1-results").json()["supervisor_preset"] == "palleduhn_2026"
         assert client.get(path + "/provenance").json()["supervisor_preset"] == "palleduhn_2026"
@@ -159,7 +158,7 @@ def test_s1_failure_never_fails_the_independent_review_and_get_does_not_recomput
         assert record.s1_status == "FAILED"
         response = client.get(path + "/s1-results")
         assert response.status_code == 409 and "S1_RESULTS_UNAVAILABLE" in response.text
-        assert record.s1_status == "FAILED"  # M2: no lazy run through GET
+        assert record.s1_status == "FAILED"  # No lazy run through GET
         assert any(e["action"] == "S1_FAILED" for e in record.audit)
 
 

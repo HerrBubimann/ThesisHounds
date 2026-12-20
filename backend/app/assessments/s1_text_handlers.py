@@ -54,7 +54,7 @@ def handle_subsections(ctx: HandlerContext) -> Outcome:
     """1.3-K2: every divided level has at least two subsections.
 
     The numbering comes from the table of contents (body headings only as fallback), and numbered
-    lines that read like amounts ("2.5 Mio. Euro") are no headings (M6).
+    lines that read like amounts ("2.5 Mio. Euro") are no headings.
     """
     numbers = outline(ctx.inputs.pages)
     scope = ("verzeichnisse",)
@@ -274,7 +274,7 @@ def handle_perspective(ctx: HandlerContext) -> Outcome:
     """4.3-E2 (Palleduhn Kap. 8.1.2): no first person singular or plural in the text part.
 
     Only the delimited text part is checked, so declarations, preface and appendices (interview
-    transcripts) are excluded; single- and multiline quoted passages are excluded as well (H3).
+    transcripts) are excluded; single- and multiline quoted passages are excluded as well.
     """
     ranges = _in_text_part(ctx)
     if isinstance(ranges, Outcome):

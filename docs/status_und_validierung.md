@@ -63,6 +63,24 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 
 ## 2. Tatsächlich ausgeführte Prüfnachweise (Validierung)
 
+**20.12.2026 · Abdeckung bei zu kleinem Modellfenster** — Windows, `schicht-1`, Basis `a16b777` mit lokalen Änderungen. `.venv/Scripts/python.exe -m pytest -p no:cacheprovider --cov` mit Git im PATH ergab **1.873 bestanden, 7 Linux-spezifische HPC-Tests übersprungen, 86,85 % Coverage**. Der zusätzliche Regressionstest in [test_s1_batches.py](../tests/unit/test_s1_batches.py) prüft, dass ein wegen fehlenden Tokenbudgets ausgelassener Aufruf als `NOT_RUN` erscheint und die Antwort `NOT_VERIFIABLE` bleibt. Keine reale Inferenz.
+
+**20.12.2026 · Technische Textabdeckung vor dem Pilot** — Windows, `schicht-1`, Basis `a16b777` mit lokalen Änderungen. Ein lokaler Python-Lauf mit `document()`, `Scripted()` und `run()` aus [test_s1_executor.py](../tests/unit/test_s1_executor.py) prüfte die vorhandene synthetische PA1. Für jede der 16 aufgezeichneten Anfragen wurde die Auswahl mit `select` (12.000 Zeichen, Katalog-Stichprobengröße und dokumentgebundener Seed) rekonstruiert und per `batch_text` mit dem tatsächlich übergebenen Text verglichen. Alle 16 Vergleiche stimmten überein.
+
+| Übermittlung je Modellfrage | Anzahl von 74 | Verteilung nach Kriterium |
+|---|---:|---|
+| Vollständiger Bereich oder vollständige vorgesehene Stichprobe | 27 | 1.1 (8), 1.2 (3), 1.3 (3), 1.4 (5), 2.6 (5), 4.3 (2), 4.5 (1) |
+| Abgegrenzter Bereich nur teilweise übermittelt | 45 | 1.2 (2), 1.3 (1), 2.1 (6), 2.2 (5), 2.3 (6), 2.4 (7), 2.5 (5), 2.6 (1), 3.2 (7), 3.3 (4), 4.1 (1) |
+| Bereich nicht eindeutig abgegrenzt | 2 | 2.2 (1), 4.4 (1) |
+
+Der Mock lieferte keine inhaltlichen Urteile. Die Zahlen messen ausschließlich die Auswahl des Textes. Auch in einem Ausschnitt kann ein konkretes Zitat liegen. Aus diesen Zahlen lässt sich deshalb keine Quote offener Kriterien ableiten.
+
+Separat wurden die bestehenden `CASES` aus [test_s1_handlers.py](../tests/unit/test_s1_handlers.py) mit `run_rule` und dem dortigen Testkontext ausgewertet. Alle 18 als `NOT_FULFILLED` hinterlegten Abweichungen und alle 29 als `FULFILLED` hinterlegten Positivfälle lieferten den erwarteten Zustand. Das sind Regressionstests der Regel-Handler. Unabhängige menschliche Referenzurteile, Trefferquoten und Laufzeiten auf dem Zielhost stehen weiter aus.
+
+**20.12.2026 · Schicht 1, Gate 2a/2b (`s1-gate2.v3`)** — Windows, `schicht-1`, Basis `a16b777` mit lokalen Änderungen. `.venv/Scripts/python.exe -m pytest -p no:cacheprovider --cov` mit Git im PATH ergab **1.872 bestanden, 7 Linux-spezifische HPC-Tests übersprungen, 86,85 % Coverage**. Die 25 Fälle in `tests/unit/test_s1_gate.py` umfassen 12 neue Regressionstests zu fehlenden und doppelten Antworten, Kapitelbudget und Gegenbelegen innerhalb des gesendeten Textes. Synthetische Daten und simulierte Modellantworten, keine Abnahme auf dem Zielhost.
+
+**20.12.2026 · Schicht 1, Kontextfenster** — Windows, `schicht-1`, Basis `a16b777` mit lokalen Änderungen. `.venv/Scripts/python.exe -m pytest -p no:cacheprovider --cov` mit Git im PATH ergab **1.860 bestanden, 7 Linux-spezifische HPC-Tests übersprungen, 86,68 % Coverage**. Fünf synthetische Fälle in `tests/unit/test_s1_batches.py` prüfen Gate 1 bei vollständiger, gekürzter und unmöglicher Übermittlung. Ein abgeschnittenes Zitat oder ein unbelegtes „nein“ über einen unvollständigen Bereich bleibt unklar. Keine reale Inferenz oder Messung der offenen Kriterien auf dem Zielhost.
+
 > **Nachweisregel:** Hier stehen ausschließlich tatsächlich ausgeführte Prüfungen mit Datum, Umfang, Ergebnis, Rohbeleg und Grenzen. Schätzungen, Zielwerte oder nicht ausgeführte Läufe werden niemals als Ergebnis eingetragen. Mock- und lokale Windows-Läufe belegen weder reale Modell-/GPU-Qualität noch ein grünes Linux-GitHub-Actions-Gate.
 
 ### 2.0 Aktueller Validierungslauf — Schicht 1: Paket A/B (Kontextbudget, Handler-Fixes, Presets, `pypdf`-Layout) & Paket C (`research_core`, Cockpit-Integration) (18.12.2026)

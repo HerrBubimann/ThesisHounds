@@ -1,17 +1,23 @@
 """Gate 2a/2b for layer 1 (concept v1.3): second model, blind, can only confirm or downgrade."""
 
 import asyncio
+import json
 
 import pytest
 from app.assessments.contracts import Answer
+from app.assessments.s1_checks import Area
 from app.assessments.s1_executor import S1Executor, SourceVerdict
 from app.assessments.s1_gate import (
     ClaimBatch,
     ClaimVerdict,
     CounterBatch,
     CounterItem,
+    GateItem,
     GatewayGate,
+    rest_ranges,
+    run_gate2,
 )
+from app.assessments.s1_handler_types import Outcome
 from app.llm.errors import LLMError
 
 from tests.fixtures.s1_thesis import FIRST, PROSE, thesis
@@ -81,6 +87,82 @@ def criticism(gate, outro=OUTRO):
 
 def gate_status(result, qid):
     return {a.question_id: a for a in result.gate_report.answers}[qid]
+
+
+@pytest.mark.parametrize(
+    "verdicts", [[], ["SUPPORTED", "MISINTERPRETED"], ["MISINTERPRETED", "SUPPORTED"]]
+)
+def test_2a_requires_exactly_one_verdict(verdicts):
+    class Gate(FakeGate):
+        async def check_claims(self, items):
+            return ClaimBatch(
+                verdicts=[ClaimVerdict(question_id="1.1-E1", verdict=v) for v in verdicts]
+            )
+
+    result = strength(Gate())
+    assert gate_status(result, "1.1-E1").status == "PENDING"
+    assert not result.standard_inputs()["1.1-E1"].gate_passed
+
+
+@pytest.mark.parametrize("replies", [[], ["ja", "nein"], ["nein", "ja"]])
+def test_2b_requires_exactly_one_verdict(replies):
+    class Gate(FakeGate):
+        async def counter_evidence(self, items, pages):
+            return CounterBatch(
+                items=[CounterItem(question_id="1.1-K1", counter_evidence=v) for v in replies]
+            )
+
+    result = criticism(Gate())
+    assert gate_status(result, "1.1-K1").status == "PENDING"
+    assert not result.standard_inputs()["1.1-K1"].gate_passed
+
+
+@pytest.mark.parametrize(
+    ("sizes", "expected"),
+    [
+        ([12000] * 4, [3000] * 4),
+        ([12000, 12000, 12000, 300], [3900, 3900, 3900, 300]),
+        ([12000, 200, 300, 500], [11000, 200, 300, 500]),
+    ],
+)
+def test_counter_search_redistributes_short_chapters(sizes, expected):
+    names = ("einleitung", "grundlagen", "hauptteil", "fazit")
+    areas = {name: Area(name, ((p, 0, sizes[p]),), True) for p, name in enumerate(names)}
+    assert rest_ranges(areas, ()) == tuple((p, 0, size) for p, size in enumerate(expected))
+
+
+@pytest.mark.parametrize("window", [100, 4096, 32768])
+def test_counter_quote_must_be_inside_serialized_window(monkeypatch, window):
+    sent = []
+
+    class Gateway:
+        async def complete(self, *args, **kwargs):
+            sent.append(json.loads(args[3][1]["content"])["pages"]["2"])
+            return None, CounterBatch(
+                items=[
+                    CounterItem(question_id="1.1-K1", counter_evidence="ja", quote=OUTRO, page=2)
+                ]
+            )
+
+    gate = GatewayGate(Gateway(), "mistral", "reviewer", "PUBLIC", object(), None)
+    monkeypatch.setattr(gate, "_context_length", lambda: window)
+    text = "漢" * 900 + " " + OUTRO
+    item = GateItem(
+        catalog().questions["1.1-K1"],
+        "2b",
+        Outcome(Answer.NOT_FULFILLED, REASON, absence_reason=REASON),
+    )
+    areas = {"gesamt": Area("gesamt", ((2, 0, len(text)),), True)}
+    result = asyncio.run(run_gate2([item], {2: text}, areas, gate))
+    status = result.answers["1.1-K1"].status
+    if window == 100:
+        assert not sent and result.attempts == 0 and status == "PENDING"
+    elif window == 4096:
+        assert len(sent) == 1 and sent[0] and OUTRO not in sent[0]
+        assert status == "PASSED" and not result.outcomes
+    else:
+        assert sent == [text] and status == "REJECTED"
+        assert result.outcomes["1.1-K1"].answer == Answer.UNCLEAR
 
 
 def test_2a_confirms_a_strength_blind_and_then_it_counts():

@@ -31,7 +31,7 @@ class ExecutionLimits(BaseModel):
     run_timeout_seconds: float = Field(default=3600, gt=0, le=14400)
     max_model_calls: int = Field(default=32, ge=1, le=100)
     max_tokens: int = Field(default=100000, ge=100, le=1000000)
-    # Layer 1 (S1) runs in the independent AI review with its own budget (B4). Provisional
+    # Layer 1 (S1) runs in the independent AI review with its own budget. Provisional
     # until the SCRUM-21 measurement: the gateway estimates one token per UTF-8 byte.
     s1_max_model_calls: int = Field(default=24, ge=1, le=100)
     s1_max_tokens: int = Field(default=350000, ge=100, le=1000000)

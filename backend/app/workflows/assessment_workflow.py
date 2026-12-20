@@ -476,7 +476,7 @@ class AssessmentWorkflow:
                 profile = record.profile.model_copy(deep=True)
                 record.evidence_graph = build_graph(document)
                 self.evidence_store.put_graph(record.evidence_graph)
-                # Layer 1 runs concurrently with layer 2 (B4): own copy, own budgets, and it
+                # Layer 1 runs concurrently with layer 2: own copy, own budgets, and it
                 # never reads layer-2 results. Its outcome is stored only after layer 2 succeeded.
                 s1_task = asyncio.create_task(self._s1_run(record, document.model_copy(deep=True)))
                 bundle = await self.academic.run_checks(
@@ -662,7 +662,7 @@ class AssessmentWorkflow:
         return StandardRuleConfig(show_tendency=self.settings.s1_show_tendency)
 
     async def _s1_run(self, record: Assessment, document) -> tuple[str, dict, Exception | None]:
-        """Layer 1 inside the independent AI review (B4), once, with its own call budget.
+        """Layer 1 inside the independent AI review, once, with its own call budget.
 
         Only the document and the case preset enter; no human input and no layer-2 result.
         Runs concurrently with layer 2 and returns its outcome instead of writing the record.
@@ -809,7 +809,7 @@ class AssessmentWorkflow:
         return gate_model if first.manufacturer != second.manufacturer else None
 
     def s1_results(self, assessment_id: str) -> dict:
-        """Layer-1 results stored by the independent review. Read-only (M2): released() first."""
+        """Layer-1 results stored by the independent review. Read-only: released() first."""
         record = self.released(assessment_id)
         if not self.settings.enable_s1_executor:
             raise LLMError(403, "S1_EXECUTOR_DISABLED")

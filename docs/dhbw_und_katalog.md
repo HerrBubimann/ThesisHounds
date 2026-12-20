@@ -185,7 +185,7 @@ Einzige maschinenlesbare Quelle für Kriterien, unveränderliche Frage-IDs, Typz
 | `4.3-K1`, `4.3-E1` | `SERVICE_DISABLED` | Lokales LanguageTool deaktiviert, nicht erreichbar oder Dokument nicht `PUBLIC`. |
 | Fragen mit Suchbereich `anhang` (z. B. `4.4-E1`) | `LOCKED_APPENDIX` | Dokument trägt Extraktionswarnung `LOCKED_APPENDIX`. |
 | Alle 113 automatisierbaren Fragen | `EXTRACTION_UNRELIABLE` / `CONTEXT_INCOMPLETE` | Blockierende Extraktionswarnung → 0 Modell-/LanguageTool-Aufrufe. |
-| Einzelne KI-Fragen bei Ausfall/Budgetende | `MODEL_UNAVAILABLE` / `BUDGET_EXHAUSTED` | Zählt in Coverage als `NOT_RUN`, niemals als geprüft oder `nein`. |
+| Einzelne KI-Fragen bei Ausfall, Budgetende oder zu kleinem Modellfenster ohne Platz für Dokumenttext | `MODEL_UNAVAILABLE` / `BUDGET_EXHAUSTED` | Zählt in Coverage als `NOT_RUN`, niemals als geprüft oder `nein`. |
 
 *(Hinweis zu Zitier-Presets: `neutral` [Durchgängigkeit] und `palleduhn_2026` [`[Autor (Jahr), S. x]` ohne Fußnoten] laufen rein in Python über `s1_subchecks.py`, `s1_doc_handlers.py` und `citation_mentions.py`, unabhängig von der optionalen Node/`citeproc-js`-Bridge `citation_style.py`.)*
 - **7-Stufen-Antwortvertrag & Dimensionen:** Jede automatisierte Katalogfrage nutzt die sieben Zustände `FULFILLED`, `PARTIAL`, `NOT_FULFILLED`, `CONTRADICTORY`, `UNCLEAR`, `NOT_APPLICABLE`, `NOT_VERIFIABLE` sowie eine der drei Dimensionen `EXISTENCE`, `QUALITY`, `CONSISTENCY` (Details in [gesamtkonzept.md](gesamtkonzept.md)). Historische `legacy_antworten` dürfen nicht still in alte Ja/Nein-Aggregationen eingehen; im YAML enthaltene Tendenzen, Gewichte, Schwellenwerte, K.o.-Auslöser und Punkteumrechnungen sind deaktivierte Entwürfe und erzeugen keine KI-Note.

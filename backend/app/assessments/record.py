@@ -71,7 +71,7 @@ class Assessment:
     scientific_snapshot_hash: str = ""
     review_job_id: str = ""
     academic_context: dict = field(default_factory=dict)
-    # Layer-1 results, computed once in the independent AI review (B4) and served only after
+    # Layer-1 results, computed once in the independent AI review and served only after
     # release. s1_status: NOT_RUN | COMPLETED | FAILED | DISABLED.
     s1_results: dict = field(default_factory=dict)
     s1_status: str = "NOT_RUN"

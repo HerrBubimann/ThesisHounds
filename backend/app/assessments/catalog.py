@@ -66,7 +66,7 @@ class ScientificCatalog:
 
     @staticmethod
     def _disposition(question, result):
-        """H6: a failed or budget-stopped call is NOT_RUN, never REVIEWED."""
+        """A failed or budget-stopped call is NOT_RUN, never REVIEWED."""
         if question["methode"] == "MENSCH":
             return {"disposition": "HUMAN_REQUIRED", "reason": "Independent human judgment"}
         if result is None:
