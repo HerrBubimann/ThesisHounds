@@ -15,7 +15,8 @@ code and a desktop notification, so a failed run is never silent.
 The cluster forbids long-running server processes. Batch jobs terminate on their own;
 the ``serve-*`` commands manage one on-demand vLLM job per user that ends after an idle
 period or its SLURM time limit (agreed with the cluster administrator, see
-docs/infrastructure/hpc.md). Host keys are never accepted automatically: they must be
+docs/setup_und_betrieb.md#app-modelldienst-auf-abruf). Host keys are never accepted
+automatically: they must be
 pinned once with ``trust`` after confirming the fingerprint with the administrator.
 """
 

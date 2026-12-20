@@ -332,8 +332,9 @@ Backoff erneut zum laufenden Job, ohne einen neuen einzureichen.
 2. Im eigenen Cluster-Home vLLM 0.34.0 und das freigegebene Modell installieren.
    Modellmanifest (`qwen3-8b.sha256`) und Konfigurationskopie stammen aus dem externen
    Pilotpaket; Modell- und Engine-Installationen anderer Konten sind nicht zugänglich.
-   Die Installation benötigt etwa 16 GB; vorher im Team abstimmen. Für Qwen3-8B ist die
-   freigegebene Revision `b968826d9c46dd6066d109eabc6255188de91218`:
+   Das Modell belegt etwa 16 GB, vLLM mit PyTorch und CUDA-Bibliotheken zusätzlich
+   mehrere GB. Vorher im Team abstimmen und das Speicherkontingent im Home prüfen. Für
+   Qwen3-8B ist die freigegebene Revision `b968826d9c46dd6066d109eabc6255188de91218`:
    ```bash
    python3 -m venv ~/thesishounds/engines/vllm
    ~/thesishounds/engines/vllm/bin/pip install vllm==0.34.0
@@ -345,11 +346,32 @@ Backoff erneut zum laufenden Job, ohne einen neuen einzureichen.
    done < ../qwen3-8b.sha256
    sha256sum -c ../qwen3-8b.sha256
    ```
-   Im Snapshot dürfen nur die Manifestdateien liegen. Jede Zusatzdatei wird abgewiesen.
-3. Das Pilotpaket außerhalb des Repositorys ablegen und ein synthetisches oder
-   autorisiert öffentliches Testdokument im kontrollierten PUBLIC-Pilot registrieren.
-   Die freigegebenen IDs sind `qwen3_hpc` und `pa1-hpc-pilot`; keine eigenen Registry-,
-   Profil- oder Freigabewerte erfinden.
+   Im Snapshot dürfen nur die Manifestdateien liegen, ohne Prüfsummenliste, README,
+   Cache-Ordner oder Symlinks. Jede Abweichung lehnt der Provider beim ersten Jobstart mit
+   `VLLM_ARTIFACT_NOT_ATTESTED` ab.
+3. Das Pilotpaket außerhalb des Repositorys ablegen, zum Beispiel unter
+   `C:\ThesisHoundsPilot\config`. Die freigegebenen IDs sind `qwen3_hpc` und
+   `pa1-hpc-pilot`; keine eigenen Registry-, Profil- oder Freigabewerte erfinden. Das Paket
+   unterscheidet sich von `config/` in diesen Punkten. Sie weichen bewusst vom lokalen
+   vLLM-Piloten in Abschnitt 3.3 ab:
+   - `models.yaml`: Eintrag `qwen3_hpc` mit `provider: vllm`,
+     `approved_endpoint: http://127.0.0.1:8001`, `context_length: 32768` (gleich
+     `--max-model-len` des Jobs), vollständigem `serving_artifact` und Freigaben. Jede
+     Änderung am Eintrag macht `expected_digest` und damit die Freigabe ungültig.
+   - `policies.yaml`: `allowed_providers: [ollama, vllm]`.
+   - `execution.yaml`: `max_parallel_model_calls: 1`, `sequential_model_loading: false`,
+     `max_queued_model_calls: 4`, `model_queue_timeout_seconds: 300`. Ein Modellaufruf dauerte
+     im Livelauf bis zu 83 s; mit 30 s Wartefrist scheitert ein zweiter Aufruf mit
+     HTTP 429.
+   - Profil `pa1-hpc-pilot` (`EXPERIMENT`, nur für synthetische Tests freigegeben).
+
+   Dann ein synthetisches oder autorisiert öffentliches Testdokument registrieren. Das
+   Zielverzeichnis `--store` ist dasselbe, das später als `PILOT_DOCUMENT_DIR` eingetragen
+   wird ([Voraussetzungen](#31-strenge-public-pilot-voraussetzungen-inference_modelocal_pilot)):
+   ```powershell
+   $env:PYTHONPATH='backend'
+   .venv\Scripts\python.exe -m app.services.document_store <dokument.pdf> --store C:\ThesisHoundsPilot\documents --approval <approval.json>
+   ```
 4. `%APPDATA%\ThesisHounds\serving.env` auf den Pilot setzen:
    ```ini
    CONFIG_DIR=C:\ThesisHoundsPilot\config
@@ -360,8 +382,13 @@ Backoff erneut zum laufenden Job, ohne einen neuen einzureichen.
    Die Modell- und Enginepfade können dort mit `HPC_MODEL_PATH` und `HPC_ENGINE_BIN`
    auf die Installation im eigenen Cluster-Home zeigen; Jobzeitlimit und Leerlauffrist
    werden über `HPC_TIME_LIMIT` und `HPC_IDLE_MINUTES` begrenzt.
-5. `hpc_run.py serve-check --json` ausführen. Login, gepinnte Hostschlüssel, Engine,
-   Modell und Rechenknoten müssen geprüft sein, bevor die App gestartet wird.
+5. `hpc_run.py serve-check` ausführen. Erwartet wird
+   `[OK] Login, Engine, Modell und Hostschlüssel sind vorhanden.`, sonst nennt die
+   Meldung, was fehlt. Mit `--json` gibt es nur Rohdaten und keinen Fehler. Bei
+   abweichenden Pfaden `--engine-bin` und `--model-path` mitgeben, denn `serve-check`
+   liest `serving.env` nicht. Geprüft wird nur, ob `config.json` vorhanden ist; die
+   Prüfsummen kontrolliert erst der Job. `run_dev.py --inference hpc` führt diese Prüfung
+   vor jedem Start selbst aus.
 
 Start:
 
@@ -384,6 +411,24 @@ Clusterverbindung ist keine Erlaubnis für vertrauliche Arbeiten. Der Sitzungssc
 wird nach dem Einlesen im Job gelöscht; der tatsächliche Status der noch offenen
 Prozesslisten-Exposition und der übrigen Live-Prüfungen steht im
 [Validierungsnachweis](status_und_validierung.md#hpc-modellaufruf-auf-abruf-17-dezember-2026).
+
+#### Fehlerbehebung Modelldienst
+
+| Meldung oder Code | Bedeutung | Abhilfe |
+|---|---|---|
+| `slurmfront … nicht erreichbar` | kein VPN oder kein Netz | Lehre-VPN verbinden, neu starten |
+| `Port belegt: 8001` / `HPC_PORT_BUSY` | anderer Tunnel oder Dienst auf Port 8001 | alten `ssh`- oder vLLM-Prozess beenden |
+| `kein bestätigter Hostschlüssel` / `HPC_NODE_HOST_KEY` | Fingerprint nicht gepinnt | `hpc_run.py trust` (Login-Knoten) bzw. `trust --node epyc01` |
+| `Hostschlüssel … geändert` / `HPC_HOST_KEY_CHANGED` | Schlüssel weicht vom gepinnten ab | **nicht** fortfahren, Administrator fragen |
+| `ENGINE_MISSING`, `MODEL_MISSING` | Installation fehlt im eigenen Cluster-Home | Schritt 2 |
+| `VLLM_ARTIFACT_NOT_ATTESTED` | Modellordner weicht vom Manifest ab | Zusatzdateien entfernen, `sha256sum -c` wiederholen |
+| `GPU_MEMORY_INSUFFICIENT` | GPU durch einen fremden Dienst belegt | später erneut versuchen; das Joblog nennt freien und benötigten Speicher |
+| `HPC_QUEUE_TIMEOUT` | GPU in der Wartefrist nicht frei geworden | später erneut versuchen |
+| `HPC_CONNECTION_LOST` | Tunnel nach fünf Versuchen nicht wiederhergestellt | VPN prüfen; der nächste Modellaufruf verbindet neu |
+| `HPC_SERVING_IN_USE` | Stop während einer laufenden KI-Prüfung | Prüfung abwarten |
+| `HPC_SERVING_CONTROL_EMBARGOED` | Stop während einer unveröffentlichten Erstbewertung | Freigabe der Erstbewertung abwarten |
+| `HPC_STOP_FAILED` | Cluster hat das Ende des Jobs nicht bestätigt | `hpc_run.py serve-status`, dann `serve-stop` |
+| `ENGINE_EXITED`, `STARTUP_TIMEOUT`, `HPC_STARTUP` | vLLM-Start gescheitert | `~/thesishounds/serve/vllm-<job>.log` auf dem Cluster lesen |
 
 ### SLURM-GPU-Presets & Ablauf
 
