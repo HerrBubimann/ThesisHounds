@@ -82,6 +82,82 @@ def test_sidebar_labels_each_inference_engine(inference, label) -> None:
         assert label in captions
 
 
+@pytest.mark.parametrize(
+    ("serving", "line"),
+    [
+        (
+            {"enabled": True, "phase": "OFF", "message": "Modelldienst ist aus."},
+            "⚪ HPC: Modelldienst ist aus.",
+        ),
+        (
+            {"enabled": True, "phase": "FAILED", "message": "GPU belegt [HPC_QUEUE_TIMEOUT]"},
+            "🔴 HPC: GPU belegt [HPC_QUEUE_TIMEOUT]",
+        ),
+        (None, "🔴 HPC-Status nicht abrufbar"),
+    ],
+)
+def test_sidebar_shows_the_hpc_model_service_state(serving, line) -> None:
+    def backend(method, path, **kwargs):
+        if path == "/api/v1/security/status":
+            return {"mode": "DEVELOPMENT", "inference": "HPC_VLLM_PILOT"}
+        if path == "/api/v1/assessments":
+            return []
+        if path == "/api/v1/hpc/serving":
+            if serving is None:
+                raise BackendError("Backend nicht erreichbar.")
+            return serving
+        raise AssertionError(path)
+
+    with patch("frontend.api_client.request_backend", side_effect=backend):
+        app = AppTest.from_file(APP_PATH, default_timeout=10).run()
+        assert not app.exception
+        captions = [caption.value for caption in app.sidebar.caption]
+        assert "DEVELOPMENT · Modellpilot auf dem HPC-Cluster (vLLM, auf Abruf)" in captions
+        assert line in captions
+
+
+def _failed_case(code):
+    from frontend.assessment_review import render_workflow_stage
+
+    record = {"ai_state": "FAILED", "failure": {"code": code, "id": "ref-1"}}
+    render_workflow_stage("/api/v1/assessments/x", record)
+
+
+FAILED_SERVICE = {
+    "enabled": True,
+    "embargo": True,
+    "phase": "FAILED",
+    "message": "Serve-Job beendet: Auf der GPU ist nicht genug Speicher frei. [HPC_JOB_ENDED]",
+}
+
+
+@pytest.mark.parametrize(
+    ("code", "serving", "shown"),
+    [
+        ("REVIEW_MODEL_UNAVAILABLE", FAILED_SERVICE, True),
+        ("REVIEW_TIMEOUT", FAILED_SERVICE, True),
+        ("REVIEW_MODEL_UNAVAILABLE", {"enabled": False}, False),
+        ("REVIEW_MODEL_UNAVAILABLE", {"enabled": True, "phase": "READY", "message": "ok"}, False),
+        ("REVIEW_MODEL_UNAVAILABLE", None, False),
+        ("REVIEW_INVALID_OUTPUT", FAILED_SERVICE, False),
+    ],
+)
+def test_failed_case_names_the_cluster_service_reason(code, serving, shown) -> None:
+    def backend(method, path, **kwargs):
+        assert path == "/api/v1/hpc/serving"
+        if serving is None:
+            raise BackendError("Backend nicht erreichbar.")
+        return serving
+
+    with patch("frontend.api_client.request_backend", side_effect=backend):
+        app = AppTest.from_function(_failed_case, args=(code,), default_timeout=10).run()
+    assert not app.exception
+    warnings = [w.value for w in app.warning]
+    expected = "Aktueller Zustand des Modelldienstes auf dem Cluster: " + FAILED_SERVICE["message"]
+    assert (expected in warnings) is shown
+    assert [c.value for c in app.caption][-1] == "Fehlerreferenz: ref-1"
+
+
 @pytest.mark.parametrize("status", [502, 503])
 def test_model_service_errors_do_not_name_a_specific_engine(status) -> None:
     with patch("httpx.Client.send", return_value=httpx.Response(status, text="UPSTREAM")):

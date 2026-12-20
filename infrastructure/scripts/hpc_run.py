@@ -12,8 +12,12 @@ One command does everything (see docs/setup_und_betrieb.md#dhbw-hpc-cluster-batc
 Every failure ends with a German error message, a hint what to do, a non-zero exit
 code and a desktop notification, so a failed run is never silent.
 
-The cluster forbids long-running server processes; this tool only runs batch jobs
-that terminate on their own.
+The cluster forbids long-running server processes. Batch jobs terminate on their own;
+the ``serve-*`` commands manage one on-demand vLLM job per user that ends after an idle
+period or its SLURM time limit (agreed with the cluster administrator, see
+docs/setup_und_betrieb.md#app-modelldienst-auf-abruf). Host keys are never accepted
+automatically: they must be
+pinned once with ``trust`` after confirming the fingerprint with the administrator.
 """
 
 from __future__ import annotations
@@ -36,12 +40,28 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-CONFIG_FILE = ROOT / ".env.hpc"
+
+
+def default_config_file(environ: dict[str, str] | None = None) -> Path:
+    """Per-user settings outside the repository (never committed, never uploaded)."""
+    environ = os.environ if environ is None else environ
+    if environ.get("THESISHOUNDS_HPC_CONFIG"):
+        return Path(environ["THESISHOUNDS_HPC_CONFIG"]).expanduser()
+    if os.name == "nt" and environ.get("APPDATA"):
+        return Path(environ["APPDATA"]) / "ThesisHounds" / "hpc.env"
+    base = environ.get("XDG_CONFIG_HOME") or str(Path.home() / ".config")
+    return Path(base) / "thesishounds" / "hpc.env"
+
+
+CONFIG_FILE = default_config_file()
+# Read-only fallback for checkouts configured before the file moved out of the repository.
+LEGACY_CONFIG_FILE = ROOT / ".env.hpc"
 LOCK_FILE = ROOT / "backend" / "requirements.lock"
 LOCAL_RESULTS = ROOT / "reports" / "hpc"
 DEFAULT_HOST = "slurmfront.ai.lehre.mosbach.dhbw.de"
 DEFAULT_REMOTE_DIR = "thesishounds"
 DEFAULT_KEY = Path.home() / ".ssh" / "thesishounds_hpc_ed25519"
+DEFAULT_KNOWN_HOSTS = Path.home() / ".ssh" / "thesishounds_known_hosts"
 DEFAULT_COMMAND = (
     'python infrastructure/scripts/inspect_inference_hardware.py > "$TH_OUTPUT_DIR/hardware.json"'
 )
@@ -64,6 +84,9 @@ EXIT_SETUP_FAILED = 2
 _RUN_ID = re.compile(r"^\d{8}-\d{6}$")
 _REMOTE_DIR = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
 _USER = re.compile(r"^[A-Za-z0-9._-]+$")
+_HOST = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$")
+_NODE = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
+_FINGERPRINT = re.compile(r"^SHA256:[A-Za-z0-9+/]{43}$")
 _SLURM_TIME = re.compile(r"^(\d+-)?\d{1,2}(:\d{2}){1,2}$")
 _MEMORY = re.compile(r"^\d+[KMGT]?$")
 _OLLAMA_MODEL = re.compile(r"^[a-z0-9][a-z0-9._-]*(/[a-z0-9._-]+)?(:[A-Za-z0-9._-]+)?$")
@@ -89,6 +112,7 @@ class Config:
     host: str = DEFAULT_HOST
     remote_dir: str = DEFAULT_REMOTE_DIR
     key: Path = DEFAULT_KEY
+    known_hosts: Path = DEFAULT_KNOWN_HOSTS
 
     def target(self) -> str:
         return f"{self.user}@{self.host}"
@@ -110,11 +134,24 @@ def parse_env_file(text: str) -> dict[str, str]:
     return values
 
 
-def load_config(path: Path = CONFIG_FILE, environ: dict[str, str] | None = None) -> dict[str, str]:
-    """Values from .env.hpc, overridden by HPC_* environment variables."""
+CONFIG_KEYS = ("HPC_USER", "HPC_HOST", "HPC_REMOTE_DIR", "HPC_SSH_KEY", "HPC_KNOWN_HOSTS")
+
+
+def config_source(path: Path | None = None) -> Path:
+    """The user file outside the repository; an existing legacy .env.hpc is only read."""
+    if path is not None:
+        return path
+    if not CONFIG_FILE.exists() and LEGACY_CONFIG_FILE.exists():
+        return LEGACY_CONFIG_FILE
+    return CONFIG_FILE
+
+
+def load_config(path: Path | None = None, environ: dict[str, str] | None = None) -> dict[str, str]:
+    """Values from the user config file, overridden by HPC_* environment variables."""
     environ = os.environ if environ is None else environ
+    path = config_source(path)
     values = parse_env_file(path.read_text(encoding="utf-8")) if path.exists() else {}
-    for key in ("HPC_USER", "HPC_HOST", "HPC_REMOTE_DIR", "HPC_SSH_KEY"):
+    for key in CONFIG_KEYS:
         if environ.get(key):
             values[key] = environ[key]
     return values
@@ -134,19 +171,41 @@ def build_config(values: dict[str, str]) -> Config:
             "Einen einfachen Pfad relativ zum Home-Verzeichnis angeben, z. B. 'thesishounds'.",
         )
     key = Path(values["HPC_SSH_KEY"]).expanduser() if values.get("HPC_SSH_KEY") else DEFAULT_KEY
-    return Config(
-        user=user, host=values.get("HPC_HOST") or DEFAULT_HOST, remote_dir=remote_dir, key=key
+    known_hosts = (
+        Path(values["HPC_KNOWN_HOSTS"]).expanduser()
+        if values.get("HPC_KNOWN_HOSTS")
+        else DEFAULT_KNOWN_HOSTS
     )
+    host = values.get("HPC_HOST") or DEFAULT_HOST
+    if not _HOST.match(host):
+        raise HpcError(
+            f"HPC_HOST '{host}' ist ungültig.", "Nur einen Hostnamen ohne Benutzer/Port."
+        )
+    for name, path in (("HPC_SSH_KEY", key), ("HPC_KNOWN_HOSTS", known_hosts)):
+        if path.resolve().is_relative_to(ROOT):
+            raise HpcError(
+                f"{name} liegt im Repository.",
+                "Schlüssel und Hostschlüsseldatei gehören nach ~/.ssh, nie ins Repository.",
+            )
+    return Config(user=user, host=host, remote_dir=remote_dir, key=key, known_hosts=known_hosts)
 
 
-def save_user(user: str, path: Path = CONFIG_FILE) -> None:
+def save_user(user: str, path: Path | None = None) -> None:
+    path = path or CONFIG_FILE
+    if path.resolve().is_relative_to(ROOT):
+        raise HpcError(
+            "Die HPC-Konfiguration darf nicht im Repository liegen.",
+            f"Standardort verwenden: {default_config_file()}",
+        )
+    source = path if path.exists() else config_source(None if path == CONFIG_FILE else path)
     lines = (
-        path.read_text(encoding="utf-8").splitlines()
-        if path.exists()
+        source.read_text(encoding="utf-8").splitlines()
+        if source.exists()
         else ["# Local HPC settings for infrastructure/scripts/hpc_run.py (never committed)."]
     )
     lines = [line for line in lines if not line.strip().startswith("HPC_USER=")]
     lines.append(f"HPC_USER={user}")
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -328,17 +387,50 @@ def build_archive(destination: Path, files: list[str], job_script: str, root: Pa
 # ---------------------------------------------------------------------------
 
 
+def ssh_path(path: Path) -> str:
+    """Quoted only when needed: ssh splits values at spaces, but Git-for-Windows ssh
+    rejects quotes on the command line ("invalid quotes")."""
+    text = path.as_posix()
+    if '"' in text:
+        raise HpcError(f"Pfad '{text}' enthält ein Anführungszeichen.")
+    return f'"{text}"' if any(c.isspace() for c in text) else text
+
+
 def ssh_options(cfg: Config, batch: bool = True) -> list[str]:
+    # Host keys are pinned with `trust`; never trust on first use, never fall back.
     options = [
         "-o", "ConnectTimeout=15",
-        "-o", "StrictHostKeyChecking=accept-new",
+        "-o", "StrictHostKeyChecking=yes",
+        "-o", f"UserKnownHostsFile={ssh_path(cfg.known_hosts)}",
         "-o", "ServerAliveInterval=30",
+        "-o", "ServerAliveCountMax=3",
         "-o", "IdentitiesOnly=yes",
         "-i", str(cfg.key),
     ]  # fmt: skip
     if batch:
-        options += ["-o", "BatchMode=yes"]
+        options += [
+            "-o", "BatchMode=yes",
+            "-o", "PasswordAuthentication=no",
+            "-o", "KbdInteractiveAuthentication=no",
+        ]  # fmt: skip
     return options
+
+
+def host_key_problem(stderr: str, host: str) -> HpcError | None:
+    if "REMOTE HOST IDENTIFICATION HAS CHANGED" in stderr or "Host key for" in stderr:
+        return HpcError(
+            f"Der Hostschlüssel von {host} hat sich geändert. Verbindung abgelehnt.",
+            "Nicht fortfahren. Den Administrator fragen, ob der Schlüssel gewechselt wurde, und "
+            "erst nach Bestätigung des neuen Fingerabdrucks `hpc_run.py trust` erneut ausführen.",
+        )
+    if "Host key verification failed" in stderr or "No ED25519 host key is known" in stderr:
+        return HpcError(
+            f"Für {host} ist kein bestätigter Hostschlüssel hinterlegt.",
+            "Fingerabdruck beim Administrator bestätigen lassen, dann einmalig\n"
+            "`hpc_run.py trust --fingerprint SHA256:...` (Login-Host) bzw.\n"
+            "`hpc_run.py trust --node <knoten> --fingerprint SHA256:...` ausführen.",
+        )
+    return None
 
 
 def run_ssh(
@@ -419,6 +511,8 @@ def ensure_login(cfg: Config, interactive: bool) -> None:
     if probe.returncode == 0:
         return
     stderr = decode(probe.stderr)
+    if problem := host_key_problem(stderr, cfg.host):
+        raise problem
     if "Permission denied" not in stderr:
         raise HpcError("SSH-Verbindung fehlgeschlagen.", stderr.strip() or "Unbekannter Fehler.")
     if not interactive:
@@ -729,7 +823,9 @@ $n.Dispose()
 
 
 def notify(title: str, message: str, error: bool) -> None:
-    """Best-effort desktop notification; never raises."""
+    """Best-effort desktop notification; never raises. Off for backend-driven calls."""
+    if os.environ.get("TH_HPC_NO_NOTIFY") == "1":
+        return
     env = {
         **os.environ,
         "TH_TITLE": title,
@@ -781,6 +877,78 @@ def connect(interactive: bool) -> Config:
     ensure_key(cfg)
     ensure_login(cfg, interactive)
     return cfg
+
+
+def fingerprints(key_lines: str) -> dict[str, str]:
+    """SHA256 fingerprint -> known_hosts line, computed locally by ssh-keygen."""
+    result: dict[str, str] = {}
+    for line in key_lines.splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        listed = subprocess.run(
+            ["ssh-keygen", "-l", "-E", "sha256", "-f", "-"],
+            input=(line + "\n").encode("utf-8"),
+            capture_output=True,
+            timeout=30,
+            check=False,
+        )
+        parts = decode(listed.stdout).split()
+        if listed.returncode == 0 and len(parts) >= 2 and _FINGERPRINT.match(parts[1]):
+            result[parts[1]] = line.strip()
+    return result
+
+
+def pin_host_key(known_hosts: Path, name: str, key_lines: str, expected: str) -> str:
+    """Append exactly the host key whose fingerprint the user confirmed out of band."""
+    if not _FINGERPRINT.match(expected):
+        raise HpcError(
+            "Ungültiger Fingerabdruck.", "Format: SHA256: gefolgt von 43 Base64-Zeichen."
+        )
+    found = fingerprints(key_lines)
+    line = found.get(expected)
+    if line is None or line.split()[0] != name:
+        offered = ", ".join(sorted(found)) or "keiner"
+        raise HpcError(
+            f"Der angebotene Hostschlüssel von {name} passt nicht zum bestätigten Fingerabdruck.",
+            f"Angeboten: {offered}. Nichts wurde gespeichert; Administrator informieren.",
+        )
+    existing = known_hosts.read_text(encoding="utf-8").splitlines() if known_hosts.exists() else []
+    if line in existing:
+        return line
+    if any(entry.split()[:1] == [name] for entry in existing):
+        raise HpcError(
+            f"Für {name} ist bereits ein anderer Schlüssel hinterlegt.",
+            f"Eintrag in {known_hosts} nur nach Rücksprache mit dem Administrator entfernen.",
+        )
+    known_hosts.parent.mkdir(parents=True, exist_ok=True)
+    with known_hosts.open("a", encoding="utf-8", newline="\n") as stream:
+        stream.write(line + "\n")
+    return line
+
+
+def command_trust(args: argparse.Namespace) -> int:
+    ensure_tools()
+    cfg = build_config(ensure_user(load_config(), sys.stdin.isatty()))
+    if args.node:
+        if not _NODE.match(args.node):
+            raise HpcError(f"'{args.node}' ist kein gültiger Knotenname.")
+        # Scanned inside the cluster over the already verified login connection.
+        scanned = run_ssh(cfg, f"ssh-keyscan -T 10 -t ed25519 {shlex.quote(args.node)}")
+        if problem := host_key_problem(decode(scanned.stderr), cfg.host):
+            raise problem
+        name, lines = args.node, decode(scanned.stdout)
+    else:
+        check_reachable(cfg.host)
+        scanned = subprocess.run(
+            ["ssh-keyscan", "-T", "10", "-t", "ed25519", cfg.host],
+            capture_output=True,
+            timeout=60,
+            check=False,
+        )
+        name, lines = cfg.host, decode(scanned.stdout)
+    pin_host_key(cfg.known_hosts, name, lines, args.fingerprint)
+    print(f"[OK] Hostschlüssel von {name} ({args.fingerprint}) in {cfg.known_hosts} hinterlegt.")
+    return EXIT_OK
 
 
 def command_setup(_args: argparse.Namespace) -> int:
@@ -852,6 +1020,15 @@ def command_fetch(args: argparse.Namespace) -> int:
     return finish(cfg, run_dir, args.run_id, job_id, cleanup=not args.keep_remote)
 
 
+def serve_module():
+    """On-demand vLLM commands; also importable when this file runs as a plain script."""
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from infrastructure.scripts import hpc_serve
+
+    return hpc_serve
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Batch-Jobs auf dem DHBW-HPC-Cluster ausführen "
@@ -859,6 +1036,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("setup", help="Einmalig: Benutzername speichern und SSH-Key hinterlegen.")
+    trust = sub.add_parser(
+        "trust", help="Einmalig: bestätigten Hostschlüssel (Login-Host oder Knoten) hinterlegen."
+    )
+    trust.add_argument(
+        "--fingerprint", required=True, help="Vom Administrator bestätigter SHA256-Fingerabdruck."
+    )
+    trust.add_argument("--node", help="Rechenknoten, z. B. epyc01 (Scan über den Login-Host).")
+    serve_module().add_commands(sub)
     run = sub.add_parser("run", help="Code hochladen, Job starten, warten, Ergebnisse holen.")
     run.add_argument("--gpu", default="none", choices=sorted(GPU_PRESETS))
     run.add_argument("--time", default="01:00:00", help="SLURM-Zeitlimit (Standard 01:00:00).")
@@ -907,9 +1092,11 @@ def main(argv: list[str] | None = None) -> int:
         args.command = args.command[1:]
     handlers = {
         "setup": command_setup,
+        "trust": command_trust,
         "run": command_run,
         "infer": command_infer,
         "fetch": command_fetch,
+        **serve_module().HANDLERS,
     }
     try:
         return handlers[args.action](args)
@@ -924,4 +1111,9 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # Run through the package module so hpc_serve shares the same HpcError class.
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from infrastructure.scripts import hpc_run as _package
+
+    sys.exit(_package.main())

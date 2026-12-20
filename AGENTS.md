@@ -29,6 +29,38 @@ before changing the workflow or documentation.
 - Additive migrations must preserve existing rows and roll back on failure. Do not
   reset user data, push, deploy or publish without a corresponding user instruction.
 
+## HPC model serving (DHBW cluster)
+
+Canonical guide: `docs/setup_und_betrieb.md#app-modelldienst-auf-abruf`;
+serving setup and job details are in the same canonical guide.
+
+- Start with `run_dev.py --inference hpc`. All model calls go through
+  `LLMGateway` → `VLLMProvider` → `127.0.0.1:8001`, an SSH tunnel to an on-demand
+  SLURM job (`th-serve`, vLLM on a private Unix socket). There is no mock, local or
+  external fallback; unavailability must surface as an error, never be masked.
+- Session logic lives in `backend/app/services/hpc_serving.py`, the cluster commands in
+  `infrastructure/scripts/hpc_serve.py` (`hpc_run.py serve-*`) and the job in
+  `hpc_vllm_serve.sh`. Extend these; do not add another tunnel, provider or job type.
+- Only model calls (`HPCServingSession.use()`/`ensure()`) submit a job; status, `discover()`
+  and the reconnect watcher never do. Reconnects reopen the tunnel to the running job with
+  backoff. Every exit path (idle, cancel, shutdown, `run_dev.py`) releases the GPU or leaves
+  it to the job's own lease timeout. Serving controls stay embargo-neutral (human-first).
+- Inspect before changing: `hpc_run.py serve-check --json` and `serve-status --json`.
+  Never download engines or models, replace existing cluster services or cancel jobs
+  other than your own `th-serve` without an explicit user instruction.
+- Config and keys stay outside the repository (`%APPDATA%\ThesisHounds\hpc.env`,
+  `serving.env`, `~/.ssh/thesishounds_known_hosts`). Keep `StrictHostKeyChecking=yes`.
+  Pin host keys only with `hpc_run.py trust --fingerprint` using fingerprints the user
+  confirmed. Never read private keys or print the per-session API key.
+- A working connection grants no permission for confidential documents. The PUBLIC
+  pilot, model approval and human-first embargo (`serving_status()`) still apply.
+  Registry approvals and `serving_artifact` hashes are never invented.
+- Tests use the synthetic fakes in `tests/fixtures/vllm.py` and
+  `tests/unit/test_hpc_serving_session.py`. The job-script test
+  `tests/integration/test_hpc_serve_job.py` runs only on Linux and may run on the cluster
+  with fake `vllm`/`nvidia-smi`. Record live cluster checks in
+  `docs/status_und_validierung.md`.
+
 Validation: `.venv/Scripts/python.exe -m pytest -p no:cacheprovider --cov`,
 `.venv/Scripts/python.exe -m ruff check .`, `-m ruff format --check .`,
 `infrastructure/scripts/check_documentation.py` and `infrastructure/scripts/privacy_dlp.py`.

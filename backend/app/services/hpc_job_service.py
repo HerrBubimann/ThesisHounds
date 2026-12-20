@@ -18,7 +18,18 @@ from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
 HPC_SCRIPT = ROOT / "infrastructure" / "scripts" / "hpc_run.py"
+# Legacy location inside the checkout; current settings live in the user config directory.
 HPC_CONFIG = ROOT / ".env.hpc"
+
+
+def hpc_config_file() -> Path:
+    try:
+        from infrastructure.scripts import hpc_run
+    except ImportError:
+        return HPC_CONFIG
+    return hpc_run.config_source()
+
+
 LOCAL_RESULTS = ROOT / "reports" / "hpc"
 
 _LAUF = re.compile(r"^Lauf (\d{8}-\d{6}):")
@@ -87,13 +98,14 @@ class HPCJobService:
     # ------------------------------------------------------------------
 
     def is_configured(self) -> bool:
-        if not HPC_CONFIG.exists():
+        config = hpc_config_file()
+        if not config.exists():
             return False
         return any(
             line.strip().startswith("HPC_USER=")
             and len(line.split("=", 1)) == 2
             and line.split("=", 1)[1].strip()
-            for line in HPC_CONFIG.read_text(encoding="utf-8").splitlines()
+            for line in config.read_text(encoding="utf-8").splitlines()
         )
 
     # ------------------------------------------------------------------

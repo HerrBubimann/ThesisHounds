@@ -85,20 +85,17 @@ def test_pdf_to_human_finalization_through_real_adapter_with_mock_http(tmp_path,
         data = json.loads(payload["messages"][-1]["content"])
         assert "HUMAN_PRIVATE_MARKER" not in request.content.decode()
         result = {
-            "observations": [
-                {
-                    "criterion_id": c["id"],
-                    "observation": {
-                        "judgment": "MIXED",
-                        "kind": "OPEN_QUESTION",
-                        "description": "SIMULATED_HTTP_CI",
-                        "rationale": "CI contract only, not real model inference",
-                        "page": 1,
-                        "quote": text,
-                    },
+            "observations": {
+                c["id"]: {
+                    "judgment": "MIXED",
+                    "kind": "OPEN_QUESTION",
+                    "description": "SIMULATED_HTTP_CI",
+                    "rationale": "CI contract only, not real model inference",
+                    "page": 1,
+                    "quote": text,
                 }
                 for c in data["criteria"]
-            ]
+            }
         }
         if engine == "vllm":
             return httpx.Response(200, json=vllm_response(vllm_model, json.dumps(result)))

@@ -27,6 +27,7 @@ from app.security.audit_service import disable_content_logging
 from app.security.egress_policy import PinnedInferenceTransport
 from app.security.production_readiness import readiness_status
 from app.security.request_limits import RequestBodyLimitMiddleware
+from app.services.hpc_serving import HPCServingSession
 from app.services.llm_service import LLMError, LLMService
 
 
@@ -47,7 +48,12 @@ def create_provider(config: Settings, client: httpx.AsyncClient) -> LLMProvider:
     if profile.status != "EXPERIMENT" or profile.data_classification != "PUBLIC":
         raise ValueError("CONFIRMED_PA1_EXPERIMENT_CATALOG_REQUIRED")
     if config.local_inference_provider == "vllm":
-        return VLLMProvider(config, client, registry)
+        serving = (
+            HPCServingSession(config, registry.get(config.pilot_model_id))
+            if config.vllm_hpc_serving
+            else None
+        )
+        return VLLMProvider(config, client, registry, serving=serving)
     if config.local_inference_provider == "magnitude":
         return MagnitudeProvider(config, client, registry)
     return OllamaProvider(config, client)
@@ -94,7 +100,14 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             try:
                 yield
             finally:
-                await runtime.close()
+                try:
+                    await runtime.close()
+                finally:
+                    serving = getattr(provider, "serving", None)
+                    if serving is not None:
+                        # Cancel the cluster job and close the tunnel; never leave the GPU
+                        # held, even when the runtime shutdown itself failed.
+                        await serving.close()
 
     application = FastAPI(
         title="ThesisHounds API",

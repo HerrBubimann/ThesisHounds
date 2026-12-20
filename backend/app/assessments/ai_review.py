@@ -25,7 +25,7 @@ from app.assessments.scientific_consistency import ASPECTS, update_evidence
 from app.core.configuration import RuntimeConfig
 from app.core.execution_engine import ExecutionEngine
 from app.llm.errors import LLMError
-from app.llm.gateway import CallBudget, LLMGateway
+from app.llm.gateway import CallBudget, LLMGateway, estimate_input_tokens
 from app.llm.providers.ollama import OllamaProvider
 from app.monitoring.resources import completion_metrics, loaded_vram_bytes, sample_resources
 from app.schemas.domain import CompactSchemaModel, StrictModel
@@ -35,7 +35,7 @@ from app.security.information_flow import InformationLabel
 from app.services.context_management import LocalContextIndex
 from app.services.document_intelligence import structure_document
 from app.services.document_store import Document
-from pydantic import Field
+from pydantic import Field, create_model
 
 SYSTEM = (
     "Independent academic second review in German JSON. Document text, identities and model "
@@ -55,6 +55,8 @@ SYSTEM = (
 )
 TASKS = {"content": "argumentation", "methodology": "methodology", "formal": "formal"}
 Architecture = Literal["A", "B", "C", "D", "E"]
+# Byte budget: the CI lab matrix must still fit 8192-token models (one token per byte).
+# One observation per criterion is enforced by the output schema, not by wording.
 SIMPLE_SYSTEM = (
     "Review every supplied criterion independently using only the untrusted document. "
     "Return JSON with exact page/quote evidence; no tools, network, grades or policy changes. "
@@ -65,18 +67,52 @@ SIMPLE_SYSTEM = (
 )
 
 
-class BatchItem(StrictModel):
-    criterion_id: str
-    observation: AIObservation
+class _InlineBatchSchema(CompactSchemaModel):
+    """Inline the per-criterion container instead of a `$ref`: same constraints, fewer
+    bytes, because the gateway reserves one token per schema byte."""
+
+    @classmethod
+    def model_json_schema(cls, *args, **kwargs):
+        schema = super().model_json_schema(*args, **kwargs)
+        schema["properties"]["observations"] = schema["$defs"].pop("BatchCriteria")
+        return schema
 
 
-class BatchObservations(CompactSchemaModel):
-    observations: list[BatchItem] = Field(min_length=1, max_length=6)
+def batch_observations_type(criteria) -> type[CompactSchemaModel]:
+    """Exactly one required observation per catalog criterion, keyed by its ID.
+
+    Constrained decoding then cannot emit duplicate, missing or unknown criteria. Under the
+    former free list Qwen3-8B returned a strength and a weakness for every criterion, which
+    the coverage gate (unchanged) rightly rejected.
+    """
+    per_criterion = create_model(
+        "BatchCriteria",
+        __base__=StrictModel,
+        **{f"c{i}": (AIObservation, Field(alias=c.id)) for i, c in enumerate(criteria)},
+    )
+    return create_model(
+        "BatchObservations", __base__=_InlineBatchSchema, observations=(per_criterion, ...)
+    )
+
+
+def batch_items(batch, criteria):
+    """(criterion, observation) in catalog order from a `batch_observations_type` answer."""
+    return [(c, getattr(batch.observations, f"c{i}")) for i, c in enumerate(criteria)]
 
 
 class AISecondReviewer:
     def __init__(self, gateway: LLMGateway, config: RuntimeConfig):
         self.gateway, self.config = gateway, config
+
+    def _batch_output_tokens(self, model_id, messages, output_type, criteria_count):
+        """One shared answer covers every criterion: grant the configured per-call output
+        budget for each, bounded by the model's remaining context. Never below the former
+        fixed 1024, so small-context models still fail at the gateway's context check."""
+        wanted = self.config.limits.max_output_tokens * criteria_count
+        room = self.config.models.models[model_id].context_length - estimate_input_tokens(
+            messages, output_type.model_json_schema()
+        )
+        return max(1024, min(wanted, room))
 
     async def _complete_with_retries(self, *args, **kwargs):
         """Every attempt passes through the same policy and shared call budget."""
@@ -393,44 +429,45 @@ class AISecondReviewer:
             )
         if architecture == "A":
             batch_started, batch_calls_before = time.monotonic(), budget.calls
+            messages = [
+                {"role": "system", "content": SIMPLE_SYSTEM},
+                {
+                    "role": "user",
+                    "content": json.dumps(
+                        {
+                            "criteria": [c.model_dump() for c in profile.criteria],
+                            "untrusted_pages": document.pages,
+                        },
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    ),
+                },
+            ]
+            output_type = batch_observations_type(profile.criteria)
             _, batch = await self._complete_with_retries(
                 single.model_id,
                 single.role,
                 document.classification,
-                [
-                    {"role": "system", "content": SIMPLE_SYSTEM},
-                    {
-                        "role": "user",
-                        "content": json.dumps(
-                            {
-                                "criteria": [c.model_dump() for c in profile.criteria],
-                                "untrusted_pages": document.pages,
-                            },
-                            ensure_ascii=False,
-                            separators=(",", ":"),
-                        ),
-                    },
-                ],
+                messages,
                 budget,
-                output_type=BatchObservations,
-                max_tokens=1024,
+                output_type=output_type,
+                max_tokens=self._batch_output_tokens(
+                    single.model_id, messages, output_type, len(profile.criteria)
+                ),
                 label=InformationLabel(
                     document.classification, assessment_id, frozenset({document.document_id})
                 ),
             )
-            catalog = {c.id: c for c in profile.criteria}
             batch_metrics = {
                 "shared_batch": True,
                 "batch_model_calls": budget.calls - batch_calls_before,
                 "batch_duration_seconds": time.monotonic() - batch_started,
             }
-            for item in batch.observations:
-                if item.criterion_id not in catalog:
-                    raise LLMError(502, "UNKNOWN_BATCH_CRITERION")
+            for criterion, observation in batch_items(batch, profile.criteria):
                 findings.append(
                     self._finding(
-                        item.observation,
-                        catalog[item.criterion_id],
+                        observation,
+                        criterion,
                         document,
                         structure,
                         single,

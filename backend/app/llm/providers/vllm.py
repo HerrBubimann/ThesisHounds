@@ -1,10 +1,16 @@
-"""Pinned vLLM 0.34.0 adapter. No SDK defaults, downloads, tools or fallback chain."""
+"""Pinned vLLM 0.34.0 adapter. No SDK defaults, downloads, tools or fallback chain.
+
+With VLLM_HPC_SERVING the same adapter talks to an on-demand cluster job through the
+loopback SSH tunnel; the session only starts/stops the job and supplies the snapshot
+attestation that replaces the local artifact hash.
+"""
 
 import asyncio
 import json
 import math
 import re
 import time
+from contextlib import asynccontextmanager
 from uuid import uuid4
 
 import httpx
@@ -28,6 +34,7 @@ class VLLMProvider:
         registry: ModelRegistry,
         *,
         measure_streaming=False,
+        serving=None,
     ):
         self.settings, self.client = settings, client
         self.measure_streaming = measure_streaming
@@ -37,13 +44,36 @@ class VLLMProvider:
         self.model = self.models.get(settings.pilot_model_id)
         if settings.local_inference_provider != "vllm" or settings.inference_mode != "local_pilot":
             raise ValueError("VLLM_LOCAL_PILOT_REQUIRED")
+        if settings.vllm_hpc_serving != (serving is not None):
+            raise ValueError("HPC_SERVING_SESSION_MISMATCH")
+        self.serving = serving
         self.root = settings.vllm_artifact_dir
-        self.fingerprints = verify_snapshot(self.root, self.model.serving_artifact)
+        self.fingerprints = (
+            None if serving else verify_snapshot(self.root, self.model.serving_artifact)
+        )
         self.observed_version = None
 
     def _unchanged(self):
+        if self.serving is not None:
+            # Hashes computed by the serve job on the node must match the reviewed manifest.
+            if self.serving.attested_files != dict(self.model.serving_artifact.files):
+                raise LLMError(403, "VLLM_ARTIFACT_NOT_ATTESTED")
+            return
         if not snapshot_unchanged(self.root, self.fingerprints):
             raise LLMError(403, "VLLM_ARTIFACT_CHANGED")
+
+    def _require_ready(self):
+        if self.serving is not None and not self.serving.ready:
+            raise self.serving.unavailable()
+
+    @asynccontextmanager
+    async def hold(self):
+        """Keep an on-demand cluster job up for a whole run (no-op locally)."""
+        if self.serving is None:
+            yield
+            return
+        async with self.serving.use():
+            yield
 
     async def _request(self, path, *, payload=None, streaming=False):
         approved_target(self.client.base_url.join(path), self.settings)
@@ -186,11 +216,15 @@ class VLLMProvider:
             code = 503 if exc.response.status_code == 404 else 502
             raise LLMError(code, "VLLM_REQUEST_FAILED") from None
         except httpx.RequestError:
+            if self.serving is not None:
+                self.serving.connection_lost()
             raise LLMError(503, "VLLM_UNAVAILABLE") from None
         except (ValueError, KeyError, TypeError, AttributeError, IndexError):
             raise LLMError(502, "VLLM_INVALID_RESPONSE") from None
 
     async def discover(self):
+        # Status polling never starts a cluster job; only model calls do.
+        self._require_ready()
         self._unchanged()
         version = await self._request("/version")
         if version.get("version") != VLLM_VERSION:
@@ -204,7 +238,8 @@ class VLLMProvider:
             entry = entries[0]
             if (
                 entry["id"] != self.model.name
-                or entry.get("root") != "/models"
+                or entry.get("root")
+                != (self.serving.model_root if self.serving is not None else "/models")
                 or type(entry.get("max_model_len")) is not int
                 or entry["max_model_len"] < self.model.context_length
             ):
@@ -212,7 +247,8 @@ class VLLMProvider:
             return [
                 LocalModel(
                     name=self.model.name,
-                    size=sum(v[0] for v in self.fingerprints.values()),
+                    # Remote snapshots are attested by digest only; size stays unknown (0).
+                    size=sum(v[0] for v in (self.fingerprints or {}).values()),
                     digest=self.model.expected_digest,
                 )
             ]
@@ -239,6 +275,7 @@ class VLLMProvider:
         }
 
     async def resources(self):
+        self._require_ready()
         raw = await self._request("/metrics")
         result = {
             "loaded_models": [],
@@ -265,6 +302,14 @@ class VLLMProvider:
         return result
 
     async def complete(
+        self, model: ModelDefinition, messages, output_schema, max_tokens, *, unload
+    ):
+        if self.serving is None:
+            return await self._complete(model, messages, output_schema, max_tokens, unload=unload)
+        async with self.serving.use():
+            return await self._complete(model, messages, output_schema, max_tokens, unload=unload)
+
+    async def _complete(
         self, model: ModelDefinition, messages, output_schema, max_tokens, *, unload
     ):
         if inference_dispatch.get() != model.name:

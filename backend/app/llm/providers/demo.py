@@ -37,21 +37,18 @@ class DemoProvider:
             }
         elif "observations" in properties:
             data = {
-                "observations": [
-                    {
-                        "criterion_id": c["id"],
-                        "observation": {
-                            "judgment": "MIXED",
-                            "kind": "OPEN_QUESTION",
-                            "description": "MOCK: Beobachtung.",
-                            "rationale": "MOCK: keine fachliche Bewertung.",
-                            "page": 1,
-                            "quote": SYNTHETIC_PAGES[1],
-                            "uncertainty": "UNKNOWN",
-                        },
+                "observations": {
+                    c["id"]: {
+                        "judgment": "MIXED",
+                        "kind": "OPEN_QUESTION",
+                        "description": "MOCK: Beobachtung.",
+                        "rationale": "MOCK: keine fachliche Bewertung.",
+                        "page": 1,
+                        "quote": SYNTHETIC_PAGES[1],
+                        "uncertainty": "UNKNOWN",
                     }
                     for c in payload["criteria"]
-                ]
+                }
             }
         elif "tasks" in properties:
             data = {

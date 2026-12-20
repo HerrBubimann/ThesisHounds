@@ -422,7 +422,7 @@ class AssessmentWorkflow:
             record.ai_state, record.terminal = AIReviewState.FAILED, TerminalState.FAILED
             return
         try:
-            async with asyncio.timeout(limits.run_timeout_seconds):
+            async with asyncio.timeout(limits.run_timeout_seconds), self.gateway.hold():
                 if limits.semantic_injection_model_id and not record.semantic_security_checked:
                     indicator = await optional_semantic_check(
                         self.gateway, self.config, record.document, record.budget

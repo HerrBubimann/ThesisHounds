@@ -131,7 +131,10 @@ class AnalysisRuntime:
         started = now()
         sampler = asyncio.create_task(self._sample(run))
         try:
-            async with asyncio.timeout(self.config.limits.run_timeout_seconds):
+            async with (
+                asyncio.timeout(self.config.limits.run_timeout_seconds),
+                self.gateway.hold(),
+            ):
                 available = {m.name: m for m in await self.provider.discover()}
                 for model in run.model_snapshot:
                     local = available.get(model["name"])
@@ -298,6 +301,20 @@ class AnalysisRuntime:
         self.agents.remove_run(run_id)
         self.access.remove(run_id)
 
+    def serving_status(self) -> dict:
+        """On-demand HPC job state; phases stay hidden while human-first is unreleased."""
+        serving = getattr(self.provider, "serving", None)
+        if serving is None:
+            return {"enabled": False}
+        return serving.snapshot(embargo=self.serving_embargo())
+
+    def serving_embargo(self) -> bool:
+        """True while an active assessment's AI result remains unreleased."""
+        return any(
+            not record.ai_released and getattr(record, "terminal", None) is None
+            for record in self.assessments.records.values()
+        )
+
     async def model_status(self) -> list[dict]:
         try:
             local = {m.name: m for m in await self.provider.discover()}
@@ -347,9 +364,7 @@ class AnalysisRuntime:
             "inference_engine": "MOCK" if self.mocked else self.provider_key.upper(),
             "vram_scope": "Model memory when reported; not GPU total/utilization",
         }
-        if self.provider_key in {"vllm", "magnitude"} and any(
-            not record.ai_released for record in self.assessments.records.values()
-        ):
+        if self.provider_key in {"vllm", "magnitude"} and self.serving_embargo():
             result.update(
                 loaded_models=[],
                 active_requests=None,

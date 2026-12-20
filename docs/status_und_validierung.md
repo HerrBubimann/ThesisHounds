@@ -1,12 +1,12 @@
 # Implementierungsstatus, Validierung und Traceability
 
-> **Verbindlicher IST- und Nachweis-Slot** (Stand Codeabgleich: **14.12.2026**, Software-Version `0.2.0`, 2.0-Basiscommit `bfa9505c9e4024e336db65117742a72cf3a0bc9c`).
+> **Verbindlicher IST- und Nachweis-Slot** (Stand Codeabgleich: **17.12.2026**, Software-Version `0.2.0`, 2.0-Basiscommit `bfa9505c9e4024e336db65117742a72cf3a0bc9c`).
 > Die Software ist eine **lokale Entwicklungsbasis**. **Implementiert bedeutet weder institutionell freigegeben noch wissenschaftlich validiert.**
 > Zielbild (SOLL): [Gesamtkonzept](gesamtkonzept.md) · [Interaktiver Workflow](gesamtkonzept_workflow.html) · Technische Verträge: [Architektur & Verträge](architektur_und_vertraege.md) · Offene Freigaben: [Entscheidungen & Offene Fragen](entscheidungen_und_offene_fragen.md).
 
 ---
 
-## 1. Aktueller Implementierungsstand (IST · Abgleich 14.12.2026)
+## 1. Aktueller Implementierungsstand (IST · Abgleich 17.12.2026)
 
 ### 1.1 Gelieferter Stand nach Fach- und Systembereich (15 Bereiche)
 
@@ -25,7 +25,7 @@
 | **11. Entscheidungen & Export** | Versionierter menschlicher Decision Ledger mit Optimistic Concurrency (`expected_revision`, HTTP 409), Hashkette, deterministischem TXT-/Markdown-Entwurf (`report.py`), eigenständiger **HTML-Druckansicht (über Browser als PDF druckbar)** und menschlicher Finalisierung. | Kein revisionssicheres Archiv; kein direkter DOCX- oder serverseitiger PDF-Export; **kein KI-Fließtext-Generator in der Laufzeit** (Entwurf 100 % deterministisch). |
 | **12. Lokaler Start** | [`infrastructure/scripts/run_dev.py`](../infrastructure/scripts/run_dev.py) startet Backend und Frontend im Mock-Modus auf `127.0.0.1` und beendet beide sauber. | Reines Entwicklungswerkzeug; kein Server- oder Pilotbetrieb. |
 | **13. Evaluation** | Getrenntes CLI-Lab (`backend/app/evaluation/lab.py`) für Architekturen A–E, mechanische Ausführungsmetriken, Adjudikationsschnittstellen, eingefrorene Testmanifest-Split-Grenzen sowie nominales/gewichtetes Kappa und nominales Krippendorff-Alpha (`academic_calibration.py`). | Keine repräsentativen deutschsprachigen Expertenlabels; keine gemessenen realen Qualitäts-, Bias- oder Zeitersparnisresultate. |
-| **14. Lokale Inferenz** | Standard: In-Process-Mock; lokal Ollama; optional gesondert freizugebende PUBLIC-Piloten für vLLM (`compose.vllm.yaml`), Magnitude (`compose.magnitude.yaml`) und DHBW-HPC-Runner (`hpc_run.py`). | Mock- und HTTP-Mock-Tests belegen keine reale Modell-, GPU-, Netz-, Cache- oder Zielhostabnahme. Vertrauliche Arbeiten / Sperrvermerk bleiben strikt gesperrt. |
+| **14. Inferenz** | Standard: In-Process-Mock; lokal Ollama; optionale PUBLIC-Piloten für vLLM (`compose.vllm.yaml`), Magnitude (`compose.magnitude.yaml`) und der DHBW-HPC-Modelldienst (`run_dev.py --inference hpc`) über `LLMGateway` → `VLLMProvider` → lokalen Tunnel. | HPC nutzt keinen lokalen oder externen Fallback; Snapshot-Attestierung und explizite Modellfreigabe bleiben erforderlich. Mock-Tests belegen keine reale Modellqualität. Vertrauliche Arbeiten / Sperrvermerk bleiben strikt gesperrt. |
 | **15. Dependency-Sicherheit** | Legacy-7-Stufen-Sequenz (`core/orchestrator.py`) läuft direkt in Python; ungenutzter LangGraph-/`orjson 3.13.0`-/LangSmith-/SDK-Abhängigkeitsbaum entfernt (ADR 012, `test_json_dependency_boundary.py`). | Saubere Neuinstallation aus aktuellen Hash-Locks erforderlich; kein generelles Sicherheitszertifikat. |
 
 ### 1.2 Explizit deaktivierte oder nicht gelieferte Funktionen
@@ -64,6 +64,34 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 ## 2. Tatsächlich ausgeführte Prüfnachweise (Validierung)
 
 > **Nachweisregel:** Hier stehen ausschließlich tatsächlich ausgeführte Prüfungen mit Datum, Umfang, Ergebnis, Rohbeleg und Grenzen. Schätzungen, Zielwerte oder nicht ausgeführte Läufe werden niemals als Ergebnis eingetragen. Mock- und lokale Windows-Läufe belegen weder reale Modell-/GPU-Qualität noch ein grünes Linux-GitHub-Actions-Gate.
+
+### HPC-Steuerungs-Reviewkorrekturen (18.12.2026)
+
+Am Ausgangscommit `8d45287` meldete GitHub Actions einen Ruff-Formatierungsfehler in
+`hpc_serving.py` und einen fehlgeschlagenen Integrationstest: Der neue Test legte im
+`local_pilot`-Modus eine `BA`-Begutachtung mit `synthetic-demo` an. Das bestehende
+Pilot-Gate weist diese Kombination korrekt mit HTTP 403 zurück; der Test verwendet nun
+das registrierte synthetische `PA1`-Pilotdokument. `thesishounds-ci-gate` fasste diese
+beiden Jobfehler zusammen.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| `tests/integration/test_hpc_serving_api.py` (synthetische HPC-Fakes) | **Bestanden** — 8 Tests; enthält den Regressionstest `cancel → serving_stop`. Kein Live-Cluster- oder GPU-Nachweis. |
+| Ruff für die beiden geänderten Python-Dateien (`check` und `format --check --diff`) | **Bestanden** — keine Lint- oder Formatierungsfehler. |
+| `privacy_dlp.py` und `git diff --check` | **Bestanden** — 0 verbotene indexierte Pfade und keine Whitespace-Fehler. |
+| Vollständige GitHub-Actions-Prüfung auf dem reparierten Commit | **Ausstehend** — der dokumentierte Lauf betrifft den Ausgangscommit; ein Ergebnis für den reparierten Commit liegt hier nicht vor. |
+
+### HPC-Modellaufruf auf Abruf (17. Dezember 2026)
+
+Alle Tests verwendeten synthetische Fixtures oder synthetische Pilotdokumente. Der Live-Pfad wurde mit `run_dev.py --inference hpc` und einem synthetischen PUBLIC-Pilot durchlaufen; der volle Ablauf bis zum Abschluss und Löschen war erfolgreich. Der HPC-Jobtest mit gefälschtem `vllm`/`nvidia-smi` bestand auf Linux **8/8**. Im Windows-Lauf bestanden **1.636 Tests**, **16** nur für Linux vorgesehene Tests waren übersprungen; Coverage **84,5 %**. Ruff sowie die Dokumentationsprüfung (111 Dateien, 506 lokale Links) bestanden.
+
+| Prüfung | Tatsächliches Ergebnis und Grenze |
+|---|---|
+| Voller App-Pfad, Job 3144 | KI-Prüfung abgeschlossen; Freigabe, Vergleich, Belegabruf, menschliche Entscheidungen, Abschluss, Provenienz und Löschen erfolgreich. |
+| Modellbefunde | Alle drei Befunde waren `NOT_ASSESSABLE` mit `MANUAL_REVIEW_REQUIRED`; kein Seiten-/Zitatbeleg. Das Ergebnis ist fachlich nicht aussagekräftig und belegt keine Modellqualität. |
+| Ressourcen / Folgeversuche | Jobs 3129 und 3145 scheiterten bei zu geringem freiem GPU-Speicher wegen eines fremden, außerhalb von SLURM laufenden Ollama-Dienstes. Der Schutzgrenzwert wurde nicht gesenkt; die App zeigte `REVIEW_MODEL_UNAVAILABLE` mit Ursache. |
+| Prozesslisten-Exposition | Das Jobskript übergibt den Sitzungsschlüssel vorübergehend als `env -i`-Argument; er kann bis zum `exec` in der Prozessliste des Knotens sichtbar sein. Ein korrigiertes Jobskript braucht einen erneuten Linux-Jobskripttest. |
+| Offene Live-Gates | Administratorbestätigung der Host-Fingerprints, Klärung der GPU-Mitnutzung und Verhalten von Qwen3 `float16` bei längeren Ausgaben offen. Bandit war lokal nicht installiert; ein Linux-CI-Lauf wurde nicht gestartet. |
 
 ### 2.0 Aktueller Validierungslauf — Ground-Truth-Dokumentationskonsolidierung (16.12.2026)
 

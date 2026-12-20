@@ -1,11 +1,17 @@
-"""HPC batch job API — submit, track and retrieve SLURM inference runs."""
+"""HPC batch job API — submit, track and retrieve SLURM inference runs.
 
+Also exposes the on-demand serve job used by the vLLM provider in HPC mode.
+"""
+
+import asyncio
+from contextlib import suppress
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.llm.errors import LLMError
+from app.security.access_control import principal
 from app.services.hpc_job_service import HPCJobService
 
 router = APIRouter(prefix="/api/v1/hpc", tags=["HPC batch"])
@@ -34,6 +40,60 @@ class HPCJobRequest(BaseModel):
 async def config_status(service: Dependency):
     """Check whether .env.hpc is configured and SSH login is ready."""
     return {"configured": service.is_configured()}
+
+
+def _serving(request: Request):
+    serving = getattr(request.app.state.runtime.provider, "serving", None)
+    if serving is None:
+        raise LLMError(409, "HPC_SERVING_NOT_CONFIGURED")
+    if "process" not in principal().permissions:
+        raise LLMError(403, "MODEL_ACTOR_DENIED")
+    return serving
+
+
+@router.get("/serving")
+async def serving_status(request: Request):
+    """On-demand cluster model service (embargo-aware; no content)."""
+    return request.app.state.runtime.serving_status()
+
+
+@router.post("/serving/start", status_code=202)
+async def serving_start(request: Request):
+    """Start the cluster job ahead of an analysis; returns before the model is loaded."""
+    serving = _serving(request)
+    runtime = request.app.state.runtime
+    task = getattr(runtime, "serving_warmup", None)
+    if task is None or task.done():
+
+        async def warm():
+            async with serving.use():
+                pass
+
+        runtime.serving_warmup = asyncio.create_task(warm())
+        runtime.serving_warmup.add_done_callback(
+            lambda t: t.cancelled() or t.exception()  # failure is visible in the status
+        )
+    return runtime.serving_status()
+
+
+@router.post("/serving/stop")
+async def serving_stop(request: Request):
+    """Release the GPU now (also withdraws a queued warm-up); the next call starts anew."""
+    serving = _serving(request)
+    runtime = request.app.state.runtime
+    if runtime.serving_embargo():
+        # Same answer whether or not an AI run is active: no hint during human-first.
+        raise LLMError(409, "HPC_SERVING_CONTROL_EMBARGOED")
+    warmup = getattr(runtime, "serving_warmup", None)
+    warming = warmup is not None and not warmup.done()
+    if serving.holders > (1 if warming else 0):
+        raise LLMError(409, "HPC_SERVING_IN_USE")
+    if warming:
+        warmup.cancel()
+        with suppress(asyncio.CancelledError, Exception):
+            await warmup
+    await serving.stop("Manuell beendet; GPU freigegeben.")
+    return runtime.serving_status()
 
 
 @router.get("/jobs")
