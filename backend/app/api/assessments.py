@@ -34,12 +34,16 @@ from app.assessments.review_responses import (
     EmptyResponse,
     EvidenceResponse,
     FeedbackResponse,
+    HumanAidInputSummary,
+    HumanAidsResponse,
     HumanImportResponse,
+    HumanQuestionsResponse,
     HumanReviewResponse,
     MethodConfirmationResponse,
     ProvenanceResponse,
     ReviewerNoteResponse,
     ReviewTimeResponse,
+    S1ResultsResponse,
     ScientificEvidenceResponse,
 )
 from app.assessments.rubric_understanding import (
@@ -57,6 +61,7 @@ from app.assessments.schemas import (
     DocumentSecurityDecision,
     ExplicitRelease,
     FindingFeedback,
+    HumanAidInputs,
     HumanReviewImport,
     HumanReviewSubmission,
     MethodConfirmation,
@@ -416,6 +421,30 @@ async def comparison(assessment_id: UUID, service: Dependency):
 )
 async def scientific_evidence(assessment_id: UUID, service: Dependency):
     return service.scientific_evidence(str(assessment_id))
+
+
+@router.get("/{assessment_id}/s1-results", response_model=S1ResultsResponse)
+async def s1_results(assessment_id: UUID, service: Dependency):
+    """Layer-1 results stored by the independent review; embargoed until release (read-only)."""
+    return service.s1_results(str(assessment_id))
+
+
+@router.get("/{assessment_id}/human-questions", response_model=HumanQuestionsResponse)
+async def human_questions(assessment_id: UUID, service: Dependency):
+    """The 13 human-only catalog questions and 18 criteria (static catalog text, no AI)."""
+    return service.human_questions(str(assessment_id))
+
+
+@router.put("/{assessment_id}/human-aids/inputs", response_model=HumanAidInputSummary)
+async def human_aid_inputs(assessment_id: UUID, payload: HumanAidInputs, service: Dependency):
+    """Store reviewer material for the MENSCH aids; never an AI or rule input."""
+    return service.store_human_aid_inputs(str(assessment_id), payload)
+
+
+@router.get("/{assessment_id}/human-aids", response_model=HumanAidsResponse)
+async def human_aids(assessment_id: UUID, service: Dependency):
+    """Deterministic hints for MENSCH questions; embargoed until release."""
+    return service.human_aids(str(assessment_id))
 
 
 @router.get(

@@ -14,6 +14,14 @@ from frontend.navigation import PILOT_ENGINES, close_assessment
 from frontend.report_export import draft_html
 from frontend.retention import render_retention
 from frontend.revision_editor import revision_editor, submit_change
+from frontend.s1_view import (
+    load_catalog_human_inputs,
+    preset_label,
+    render_catalog_human_form,
+    render_human_aids,
+    render_human_questions,
+    render_s1_cockpit,
+)
 from frontend.viewmodels import (
     HUMAN_FIELD_LIMITS,
     case_title,
@@ -91,6 +99,7 @@ def render_case_header(path, record):
         "Fall " + str(record.get("id", path.rsplit("/", 1)[-1]))[:8],
         document_label(record.get("document_id")),
         label(record.get("mode", "AI_ASSISTED")),
+        "Preset: " + preset_label(record.get("supervisor_preset")),
         "Zuletzt geändert " + format_timestamp(record.get("updated_at")),
     )
     assessment_phase(record)
@@ -353,6 +362,7 @@ def render_human(path, criteria):
         "beweist weder das Lesen noch das Verständnis der Arbeit."
     )
     render_academic_context(path)
+    render_human_questions(path, request_backend)
     preview = st.session_state.get(path + "_import_preview")
     with st.expander(
         "Vorhandene Bewertung importieren (JSON, YAML, PDF, DOCX)", expanded=bool(preview)
@@ -372,7 +382,9 @@ def render_human(path, criteria):
                 st.session_state[key + suffix] = previous[field]
     restore_feedback_draft(path)
     render_human_progress(path, criteria)
+    catalog = load_catalog_human_inputs(path, request_backend)
     with st.form(path + "_independent_human_review"):
+        catalog_inputs = render_catalog_human_form(path, catalog)
         rows = []
         for index, criterion in enumerate(criteria, 1):
             key = f"{path}_{criterion['id']}"
@@ -485,6 +497,7 @@ def render_human(path, criteria):
                 )
                 return
             payload = {"criteria": rows, "release": True}
+            payload.update({k: v for k, v in catalog_inputs.items() if v})
             if feedback:
                 payload["feedback"] = feedback
             if preview:
@@ -906,10 +919,11 @@ def render_decision_workspace(path, record, comparison):
 def render_comparison(path, record):
     comparison = request_backend("GET", path + "/comparison")
     writable = record["state"] != "FINALIZED"
-    overview, evidence, decisions, report, more = st.tabs(
+    overview, evidence, layer1, decisions, report, more = st.tabs(
         [
             "Übersicht",
             "Belege & Befunde",
+            "Schicht 1 (Katalog)",
             "Entscheidungen",
             "Gutachten",
             "Weitere Prüfungen",
@@ -922,6 +936,9 @@ def render_comparison(path, record):
     with evidence:
         review_explorer(path, record, comparison)
         render_finding_feedback(path, comparison, writable=writable)
+    with layer1:
+        render_s1_cockpit(path, record, request_backend)
+        render_human_aids(path, record, request_backend)
     with decisions:
         render_decision_workspace(path, record, comparison)
         if comparison.get("reviewer_workspace"):

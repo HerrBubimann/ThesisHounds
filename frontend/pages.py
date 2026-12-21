@@ -114,6 +114,13 @@ def dashboard():
             st.caption("Zeitpunkte aus dem Workflow; kein vollständiges Auditprotokoll.")
 
 
+SUPERVISOR_PRESETS = {
+    "neutral": "Neutral (Standard): nur durchgängige Einheitlichkeit",
+    "palleduhn_2026": "Palleduhn 2026: alle „?“-Vorgaben streng",
+    "individuell": "Individuell: Gutachter:in entscheidet je Option",
+}
+
+
 def creation_wizard():
     page_header("Neue Begutachtung", "Schrittweise zur unabhängigen Erst- und Zweitbewertung.")
     if st.session_state.get("wizard_import_id"):
@@ -279,6 +286,17 @@ def creation_wizard():
                 details(profile, title="Katalogversion, Herkunft und Prüfumfang")
             values = (payload.get("profile_id"), profile["version"] if available else None)
         else:
+            presets = list(SUPERVISOR_PRESETS)
+            payload["supervisor_preset"] = st.selectbox(
+                "Betreuer-Preset (Formvorgaben)",
+                presets,
+                index=presets.index(payload.get("supervisor_preset", "neutral")),
+                format_func=SUPERVISOR_PRESETS.get,
+                key="wizard_supervisor_preset",
+                help="Steuert nur die optionalen „?“-Formvorgaben. Abweichungen erscheinen "
+                "als getrennte Preset-Hinweise mit niedriger Relevanz und zählen nicht in "
+                "die Standardregel. Die Wahl wird im Fall gespeichert.",
+            )
             summary = {
                 "Arbeitstyp": payload.get("work_type"),
                 "Studiengang": program_label(payload.get("program")),
@@ -287,6 +305,7 @@ def creation_wizard():
                 if st.session_state.get("wizard_use_upload")
                 else document_label(payload.get("document_id")),
                 "Bewertungskatalog": payload.get("profile_id"),
+                "Betreuer-Preset": SUPERVISOR_PRESETS[payload["supervisor_preset"]],
             }
             st.dataframe(
                 [

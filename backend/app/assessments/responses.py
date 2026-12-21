@@ -67,6 +67,7 @@ class AssessmentStatusResponse(AssessmentSummaryResponse):
     criteria_completed: int
     criteria_total: int
     deployment_mode: str
+    supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"] = "neutral"
     public_research: Literal[False]
     ai_scoring: Literal[False]
     document_classification: Classification

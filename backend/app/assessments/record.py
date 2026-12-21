@@ -71,6 +71,14 @@ class Assessment:
     scientific_snapshot_hash: str = ""
     review_job_id: str = ""
     academic_context: dict = field(default_factory=dict)
+    # Layer-1 results, computed once in the independent AI review and served only after
+    # release. s1_status: NOT_RUN | COMPLETED | FAILED | DISABLED.
+    s1_results: dict = field(default_factory=dict)
+    s1_status: str = "NOT_RUN"
+    supervisor_preset: str = "neutral"
+    # Reviewer-supplied aid material (task statement, consent text, plagiarism report). Human
+    # material only: never part of the binding, the AI branch or the standard rule.
+    human_aid_inputs: dict = field(default_factory=dict)
     original_pdf: bytes = field(default=b"", repr=False)
     # Per-case reference catalog draft (RAM only). Never part of binding, snapshots or AI.
     catalog_draft: dict = field(default_factory=dict, repr=False)

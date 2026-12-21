@@ -1,0 +1,29 @@
+{
+  "_comment": "Synthetic S1 finding (NOT_FULFILLED core question) as handed from S1 to gate 2b (P4), plus the gate status handed back to the standard rule.",
+  "finding": {
+    "finding_id": "00000000-0000-5000-8000-000000000001",
+    "case_id": "case-synthetic-1",
+    "criterion_ids": ["1.1"],
+    "layer": "S1",
+    "module": "s1.ki",
+    "kind": "CRITICISM",
+    "description": "1.1-K1: Benennt die Arbeit in der Einleitung ausdrücklich ein Problem oder einen Handlungsbedarf?",
+    "rationale": "The introduction names no problem (quote shows the defect).",
+    "potential_impact": "Affects criterion 1.1 (Kern question)",
+    "relevance": "HIGH",
+    "evidence_certainty": "MEDIUM",
+    "certainty_reason": "A quote match establishes the location only, not the claim.",
+    "evidence_ids": ["s1:2:13:80"],
+    "provenance": [{"layer": "S1", "question_id": "1.1-K1", "method": "KI", "gate": "2b"}],
+    "uncertainties": ["GATE_2B_REQUIRED"],
+    "versions": {
+      "document": "synthetic", "catalog": "0.3.1-entwurf", "graph": "none",
+      "extractor": "s1-base-extract", "model": "mock", "prompt": "s1-prompt.v3",
+      "rules": "s1-llm.v3+relevance-rules.v2", "method_profiles": "none", "reference_library": "none"
+    },
+    "question_id": "1.1-K1",
+    "is_core_question": true,
+    "preset_only": false
+  },
+  "gate_status": {"question_id": "1.1-K1", "gate": "2b", "status": "PASSED", "quote_supports_claim": true}
+}
