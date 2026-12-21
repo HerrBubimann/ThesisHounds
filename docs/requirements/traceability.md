@@ -21,6 +21,17 @@ P/F: OCR, verified visual extraction, partial-adoption policy, authenticated pri
 operation and complete encrypted restart recovery remain unavailable/unapproved.
 Original/offset links last for the volatile case lifetime, not a production archive.
 
+Reviewer feedback and catalog import (SCRUM-61): `HumanReviewSubmission.feedback`
+(free text per review-form section 1–4), `assessments/catalog_import.py` (deterministic
+PDF/DOCX extraction, matching and edits), `assessments/catalog_draft_workflow.py`
+(per-case DRAFT inside the existing workflow) and `frontend/catalog_import.py`.
+Software evidence: `tests/unit/test_catalog_import.py`,
+`tests/integration/test_reviewer_feedback.py`,
+`tests/integration/test_reviewer_feedback_ui.py`,
+`tests/security/test_catalog_import_boundaries.py`. I: feedback without import, frozen
+snapshot, PDF/DOCX drafts, flags, ID/human-question preservation, bad files and AI
+separation. F: activation of an imported catalog requires accountable subject approval.
+
 The dependency audit also led to removal of the unused LangGraph wrapper and its
 orjson/LangSmith/SDK tree. `core/orchestrator.py` preserves its fixed sequence in
 Python; `test_json_dependency_boundary.py` tests the clean dependency boundary.

@@ -113,8 +113,9 @@ UUID, Schemata, Scope, Zustand und Freigabe werden serverseitig geprüft.
 | POST `/api/v1/assessments/rules-preview` | validierte Mosbach-Richtlinienvorschau ohne Freigabe |
 | GET Fallbasispfad; GET `/document` | sichere Statusprojektion / zugewiesener Dokumenttext |
 | GET `/original-pdf` | erneut geprüftes registriertes PUBLIC-Original; kein Ersatz-PDF für Textfixtures |
-| POST `/human-review/start`; POST / GET `/human-review` | idempotenter Bearbeitungsbeginn; vollständige Erstfreigabe / eigener eingefrorener Stand |
+| POST `/human-review/start`; POST / GET `/human-review` | idempotenter Bearbeitungsbeginn; vollständige Erstfreigabe / eigener eingefrorener Stand. Optionales Feld `feedback` (`general`, `sections[{section_id: "1"–"4", remarks}]`) gehört zum eingefrorenen Snapshot |
 | POST / GET / DELETE `/human-review/import-preview` | lokale JSON-/YAML-/PDF-/DOCX-Importvorschau ohne KI anlegen / anzeigen / verwerfen |
+| POST / GET / DELETE `/catalog-import-preview`; POST `/catalog-import-preview/edits` | optionaler PDF-/DOCX-Bewertungskatalog als fallbezogener `DRAFT` ohne Modell: einlesen / anzeigen / verwerfen; menschliche Änderungen mit `revision` (409 `CATALOG_DRAFT_REVISION_CONFLICT` bei veraltetem Stand). Fehlercodes 422: `CATALOG_OCR_REQUIRED`, `CATALOG_STRUCTURE_NOT_RECOGNIZED`, `CATALOG_IMPORT_REJECTED` |
 | POST `/ai-review`, `/release` | KI-Start (HTTP 202) / ausdrückliche Vergleichsfreigabe |
 | GET `/decision-ledger` | versionierter menschlicher Entscheidungsverlauf |
 | GET `/comparison`, `/scientific-evidence`, `/provenance`, `/findings/{finding_id}/evidence` | freigegebene Ergebnisse, Herkunft und Originalbelege |

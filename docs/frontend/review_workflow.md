@@ -45,6 +45,17 @@ unabhängiger KI-Zweitbewertung; eine Modusauswahl entfällt.
    der Entwurf als JSON-Datei lokal sichern und nach einem Neustart über den Import
    wieder einlesen; vollständig ausgefüllte Kriterien werden übernommen, unvollständige
    bleiben nach der bestehenden Importregel leer und stehen im Originaltext.
+   Optionales **Prüferfeedback** steht als Freitext je Bewertungsschwerpunkt des
+   Gutachtenbogens (Abschnitte 1–4) plus zusammenfassendem Feld im selben Formular.
+   Es ist ohne Dateiimport nutzbar, wird mit dem Sitzungsentwurf gespeichert und mit
+   der Erstfreigabe unveränderlich eingefroren; die unabhängige KI erhält es nie.
+   Optional lässt sich ein **Bewertungskatalog als PDF oder DOCX** als fallbezogene
+   Referenz einlesen. Die Vorschau zeigt erkannte Abschnitte, Kriterien, Beschreibungen
+   und nur ausdrücklich angegebene Gewichtungen mit Fundstelle, markiert unklare oder
+   nicht erkannte Stellen und ist editierbar. Der Entwurf bleibt `DRAFT`, ändert weder
+   Profil noch Bindung, erhält bestehende Katalog-IDs und die 13 reinen Mensch-Fragen
+   und wird mit dem Fall gelöscht. Ausgefüllte Werte eines Bogens (Kreuze, Punkte,
+   Bemerkungen, Note) werden nicht übernommen.
 4. Die vollständige Erstbewertung ausdrücklich einfrieren. Fehlende Pflichtangaben
    werden vorher je Kriterium benannt, ohne Werte zu ergänzen. Im assistierten Modus
    darf die unabhängige KI bereits parallel laufen; sie erhält keine menschlichen Bewertungsdaten.

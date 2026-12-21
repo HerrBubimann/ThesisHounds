@@ -2,6 +2,12 @@
 
 ## Evidence lifecycle · 2026-12-12
 
+Katalogimport und Prüferfeedback (SCRUM-61): Ein eingelesener Bewertungskatalog wird
+nur als extrahierter Entwurf im RAM des Falls gehalten (`catalog_draft`); die Datei
+selbst wird nicht gespeichert. Verwerfen, Falllöschung, TTL und Shutdown entfernen ihn
+mit dem Fall. Audit-Ereignisse enthalten nur Aktionsnamen. Prüferfeedback ist Teil der
+RAM-Erstbewertung und folgt deren Aufbewahrung.
+
 PDF-Upload, 15.12.2026: Importoriginale, Extraktion und Abschnittsreferenzen bleiben
 im RAM des bestehenden Workflows. Noch nicht übernommene Jobs folgen derselben TTL
 (ab Upload, nach Aufgabenende), ACL und Shutdownbereinigung. DELETE auf

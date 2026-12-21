@@ -79,6 +79,20 @@ DOMAIN_ERROR_MESSAGES = {
     (422, "REVIEW_IMPORT_CONFIRMATION_REQUIRED"): (
         "Bitte die Importvorschau prüfen und den Import ausdrücklich bestätigen."
     ),
+    (422, "CATALOG_OCR_REQUIRED"): (
+        "Der Katalog enthält keinen lesbaren Text (z. B. Scan). OCR wird nicht ausgeführt; "
+        "bitte eine Textversion als PDF oder Word-Datei verwenden."
+    ),
+    (422, "CATALOG_STRUCTURE_NOT_RECOGNIZED"): (
+        "Im Katalog wurden keine Kriterien erkannt. Es wurde nichts übernommen oder ergänzt."
+    ),
+    (422, "CATALOG_IMPORT_REJECTED"): (
+        "Die Datei wurde abgelehnt: beschädigt, verschlüsselt, mit aktiven Inhalten oder "
+        "über einem Limit. Es wurde nichts übernommen."
+    ),
+    (409, "CATALOG_DRAFT_REVISION_CONFLICT"): (
+        "Der Katalogentwurf wurde inzwischen geändert. Bitte neu laden und erneut bearbeiten."
+    ),
 }
 
 
