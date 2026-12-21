@@ -109,7 +109,7 @@ class LocalContextIndex:
         chunks = []
         for block in self.structure.blocks:
             # Pack complete sentences within existing paragraph/chapter boundaries.
-            spans = [m.span() for m in re.finditer(r"[^.!?]+(?:[.!?]+|$)\s*", block.text)]
+            spans = [m.span() for m in re.finditer(r"[^.!?]+[.!?]*\s*|[.!?]+\s*", block.text)]
             start, end = None, None
             for a, b in spans:
                 if start is not None and b - start > chunk_chars:

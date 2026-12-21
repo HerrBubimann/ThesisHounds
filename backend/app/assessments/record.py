@@ -71,3 +71,6 @@ class Assessment:
     scientific_snapshot_hash: str = ""
     review_job_id: str = ""
     academic_context: dict = field(default_factory=dict)
+    original_pdf: bytes = field(default=b"", repr=False)
+    # Per-case reference catalog draft (RAM only). Never part of binding, snapshots or AI.
+    catalog_draft: dict = field(default_factory=dict, repr=False)

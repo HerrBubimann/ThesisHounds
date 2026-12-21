@@ -20,6 +20,7 @@ def pdf_bytes(text="Forschungsfrage: Ist die Methode nachvollziehbar?"):
             NameObject("/Type"): NameObject("/Font"),
             NameObject("/Subtype"): NameObject("/Type1"),
             NameObject("/BaseFont"): NameObject("/Helvetica"),
+            NameObject("/Encoding"): NameObject("/WinAnsiEncoding"),
         }
     )
     page[NameObject("/Resources")] = DictionaryObject(
@@ -27,7 +28,7 @@ def pdf_bytes(text="Forschungsfrage: Ist die Methode nachvollziehbar?"):
     )
     stream = DecodedStreamObject()
     escaped = text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
-    stream.set_data(("BT /F1 12 Tf 30 760 Td (" + escaped + ") Tj ET").encode("ascii"))
+    stream.set_data(("BT /F1 12 Tf 30 760 Td (" + escaped + ") Tj ET").encode("cp1252"))
     page[NameObject("/Contents")] = writer._add_object(stream)
     output = io.BytesIO()
     writer.write(output)

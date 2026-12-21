@@ -62,7 +62,7 @@ flowchart LR
     Review --> Delete
     Policy --> Audit["Inhaltsfreie technische Audit-Metadaten"]
   end
-  Browser["Browser - kein localStorage"] --> API["FastAPI ACL, Embargo released(), no-store, 1 MiB / 15 s"]
+  Browser["Browser - kein localStorage"] --> API["FastAPI ACL, Embargo released(), no-store, 1 MiB general / 30 MB approved PDF / 15 s"]
   API --> Review
   subgraph Public["Öffentliche Literaturgrenze"]
     Research["Geschlossenes ResearchGateway - kein HTTP-Client"]
@@ -74,11 +74,11 @@ flowchart LR
   end
 ```
 
-**Datenorte, Limits & Flüchtigkeitsvertrag (Stand 12.–16.12.2026):**
+**Datenorte, Limits & Flüchtigkeitsvertrag (Stand 12.–20.12.2026):**
 
 | Phase | Tatsächlicher Datenort, Grenzen & Garantien |
 |---|---|
-| **Eingabe & HTTP-Schutz** | Keine privaten Uploads; nur synthetische Fixture, registrierte `PUBLIC`-Pilot-PDFs oder lokal begrenzte Import-Previews (JSON/YAML/PDF/OOXML). Vor Zustandsänderungen erzwingt die API max. **1 MiB** Request-Body und **15 s** Body-Lesezeit; Backend-/Modelladapter-Antworten sind auf **8 MB** begrenzt. |
+| **Eingabe & HTTP-Schutz** | Keine privaten Uploads; nur synthetische Fixture, registrierte `PUBLIC`-Pilot-PDFs, lokal begrenzte Import-Previews oder ein betreibergebundener Upload mit SHA-256-Freigabe für synthetische/öffentliche PDFs. Allgemeine API-Requests bleiben auf **1 MiB** und **15 s** Body-Lesezeit begrenzt; ausschließlich `/pdf-imports` akzeptiert bis zu **30.000.000 PDF-Bytes** (Base64-Rahmen gesondert begrenzt). Backend-/Modelladapter-Antworten bleiben auf **8 MB** begrenzt; Original-PDF-Abrufe sind separat auf **30 MB** begrenzt. |
 | **Speicherung (RAM / `:memory:`)** | Der Live-Workflow nutzt SQLite strikt **im Arbeitsspeicher (`:memory:`)**: Evidence-Graph-Versionen, Spans, Entitäten, Relationen, Jobs, Verifikationsprotokolle, gespiegelte Entscheidungen, Erst-/Zweitbewertungen, Importe, Diskussionen und Entwürfe liegen flüchtig im RAM. Dateibasierte SQLite-Tests prüfen additive Migrationen, Composite-FKs, Leases und Ledger-Konflikte – sie stellen **keine Produktiv-Persistenz- oder Backup-Freigabe** dar. Legacy-Fixtures liegen als UUID-JSON **außerhalb des Repositories** (`tempfile.gettempdir()` bzw. konfigurierter externer Pfad). |
 | **Weiterleitung & Puffern** | Default: null Netzwerk-Inferenz (`DemoProvider`). Optionale `PUBLIC`-Piloten (`ollama`, `vllm`, `magnitude`) laufen über dasselbe `LLMGateway` (niemals externe Cloud-APIs). vLLM-SSE-Streaming wird intern vollständig gepuffert und erst nach Validierung und Embargo-Freigabe sichtbar. `MANUAL_ONLY` startet null KI-Jobs oder Modellaufrufe. |
 | **Zwischenspeicherung** | Begrenzte Run-/Assessment-/Agentenanzahl; fallbezogener flüchtiger UI-Entwurf; **kein Browser-`localStorage`**, kein geteilter externer Cache. Öffentliche SQLite-/FTS5-Referenz-Snapshots liegen getrennt und read-only. |
@@ -161,10 +161,10 @@ flowchart LR
 
 ### 3.1 PDF-Quarantäne, Preflight, OOXML-Grenzen & geschützter Viewer
 
-- **Gemeinsamer PDF-Pfad (`backend/app/services/pdf_security.py`, `pdf_worker.py`, `document_store.py`):** Gilt einheitlich für registrierte `PUBLIC`-Pilot-PDFs und öffentliche Wissenskandidaten; **private Uploads bleiben gesperrt**.
+- **Gemeinsamer PDF-Pfad (`backend/app/services/pdf_security.py`, `pdf_worker.py`, `document_store.py`):** Gilt für registrierte `PUBLIC`-Pilot-PDFs, öffentliche Wissenskandidaten und den betreibergebundenen Upload ausschließlich synthetischer/öffentlicher, vorab per SHA-256 freigegebener Testdateien; **freie private Uploads bleiben gesperrt**.
 - **Preflight-Prüfungen & harte Limits:**
   - Signatur: PDF-Header `1.0–1.7` oder `2.0` + `%%EOF` in den letzten **1.024 B** + striktes `pypdf`-Parsing (keine Vertrauensannahme auf MIME/Dateiendung).
-  - Volumen-/Strukturgrenzen: max. **8.000.000 B** Eingabe, **1–200** Seiten, **20.000** besuchte Strukturknoten, **200.000** Content-Operatoren/Seite, **2.000.000** extrahierte UTF-8-Bytes, **4.000.000 B** eingebetteter Rohstream.
+  - Volumen-/Strukturgrenzen: max. **30.000.000 B** Eingabe, **1–200** Seiten, **20.000** besuchte Strukturknoten, **200.000** Content-Operatoren/Seite, **2.000.000** extrahierte UTF-8-Bytes, **4.000.000 B** eingebetteter Rohstream.
   - Verbotene Features (harte Ablehnung, keine Speicherung, keine stille Bereinigung): `EmbeddedFile`/`EF`/`EmbeddedFiles`, `JS`/`JavaScript`, `OpenAction`, `AA`, `Launch`, `RichMedia`, `XFA`, `SubmitForm`/`ImportData`/`GoToR`/`GoToE` (inkl. verschachtelter Annotationen), verschlüsselte oder nicht strikt parsbare PDFs.
   - URIs werden rein passiv als Indikator gemeldet (nie aufgelöst/geklickt). Geprüfte Metadatenfelder: `Contents`, `T`, `Subject`, `Author`, `Title`, `Keywords` (kein vollständiges XMP-/Producer-/Creator-Audit). Fehler liefern nur stabile generische Codes (keine Parser-Tracebacks/Dateinamen/Inhalte).
 - **Isolierter Worker-Prozess:** Start über `python -I -B`, Eingabe via `stdin`, bereinigte Umgebung, **20 s** Gesamt-Timeout, **10 CPU-s**, **384 MiB** RAM (Windows `JobObject` + max. 1 aktiver Prozess; POSIX `RLIMIT_AS`/`RLIMIT_CPU` implementiert, auf Windows-Host naturgemäß ungetestet), **4 MB** Stdout-Limit (post-hoc geprüft, nicht gestreamt). Ein Python-Audit-Hook blockiert Sockets, Subprozesse, Schreibzugriffe und fremde Imports (Lesen beschränkt auf Python-/Backend-Pfade).
@@ -172,7 +172,7 @@ flowchart LR
 - **Original-Provenienz (`assessments/provenance.py`):** Unveränderliche Original-Bytes außerhalb des Repos, SHA-256-Pilot-ID, Dokument-/Extraktionsversion, Importzeitpunkt, `pypdf`-Version und `secure-pdf-preflight.v1`-Prüfhash (beim Lesen erneut geprüft; ungeprüfte Alt-Einträge abgewiesen). Leere PDFs nur als Wissenskandidat erlaubt. `chmod(0600)` ersetzt keine NTFS-ACL.
 - **Heuristiken gegen versteckte Inhalte & Unicode/Bidi:** `pypdf`-Visitor melden extrem kleine Schrift, Render-Modi `3`/`7`, geringe Deckkraft, weiße Füllfarbe (*beweist keinen weißen Hintergrund*), Text außerhalb der CropBox, Clipping (*beweist keine Unsichtbarkeit*) sowie überlagerte Textursprünge. `security/pdf_consistency.py::unicode_anomalies` prüft auf gemischte Schriften, Bidi-Steuerzeichen und Tag-Zeichen (Risiko `LOW`, mit Alternativerklärung). Originaltext bleibt unverändert. **Serverseitiger Raster-Diff, Hintergrundrekonstruktion, OCR-Abgleich (`OCR_NOT_AVAILABLE`) und Bild-Instruktionen sind `NOT_IMPLEMENTED`.**
 - **Parser-Werkzeugmatrix:** Nur `pypdf` ist installiert und genutzt. `PyMuPDF` (AGPL/kommerziell), `pikepdf`, `qpdf`, `Tesseract` und `ClamAV` sind **nicht installiert/freigegeben**; Cloud-Scanner sind strikt verboten.
-- **Begrenzter OOXML-Importer (`backend/app/assessments/`):** Nutzt denselben PDF-Worker sowie einen abgesicherten OOXML-Parser (`defusedxml`, keine Makros, keine Ausführung, keine externen Ressourcen, kein OCR). Durch das **1-MiB**-HTTP-Body-Limit plus Base64-Overhead akzeptiert der Assessment-Importer kleinere Dateien als der Operator-Bibliotheksparser.
+- **Begrenzte Import-Previews (`backend/app/assessments/`):** OOXML nutzt einen abgesicherten Parser (`defusedxml`, keine Makros, keine Ausführung, keine externen Ressourcen, kein OCR); Human-Review- und Katalog-Previews bleiben durch das allgemeine **1-MiB**-HTTP-Body-Limit begrenzt. Der separate betreibergebundene PDF-Importpfad hat eine eigene, strikt begrenzte 30-MB-Base64-Anfragehülle.
 - **Geschützter Original-PDF-Viewer:** `GET /api/v1/assessments/{id}/original-pdf` erfordert Objekt-ACL, registrierte `PUBLIC`-Provenienz, übereinstimmende Dokument-/Prüfversion, intakten Original-SHA-256 und **null Sicherheitsindikatoren** (auffällige Dateien bleiben für die Browser-Vorschau gesperrt). Nutzt `streamlit-pdf==2.1.0` mit lokal gebündelten Assets/Worker/Fonts; zeigt Text-Offsets getrennt von der PDF-Ansicht (keine visuellen Highlight-Koordinaten).
 
 ### 3.2 Prompt-Injection-Abwehr (Gesamtkonzept v1.3 G10 · 6-Layer-Modell)
@@ -332,7 +332,7 @@ flowchart TB
 | **`SEC-R2`** | Online-Provisioning exponiert Verarbeitungsnetz | M–H | Eigenes Projekt `thesishounds-provisioning`, Ablehnung aktiver Volumes, Fehler-Cleanup | Paralleler Operator-Start, kompromittierter Download-Server; reales Provisioning ungetestet (*Modellsteward + IT*) |
 | **`SEC-R3`** | Veränderlicher Modell-Tag nach Prüfung manipuliert | M–H | Vollständige Manifest-Digests & Freigaben vor Download/Routing/Chat | Kompromittierter Server kann Digests fälschen; TOCTOU-Race; Gewichtsbytes/Signaturen offen (*Modellsteward*) |
 | **`SEC-R4`** | Bibliografie verliert Schutzklasse/Scope | M–H | Unveränderliche Eintrags-Klasse, Analyse-/Dokument-IDs, Maximum-Regel, Fremd-Scope-Deny (8 Regressionen) | Künftige Adapter & autorisierte Fehlklassifizierung (*Backend + Datenschutz*) |
-| **`SEC-R5`** | Große/langsame API- oder Modell-Payloads (DoS) | H–M | Pre-Handler 1 MiB / 15 s; 8 MB Antwortlimit; Gesamt-Modell-Deadline | Hohe Parallelität & Zielhost-Last ungemessen (*Backend + IT*) |
+| **`SEC-R5`** | Große/langsame API- oder Modell-Payloads (DoS) | H–M | Allgemeine Pre-Handler-Grenze 1 MiB / 15 s; separater `/pdf-imports`-Pfad max. 30 MB / 15 s; 8 MB normale Antwortgrenze und Gesamt-Modell-Deadline | Hohe Parallelität & Zielhost-Last ungemessen (*Backend + IT*) |
 | **`SEC-R6`** | Bekannte OS-Container-Image-Schwachstellen | M–H | Vollständiger Offline-Trivy-Scan; `pip` entfernt; null fixbare HIGH/CRITICAL-Ausnahmen | Ziel-Images nicht neu abgenommen; historische Werte (95 H / 2 C) ≠ aktuelle Ausnutzbarkeit; Prod gesperrt (*DevOps + Security*) |
 
 #### C. Hochschulwissen- & Bibliografie-Risiken (`MOS-R1` – `MOS-R8`)

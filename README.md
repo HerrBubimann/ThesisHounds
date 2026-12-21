@@ -4,7 +4,7 @@
 
 Lokale Entwicklungsbasis für die unabhängige, evidenzbasierte Zweitbegutachtung von
 Praxis- und Bachelorarbeiten (PA1, PA2, BA) an der DHBW Mosbach. Softwareversion **0.2.0**,
-Dokumentations-Ground-Truth **16.12.2026** (konsolidiertes Zielkonzept: **Gesamtkonzept v1.3**).
+Dokumentations-Ground-Truth **20.12.2026** (konsolidiertes Zielkonzept: **Gesamtkonzept v1.3**).
 
 Standard sind synthetische Dokumente und Mock-Inferenz. Ein gesondert konfigurierter Pilot
 kann geprüfte öffentliche PDFs und freigegebene lokale Modellartefakte nutzen. Vertrauliche
@@ -16,15 +16,23 @@ ThesisHounds unterstützt Gutachtende dabei, Schwachstellen, Stärken und Belegs
 wissenschaftlichen Arbeit systematisch zu prüfen — **ohne dass die KI das Urteil vorwegnimmt**:
 
 1. **Mensch zuerst (Human-First & Embargo):** Die Gutachter:in liest die Arbeit und hält zuerst
-   eine eigene, unabhängige Erstbewertung fest. Die KI erhält niemals menschliche Bewertungen,
-   und der Server sperrt alle KI-Ergebnisse (`released()`), bis die Erstbewertung eingefroren
-   und der Vergleich ausdrücklich freigegeben wurde.
+   eine eigene, unabhängige Erstbewertung fest. Für PA1/PA2/BA kann eine betreiberfreigegebene
+   synthetische oder öffentliche PDF hochgeladen werden; Seitenfortschritt und Vorschau werden
+   vor der ausdrücklich bestätigten Übernahme geprüft. Die KI erhält niemals menschliche
+   Bewertungen, und der Server sperrt alle KI-Ergebnisse (`released()`), bis die Erstbewertung
+   eingefroren und der Vergleich ausdrücklich freigegeben wurde.
 2. **Beleg statt Behauptung:** Eine übereinstimmende Textstelle beweist nur den Fundort, keine
    fachliche Wahrheit. Gegenbelege, Unsicherheiten und fehlende Extraktionsqualität
    (`NOT_VERIFIABLE` ≠ Mangel) bleiben sichtbar.
 3. **Keine KI-Noten, volle Hoheit beim Menschen:** Nur Menschen entscheiden über jeden Befund,
    bearbeiten den Gutachtenentwurf, vergeben Noten und finalisieren. Im Modus `MANUAL_ONLY`
    läuft der gesamte Ablauf komplett ohne KI-Jobs und Modellaufrufe.
+
+Lokale JSON-/YAML-/PDF-/DOCX-Vorschauen und der optionale PDF-/DOCX-Katalogentwurf
+automatisieren keine Bewertung. Neues Feedback bleibt im menschlichen Zweig und gelangt
+nicht in den KI-Kontext. Neue Fälle aus dem Assistenten verwenden `AI_ASSISTED` ohne
+Modusauswahl; `MANUAL_ONLY` bleibt für bestehende Fälle und den API-Vertrag erhalten.
+Der Export ist ein deterministischer Entwurf (HTML-Druckansicht, TXT oder Markdown).
 
 ## Zielbild (Gesamtkonzept v1.3) vs. aktueller Lieferstand (IST)
 
@@ -43,12 +51,13 @@ flowchart LR
   WF -->|MANUAL_ONLY| Dec
 ```
 
-| Bereich | Aktueller Code-Stand (IST · 14.12.2026) | Zielbild (Gesamtkonzept v1.3 SOLL) |
+| Bereich | Aktueller Code-Stand (IST · 20.12.2026) | Zielbild (Gesamtkonzept v1.3 SOLL) |
 |---|---|---|
-| **Workflow & Schutz** | Human-First, unveränderliche Snapshots, `released()`-Embargo, `MANUAL_ONLY`, 6-Layer-Injection-Abwehr | Identischer Kern + Betreuer-Preset & vollständige Entitäts-Schutzschicht |
-| **Evidenz & Katalog** | Versionierter Evidenzgraph in SQLite `:memory:`, 4/18/126-Katalog (`13 HUMAN_REQUIRED`, `113 BLOCKED_APPROVAL`), 11 `DRAFT`-Methodenprofile | Shared Evidence Model + `research_core`, Palleduhn-v0.2.0-Overlay (`!`/Stil/`?`), 13 Methodenprofile |
+| **Workflow & Schutz** | Human-First, unveränderliche Snapshots, `released()`-Embargo, `MANUAL_ONLY`; optionales Prüferfeedback wird eingefroren und bleibt aus dem KI-Kontext ausgeschlossen | Identischer Kern + Betreuer-Preset & vollständige Entitäts-Schutzschicht |
+| **Evidenz & Katalog** | Versionierter Evidenzgraph in SQLite `:memory:`, 4/18/126-Katalog (`13 HUMAN_REQUIRED`, `113 BLOCKED_APPROVAL`), 11 `DRAFT`-Methodenprofile; optionaler PDF-/DOCX-Katalogentwurf ohne Modell, mit exakter Zuordnung und unveränderten IDs | Shared Evidence Model + `research_core`, Palleduhn-v0.2.0-Overlay (`!`/Stil/`?`), 13 Methodenprofile |
 | **Prüfung & Filter** | Lokale Prüfmodule, 10-Stufen-Quality-Gate, V1–V5-Protokoll, extraktive Synthese (Panel & externe DB aus) | Schicht 1 (126 Fragen + Standardregel) & Schicht 2 (4 Spuren / 9 Agenten) → 3 Gates (Hard / Skeptiker / Synthese) |
-| **Entscheidung & Export** | Neutral-Evidence-First-Cockpit, opt-in Delta, Hash-Ledger, deterministischer Entwurf (HTML-Druck/PDF, TXT, MD) | Zusätzlich 4 Spezial-Tabs, PDF-Box-Sync & optionaler KI-Fließtext nach menschlicher Entscheidung |
+| **Cockpit & PDF** | Betreibergebundener PDF-Upload für PA1/PA2/BA mit begrenztem Worker, Seitenfortschritt, Vorschau, Hashbestätigung und Lösch-/TTL-Grenzen; regelbasierter Studiengang-/Jahrgangsvorschlag ohne OCR | Vollständige Dokumentgeometrie, PDF-Box-Sync & visuelle Abnahme |
+| **Entscheidung & Export** | Neutral-Evidence-First-Cockpit, opt-in Delta, Hash-Ledger, deterministischer Entwurf (HTML-Druck/PDF, TXT, MD) | Zusätzlich 4 Spezial-Tabs & optionaler KI-Fließtext nach menschlicher Entscheidung |
 | **Inferenz & Betrieb** | In-Process-Mock (Default); optionale PUBLIC-Piloten für Ollama, vLLM & Magnitude; flüchtiges `:memory:` | Lokale SCRUM-21-Kandidaten (noch ungemessen/unbestätigt); persistente Hochschul-IT-Abnahme offen |
 
 Vollständiger Abgleich und Grenzen: [Gesamtkonzept v1.3](docs/gesamtkonzept.md) ·

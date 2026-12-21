@@ -154,6 +154,8 @@ def program_label(value: str | None) -> str:
 def document_label(document_id: str | None) -> str:
     if not document_id:
         return "Dokument nicht gewählt"
+    if document_id.startswith("upload-"):
+        return "Hochgeladene Test-PDF"
     return (
         "Synthetisches Testdokument"
         if document_id == "synthetic-demo"
