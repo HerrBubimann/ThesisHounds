@@ -233,7 +233,7 @@ def test_relevance_and_kind_follow_the_concept():
     assert finding_kind("Exzellenz", Answer.FULFILLED) == "STRENGTH"
 
 
-def test_strengths_go_to_gate_2a_and_count_only_after_it():
+def test_core_ja_and_strengths_go_to_gate_2a_and_count_only_after_it():
     answerer = Scripted(
         {
             "1.1-K1": KiAnswer(result="ja", quote=INTRO, page=FIRST),
@@ -242,13 +242,20 @@ def test_strengths_go_to_gate_2a_and_count_only_after_it():
     )
     result = run(S1Executor(catalog(), answerer=answerer), document())
     assert findings(result)["1.1-E1"].kind == "STRENGTH"
-    assert result.gate_routes["1.1-E1"] == "2a" and "1.1-K1" not in result.gate_routes
+    # A located quote proves the location only: a core "ja" needs gate 2a as well.
+    assert result.gate_routes["1.1-E1"] == "2a" and result.gate_routes["1.1-K1"] == "2a"
     pending = result.standard_inputs(GateReport())
-    assert pending["1.1-K1"].gate_passed and not pending["1.1-E1"].gate_passed
+    assert not pending["1.1-K1"].gate_passed and not pending["1.1-E1"].gate_passed
     gate = GateReport.model_validate(
-        {"answers": [{"question_id": "1.1-E1", "gate": "2a", "status": "PASSED"}]}
+        {
+            "answers": [
+                {"question_id": "1.1-E1", "gate": "2a", "status": "PASSED"},
+                {"question_id": "1.1-K1", "gate": "2a", "status": "PASSED"},
+            ]
+        }
     )
     assert result.standard_inputs(gate)["1.1-E1"].gate_passed
+    assert result.standard_inputs(gate)["1.1-K1"].gate_passed
     report = evaluate(
         catalog().data, "PA1", result.standard_inputs(gate), config=StandardRuleConfig(True)
     )
@@ -424,6 +431,28 @@ def test_language_tool_counts_only_spelling_grammar_punctuation_and_skips_code()
     assert result["pages"][1] == 1  # only the TYPOS match outside inline code counts
     assert result["skipped_style_matches"] == 2
     assert "TYPOS" in result["counted_categories"] and "GRAMMAR" in result["counted_categories"]
+
+
+def test_language_tool_keeps_partial_result_when_one_page_fails():
+    def handler(request):
+        if b"FAILPAGE" in request.content:
+            return httpx.Response(500)
+        return httpx.Response(200, json={"matches": []})
+
+    tool = LocalLanguageTool(enabled=True, transport=httpx.MockTransport(handler))
+    pages = {1: PROSE * 4, 2: "FAILPAGE " + PROSE * 4, 3: PROSE * 4}
+    result = asyncio.run(tool.check_pages(pages, classification="PUBLIC"))
+    assert result["status"] == "COMPLETED_PAGE_CHECK"
+    assert sorted(result["pages"]) == [1, 3] and result["pages_total"] == 3
+    assert result["complete"] is False  # the failed page is reported, never extrapolated
+
+
+def test_language_tool_reports_unavailable_when_no_page_could_be_checked():
+    tool = LocalLanguageTool(
+        enabled=True, transport=httpx.MockTransport(lambda request: httpx.Response(500))
+    )
+    result = asyncio.run(tool.check_pages({1: PROSE * 4}, classification="PUBLIC"))
+    assert result["status"] == "UNAVAILABLE_REQUIRES_HUMAN" and result["pages"] == {}
 
 
 def test_language_tool_partial_sample_stays_unclear_with_scope_note():

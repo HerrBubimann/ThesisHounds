@@ -774,7 +774,8 @@ class AssessmentWorkflow:
                 "classification": record.classification,
                 "scope_deviation": scope_deviation,
             }
-        except (TimeoutError, LLMError, ValueError, KeyError, TypeError, OSError) as exc:
+        except Exception as exc:  # noqa: BLE001 - S1 is optional; layer 2 must survive any S1 bug
+            # CancelledError is a BaseException and still propagates to the cleanup in _review.
             return "FAILED", {}, exc
         return "COMPLETED", results, None
 

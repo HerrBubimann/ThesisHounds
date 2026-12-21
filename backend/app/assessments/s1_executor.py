@@ -11,8 +11,9 @@ Evidence requirements for model answers:
 - Everything else, a quote that cannot be located and a "nein" over an incomplete area stay
   UNCLEAR. Lost extraction or missing data is NOT_VERIFIABLE with a fixed reason. No AI grades.
 Gate routing follows concept v1.3: model answers that are NOT_FULFILLED core questions go to gate
-2b, strength candidates (fulfilled excellence questions) to gate 2a (``s1_gate``, second model of
-another manufacturer); rule measurements and all other answers count after gate 1.
+2b, every model "ja" (excellence strength candidates and fulfilled core questions) to gate 2a
+(``s1_gate``, second model of another manufacturer); rule measurements and all other answers
+count after gate 1.
 
 The executor reads only the base extract, ``research_core`` and ``extraction_warnings``. It never
 sees human review inputs or layer-2 edges. It runs inside the independent AI review (before the
@@ -274,12 +275,17 @@ def finding_kind(question_type: str, answer: Answer) -> str:
 def gate_route(
     question_type: str, answer: Answer, preset_only: bool, *, style_hint: bool = False
 ) -> str | None:
-    """Gate 2b for NOT_FULFILLED core questions, 2a for strength candidates (concept v1.3)."""
+    """Gate 2b for NOT_FULFILLED core questions, 2a for every model "ja" (concept v1.3).
+
+    A located quote proves the location only. A model "ja" (strength candidate or core
+    question) therefore counts in the standard rule only after gate 2a confirmed that the
+    quote carries the claim.
+    """
     if preset_only or style_hint:
         return None
     if answer == Answer.NOT_FULFILLED and question_type == "Kern":
         return "2b"
-    if answer == Answer.FULFILLED and question_type == "Exzellenz":
+    if answer == Answer.FULFILLED:
         return "2a"
     return None
 

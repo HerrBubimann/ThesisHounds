@@ -11,6 +11,9 @@ from app.security.classification import Classification, classify
 from app.services.document_intelligence import structure_document
 
 LOCAL_CHECK_URL = "http://127.0.0.1:8081/v2/check"
+# Per page instead of one global budget: a long thesis keeps its partial result.
+PAGE_TIMEOUT_SECONDS = 15
+PAGE_CONCURRENCY = 4
 
 
 class LocalLanguageTransport(httpx.AsyncBaseTransport):
@@ -141,54 +144,78 @@ class LocalLanguageTool:
         result["pages_total"] = len(text_pages)
         selected = list(text_pages.items())[:max_pages]
         truncated = len(selected) < len(text_pages)
+        semaphore = asyncio.Semaphore(PAGE_CONCURRENCY)
+
+        async def check_page(client, page, text):
+            """One page: its own timeout, so one slow page cannot discard the others."""
+            async with semaphore, asyncio.timeout(PAGE_TIMEOUT_SECONDS):
+                matches = await post_check(client, text, language)
+            skipped_spans = [m.span() for m in QUOTED.finditer(text)] + [
+                m.span() for m in CODE_OR_FORMULA.finditer(text)
+            ]
+            counted, skipped_style = [], 0
+            for match in matches:
+                offset, length = match["offset"], match["length"]
+                if type(offset) is not int or type(length) is not int or length <= 0:
+                    raise ValueError("LANGUAGE_TOOL_OFFSET_DENIED")
+                if not is_counted_match(match):
+                    skipped_style += 1
+                    continue
+                start = python_offset(text, offset)
+                end = python_offset(text, offset + length)
+                quote = text[start:end]
+                if quote in terminology or any(a <= start and end <= b for a, b in skipped_spans):
+                    continue
+                rule_id = str(match.get("rule", {}).get("id", "UNKNOWN"))[:100]
+                counted.append((start, end, quote, rule_id))
+            return counted, skipped_style
+
+        prepared = []
+        for page, text in selected:
+            if len(text) > 15000:
+                text, truncated = text[:15000], True
+            prepared.append((page, text))
+        failed = 0
+        service_down = False
         try:
-            async with (
-                asyncio.timeout(60),
-                httpx.AsyncClient(
-                    transport=self.transport or LocalLanguageTransport(),
-                    follow_redirects=False,
-                    trust_env=False,
-                    timeout=5,
-                ) as client,
-            ):
-                for page, text in selected:
-                    if len(text) > 15000:
-                        text, truncated = text[:15000], True
-                    skipped_spans = [m.span() for m in QUOTED.finditer(text)] + [
-                        m.span() for m in CODE_OR_FORMULA.finditer(text)
-                    ]
-                    count = 0
-                    for match in await post_check(client, text, language):
-                        offset, length = match["offset"], match["length"]
-                        if type(offset) is not int or type(length) is not int or length <= 0:
-                            raise ValueError("LANGUAGE_TOOL_OFFSET_DENIED")
-                        if not is_counted_match(match):
-                            result["skipped_style_matches"] += 1
-                            continue
-                        start = python_offset(text, offset)
-                        end = python_offset(text, offset + length)
-                        quote = text[start:end]
-                        if quote in terminology or any(
-                            a <= start and end <= b for a, b in skipped_spans
-                        ):
-                            continue
-                        count += 1
-                        if quote in result["quote_counts"] or len(result["quote_counts"]) < 2000:
-                            result["quote_counts"][quote] = result["quote_counts"].get(quote, 0) + 1
-                        if len(result["matches"]) < 100:
-                            result["matches"].append(
-                                {
-                                    "page": page,
-                                    "start": start,
-                                    "end": end,
-                                    "quote": quote,
-                                    "rule_id": str(match.get("rule", {}).get("id", "UNKNOWN"))[
-                                        :100
-                                    ],
-                                }
-                            )
-                    result["pages"][page] = count
-        except (httpx.HTTPError, TimeoutError, ValueError, KeyError, TypeError):
+            async with httpx.AsyncClient(
+                transport=self.transport or LocalLanguageTransport(),
+                follow_redirects=False,
+                trust_env=False,
+                timeout=5,
+            ) as client:
+                outcomes = await asyncio.gather(
+                    *(check_page(client, page, text) for page, text in prepared),
+                    return_exceptions=True,
+                )
+        except httpx.HTTPError:
+            outcomes, service_down = [], True
+        # Aggregate in page order (deterministic). A failed page stays unchecked, the rest counts.
+        for (page, _), outcome in zip(prepared, outcomes, strict=False):
+            if isinstance(outcome, asyncio.CancelledError):
+                raise outcome
+            if isinstance(outcome, httpx.HTTPError):
+                service_down = True
+            if isinstance(outcome, BaseException):
+                failed += 1
+                continue
+            counted, skipped_style = outcome
+            result["skipped_style_matches"] += skipped_style
+            for start, end, quote, rule_id in counted:
+                if quote in result["quote_counts"] or len(result["quote_counts"]) < 2000:
+                    result["quote_counts"][quote] = result["quote_counts"].get(quote, 0) + 1
+                if len(result["matches"]) < 100:
+                    result["matches"].append(
+                        {
+                            "page": page,
+                            "start": start,
+                            "end": end,
+                            "quote": quote,
+                            "rule_id": rule_id,
+                        }
+                    )
+            result["pages"][page] = len(counted)
+        if service_down or not result["pages"]:
             return {
                 **result,
                 "status": "UNAVAILABLE_REQUIRES_HUMAN",
@@ -196,6 +223,8 @@ class LocalLanguageTool:
                 "matches": [],
                 "quote_counts": {},
             }
+        # Failed pages leave the result incomplete: it is reported, never extrapolated as complete.
+        truncated = truncated or failed > 0
         return {
             **result,
             "status": "COMPLETED_PAGE_CHECK",

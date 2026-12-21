@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-21 — Schicht 1: Review-Nacharbeit (Fehlerisolation, Gate 2a für alle Modell-„ja“, LanguageTool)
+- `_s1_run` isoliert jede unerwartete Ausnahme (`except Exception`): Ein Fehler in Schicht 1 setzt nur `s1_status=FAILED`, der unabhängige Schicht-2-Review bleibt `COMPLETED`.
+- Gate 2a prüft jetzt jede erfüllte Modellantwort, auch bei Kernfragen: Ein gefundenes Zitat belegt nur den Ort. Ohne bestandenes Gate 2a (oder ohne Gate-Modell) zählt ein Kern-„ja“ in der Standardregel als unklar. Mehr Gate-Aufrufe, Budget `s1_gate_max_model_calls` bleibt vorläufig bis `SCRUM-21`.
+- LanguageTool (`check_pages`): Timeout je Seite (15 s) statt global, höchstens 4 Seiten parallel. Ein Teilausfall behält die geprüften Seiten (`complete=false`), nur bei Dienstausfall oder keiner geprüften Seite `UNAVAILABLE_REQUIRES_HUMAN`.
+
 ## 2026-12-19 — Schicht 1: Restlücken (S1 ∥ S2, Schicht-1-Erfassung in der Erstbewertung, Hilfen zu `MENSCH`-Fragen)
 - Schicht 1 läuft parallel zu Schicht 2 (`assessment_workflow.py`: `_s1_run` als eigener Task auf einer Dokumentkopie mit eigenen Budgets, `_store_s1` erst nach erfolgreicher Schicht 2; Fehler der Schicht 2 bricht Schicht 1 ab und speichert nichts).
 - Erstbewertung: additive optionale Felder `question_answers` (13 `MENSCH`-Fragen) und `catalog_criteria` (18 DHBW-Kriterien, Tendenz oder „nicht relevant“ nur bei erlaubtem G5), katalogvalidiert (`ScientificCatalog.validate_human_inputs`, 422 `HUMAN_CATALOG_INPUT_INVALID`); `/human-questions` liefert zusätzlich `criteria`; Frontend-Erfassung per Opt-in im Erstbewertungsformular.

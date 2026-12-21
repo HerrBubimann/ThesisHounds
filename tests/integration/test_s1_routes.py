@@ -75,6 +75,18 @@ def test_s1_runs_in_the_independent_review_but_stays_embargoed_until_release(tmp
         assert "findings" not in response.text and "question_coverage" not in response.text
 
 
+def test_unexpected_s1_bug_never_fails_the_independent_layer_two_review(tmp_path):
+    async def broken(*args, **kwargs):
+        raise AttributeError("handler bug")  # not one of the formerly caught types
+
+    with patch.object(S1Executor, "run", broken):
+        with case(tmp_path, flag=True, release=False) as (client, path, record):
+            assert client.post(path + "/ai-review").status_code == 202
+            wait_for_ai(client, path)
+            assert client.get(path).json()["ai_state"] == "COMPLETED"
+            assert record.s1_status == "FAILED" and not record.s1_results
+
+
 def test_s1_results_are_off_by_default_and_coverage_stays_unchanged(tmp_path):
     with case(tmp_path, flag=False, release=True) as (client, path, record):
         assert record.s1_status == "DISABLED" and not record.s1_results
