@@ -31,7 +31,7 @@ omit = [
 
 [tool.coverage.report]
 # Ratchet: measured 85.1 % (combined line + branch) on 2026-11-26; the 70 % target is met.
-# Raise in steps; never lower it to make a failing pipeline pass (see docs/ci-cd.md).
+# Raise in steps; never lower it to make a failing pipeline pass (see docs/entwicklung_und_ci.md).
 fail_under = 80
 show_missing = true
 skip_covered = false

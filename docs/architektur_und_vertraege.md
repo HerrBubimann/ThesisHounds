@@ -1,0 +1,403 @@
+# Technische Architektur, Verträge, Frontend und REST-API
+
+> **Dokumentstatus:** Kanonische technische Referenz (**IST-Codebestand Stand 14.12.2026**, App-Version `0.2.0`, 2.0-Basis `bfa9505c9e4024e336db65117742a72cf3a0bc9c`).
+> Konzeptionelles Zielbild (**SOLL**, Gesamtkonzept v1.3, 11.12.2026): [Gesamtkonzept](gesamtkonzept.md) · [Interaktiver Workflow](gesamtkonzept_workflow.html).
+> Laufender Liefer- und Messstand: [Status & Validierung](status_und_validierung.md) · [Sicherheit & Datenschutz](sicherheit_und_datenschutz.md) · [Setup & Betrieb](setup_und_betrieb.md) · [Entscheidungen & Offene Fragen](entscheidungen_und_offene_fragen.md).
+
+Dieses Dokument konsolidiert die technische Systemarchitektur, alle serverseitigen Zustands-, Embargo-, Ledger-, Kontext-, Verifikations- und Planungsverträge sowie die Streamlit-Oberfläche und den vollständigen REST-API-Vertrag. Alle Aussagen trennen strikt zwischen tatsächlich implementiertem **IST-Code** und dem **SOLL-Zielbild (Gesamtkonzept v1.3)**.
+
+---
+
+## 1. System- und Datenfluss-Architektur (IST)
+
+ThesisHounds ist ein modularer Python-Monolith (Python 3.12) mit **FastAPI** als alleiniger Sicherheits-, Zustands- und Policy-Instanz sowie **Streamlit** als zustandsloser Bedienoberfläche ohne Node-/React-Buildkette.
+
+### 1.1 Kernprinzipien & Verbindliche Grenzen
+
+- **Ein Workflow, ein Gateway:** `AssessmentWorkflow` koordiniert alle unabhängigen Begutachtungen; `LLMGateway` bündelt Policy, Routing, Budget-/Tokenreservierung, Admission-Queue und Provider-Transport. Es existieren kein zweiter Fallstore, kein zweiter Modelltransport, kein externes Agenten-Framework und keine Bewertungs-/Noten-Engine (siehe [AGENTS.md](../AGENTS.md)).
+- **Reine Python-Ausführung ohne LangGraph (ADR-012):** Die 7 Legacy-Operationen in `backend/app/core/orchestrator.py` laufen seit 12.12.2026 direkt in Python. `langgraph`, `langgraph-sdk`, `langsmith` und das davon gezogene `orjson 3.13.0` (4 ungepatchte Advisories `PYSEC-2026-4403..4406`) wurden vollständig entfernt (siehe [Entscheidungen & Offene Fragen](entscheidungen_und_offene_fragen.md)). Auch das Zielbild (Gesamtkonzept v1.3) wird ausschließlich in reinem Python innerhalb von `AssessmentWorkflow` + `LLMGateway` umgesetzt.
+- **Shared Evidence Graph (ohne Neo4j / ohne Broker):** `backend/app/assessments/evidence_graph.py` erzeugt per `build_graph` aus dem extrahierten Originaltext exakte versionierte Textspannen und Strukturkandidaten (`OBSERVED`). `enrich_graph` verarbeitet bereits vorhandene wissenschaftliche Claim-Ausgaben in einer neuen Graphversion ohne erneute Extraktion und ohne zusätzliche LLM-Aufrufe; semantische Kanten bleiben stets `INFERRED`.
+- **SQLite `EvidenceStore` (`:memory:` flüchtig, Einzelprozess):** `backend/app/assessments/evidence_store.py` wendet beim Start die additive, transaktionale Migration `backend/app/assessments/migrations/001_evidence.sql` im flüchtigen In-Memory-SQLite-Store an:
+  - **7 Tabellen:** `graph_version`, `source_span`, `entity` (mit Index `entity_type`), `relation`, `review_job`, `verification_event`, `decision_event`.
+  - **Fall-Isolation:** Zusammengesetzte Fremdschlüssel `(case_id, ...)` und `ON DELETE CASCADE` verhindern fallübergreifende Zugriffe; `review_job` unterstützt atomare Leases (`claim_token`, `lease_until`) und eindeutige `idempotency_key`s.
+  - **Unveränderlichkeit:** Sechs `BEFORE UPDATE`-Trigger (`immutable_graph`, `immutable_span`, `immutable_entity`, `immutable_relation`, `immutable_verification`, `immutable_decision`) weisen Mutationen ab.
+  - **Betriebsgrenzen:** Im Live-Betrieb ist der gesamte Fall- und SQLite-Store **flüchtig (`:memory:`)** — ein Backend-Neustart löscht alle aktiven Fälle und Freigaben. Dateibasierte SQLite-Tests prüfen Migrationen, Rollbacks, Leases und Idempotenz, belegen aber keine verschlüsselte Produktions-Recovery oder revisionssichere Archivierung. Es darf **genau ein Uvicorn-Worker** laufen (kein Multi-Worker-/Replikatbetrieb).
+
+### 1.2 IST-Datenfluss (Code-Realität vs. SOLL)
+
+```mermaid
+flowchart LR
+  Intake["Bestätigtes Dokument & Profil"] --> Human["Unabhängige menschliche Erstbewertung"]
+  Intake --> Extract["Geschützte Extraktion & LocalContextIndex"]
+  Extract --> Graph["Versionierter EvidenceGraph (SQLite :memory:)"]
+  Graph --> Plan["AISecondReviewer, Planner & lokale Prüfmodule"]
+  Plan --> V1["Quality Gate (1–3) & V1 Anker"]
+  V1 --> V23["Blind Review, NLI & V2/V3 Gegenprüfung"]
+  V23 --> V4["V4 Exakte Dubletten & Konflikte"]
+  V4 --> V5["V5 Extraktive Synthese (0 extra LLM-Calls)"]
+  V5 --> Seal["KI-Snapshot unter Embargo"]
+  Human --> Freeze["Unveränderlicher HUMAN_INITIAL_REVIEW"]
+  Seal --> Gate{"AssessmentWorkflow.released()"}
+  Freeze --> Gate
+  Gate --> Evidence["Belege & Gegenbelege (Delta opt-in)"]
+  Evidence --> Ledger["Human Decision Ledger & deterministischer Entwurf"]
+  Intake -->|"MANUAL_ONLY (0 KI-Jobs/-Calls)"| Human
+```
+
+*Abgrenzung zum Zielbild:* Die Zielarchitektur nach Gesamtkonzept v1.3 (Schicht 1 über alle 126 DHBW-Prüffragen + Palleduhn/Betreuer-Preset, Schicht 2 mit 4 Spuren / 9 Agenten, 3 Gates inkl. Gate-2a-Semantikprüfung und Gate-3-Panel/Kolloquium sowie KI-Fließtext-Entwurf nach Entscheidung) ist im [Gesamtkonzept](gesamtkonzept.md) inkl. vollständiger 14-Punkte-IST/SOLL-Abgleichtabelle dokumentiert.
+
+### 1.3 Backend-Komponentenübersicht (`backend/app/`)
+
+| Komponente | Verantwortung (IST) |
+|---|---|
+| `main.py` | FastAPI-App-Factory, Lifespan, `PinnedInferenceTransport`, Security-Header-Middleware, `RequestBodyLimitMiddleware`, Sanitizing-Exception-Handler, `/health`, `/api/v1/security/status`. |
+| `api/assessments.py` | Alle 40 fallbezogenen Endpunkte unter `/api/v1/assessments` mit strikten Pydantic-Antwortmodellen. |
+| `api/routes.py`, `api/control.py`, `api/hpc.py` | Basis-/Providerstatus, Legacy-Steuerung (`/runs`, `/agents`, `/system/resources`) und HPC-Batch-Router (`/api/v1/hpc/*`). |
+| `workflows/assessment_workflow.py` | Zentrale Fallsteuerung: Anlage, ACL, Zustandsübergänge, Freeze, `released()`-Embargo, Ledger, Entwurf, Finalisierung, TTL/Löschung. |
+| `assessments/record.py`, `state.py`, `integrity.py` | Kopierbare Fall-Records, orthogonale Zustandsmaschinen, Bindungs- und Live-Integritätsprüfungen. |
+| `assessments/contracts.py`, `verification.py` | `UnifiedFinding` (`unified-finding.v1`), `QuestionResult` (`question-result.v1`, 7-Stufen-`Answer`), `VersionManifest` (9 Felder), `VerificationEvent`, konservative V1–V5-Projektion. |
+| `assessments/evidence_graph.py`, `evidence_store.py`, `migrations/001_evidence.sql` | Versionierter Evidenzgraph (`build_graph`/`enrich_graph`), relationaler SQLite-Evidenzspeicher, atomare Job-Claims/Leases, `decision_event`-Spiegel. |
+| `assessments/catalog.py`, `methods.py` | DHBW-Katalogidentität (`4/18/126`: 13 `HUMAN_REQUIRED`, 113 `BLOCKED_APPROVAL`) und `MethodRegistry` (11 `DRAFT`-Profile unter `config/method_profiles/`). |
+| `assessments/ai_review.py`, `rubric_understanding.py`, `quality_gate.py`, `independent_verification.py`, `counter_evidence.py`, `error_taxonomy.py` | Kriteriumsweiser Zweitreview, `AcademicContext`, 10-stufiges Quality Gate, blinde Gegenprüfung, 6-stufige Absenz-Taxonomie, 13 wissenschaftliche Fehlerklassen. |
+| `assessments/scientific_consistency.py`, `adversarial_verification.py`, `report.py` | Wissenschaftliche Claims/Relationen, begrenzte Gegenprüfung, deterministischer Bericht (`human-confirmed-report.v1`). |
+| `agents/adaptive_assessment.py`, `agents/academic_review.py`, `assessments/routine_checks.py` | Semantischer Methoden-Planner, lokales Prüfbündel (Wissenschaft, Formalia/Quellen, Sprache, Retrieval, Zitierstil, `numerical_consistency()`). |
+| `services/document_intelligence.py`, `context_management.py`, `document_store.py`, `hpc_job_service.py` | Text-/Strukturextraktion mit exakten Offsets, `LocalContextIndex`, Offline-PUBLIC-PDF-Katalog, asynchroner HPC-Subprozess-Wrapper. |
+| `llm/gateway.py`, `model_registry.py`, `model_router.py`, `artifacts.py`, `providers/` | Policy-Gateway, deterministischer Router, Manifest-Prüfung, Adapter (`DemoProvider`, `OllamaProvider`, `VLLMProvider`, `MagnitudeProvider`). |
+| `security/`, `validation/`, `research/`, `knowledge/`, `evaluation/` | ACL/IFC/Egress/Injection/PDF-Konsistenz, lokales NLI & `numeric_checks`, Offline-Quellen/DOI/ISBN, institutionelle Kandidaten & `reference_library.py`, isoliertes A–E-Evaluationslabor. |
+
+### 1.4 Kern-Datenverträge (`assessments/contracts.py`)
+
+- **7-Stufen-Antwortvertrag (`QuestionResult` / `Answer`):** `FULFILLED`, `PARTIAL`, `NOT_FULFILLED`, `CONTRADICTORY`, `UNCLEAR`, `NOT_APPLICABLE`, `NOT_VERIFIABLE`; kombiniert mit Dimension (`EXISTENCE | QUALITY | CONSISTENCY`), Anwendbarkeit (`APPLICABLE | NOT_APPLICABLE | UNCERTAIN`) und Extraktionsqualität (`SUFFICIENT | INCOMPLETE | UNREADABLE`).
+  - *Erzwungene Invarianten:* Unzureichende Extraktion erlaubt nur `NOT_VERIFIABLE`, `NOT_APPLICABLE` oder `UNCLEAR`. `NOT_FULFILLED` verlangt `search_scope`, `absence_reason` und `rule_version` bei `extraction_quality == SUFFICIENT`. `FULFILLED`/`PARTIAL` verlangen `evidence_ids`; `CONTRADICTORY` verlangt `evidence_ids` **und** `counter_evidence_ids`. Legacy-Ja/Nein-Antworten werden konservativ zu `UNCLEAR` migriert und speisen nie still die alte binäre Aggregation.
+- **`UnifiedFinding` (`unified-finding.v1`):** Trennt strikt **Relevanz** (`LOW | MEDIUM | HIGH`), **Belegsicherheit** (`LOW | MEDIUM | HIGH` mit `certainty_reason`, niemals unkalibrierte Prozentwerte), `uncertainties[]`, `verification_status` (`PENDING | SUPPORTED | CHALLENGED | UNRESOLVED | INVALID | NOT_VERIFIABLE`), `evidence_ids`, `counter_evidence_ids`, typisierte `related_findings` (`DUPLICATES | CONTRADICTS | REFINES | SUPPORTS`), `provenance[]` und das 9-Feld-`VersionManifest` (`document`, `catalog`, `graph`, `extractor`, `model`, `prompt`, `rules`, `method_profiles`, `reference_library`).
+- **Orthogonale Zustandsmaschinen:** Menschlicher Fortschritt (`DRAFT | FROZEN`), KI-Ausführung (`NOT_REQUESTED | QUEUED | RUNNING | COMPLETED_EMBARGOED | PARTIAL_EMBARGOED | FAILED`), Freigabe (`LOCKED | UNLOCKED`), Job-Zustand (`QUEUED | RUNNING | SUCCEEDED | FAILED | SKIPPED | NOT_APPLICABLE`) und Befund-Verifikation werden sauber getrennt verwaltet, während öffentliche Kompatibilitätslabels stabil bleiben.
+
+---
+
+## 2. Human-First State Machine & Serverseitiges Embargo
+
+### 2.1 Bestätigte Anlage, Erstbewertung & `MANUAL_ONLY`
+
+- **Bestätigte Bindung (`profile_confirmed: true`):** Bei `POST /api/v1/assessments` bindet der Server Dokumenttext/-metadaten, Katalog/Profil, institutionellen Regelstand, `AcademicContext` und Modus (`AI_ASSISTED` oder `MANUAL_ONLY`) in einem unveränderlichen Bindungs-Hash. Beispiel- oder Experimentprofile erhalten dadurch keine Hochschulverbindlichkeit. Jede Änderung am Original oder Profil erfordert einen neuen Fall; bestehende Freigaben werden nie übertragen.
+- **Strikte Branch-Isolation:** Die unabhängige KI erhält ausschließlich Kopien von Dokument, Katalog, freigegebenem Kriterienkontext, lokalen Prüfdaten und Budgets. Menschliche Entwürfe, Importvorschauen, Erstbewertungen, Notenannahmen und Schlussentscheidungen gelangen **niemals** in den KI-Kontext. Beide Zweige können parallel laufen.
+- **Menschliche Erstbewertung & Freeze (`HUMAN_INITIAL_REVIEW`):**
+  - Pflichtkriterien müssen vollständig, mit eindeutigen IDs sowie nicht-leeren `observations` und `rationale` vorliegen (Whitespace-only wird abgewiesen). Optionale Kriterien dürfen fehlen; begründetes `NOT_ASSESSABLE` ist zulässig. Es gibt keine Quoten für Stärken/Schwächen/Rückfragen.
+  - **Lokale Importvorschau (`JSON`/`YAML`/`PDF`/`DOCX`):** `POST /human-review/import-preview` extrahiert ausschließlich lokal Originaltext, Feldzuordnung, unbekannte Felder und fehlende Kriterien — **null KI-Vervollständigung**. Eine bestätigte Vorschau ersetzt nicht die vollständige Einreichung und ist per `DELETE` verwerfbar.
+  - Der eingefrorene `HUMAN_INITIAL_REVIEW` ist unveränderlich. Spätere Korrekturen erfolgen ausschließlich über versionierte Einträge im Decision Ledger, Feedback oder Notizen.
+- **`MANUAL_ONLY`-Pfad:** Startet **0 KI-Jobs** und **0 Modellaufrufe**, erzeugt keinen KI-Evidenzgraphen und benötigt kein Embargo-Freigabetor. Nach dem menschlichen Freeze folgen direkt `GET/POST /decisions` (`KEEP_HUMAN`), `GET /draft` und `POST /finalize`. Die nachträgliche Bestätigung `POST /manual-review` im assistierten Modus ist ein separater Schritt nach Freigabe (Umgehung des gesperrten Diskussions-LLM) und **kein** Embargo-Bypass.
+- **Fehler-, Abbruch- und Neustartsemantik:** Pflichtausfälle, Timeouts oder Abbrüche versetzen den Fall in einen gesperrten Endzustand (ein neuer Fall ist erforderlich). Alle Freigabe- und Revisionsschritte laufen synchron ohne `yield` in einem Backendprozess. Ein Neustart verwirft alle flüchtigen Fälle und Zuweisungen; alte IDs oder UI-Flags geben nichts frei.
+
+### 2.2 Serverseitiges Embargo (`AssessmentWorkflow.released()`)
+
+`AssessmentWorkflow.released()` ist das **alleinige Offenlegungstor** für sämtliche generierten Inhalte (Vergleich, wissenschaftliche Evidenz, Provenienz, Belegkarten, akademische Prüfungen, Feedback, Notizen, Entwurf, Finalisierung und assistierter Ledger). Das bloße Setzen von `ai_released` genügt nicht. Bei jedem Zugriff prüft `released()` erneut:
+
+1. Objektautorisierung (ACL),
+2. unveränderte Dokument-, Katalog- und `AcademicContext`-Bindung,
+3. Integrität beider unabhängiger Snapshots (menschlich & KI),
+4. Vollständigkeit der menschlichen Erstbewertung,
+5. vollständige KI-Pflichtabdeckung ohne Fehler-/Abbruchzustand (Teilfreigabe `PARTIAL` ist **explizit deaktiviert**),
+6. Modus `AI_ASSISTED` und ausdrückliche menschliche Freigabe (`POST /release {confirmed: true}`),
+7. Live-Integrität der Ledger-Hashkette sowie der versiegelten Graph- und Wissenschaftsprojektion.
+
+Auch `status()` validiert eine behauptete Freigabe vor jeder Analyseprojektion. Fremde oder nicht existierende Fall-IDs liefern einheitlich **HTTP 404** (kein Informationsleck über Existenz).
+
+| Oberfläche / Endpunkt | Verhalten vor Freigabe (Embargo aktiv) |
+|---|---|
+| `GET /assessments`, `GET /assessments/{id}` | Ausschließlich neutraler Ausführungszustand & Katalogmetadaten; **keine** Modelltexte, Fehlerdetails, Befundanzahlen, Graphzahlen, Relevanzsignale, Noten oder dynamischen Pläne. |
+| `GET /document`, `GET /original-pdf` | Nur autorisiertes Quelldokument; keinerlei generierte Annotationen. |
+| `GET/POST /human-review`, `/import-preview` | Nur eigene menschliche Eingaben; niemals KI-Inhalte. |
+| `GET /comparison`, `/scientific-evidence`, `/provenance`, `/findings/{id}/evidence` | **HTTP 409** (bei Integritätsbruch ebenfalls blockiert). |
+| `GET/POST /academic-checks`, `/academic-decisions`, `/discussion`, `/finding-feedback`, `/reviewer-notes`, `/review-methods`, `/reviewer-time` | **HTTP 409** (Dokument-Sicherheit `/document-security` erst nach menschlichem Freeze prüfbar). |
+| `GET /draft`, `POST /finalize`, `GET /decision-ledger` (assistiert) | **HTTP 409** (`MANUAL_ONLY` erlaubt menschlichen Ledger/Entwurf direkt nach Freeze). |
+| `POST /api/v1/chat` | Gesperrt auf feste Konnektivitäts-Fixture (`{"prompt": "Test"}`); beliebiger Falltext abgewiesen. |
+| `/api/v1/runs*`, `/api/v1/agents*` | Strikt isolierte synthetische Legacy-Diagnose (`synthetic-demo`), im `local_pilot`-Modus gesperrt; Assessment-KI-Agenten werden dort **nicht** registriert. |
+| SSE / WebSocket / Export-Endpunkte | Nicht implementiert. |
+
+Jede erfolgreiche und fehlgeschlagene HTTP-Antwort setzt verbindlich `Cache-Control: no-store, max-age=0`, `Pragma: no-cache`, `X-Content-Type-Options: nosniff` und `Referrer-Policy: no-referrer`. Rohe Ausnahme- oder Eingabetexte werden sanitisiert unterdrückt.
+
+---
+
+## 3. Human Decision Ledger & Provenienz
+
+### 3.1 Append-Only Human Decision Ledger
+
+- **Struktur & SQLite-Spiegel:** Der hash-verkettete Ledger im `AssessmentRecord` ist maßgeblich. Jeder Append schreibt transaktional einen `decision_event` in den fallgebundenen In-Memory-`EvidenceStore` (mit erwarteter Vorgänger-Revision/-Hash, Akteur, Zeitstempel und Entscheidungsinhalt). `UPDATE` wird durch den SQLite-Trigger `immutable_decision` abgewiesen; jeder nachfolgende Lesezugriff validiert die Kette live. Der Ledger teilt ACL, TTL und Löschzyklus des Falls und ist niemals Anwendungslog, Telemetrie- oder Trainingsdatensatz.
+- **8 dokumentierte Herkünfte (`origin`):** `HUMAN_INITIAL_REVIEW`, `AI_INDEPENDENT_REVIEW`, `HUMAN_FINAL_REVIEW`, `DISCUSSION`, `HUMAN_FINDING_FEEDBACK`, `HUMAN_REVIEWER_NOTE`, `HUMAN_ACADEMIC_DECISION`, `FINAL_HUMAN_APPROVAL`.
+- **7 Auflösungslabels (`resolution`):** `KEEP_HUMAN`, `ADOPT_AI`, `MERGE`, `CORRECT_AI`, `REJECT_AI`, `FURTHER_REVIEW`, `LEAVE_OPEN`.
+- **Optimistische Nebenläufigkeit:** `POST /decisions` und `POST /reviewer-notes` verlangen `expected_revision` (Default `0` bei Erstanlage, sonst zuletzt gelesene Revision). Abweichungen scheitern mit **HTTP 409 (`REVIEW_REVISION_CONFLICT`)** ohne jeden Verlaufseintrag. Neue Entscheidungen zu einem Kriterium hängen eine neue Revision an und ersetzen die Anzeige, niemals die Historie.
+- **Explizite Übernahme & Deterministischer Bericht (IST):**
+  - `include_ai_finding` hat keine Vorauswahl. Befunde mit offenem Ablehnungs- oder `INSUFFICIENT_EVIDENCE`-Feedback bzw. `BLOCKED`-Quality-Gate dürfen nicht übernommen werden (`FINDING_QUALITY_GATE_BLOCKED`).
+  - Begründeter Dissens darf offenbleiben; auch bei **100 % Ablehnung aller KI-Vorschläge** bleibt die saubere Finalisierung möglich.
+  - Jede inhaltliche Kriterienentscheidung verlangt eine Begründung und bindet ausgewählte Befund-IDs/Version 1 sowie den versiegelten Wissenschafts-Snapshot.
+  - `GET /draft` erzeugt im IST einen **100 % deterministischen** Entwurf (`human-confirmed-report.v1`) ohne LLM-Aufruf (im Zielbild Gesamtkonzept v1.3 folgt nach dem Ledger ein optionaler KI-Fließtext-Entwurf mit Befund-ID je Satz und Gate-1-Nachprüfung; siehe [Gesamtkonzept](gesamtkonzept.md)).
+- **Identitäts- und Nachweisgrenze:** Entwicklungs-Akteure tragen ausdrücklich `identity_verified: false` (`synthetic-demo` ist **kein** Hochschul-SSO). Die Hashkette erkennt lokale In-Memory-Mutationen, ersetzt aber weder kryptografisch signierte Authentizität noch ein revisionssicheres Langzeitarchiv.
+
+### 3.2 Provenienz (`GET /api/v1/assessments/{id}/provenance`)
+
+- **Zugriff & Klassifikation:** Unterliegt demselben ACL- und `released()`-Gate wie `/comparison`. Neue Provenienzdatensätze erben stets die höchste beteiligte Schutzklasse.
+- **Erfasste Bindungen:**
+  - *Bei Fallanlage:* Dokument-ID und Seitenhash als Dokumentversion, Katalog-ID/-Version/-Status/-Hash, DHBW-Richtlinienstand samt Herkunft, eingefrorener `AcademicContext` mit Hash/Freigabe, App-/Workflow-/Agenten-/Limit-Versionen.
+  - *Je Befund:* `VersionManifest` (fehlende historische Felder: `legacy:unknown`), Modell-ID/-Digest, belegte Quantisierung (bei Mock/unfreigegebenen Artefakten `null`), Promptversion, Parameter, Routing-Entscheidung, Kontextauswahl-Trace, Ressourcen, Verifikationsstatus/-runden sowie adaptive Planungsdaten (`adaptive_planning`).
+  - *Lokale Metadatenprüfungen:* Nur tatsächlich ausgeführte Prüfungen mit Provider, Snapshot-Digest, Prüfzeit und Prüfumfang; nicht ausgeführte Recherche wird niemals als verwendet gemeldet.
+- **Operator-Git-SHA (`THESISHOUNDS_GIT_SHA`):** Nur vollständige 40- oder 64-stellige Hexwerte werden übernommen und als operatorgemeldet markiert. Ohne Nachweis bleibt das Feld `null`/`UNKNOWN`; für einen geänderten Arbeitsbaum wird niemals ein Commit-Hash erfunden.
+- **Grenzen der Reproduzierbarkeit:** Konfigurationsnachvollziehbarkeit bedeutet **keine bitgenaue Reproduzierbarkeit** — selbst bei `temperature=0` können Hardware, Kernels, Quantisierung, Scheduler und Modellserver Ergebnisse verändern. Ein Modellmanifest-Digest beweist außerdem nicht die Integrität eines kompromittierten Inferenzservers.
+
+---
+
+## 4. Kontextmanagement, Rubric Understanding & Erwartungsverträge
+
+### 4.1 Lokales Kontextmanagement (`services/context_management.py`)
+
+`LocalContextIndex` integriert sich direkt in `AISecondReviewer` und den Challenge-Pfad (keine zweite RAG-Plattform, keine Persistenz, keine Telemetrie):
+
+- **Chunking & Hybrides Ranking:** Heuristisches Satz-/Absatz-/Kapitel-Chunking bewahrt Originalspannen, Seiten, Kapitel, Zuverlässigkeit, Analyse-/Dokument-ID und Schutzklasse. Das Ranking kombiniert:
+  1. threadgeschützte, pro Dokument wiederverwendete In-Memory-**SQLite-FTS5 (BM25)**-Suche,
+  2. lokale **128-dimensionale Feature-Hash-Embeddings** (Cosinus-Ähnlichkeit; ausdrücklich **keine** vortrainierten neuronalen Embeddings),
+  3. ein kleines **DE/EN-Begriffslexikon**,
+  4. deterministisches **Kapiteldiversitäts-RRF-Reranking** (Reciprocal Rank Fusion).
+  - *Optionaler lokaler Encoderpfad (Qwen3/E5/BGE-M3):* Als RRF-Vergleichspfad vorbereitet, aber ohne Artefakt-, Lizenz-, Privacy- und Laufzeitfreigabe explizit blockiert.
+- **Scope & harte Größen-/Fenstergrenzen:**
+  - Genau ein Index pro Analyse und Dokument; fremder Scope wird abgewiesen; serverseitige `allowed_pages` gelten auch für erweiterte Suchen; menschliche Erstbewertungen fließen niemals in Suchanfragen ein.
+  - Dokumente über **2 MB** oder mehr als **4096 Chunks** werden kontrolliert abgewiesen.
+  - `max_context_bytes` (Default `12.000`) begrenzt die Auswahl; zusätzlich wird der tatsächlich serialisierte Prompt (kompaktes JSON ohne optionale Trennzeichen-Leerzeichen, inkl. JSON-Schema, UTF-8, Rollen, Gateway-Reserve und `max_output_tokens`) konservativ gegen das registrierte Modellfenster geprüft. Niedriger priorisierte Chunks werden verworfen; passt schon der feste Prompt nicht, schlägt die Teilaufgabe geschlossen fehl.
+- **Trace-Gründe & Enthaltungspflicht:** Der kompakte Trace (ohne zusätzliche Dokumentinhalte) unterscheidet `NO_RETRIEVAL_HITS`, `CONTEXT_BYTE_LIMIT` und `MODEL_CONTEXT_LIMIT` sowie gefundene, entfernte und ausgewählte Chunks.
+  - Fehlende Treffer ergeben `UNCLEAR`, bekannte Extraktionslücken `NOT_VERIFIABLE` — fehlende Treffer beweisen niemals Abwesenheit (`ABSENCE`-Kandidaten lösen eine erweiterte lokale Suche aus und bleiben menschlich zu klären).
+  - Leerer Kontext führt zu `NOT_ASSESSABLE` bei Pflichtkriterien (ohne semantischen Modellaufruf) bzw. `NOT_EXECUTED_NO_CONTEXT` bei Spezialisten (zählt niemals als `COMPLETED`).
+  - Ein Originalzitat außerhalb des tatsächlich übergebenen Modellkontexts gilt als unzureichend belegt, selbst wenn es im Dokument vorkommt.
+- **Erstseiten-Identitätsmaskierung:** Identitätsheader auf der ersten Seite können lokal längenerhaltend maskiert werden, während bewertungsrelevante Fach-/Methodenangaben im Text erhalten bleiben. Dies ist ausdrücklich **keine** allgemeine Anonymisierung oder De-Identifizierung; Originalzitate werden weiterhin gegen das lokale Original geprüft.
+
+### 4.2 Rubric Understanding & Versionierte Erwartungsverträge (`assessments/rubric_understanding.py`)
+
+- **Arbeitsunabhängige Vorbereitung:** Akzeptiert ausschließlich Katalog + bestätigten `(program, cohort, work_type)`-Scope — keinerlei Dokument-, Human-Review-, Modell- oder Netzwerkzugriff. Es entstehen keine neuen amtlichen Kriterien.
+- **`CATALOG_RESTATEMENT_ONLY` vs. freigegebener `AcademicContext`:**
+  - Die verlustfreie Grundwiedergabe (`CATALOG_RESTATEMENT_ONLY`) ist für bestehende `EXAMPLE`/`EXPERIMENT`-Kataloge zulässig (`official_source` bezeichnet bei diesen ausdrücklich **keine** amtliche DHBW-Quelle; Niveau bleibt unbekannt, zusätzliche Anker/Regeln leer).
+  - Für `APPROVED`-Kataloge ist ein explizit freigegebener `AcademicContext` zwingend erforderlich.
+  - `AcademicContextRegistry.approve` verlangt die serverseitige Berechtigung **`approve_rubric`**. Das Demo-Konto `synthetic-demo` besitzt sie nicht und erhält **HTTP 403 (`RUBRIC_APPROVAL_NOT_AUTHORIZED`)**; Client-Felder oder Rollennamen können das Recht nicht erteilen.
+- **Erwartungsstruktur & 7 Aspekte:** Jeder Eintrag bindet ein bestehendes Kriterium über genau einen der 7 Aspekte (*Eigenständigkeit, methodische Tiefe, Literaturarbeit, Nachvollziehbarkeit, Argumentation, Evaluation, Formalia*) sowie die Einordnung **`CONFIRMED_CRITERION`** (muss die referenzierte Kriteriumsquelle tragen) oder unverbindliche **`METHODOLOGICAL_RECOMMENDATION`**. PA1-Niveaus werden nie nach PA2/BA kopiert, fremde Jahrgänge nie als Fallback genutzt, und für Wirtschaftsinformatik entsteht ohne Originalkatalog kein amtlicher Maßstab.
+- **Ablage, Integrität & Anker-Schutz:**
+  - Ausschließlich `PUBLIC`-Konfigurationen unter `config/institutions/dhbw/mosbach/academic_context/` als inhaltsadressierte, exklusiv neu angelegte Dateien `context-<sha256>.json` + `approval-<sha256>.json` (hartes Größenlimit **200.000 Bytes** vor dem Schreiben).
+  - **Kein implizites „latest“:** Zwei freigegebene Versionen im selben Scope blockieren die Auflösung und verlangen Operator-Reconciliation. Ein Profilhashwechsel entwertet bestehende Kontexte.
+  - Vollvalidierung erfolgt einmal pro Reviewlauf (kein request-übergreifender Autorisierungscache); `model_copy`-Mutationen werden an den Grenzen erneut validiert.
+  - `evaluation_anchors` dürfen ausschließlich IDs desselben Kriteriums referenzieren und werden in der menschlichen Vorabansicht (`GET /academic-context`) sowie unter ankerfreien Bedingungen vollständig entfernt.
+  - **Aktueller Stand:** Ausgeliefert sind Schema, Vorbereitung und Freigabeschnittstelle; es existieren **keine fachlich bestätigten DHBW-Erwartungsdokumente** (`BLOCKED_BY_EXTERNAL_REQUIREMENTS`).
+
+### 4.3 Fünf Versionierte Vertragsbausteine (A–E)
+
+| Baustein / Vertragsversion | Zweck & zulässiger Input | Ausgabe & Grenzen |
+|---|---|---|
+| **A** `catalog-restatement.v1`, `academic-context.v1` | Kriterienverständnis ausschließlich aus Katalog, Quellen und bestätigtem Scope (deterministisch bzw. durch `approve_rubric` ergänzt). | `CriterionUnderstanding`; kein Dokumentzugriff, keine Bewertung. |
+| **B** `criterion-review.v4` | Bestehender Systemprompt + je Kriterium freigegebene Interpretation/Erwartung + begrenzte `untrusted` Originalpassagen. | `AIObservation` (Deutsch, JSON-Schema, belegbezogene Enthaltung); keine Note, keine Gewichtsänderung, keine Tools. |
+| **C** `scientific-flow.v2` *(Prozessvertrag, 0 extra LLM-Calls)* | Vorhandene wissenschaftliche Claims/Relationen (`Problemstellung`, `Durchführung` etc.) + Originalspannen/Struktur. | Kandidatengraph mit exakten Fundstellen; kein Abwesenheitsschluss aus Retrieval, keine bewiesene Wahrheit. |
+| **D** `perspective-comparison.v1` *(Prozessvertrag)* | Unabhängige, freigegebene menschliche und KI-Snapshots nach `released()`. | Deterministischer Vergleich; Diskussion separat privacy-gegatet. |
+| **E** `human-confirmed-report.v1` *(Prozessvertrag)* | Menschliche Kriterienentscheidungen + explizit ausgewählte Befunde. | Deterministisches `build_report` und menschliche Finalisierung; im IST keine LLM-Kritik oder Notenänderung. |
+
+---
+
+## 5. Wissenschaftliche Konsistenz, Quality Gate & Adaptive Planung
+
+### 5.1 Wissenschaftliche Claims, Numerik & Lokale Prüfpfade
+
+- **Claims & Beziehungen (`assessments/scientific_consistency.py`):** `AIObservation.scientific_claims` unterscheidet 7 Claim-Kategorien (*Tatsachenbehauptung, Hypothese, eigenes Ergebnis, Schlussfolgerung, methodische Annahme, Verallgemeinerung, literaturbasierte Aussage*; max. **6 Kandidaten pro Kriterium**). Geerdete Beziehungen (`ALIGNED`, `POSSIBLE_CONTRADICTION`, `UNANSWERED`, `UNSUPPORTED_CONCLUSION`) verlangen unterschiedliche echte Spans und Aspekte — ein `GROUNDED_PROPOSAL` ist kein bestätigter Mangel.
+- **Evidenzqualität vs. Verifikation:** Die 5 bestehenden Befund-Evidenzstufen (`DIRECT_EVIDENCE`/`MULTIPLE_EVIDENCE`, `INFERRED`, `CONTRADICTORY`, `INSUFFICIENT`, `NOT_ASSESSABLE`) bleiben strikt vom mechanischen `evidence_status` und vom wissenschaftlichen `verification_status` getrennt.
+- **Numerische Konsistenz (`assessments/routine_checks.py::numerical_consistency`, `validation/numeric_checks.py`):**
+  - Verwendet `Decimal`-Arithmetik auf extrahiertem Originaltext (Prozentangaben `k von n ... p %` mit Rundungstoleranz sowie widersprüchliche Kennzahlen zu demselben Begriff).
+  - **Kontext-Guardrail:** Kennzahlvergleiche erfordern übereinstimmende **Experiment-, Modell-, Datensatz- und Split-Angaben**; unterschiedliche Seeds, Runs, Folds oder Aggregationsarten verhindern voreilige Konfliktmeldungen.
+  - Mehrdeutige Werte, Tabellen, Intervalle und unlesbare Abbildungen bleiben ungeprüfte Kandidaten (keine Einheiten-/SymPy-/Chart-Pixel-Prüfung).
+- **Weitere lokale Prüfbausteine (IST-Grenzen):**
+  - `knowledge/method_rules.py`: 6 Startregeln, alle `PENDING_EXPERT_CONFIRMATION` und `binding_for_dhbw=False` (`rules_for` liefert standardmäßig 0 aktive Regeln; keine pauschale Mindeststichprobe).
+  - `research/claim_support.py`: 7 Aspekte (*Existenz, bibliografische Angaben, Version, Rückruf/Korrektur, Inhalt verfügbar, Claim-Stütze, Kontext*; ohne Volltext `limited_verification=True`); noch nicht in `research/citations.py` eingehängt (dort bleibt `semantic_support = MANUAL_REVIEW_REQUIRED`).
+  - `security/pdf_consistency.py`: `unicode_anomalies` (gemischte Schriften, Bidi-Steuerzeichen, Tag-Zeichen) ist in `inspect_document` aktiv; `compare_text_layers` meldet mangels OCR-Engine `OCR_NOT_AVAILABLE`.
+  - Optionale Dienste (**GROBID**, **LanguageTool**, **citeproc**, gelernte Embeddings) benötigen gesonderte Freigaben; fehlende Dienste werden niemals als bestandene Fachprüfung ausgewiesen.
+
+### 5.2 10-Stufen Quality Gate, V1–V5 & Abgleich zum Gesamtkonzept v1.3 (3 Gates)
+
+`assessments/quality_gate.py` läuft nach `update_evidence` für jeden Haupt- und Zusatzbefund (`scientific_truth_verified` ist immer `False`; Gesamtstatus: `BLOCKED`, `HUMAN_ATTENTION` oder `TECHNICAL_CHECKS_PASSED` — es existiert kein Status „freigegeben“; `decide` verweigert `BLOCKED`/fehlende Gate-Befunde mit `FINDING_QUALITY_GATE_BLOCKED`):
+
+| Schritt | Prüfung im `quality_gate.py` (IST) | Charakter | Mapping zu Gesamtkonzept v1.3 (3 Gates SOLL) |
+|---:|---|---|---|
+| **1–3** | Kriterium im Profil (1), Dokumenthash (2), neu berechnetes Originalzitat (3) | Deterministisch, **blockierend** (`BLOCKED`) | **Gate 1 (Hard Gate · Python)** + `verification.py` **V1** *(SOLL ergänzt deterministische `relevance_rules`-Tabelle & Re-Check neuer Zitate aus Gate 3 / Fließtext)* |
+| **4** | Semantische Stütze via lokalem NLI (`validation/nli.py`) | Zusatz-Evidenz (`NOT_RUN` ohne Artefakt; 4 deterministische Flags aktiv) | **Gate 2a (Skeptiker · Semantik `quote_supports_claim`)** + **V2** |
+| **5** | Gegenbeleg-Suche (`counter_evidence.py`, eigene Fundstelle ausgeschlossen, `CANDIDATE_UNVERIFIED`) | Hinweis (`SearchScope`) | **Gate 2b (Skeptiker · Gegenbeleg)** + **V3** |
+| **6–7** | Fachliche Schlussfolgerung (6: nur strukturelle/numerische Hinweise) & methodische Einordnung (7: immer Mensch) | Hinweis / Mensch | Übergang **Gate 1 / Gate 2** (unbestätigte Methodik bleibt offen) |
+| **8** | Sicherheitskontext (Scan-Report-Status, Auffälligkeiten auf zitierter Seite) | Hinweis | **Schutzschicht (G10)** / Prüfprotokoll |
+| **9** | Unabhängige Gegenprüfung (Blind Review + begrenzte adversariale Prüfung) | Hinweis (Konsens ≠ Wahrheit) | **Gate 2a/2b (anderer Hersteller)** + **V2/V3** *(SOLL-Routing: alle `HIGH`, alle Stärken, alle S1-Kernfragen-`nein`)* |
+| **10** | Kennzeichnung `human_review_status = PENDING` | Immer | **Gate 3 (Synthese)** / Cockpit *(IST `verification.py`: **V4** exakte Dublettengruppen mit Provenienz + Konfliktkandidaten; **V5** rein extraktive Synthese; 3-Perspektiven-Panel im IST deaktiviert)* |
+
+- **6-stufige Absenz-Taxonomie (`assessments/counter_evidence.py::classify_absence`):** `PRESENT_VERIFIED`, `NOT_FOUND_IN_SEARCHED_SECTIONS`, `NOT_FOUND_IN_FULL_RELIABLE_EXTRACTION`, `NOT_VERIFIABLE_EXTRACTION_LIMITED`, `NOT_VERIFIABLE_DATA_MISSING`, `SCIENTIFICALLY_CONTRADICTED`. Nur der letzte Status erlaubt eine Fehlerformulierung; gerankte Suche liefert für Abwesenheitsbehauptungen höchstens `NOT_FOUND_IN_SEARCHED_SECTIONS`.
+- **Blinde unabhängige Zweitprüfung (`assessments/independent_verification.py`):** Läuft in `ai_review` vor `verify_finding` für verifizierte Hauptbefunde. Der zweite Reviewer (anderer Hersteller, sofern verfügbar) erhält **ausschließlich** das Kriterium und kriteriumsbasiert gesuchte Passagen — niemals Befund, Begründung oder Urteil des ersten Modells. Deterministischer Abgleich: `SAME_JUDGMENT`, `DIFFERENT_JUDGMENT`, `UNDETERMINED`, `UNAVAILABLE`. Abweichung, ungültiges Zitat oder Injection-Indikator setzen `conflict` und `BLIND_REVIEW_NOT_CONFIRMED`.
+- **Lokales NLI & 4 deterministische Sanity-Flags (`validation/nli.py`):** Premise = Originaltext, Hypothese = KI-Behauptung (`ENTAILMENT | NEUTRAL | CONTRADICTION`). Überlappende Fenster; passt ein Fenster nicht ins Modellfenster, erfolgt **`INPUT_TOO_LONG`** statt stiller Kürzung. Unabhängig vom (derzeit nicht installierten) NLI-Modell (`nli_backend = None` → `NOT_RUN`) prüfen 4 deterministische Flags: (1) Zahl fehlt in Premise (DE/EN-Notation), (2) Negations-Asymmetrie, (3) verlorene Einschränkung (`nur`/`wenn`/`falls`), (4) Jahreszahl fehlt in Premise. `LocalTransformersModel` lädt nur lokal (`local_files_only`, kein `trust_remote_code`) nach vollständiger Hash-Prüfung.
+- **6-Schicht-Prompt-Injection-Abwehr (Detection L1–L5 vs. Prevention L6):**
+  - *Detection (L1–L5):* **L1** PDF-Preflight (`pdf_security`), **L2** Extraktion & Unicode/Bidi (`inspect_document`: `NOT_SCANNED`, `PARTIALLY_SCANNED`, `POLICY_VIOLATION_BLOCKED`), **L3** Fensterbasierter `SecurityClassifier`/`RuleClassifier` (`scan_pages` mit überlappenden Fenstern, `ScanCoverage` mit `truncated=False` und `skipped`, kein stilles Verwerfen; kein ML-Classifier-Artefakt installiert), **L4** Akademische Kontext-Abstufung (senkt nur Dringlichkeit auf `SUSPICIOUS` vs. `MANUAL_REVIEW_REQUIRED`, erweitert niemals Rechte), **L5** Agenten-Ausgabegrenze (`security/agent_trust.py`: Gegenprüfer-Ausgaben mit Indikatoren setzen `AGENT_OUTPUT_INJECTION_INDICATOR`, `PROMPT_INJECTION_INFLUENCE`, Konflikt und hohe Unsicherheit).
+  - *Server-Side Prevention (L6 — maßgebliche Sicherheitsgrenze):* Privacy Policy Engine, Tool-Firewall, Egress-Policy, Information Flow Control (IFC) und Human-First-Embargo. Keine Sicherheitsgarantie hängt von einem Classifier ab (Details: [Sicherheit & Datenschutz](sicherheit_und_datenschutz.md)).
+- **13 wissenschaftliche Fehlerklassen (`assessments/error_taxonomy.py`):** `FALSE_CLAIM`, `FABRICATED_EVIDENCE`, `MISINTERPRETED_EVIDENCE`, `MISSING_CONTEXT`, `UNSUPPORTED_CRITICISM`, `WRONG_METHODOLOGY`, `WRONG_RUBRIC`, `NUMERICAL_ERROR`, `SOURCE_MISINTERPRETATION`, `OVERGENERALIZATION`, `DUPLICATE_FINDING`, `AGENT_ERROR_PROPAGATION`, `PROMPT_INJECTION_INFLUENCE`. Deterministische `error_candidates` sind reine Vorschläge; menschliche Zuweisungen (`FindingFeedback.error_class`) dienen ausschließlich lokaler Evaluation — kein automatisches Training, keine Routing-Änderung.
+
+### 5.3 Gehärtete Semantische Prüfplanung & Methodenprofile
+
+`agents/adaptive_assessment.py::plan_specialists` ergänzt `AISecondReviewer.review` für Architektur D/E erst **nach** vollständiger Prüfung aller Pflichtkriterien (kein zweiter Orchestrator):
+
+- **7 Methodenzustände (`assessments/methods.py`):** `MENTIONED | PLANNED | APPLIED | PARTIAL | COMBINED | IMPLICIT | UNCLEAR`. Automatische Zusatzagenten dürfen ausschließlich auf nachweisbar `APPLIED`-Verfahren mit exakter Originalspanne referenzieren (`APPLIED` bleibt eine Modellbehauptung und muss menschlich bewertet werden).
+- **Drei-Wege-Drift bei Methodenprofilen (IST vs. UI vs. SOLL):**
+  - **Repository-IST (`config/method_profiles/`):** **11 versionierte `DRAFT`-YAML-Dateien** (`machine_learning`, `expert_interviews` [Pilotentwürfe], `case_study`, `content_analysis`, `design_science`, `experiment`, `mixed_methods`, `quantitative_survey`, `software_prototype`, `systematic_review`, `utility_analysis`). Alle 11 sind deaktiviert; `MethodRegistry.checks` verlangt Fachfreigabe, bestätigte Verwendung und Belege (gemeinsame Checks werden unter Erhalt aller Profilprovenienzen dedupliziert).
+  - **Frontend-IST (`frontend/assessment_review.py`):** Hardcodiert **9** Methodenfamilien im Formular zur Methodenbestätigung (muss auf die konfigurationsgetriebene Profilliste umgestellt werden).
+  - **Zielbild Gesamtkonzept v1.3 (SOLL):** **13 versionierte Profile** (5 DS/Tech + 8 WI/Empirie), die in den `Methoden-Advocatus-Diaboli` speisen (noch nicht implementiert).
+- **Serverseitige Kontrollen für `SemanticPlan` / `SpecialistProposal`:**
+  - Ein Modell darf weder Modell-ID, Supervisor, Python-Code, Tool-Schema, Netzziel noch Delegationsrechte angeben (unbekannte Felder werden abgewiesen).
+  - Der Server leitet daraus eine reguläre `AgentSpec` ab (Sicherheitsrolle `specialist`, ausschließlich Tool `document.read`, Kategorie aus dem Katalog, geroutetes Modell, Parent-Scope, kein Delegationsrecht) und prüft sie erneut in Factory und Registry.
+  - Quellenreferenzen müssen im tatsächlich übergebenen Kontext liegen und ein eindeutiges Originalzitat treffen; Seite/Offsets werden serverseitig berechnet (keine erfundenen Modell-Offsets).
+  - Planung, Zusatzprüfungen, Retries und Gegenprüfungen teilen dasselbe `CallBudget` (kein Budgetreset); Duplikate über identische `(criterion, method, task)`-Paare werden abgewiesen; erkannte Prompt-Injections blockieren die Zusatzplanung vollständig.
+- **Konfiguration & Betriebszustände (`config/execution.yaml`):** Standard sind `adaptive_planning_mode: semantic` (Alternativen: `off`, `regex_baseline`), `adaptive_planning_fallback: none` und `max_planned_specialists: 2`.
+  - Ein expliziter Fallback `adaptive_planning_fallback: regex_baseline` greift **nur bei 503/504** (Nichtverfügbarkeit/Timeout) und wird zwingend als **`EXPLICIT_REGEX_FALLBACK_NOT_SEMANTIC`** markiert (kein verdeckter Ersatz bei abgelehntem Plan, Privacy-/Scope-Fehler oder Budgetende; im Evaluationslabor erfüllt er nicht den semantischen C-Arm; siehe [Evaluation & Forschung](evaluation_und_forschung.md)).
+  - Weitere Zustände: `VALIDATED_PROPOSAL`, `NOT_NEEDED_BY_REVIEW` (bei E ohne zusätzlichen LLM-Call), `NOT_EXECUTED_NO_CONTEXT`, `REJECTED_REQUIRES_HUMAN`, `UNAVAILABLE_REQUIRES_HUMAN`, `NO_CONTEXT_REQUIRES_HUMAN`, `BLOCKED_INJECTION_REQUIRES_HUMAN`, `PLANNING_INCOMPLETE`.
+
+---
+
+## 6. Frontend-Architektur, Cockpit & Vollständige REST-API
+
+### 6.1 Streamlit-Architektur, Module & Polling-Verhalten (IST)
+
+- **Technologiestack:** `streamlit==1.67.0`, `httpx==0.28.1`, `streamlit-pdf==2.1.0` (`frontend/requirements.lock`, Container `python:3.12.16-slim-bookworm`, UID/GID `10001:10001`). Keine Node-/React-Toolchain, keine externen CDNs/Fonts/Tracker, keine Browser-Persistenz (`localStorage`/`IndexedDB`).
+- **12 Navigationsseiten (`frontend/navigation.py`):**
+  - **ARBEITSBEREICH (`WORK_PAGES`, 5):** `Dashboard`, `Neue Begutachtung`, `Meine Begutachtungen`, `Quellenprüfung`, `DHBW-Richtlinien`.
+  - **Technik & Verwaltung (`TECH_PAGES`, 7, im Expander):** `Agent Control Center`, `Model Center`, `Evaluation Lab`, `HPC Batch`, `Security Center`, `Systemstatus`, `Einstellungen`.
+
+| Frontend-Modul (`frontend/`) | Verantwortung |
+|---|---|
+| `app.py` | App-Shell (`layout="wide"`), lädt `/api/v1/security/status`, zeigt Testmodus-Banner, steuert 12 Seiten, bewahrt Sitzungsentwürfe bei Backend-Ausfall. |
+| `navigation.py` | Sidebar-Routing (`WORK_PAGES`/`TECH_PAGES`), Sitzungs-`assessment_id`, Engine-Label-Projektion (`LOCAL_OLLAMA_PILOT`, `LOCAL_VLLM_PILOT`, `LOCAL_MAGNITUDE_PILOT`, sonst Mock). |
+| `pages.py` | `Dashboard`, 5-Schritte-Anlageassistent, Fallliste, `Quellenprüfung`, `DHBW-Richtlinien`, `Model Center`, `Evaluation Lab`, `Security Center`, `Systemstatus` (1-s-Fragment), `Einstellungen` (Layout + explizites Sitzungsleeren). |
+| `assessment_review.py` | Fallkopf/Stepper/Nächster Schritt, KI-Status (5-s-Fragment), Erstbewertung inkl. `academic-context`-Ansicht, `human-review/start`, Importvorschau & JSON-Sitzungsbackup, `MANUAL_ONLY`, Freigabe, 5 Post-Release-Tabs, `reviewer_workspace` (Timer, Notizen, 9 Methodenfamilien), `scientific_evidence`, `document-security`, `draft`, `case_admin`. |
+| `evidence.py` | `document_reader` (Textleser + seitenübergreifende Suche + `extraction_warnings` + `render_original_pdf` via `st.pdf`), `review_explorer` (3 Spalten oder 3 Tabs, Delta-Toggle default AUS, Filter), `finding_card` (Beleg/Gegenbeleg nebeneinander, Quality-Gate/NLI/Blind-Expander), `evidence_card`. |
+| `sources.py` | Lokaler Quelleninspektor (nur freigegebene Fälle): Literaturfilter, DOI/ISBN/Snapshot-SHA-256/Retraction-Abdeckung, Originalspanne auf Klick. |
+| `hpc.py` | Seite `HPC Batch`: prüft `/api/v1/hpc/config`, startet Jobs (`POST /api/v1/hpc/jobs`), zeigt Statuskarten, Log-Tail, Cancel/Delete und `summary.json`/`results.jsonl` (erste 50 Einträge). |
+| `api_client.py`, `egress.py` | Einziger HTTP-Client (`request_backend`, `request_pdf`) über `PinnedBackendTransport`; Host-/Port-/DNS-Pinning, Timeouts, 8-MB-Limit für normale Antworten, bis 30 MB für Original-PDFs, PDF-Magic-Prüfung, feste deutsche Fehlertexte (`DOMAIN_ERROR_MESSAGES`). |
+| `revision_editor.py` | Optimistische Nebenläufigkeit je `(path, scope, target)`: hält gelesene `revision`, erkennt Drift, zeigt Diff-Expander, verlangt expliziten Abgleich ohne Entwurfsverlust oder Auto-Retry. |
+| `retention.py` | `@st.fragment(run_every="30s")` lokaler Countdown aus Backend-`expires_at` (`Europe/Berlin`), Warnung ≤ 5 min und bei Ablauf; verlängert nie die Server-TTL. |
+| `design.py`, `viewmodels.py` | Lokale CSS-Tokens (`#9F2338`, `#202735`, `#F6F7F9`, `#245FCC` 3-px-Fokusring, `prefers-reduced-motion`), neutrale Status-Badges, Screenreader-Stepper-Text; reine Projektionen (`HUMAN_FIELD_LIMITS`: Beobachtung/Begründung 1000 Zeichen, Stärken/Schwächen/Fragen/Referenzen 600 Zeichen; `human_draft_export`; `human_review_gaps`). |
+| `report_export.py` | Eigenständige, HTML-escapte A4-Druckansicht (`draft_html`) des deterministischen Entwurfs (0 JS, 0 externe Assets, `noindex`, `RESTRICTED`-Hinweis, Browser-PDF-Druck). |
+| `control_center.py` | Ausdrücklich als Legacy-A–D-Demo markiert (`Agent Control Center`), 5-s-Aktivfragment, Allowlist-Graphviz-DOT-Renderer, Legacy-Befundreview. |
+
+- **Fragment- & Polling-Verhalten (verifizierter Live-Code):**
+  - *Bedarfsgesteuerte `@st.fragment`s ohne Timer:* `render_document_text`, `render_original_pdf`, `review_explorer` — jeder Rerun fragt FastAPI erneut ab, sodass ACL, Embargo und PDF-Policy nie clientseitig zwischengespeichert werden.
+  - *Aktives 5-s-Fragment:* `assessment_review.py::render_active_status` und `control_center.py::render_active_run_status` (`@st.fragment(run_every="5s")`, GET-only, **nur während aktiver Läufe**).
+  - *30-s-Lokalfragment:* `retention.py::render_retention` (0 HTTP-Requests).
+  - *1-s-Fragment auf `Systemstatus`:* `pages.py::render_system_status` pollt `/health` und `/api/v1/system/resources` per `@st.fragment(run_every="1s")`, solange die Seite geöffnet ist.
+  - *Blockierendes 5-s-Polling in `hpc.py`:* `frontend/hpc.py` verwendet bei aktiven HPC-Jobs (`PENDING`..`RUNNING`) ein blockierendes `time.sleep(5)` + `st.rerun()` (kein `@st.fragment`).
+
+### 6.2 Human-First UI-Workflow: IST (14.12.2026) vs. Gesamtkonzept v1.3 Cockpit (SOLL)
+
+Im **IST** bietet jeder geöffnete Fall einen einheitlichen Kopf (Titel, Klassifikations-/Zustands-Badges, visueller + Screenreader-Stepper, `Ihr nächster Schritt`, lokaler `expires_at`-Countdown) sowie die `Fallverwaltung` am Seitenende. Der 5-Schritte-Assistent erlaubt neben serverseitigen Dokumenten einen betreibergebundenen Upload freigegebener synthetischer/öffentlicher PDFs; freie private Uploads bleiben gesperrt. Seitenfortschritt, Text-/Originalvorschau und Hashbestätigung gehen der Übernahme voraus. Der regelbasierte Deckblattvorschlag für Studiengang/Jahrgang ist unverbindlich und ersetzt keine Nutzerbestätigung. Neue Assistentenfälle verwenden `AI_ASSISTED`; `MANUAL_ONLY` bleibt für bestehende Fälle und den API-Vertrag erhalten. Die unabhängige Erstbewertung unterstützt optionales Prüferfeedback je Abschnitt 1–4 und insgesamt; es wird im Snapshot eingefroren und nie in den KI-Zweig gegeben. JSON/YAML/PDF/DOCX-Bewertungsimporte bleiben lokale Vorschauen; ein optionaler PDF-/DOCX-Katalogimport bleibt ein editierbarer fallbezogener `DRAFT` ohne Modell. Nach expliziter Freigabe öffnet sich der 5-Tab-Arbeitsbereich (`Übersicht`, `Belege & Befunde`, `Entscheidungen`, `Gutachten`, `Weitere Prüfungen`); in `MANUAL_ONLY` verkürzt sich die Oberfläche auf 3 Tabs (`Schlussentscheidungen`, `Gutachtenentwurf`, `Weitere Prüfungen`).
+
+| Dimension | Live-Frontend IST (14.12.2026) | Gesamtkonzept v1.3 Cockpit SOLL ([Gesamtkonzept](gesamtkonzept.md)) | Gap / Abgleich |
+|---|---|---|---|
+| **Anlage & Betreuer-Preset** | 5-Schritte-Assistent (`PA1`/`PA2`/`BA`, `DS-AI`/`WI`, Jahrgang, serverseitiges Dokument oder freigegebener betreibergebundener PDF-Upload, Beispiel-/Experimentprofil; neue Fälle fest `AI_ASSISTED`). | Ergänzt **`supervisor_preset`** (Default `"Neutral"`) für Palleduhn-„?“-Regeln, hash-gebunden und als Preset-Badge sichtbar. | `supervisor_preset` fehlt in Wizard, Schema und Cockpit; private Uploads bleiben gesperrt. |
+| **Erstbewertung** | Beispielprofile (3 Kriterien) bzw. PA1-Experimentprofil; volles Kriterienformular; optionales Abschnitts-/Gesamtfeedback wird mit dem Snapshot eingefroren und vom KI-Zweig ausgeschlossen. | **4 Blöcke · 18 DHBW-Kriterien** + kompakte Checkliste der **13 `MENSCH`-Fragen** (`1.2-M1`, `2.5`, `4.4-M1` etc.). | 126-Fragen-Katalog derzeit nur lesend unter `scientific_evidence` (`113 BLOCKED_APPROVAL`, `13 HUMAN_REQUIRED`). |
+| **Cockpit-Reihenfolge & PDF** | 5 Tabs; **neutrale Belege & Gegenbelege zuerst**, Delta-Vergleich per Checkbox **standardmäßig AUS**; Textleser + `st.pdf` ohne synchronisierte Highlight-Boxen. | **Evidenz vor Tendenz** + 4-Blöcke-Ansicht, harte Befunde sofort mit Beleg, `CHALLENGED`/unsichere Befunde eingeklappt, synchronisierte PDF-Markierung, Tendenz nur hinter Flag `OF-10` (Punkte AUS `G12`). | Anti-Bias-Default (Evidenz zuerst, Delta opt-in) im IST vorhanden; 4-Blöcke-Gruppierung, PDF-Bounding-Box-Sync und `OF-10`-Flag fehlen. |
+| **Spezial-Ansichten** | `Quellenprüfung` als eigene Seite + Tab `Weitere Prüfungen`; keine Claim-Tracing-Belegkarte und kein Kolloquiums-Tab. | **4 Spezial-Tabs im Cockpit:** (1) Belegkarte (Claim-Tracing), (2) Literatur, (3) Kolloquiums-Fragen (5–10), (4) Prüfprotokoll (G10 + Verwerfungs-Trichter). | Teildaten vorhanden (`scientific_evidence`, `provenance`, `document-security`), dedizierte Tabs/Agenten noch offen. |
+| **Methodenfamilien** | **9** hardcodierte Familien in `assessment_review.py`. | **13** versionierte Profile (IST-Config: **11** `DRAFT`-YAMLs). | Frontend-Auswahl an Konfigurationsregistry binden. |
+| **Entscheidungen & Fließtext** | `Human Decision Ledger` (`expected_revision`, 409, 7 Labels, keine Vorauswahl); **deterministischer Entwurf** + HTML-Druckansicht (Browser-PDF), TXT, MD. | Identischer Ledger; danach **KI-Fließtext-Entwurf** (`mistral-small3.2:24b`) nur aus `ADOPT`/`MERGE`/`CORRECT` mit Befund-ID je Satz + Gate-1-Nachprüfung (`MANUAL_ONLY` deterministisch); freie Nachbearbeitung. | Ledger & HTML-Druckansicht bereits im IST; KI-Fließtext-Generator erst nach `RESTRICTED`-Privacy-Freigabe & Modellabnahme. |
+| **Freie KI-Diskussion** | Formular für `POST /discussion` im Tab `Entscheidungen` vorhanden, serverseitig durch `RESTRICTED`-Gate blockiert (`POST /manual-review` entsperrt Entscheidungen). | Explizit **Out-of-Scope (`TH-13`)**. | Effektiv blockiert; dead UI-Formular nach endgültiger `TH-13`-Bestätigung entfernbar. |
+
+### 6.3 Vollständiger REST-API-Vertrag (verifiziert gegen `backend/app/`)
+
+Die Live-Endpunkte wurden direkt gegen `backend/app/main.py` sowie `backend/app/api/{routes,control,assessments,hpc}.py` abgeglichen. Im nativen Entwicklungsmodus liefert `http://localhost:8000/docs` das generierte OpenAPI-Schema. Es gibt ausdrücklich **keine** HTTP-API für Evaluationsberichte.
+
+#### Zentraler Frontend-Transport, Timeouts & HTTP-Fehlercodes (`api_client.py`, `egress.py`)
+
+- **Transport-Pinning (`PinnedBackendTransport`):** Zulässig sind ausschließlich `("http", "backend", 8000) -> {"172.30.10.2"}`, `("http", "localhost", 8000) -> {"127.0.0.1", "::1"}`, `("http", "127.0.0.1", 8000) -> {"127.0.0.1"}`, `("http", "::1", 8000) -> {"::1"}`. Einzelner DNS-Lookup an geprüfte IP gepinnt, `trust_env=False`, `retries=0`, `follow_redirects=False`. Userinfo, Query-Strings, Fragmente, `//`-Pfade, Methoden außerhalb `{GET, POST, DELETE}`, Kwargs außerhalb `{"json"}` sowie Pfade außerhalb `/health` oder `/api/v1/*` werden abgewiesen.
+- **Timeouts & Größenlimits:** `GET`/`DELETE` fest **15 s**; `POST` via `FRONTEND_REQUEST_TIMEOUT` (Default **320 s**, `0 < t <= 1800`, muss `LLM_CHAT_TIMEOUT + LLM_STATUS_TIMEOUT` übersteigen); normale Antworten maximal **8.000.000 Bytes**, Original-PDF-Abrufe maximal **30.000.000 Bytes**. `request_pdf` verlangt Pfadende `"/original-pdf"`, `Content-Type: application/pdf` und `%PDF-`-Header.
+- **Sanitisierte Fehlerübersetzung:** Rohe Backend-`detail`-Texte, HTML oder Stacktraces werden nie angezeigt. Feste deutsche Meldungen decken **HTTP `401`, `403`, `404`, `405`, `408`, `409`, `413`, `422`, `423` (Dokumentsicherheitssperre), `429`, `502`, `503`, `504`** sowie 16 exakte `(status, code)`-Einträge in `DOMAIN_ERROR_MESSAGES` ab (u. a. `(409, "REVIEW_REVISION_CONFLICT")`, `(403, "ORIGINAL_PDF_NOT_CLEARED_FOR_PREVIEW")`, `(403, "MANUAL_ONLY_AI_DISABLED")`, `(422, "REVIEW_IMPORT_CONFIRMATION_REQUIRED")`).
+
+#### Kern-, System- und Legacy-Steuerungsendpunkte (`main.py`, `routes.py`, `control.py` — 18 Routen)
+
+| Methode | Pfad | Zweck & Schutzgrenzen |
+|---|---|---|
+| `GET` | `/health` | Backend-Liveness (auch ohne geladene Modelle gesund). |
+| `GET` | `/api/v1/security/status` | `SECURITY_MODE`, Inferenzlabel, `classification_default` (`RESTRICTED`), `sperrvermerk`, `identity` (`SYNTHETIC_DEMO_ONLY`), `network` (`HOST_ACCEPTANCE_PENDING`), `retention_seconds`, aktivierte Modelle, Readiness-Blocker. |
+| `GET` | `/api/v1/status` | Backend-/Provider-/Standardmodell-Status inkl. `inference_engine` & `provider_status` (Legacy-Feld `ollama` meldet `not_configured` unter vLLM/Magnitude). |
+| `GET` | `/api/v1/models` | Lokale Modellliste (Name, Größe, Digest). |
+| `GET` | `/api/v1/models/status` | Registry-Einträge, providergebundene Discovery, aktive Engine, `engine_comparison` (Ollama/vLLM/Magnitude, ungemessene Vergleiche `null`; Mock ≠ reales Artefakt). |
+| `GET` | `/api/v1/models/capabilities` | Empirische Capability-Records (derzeit leer) + `engine_results` (`configuration_is_approval: false`). |
+| `POST` | `/api/v1/chat` | Feste synthetische Konnektivitätsprobe (nur `{"prompt": "Test"}`). |
+| `GET` | `/api/v1/agents` | Statische Agentendefinitionen & ACL-gefilterte Legacy-Instanzen (keine Assessment-Agenten). |
+| `GET` | `/api/v1/agents/{agent_id}` | Laufzeitstatus eines ACL-geprüften Legacy-Agenten. |
+| `GET` / `POST` | `/api/v1/runs` | Legacy-A–D-Läufe listen / starten (HTTP 202, nur `synthetic-demo`, gesperrt in `local_pilot`). |
+| `GET` | `/api/v1/runs/{run_id}` | Status, Fortschritt, Metriken, Snapshots, Ausgabe eines Legacy-Laufs. |
+| `GET` | `/api/v1/runs/{run_id}/graph` | Agentenknoten und Parent-Child-Kanten des Legacy-Laufs. |
+| `GET` | `/api/v1/runs/{run_id}/findings` | Befunde, Evidenz, Reviews und Konflikte des Legacy-Laufs. |
+| `POST` | `/api/v1/runs/{run_id}/cancel` | Laufenden Legacy-Lauf abbrechen. |
+| `DELETE` | `/api/v1/runs/{run_id}` | Legacy-Lauf inkl. Dokument, Agenten und Befunden löschen (HTTP 204). |
+| `POST` | `/api/v1/runs/{run_id}/findings/{finding_id}/review` | Fallgebundenes Legacy-Befundreview (`ACCEPTED`/`REJECTED`, Notiz, optional `edited_statement`; fremde Run-IDs: 404). |
+| `GET` | `/api/v1/system/resources` | OS-CPU/RAM, aktive Läufe/Agenten, aktive Engine; bei offenem Assessment-Embargo werden vLLM-Aktivitätsmetriken und Zähler unterdrückt (`null`). |
+
+### Fallbezogene Endpunkte
+
+Prefix: `/api/v1/assessments` (`backend/app/api/assessments.py`). Alle fallbezogenen Endpunkte prüfen Objekt-ACL; fehlende oder fremde `{assessment_id}` liefern einheitlich **HTTP 404**.
+
+| Methode | Pfad-Suffix | Zweck & Schutzgrenzen |
+|---|---|---|
+| `GET` / `POST` | `` *(Sammlung)* | ACL-gefilterte Metadatenliste (embargo-sicher) / Fall anlegen (HTTP 201, `profile_confirmed: true`). |
+| `GET` | `/profiles` | Angebotene `PUBLIC`-Kataloge ohne `CANDIDATE`-Status (`EXAMPLE`/`EXPERIMENT`). |
+| `GET` | `/pilot-documents` | Registrierte `PUBLIC`-Pilot-PDFs aus `PILOT_DOCUMENT_DIR` (503 bei Katalogfehler/-drift). |
+| `POST` | `/pdf-imports` | Betreibergebundenen Upload annehmen und begrenzten Extraktionsworker starten (HTTP 202; höchstens 30.000.000 Bytes). |
+| `GET` | `/pdf-imports/{import_id}` | Importstatus und tatsächlich verarbeiteten Seitenfortschritt lesen. |
+| `GET` | `/pdf-imports/{import_id}/document` | Extrahierte Vorschau und Originaloffsets des zugriffsgeschützten Imports lesen. |
+| `GET` | `/pdf-imports/{import_id}/original-pdf` | Originalbytes des eigenen Imports für die lokale Vorschau abrufen. |
+| `POST` | `/pdf-imports/{import_id}/cancel` · `/retry` · `/adopt` | Import abbrechen, bis zu drei Versuche ausführen oder nach Hash-/Rechte-/Vollständigkeitsprüfung ausdrücklich übernehmen. |
+| `DELETE` | `/pdf-imports/{import_id}` | Import und zugehörige flüchtige Daten löschen. |
+| `POST` | `/rules-preview` | Validierte Vorschau der Mosbacher Richtlinien für `(program, cohort, work_type)` (keine Freigabe). |
+| `POST` | `/academic-context/template` | Arbeitsunabhängigen `PENDING`-`AcademicContext`-Entwurf für Profil/Studiengang/Jahrgang erzeugen. |
+| `POST` | `/academic-context/approve` | Typisierten `AcademicContext` freigeben; erfordert serverseitiges Recht `approve_rubric` (Demo: **403**, Drift/Fehler: **409**). |
+| `GET` | `/{assessment_id}` | Neutraler öffentlicher Fallstatus inkl. `expires_at` (keine embargo-geschützten KI-Inhalte/Zahlen). |
+| `GET` | `/{assessment_id}/academic-context` | Zugewiesener eingefrorener Kriterien-/Erwartungsstand vor Erstbewertung (ohne KI-Bewertungen und ohne Ankerbeispiele). |
+| `GET` | `/{assessment_id}/document` | Zugewiesener extrahierter Dokumenttext. |
+| `GET` | `/{assessment_id}/original-pdf` | Erneut geprüfte `PUBLIC`-Pilot-PDF (`application/pdf`, `inline; filename="review-document.pdf"`); 404 bei synthetischen Fixtures, **403** bei Sicherheitsindikatoren, **409** bei Versionsdrift. |
+| `POST` | `/{assessment_id}/human-review/start` | Idempotenter Start-Zeitstempel der menschlichen Erstbewertung. |
+| `POST` / `GET` | `/{assessment_id}/human-review` | Vollständige unabhängige Erstbewertung einfrieren (`HUMAN_INITIAL_REVIEW`) / eigenen eingefrorenen Snapshot lesen. |
+| `POST` / `GET` / `DELETE` | `/{assessment_id}/human-review/import-preview` | Lokale JSON/YAML/PDF/DOCX-Importvorschau erzeugen (0 KI, 422 bei Ablehnung, 409 nach Freeze/Drift) / abrufen / verwerfen. |
+| `POST` / `GET` / `DELETE` | `/{assessment_id}/catalog-import-preview` | Optionalen PDF-/DOCX-Katalog als fallbezogenen `DRAFT` ohne KI importieren, lesen oder verwerfen; bestehende IDs und menschliche Fragen bleiben unverändert. |
+| `POST` | `/{assessment_id}/catalog-import-preview/edits` | Explizite Bearbeitungen am nicht aktivierbaren Katalogentwurf speichern. |
+| `POST` | `/{assessment_id}/ai-review` | Unabhängigen KI-Zweig asynchron starten (HTTP 202; 403 in `MANUAL_ONLY`). |
+| `POST` | `/{assessment_id}/release` | Explizite Vergleichsfreigabe (`{confirmed: true}`) nach beiden vollständigen Snapshots. |
+| `GET` | `/{assessment_id}/comparison` | **Gegatet durch `released()` (409 vor Freigabe):** Vergleichsprojektion inkl. `review_worklist` (`ReviewWorklistResponse`) und `scientific_evidence`. |
+| `GET` | `/{assessment_id}/scientific-evidence` | **Gegatet durch `released()` (409):** `ScientificEvidenceResponse` (Graph-Spannen, 126-Fragen-Abdeckung, Relationen, V1–V5-Events, ungültige Fundstellen nur im Prüfprotokoll). |
+| `GET` | `/{assessment_id}/provenance` | **Gegatet durch `released()` (409):** Vollständiges Provenienz- und Ressourcenmanifest inkl. `adaptive_planning`. |
+| `GET` | `/{assessment_id}/findings/{finding_id}/evidence` | **Gegatet durch `released()` (409):** Einzelbelegkarte mit Originaltext und Gegenbeleg-Kandidaten. |
+| `GET` / `POST` | `/{assessment_id}/academic-checks`, `/{assessment_id}/academic-decisions` | **Gegatet durch `released()` (409):** Lokale Formal-/Quellenprüfungen abrufen / menschliche Annahme- oder Ablehnungsentscheidung speichern. |
+| `GET` / `POST` | `/{assessment_id}/document-security`, `/{assessment_id}/document-security/review` | Dokumentsicherheits-Scanbefunde prüfen & menschliche Freigabeentscheidung nach Erstbewertung erfassen. |
+| `POST` | `/{assessment_id}/finding-feedback` | **Gegatet durch `released()` (409):** Strukturiertes Befundfeedback (`ACCEPT`..`MANUAL_REVIEW_REQUIRED`, optionale `error_class`). |
+| `POST` | `/{assessment_id}/reviewer-notes` | **Gegatet durch `released()` (409):** Versionierte Gutachternotizen mit `expected_revision` (409 bei Konflikt) und Opt-in `include_in_draft`. |
+| `POST` | `/{assessment_id}/review-methods` | **Gegatet durch `released()` (409):** Bestätigung angewandter Methoden mit wörtlichem Belegzitat. |
+| `POST` | `/{assessment_id}/reviewer-time` | **Gegatet durch `released()` (409):** Explizite `START`/`STOP`-Zeiterfassung im Arbeitsbereich. |
+| `POST` | `/{assessment_id}/discussion` | **Gegatet durch `released()` (409):** Weiterleitung von `RESTRICTED`-Eingaben an Modelle derzeit durch Privacy-Gate blockiert. |
+| `POST` | `/{assessment_id}/manual-review` | Dokumentierte manuelle Prüfung ohne KI-Diskussion (`{confirmed: true}`), schaltet Schlussentscheidungen frei. |
+| `GET` / `POST` | `/{assessment_id}/decisions` | Kriterienentscheidungen lesen / versioniert speichern (`expected_revision`, 409 bei Konflikt, 7 `resolution`-Labels, kein Default für `include_ai_finding`); nach Freeze auch in `MANUAL_ONLY`. |
+| `GET` | `/{assessment_id}/decision-ledger` | Vollständiger versionierter Entscheidungsverlauf (in `AI_ASSISTED` embargo-gegatet; in `MANUAL_ONLY` ab Freeze lesbar). |
+| `GET` / `POST` | `/{assessment_id}/draft`, `/{assessment_id}/finalize` | Deterministischen Gutachtenentwurf abrufen (`READY_FOR_FINALIZATION`) / unveränderlich finalisieren (`{confirmed: true}`). |
+| `POST` / `DELETE` | `/{assessment_id}/cancel`, `/{assessment_id}` | Fall abbrechen (terminal) / flüchtigen Fall löschen (HTTP 204; Pilot-Dokumentkatalog bleibt erhalten). |
+
+#### HPC-Batch-Endpunkte (`backend/app/api/hpc.py`, Prefix `/api/v1/hpc` — 7 Routen)
+
+| Methode | Pfad-Suffix | Zweck & Schutzgrenzen |
+|---|---|---|
+| `GET` | `/config` | Meldet `{"configured": bool}` (prüft nicht-leeres `HPC_USER=` in gitignorierter `.env.hpc`). |
+| `GET` / `POST` | `/jobs` | HPC-Jobs listen (neueste zuerst) / SLURM-Inferenzjob über `hpc_run.py infer` starten (HTTP 202; 409 `HPC_NOT_CONFIGURED`). **Bekannte IST-Grenze:** `HPCJobRequest` akzeptiert nur `engine`, `models`, `gpu`, `time_limit`, `cpus`, `mem`, `repeats`, `prompts` — die für native `vllm`/`magnitude`-Jobs zwingenden Clusterpfade (`--engine-bin`, `--model-path`, `--seed-config`, `--startup-timeout`) fehlen in UI/API; über `/api/v1/hpc/jobs` laufen derzeit nur **Ollama**-Jobs erfolgreich (Details: [Setup & Betrieb](setup_und_betrieb.md)). |
+| `GET` | `/jobs/{job_id}` | Jobstatus (`PENDING`..`COMPLETED`/`FAILED`/`CANCELLED`), `run_id`, `slurm_job_id`, letzte 30 Logzeilen, Fehler. |
+| `GET` | `/jobs/{job_id}/results` | Geparste `summary.json` und `results.jsonl`-Einträge im Status `COMPLETED`. |
+| `POST` / `DELETE` | `/jobs/{job_id}/cancel`, `/jobs/{job_id}` | Subprozess beenden und als `CANCELLED` markieren / beendeten Jobdatensatz löschen (HTTP 204; 409 solange aktiv). |
+
+### 6.4 Frontend-Sicherheitsgrenzen & Testabdeckung
+
+- **Sicherheitsgrenzen:**
+  - FastAPI setzt ACL, Embargo (`released()`), Klassifikation, Sperrvermerk, Tool-Firewall und Produktionssperre durch; ausgeblendete Streamlit-Elemente sind UX, niemals Sicherheitskontrollen.
+  - `frontend/.streamlit/config.toml` härtet die UI (`gatherUsageStats = false`, `headless = true`, `enableCORS = true`, `enableXsrfProtection = true`, `fileWatcherType = "none"`, `maxUploadSize = 20`, `showErrorDetails = "none"`, `toolbarMode = "minimal"`, ausschließlich Systemfonts `Arial, sans-serif` / `monospace`). Keine externen Fonts, Tracker, Cloud-PDF-Dienste oder dokumentabhängigen Suchlinks.
+  - `streamlit-pdf==2.1.0` wird aus gehashtem `frontend/requirements.lock` installiert (Worker, CMaps und Standardfonts gebündelt), erhält nur geprüfte Rohbytes aus `request_pdf` (keine URLs) und fällt bei Sicherheitsindikatoren auf die extrahierte Textansicht zurück.
+  - Alle Benutzer-, Dokument- und Befundtexte werden über `st.text(...)` oder `html.escape` gerendert; der Graphviz-DOT-Builder (`control_center.py`) akzeptiert ausschließlich feste Allowlist-Enums für `roles`/`states`; `report_export.py::draft_html` erzeugt statisches, JS-freies HTML mit `meta robots=noindex`.
+  - Keine Browser-Persistenz, kein automatischer Retry schreibender Requests (`POST`/`DELETE`), keine UI-Freigabeschalter für Modelle oder Profile, keine automatische Übermittlung an Hochschulsysteme. `DEVELOPMENT` nutzt eine gemeinsame synthetische Demo-Identität (`DEMO_PRINCIPAL`).
+- **Automatisierte Tests & offene Browser-/Barrierefreiheits-Gates:**
+  - *Automatisierte Pytest-Suite (Coverage-Gate ≥ 80 % kombiniert; aktueller Messstand in [Status & Validierung](status_und_validierung.md)):* `tests/integration/test_frontend.py`, `test_frontend_workspace.py`, `test_assessment_frontend.py`, `test_frontend_read_api.py`, `test_evidence_explorer.py`, `test_review_revisions.py`, `test_review_fragments.py`, `test_review_worklist.py`, `test_reviewer_workspace_ui.py`, `test_thesishounds2_workflow.py`, `test_frontend_rework.py`, `tests/unit/test_frontend_viewmodels.py`, `tests/unit/test_run_dev.py` sowie Transport-/Escaping-/Error-Tests unter `tests/security/`.
+  - *Synthetische Browser-QA:* `scripts/frontend_browser_qa.py` unterstützt lokale synthetische Chrome-/CDP-Prüfungen (ausschließlich `synthetic-demo`, niemals echte Arbeiten). In den letzten Prüfläufen war die reale Browser-Ausführung mangels lokalem Browser-Host blockiert — Streamlit-AppTests und In-Process-API-Tests sind funktionale Softwareprüfungen und **keine** Browser-, GPU- oder WCAG-Abnahme.
+  - *5 offene Frontend-Abnahmepunkte:* (1) Vollständige Tastaturbedienung, sichtbarer Fokus und eindeutige Feld-/Fehlermeldungen; (2) Screenreader, Zoom, Kontrast, lange Inhalte und Desktop-/Tablet-/Schmalansichten; (3) reale Original-PDF-Bedienung und bestätigte Layout-Koordinatengeometrie für synchronisierte Markierungen; (4) Nutzervalidierung von Evidenz-vor-Delta und expliziter Befundübernahme; (5) Zielhost, reale Modellartefakte, unterstützte Browser und Parsergrenzen.
+
+---
+
+*Verwandte kanonische Dokumente:* [Dokumentations-Index](README.md) · [Gesamtkonzept](gesamtkonzept.md) · [DHBW & Katalog](dhbw_und_katalog.md) · [Sicherheit & Datenschutz](sicherheit_und_datenschutz.md) · [Setup & Betrieb](setup_und_betrieb.md) · [Entwicklung & CI](entwicklung_und_ci.md) · [Status & Validierung](status_und_validierung.md) · [Entscheidungen & Offene Fragen](entscheidungen_und_offene_fragen.md) · [Evaluation & Forschung](evaluation_und_forschung.md).
