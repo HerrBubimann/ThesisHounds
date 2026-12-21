@@ -82,6 +82,7 @@ class CatalogCriterionReview(HumanInput):
     def not_relevant_has_no_tendency(self):
         if self.not_relevant and self.tendency is not None:
             raise ValueError("NOT_RELEVANT_CRITERION_HAS_NO_TENDENCY")
+        return self
 
 
 # Sections of the DHBW review form (= blocks 1-4 of the scientific catalog). A regression
