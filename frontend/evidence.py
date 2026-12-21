@@ -66,6 +66,7 @@ def render_document_text(path, record, height=440):
             "text_version": record.get("document_version"),
             "extraction_version": document.get("extraction_version"),
             "parser_version": document.get("parser_version"),
+            "structure_version": document.get("structure_version"),
         },
         title="Dokumentversion und Extraktion",
     )

@@ -6,6 +6,7 @@ import json
 import streamlit as st
 
 from frontend.api_client import BackendError, request_backend
+from frontend.catalog_import import render_catalog_import
 from frontend.design import assessment_phase, empty_state, label, meta_line, next_step
 from frontend.design import status_badges as badges
 from frontend.evidence import document_reader, review_explorer
@@ -39,6 +40,14 @@ ASSESSABILITY_LABELS = {
     "NOT_APPLICABLE": "Nicht anwendbar",
     "INSUFFICIENT_INFORMATION": "Nicht ausreichend beurteilbar",
 }
+# Bewertungsschwerpunkte des DHBW-Gutachtenbogens (= Blöcke 1-4 des Kriterienkatalogs).
+FEEDBACK_SECTIONS = {
+    "1": "Themenerfassung und Strukturierung",
+    "2": "Themenbearbeitung",
+    "3": "Quellenauswahl und Quellenauswertung",
+    "4": "Formale Aspekte",
+}
+FEEDBACK_LIMIT = 4000
 HUMAN_FIELDS = (
     ("judgment", "judgment"),
     ("observations", "observations"),
@@ -359,6 +368,11 @@ def render_human(path, criteria):
         "Vorhandene Bewertung importieren (JSON, YAML, PDF, DOCX)", expanded=bool(preview)
     ):
         preview = render_human_import(path)
+    with st.expander(
+        "Bewertungskatalog als Referenz einlesen (optional, PDF oder Word)",
+        expanded=bool(st.session_state.get(path + "_catalog_draft")),
+    ):
+        render_catalog_import(path, request_backend)
     saved = st.session_state.get(path + "_human_draft", {})
     for criterion in criteria:
         key = f"{path}_{criterion['id']}"
@@ -366,6 +380,7 @@ def render_human(path, criteria):
         for field, suffix in HUMAN_FIELDS:
             if key + suffix not in st.session_state and previous.get(field) is not None:
                 st.session_state[key + suffix] = previous[field]
+    restore_feedback_draft(path)
     render_human_progress(path, criteria)
     catalog = load_catalog_human_inputs(path, request_backend)
     with st.form(path + "_independent_human_review"):
@@ -442,6 +457,7 @@ def render_human(path, criteria):
             }
             if required or any(row[field] for field in ("judgment", "observations", "rationale")):
                 rows.append(row)
+        feedback = render_feedback_fields(path)
         st.caption(
             "Entwurf nur in dieser Sitzung. Vor einem Seitenwechsel speichern;"
             " kein automatischer Backend-Speicher. Beim Sitzungsverlust geht "
@@ -462,6 +478,7 @@ def render_human(path, criteria):
         save, release = st.columns(2)
         if save.form_submit_button("Entwurf in Sitzung speichern", width="stretch"):
             st.session_state[path + "_human_draft"] = {row["criterion_id"]: row for row in rows}
+            st.session_state[path + "_feedback_draft"] = feedback
             st.success(
                 "Entwurf in dieser Sitzung gespeichert. Noch keine Erstbewertung freigegeben."
             )
@@ -481,6 +498,8 @@ def render_human(path, criteria):
                 return
             payload = {"criteria": rows, "release": True}
             payload.update({k: v for k, v in catalog_inputs.items() if v})
+            if feedback:
+                payload["feedback"] = feedback
             if preview:
                 if not import_confirmed:
                     st.warning("Import ausdrücklich prüfen und bestätigen.")
@@ -488,8 +507,46 @@ def render_human(path, criteria):
                 payload.update(import_id=preview["import_id"], import_confirmed=True)
             request_backend("POST", path + "/human-review", json=payload)
             st.session_state.pop(path + "_human_draft", None)
+            st.session_state.pop(path + "_feedback_draft", None)
             st.rerun()
     render_draft_backup(path)
+
+
+def restore_feedback_draft(path):
+    saved = st.session_state.get(path + "_feedback_draft") or {}
+    values = {"general": saved.get("general", "")}
+    values.update({s["section_id"]: s["remarks"] for s in saved.get("sections", [])})
+    for key, value in values.items():
+        widget = f"{path}_feedback_{key}"
+        if widget not in st.session_state and value:
+            st.session_state[widget] = value
+
+
+def render_feedback_fields(path):
+    """Optional free text per review-form section; returns None when nothing was entered."""
+    st.markdown("**Prüferfeedback (optional)**")
+    st.caption(
+        "Ihre Bemerkungen je Bewertungsschwerpunkt wie im Gutachtenbogen. Das Feedback ist Teil "
+        "Ihrer menschlichen Bewertung, wird mit der Freigabe unveränderlich gespeichert und "
+        "nie an die unabhängige KI-Analyse übergeben. Ohne Katalogimport nutzbar."
+    )
+    sections = []
+    for section_id, title in FEEDBACK_SECTIONS.items():
+        remarks = st.text_area(
+            f"Bemerkungen {section_id}. {title}",
+            max_chars=FEEDBACK_LIMIT,
+            key=f"{path}_feedback_{section_id}",
+        )
+        if remarks.strip():
+            sections.append({"section_id": section_id, "remarks": remarks.strip()})
+    general = st.text_area(
+        "Zusammenfassendes Feedback",
+        max_chars=FEEDBACK_LIMIT,
+        key=f"{path}_feedback_general",
+    )
+    if not sections and not general.strip():
+        return None
+    return {"general": general.strip(), "sections": sections}
 
 
 def render_draft_backup(path):

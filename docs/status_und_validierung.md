@@ -28,7 +28,23 @@
 | **14. Lokale Inferenz** | Standard: In-Process-Mock; lokal Ollama; optional gesondert freizugebende PUBLIC-Piloten für vLLM (`compose.vllm.yaml`), Magnitude (`compose.magnitude.yaml`) und DHBW-HPC-Runner (`hpc_run.py`). | Mock- und HTTP-Mock-Tests belegen keine reale Modell-, GPU-, Netz-, Cache- oder Zielhostabnahme. Vertrauliche Arbeiten / Sperrvermerk bleiben strikt gesperrt. |
 | **15. Dependency-Sicherheit** | Legacy-7-Stufen-Sequenz (`core/orchestrator.py`) läuft direkt in Python; ungenutzter LangGraph-/`orjson 3.13.0`-/LangSmith-/SDK-Abhängigkeitsbaum entfernt (ADR 012, `test_json_dependency_boundary.py`). | Saubere Neuinstallation aus aktuellen Hash-Locks erforderlich; kein generelles Sicherheitszertifikat. |
 
-### 1.2 Explizit deaktivierte oder nicht gelieferte Funktionen
+### 1.2 Ergänzungen nach dem Codeabgleich vom 14.12.2026
+
+- **Prüferfeedback:** Optionaler Freitext je Abschnitt 1–4 und ein Gesamtfeld der menschlichen
+  Erstbewertung werden mit dem unveränderlichen Snapshot eingefroren. Sie gelangen nicht in
+  den unabhängigen KI-Zweig; es gibt keine Punkte- oder Notenerfassung.
+- **Katalogimport:** Ein optionaler PDF-/DOCX-Import erzeugt nur einen fallbezogenen, editierbaren
+  `DRAFT` ohne Modellaufruf. Zuordnungen erfolgen nur bei exaktem Wortlaut/Kurznamen;
+  Katalog-IDs und die 13 menschlichen Fragen bleiben erhalten. Keine Aktivierung, Profilumwandlung,
+  OCR oder fachliche Freigabe.
+- **PDF-Import und Deckblattvorschläge:** Betreibergebundener UI-Upload für `PA1`/`PA2`/`BA`
+  nutzt den begrenzten Worker mit Seitenfortschritt, vollständigem Textindex, Originaloffsets,
+  Vorschau, Hashbestätigung, Abbruch, bis zu drei Versuchen und bestehenden ACL-/TTL-/Löschgrenzen.
+  Der regelbasierte Studiengang-/Jahrgangsvorschlag ist unverbindlich und hat inhaltsfreie
+  Fundstellen; Abgabejahr wird nicht als Jahrgang gewertet. Keine OCR, keine visuelle
+  Vollständigkeitsgarantie und keine persistente Recovery nach Backendneustart.
+
+### 1.3 Explizit deaktivierte oder nicht gelieferte Funktionen
 
 Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, gesperrt oder nicht implementiert**:
 
@@ -41,7 +57,7 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 - **Freigegebener 126-Fragen-Executor, Punkte-/Gewichts-/K.o.-Automatik und KI-Noten:** gesperrt (ohne Lauf `113 BLOCKED_APPROVAL`, `automatische_aggregation_aktiv: false`; der Schicht-1-Executor ist ein Entwurf hinter `ENABLE_S1_EXECUTOR`). Ein erfolgreicher Root-Job und dispositionierte Fragen bedeuten **keine** wissenschaftlich vollständig ausgeführten 126 Prüfungen.
 - **KI-Fließtext-Generator im Export:** nicht implementiert (aktuell deterministischer Entwurf aus menschlichen Entscheidungen).
 
-### 1.3 Prioritäten-Roadmap (P0–P4) und nächste 5 Ausbauprioritäten
+### 1.4 Prioritäten-Roadmap (P0–P4) und nächste 5 Ausbauprioritäten
 
 | Paket | Gelieferter Stand (IST) | Nächster erforderlicher Schritt |
 |---|---|---|
@@ -104,7 +120,28 @@ Separat wurden die bestehenden `CASES` aus [test_s1_handlers.py](../tests/unit/t
 
 *Vorherige Läufe desselben Tages:* Commit `b984877` (Paket A/B): `1793 passed, 8 skipped`, Coverage **86,38 %**; Commit `6ba95d9` (Review PR #15 + Gate 2): `1759 passed, 8 skipped`, Coverage **86,5 %**; `test_provisioning_boundary.py` `11 failed, 4 passed` (`DOCKER_COMPOSE_REQUIRED`).
 
-### 2.0.1 Vorheriger Validierungslauf — Ground-Truth-Dokumentationskonsolidierung (16.12.2026)
+### 2.0.1 PDF-Import-Folgeänderungen und Prüferfeedback (17.–20.12.2026)
+
+**Prüferfeedback und Katalogentwurf (17.12.2026):** Linux, Python 3.12,
+Abhängigkeiten aus `requirements-dev.lock`; ausschließlich synthetische Fixtures und
+gemockte Modelle. Gesamtlauf: **1650 bestanden, 0 Fehlschläge, 1 Skip**, **85,94 %**
+Coverage. Ruff-Lint/Format bestanden; Dokumentationsprüfung: 111 Dateien, 502 lokale
+Links, 0 Probleme. Neue Unit-, Integrations- und Security-Regressionen decken Snapshot-
+Einfrieren, Importvorschau, IDs/Mensch-Fragen und die Trennung vom KI-Kontext ab.
+
+**Studiengang-/Jahrgangsvorschlag (17.12.2026):** separater Linux-Lauf, Python 3.12:
+**1643 bestanden, 0 Fehlschläge, 1 Skip**, **85,90 %** Coverage; Ruff und
+Dokumentationsprüfung bestanden. Synthetische Fälle decken unter anderem fehlende und
+widersprüchliche Angaben, Abgabejahr ≠ Jahrgang, Injektionssätze, Auswahlabweichungen
+und Hashbindung ab. Keine echten Deckblätter, Browserabnahme oder reale Modellinferenz.
+
+**Kreuzmarkierungen in Katalogtabellen (20.12.2026):** Windows 11, Python 3.12.10:
+**1649 bestanden, 10 Skips, 23 Fehlschläge**; dieselben 23 Docker-/Linux-abhängigen
+Fehlschläge traten laut dokumentiertem Vergleich auch auf Basis `9d189a4` ohne SCRUM-61
+auf. Ruff bestanden; `catalog_import.py` 92,9 % Coverage. Dieser Lauf belegt deshalb
+keinen vollständigen grünen Gate-Status.
+
+### 2.1 Aktueller Validierungslauf — Ground-Truth-Dokumentationskonsolidierung (16.12.2026)
 
 - **Branch / Ausgangspunkt:** `docs/ground-truth-consolidation` abgezweigt von `main` (`0a9a6e2`) · **Umgebung:** Windows, System-Python `3.12.10` (keine `.venv` mit `pytest`/`ruff` in diesem lokalen Checkout vorhanden).
 - **Geänderter Umfang:** 119 getrackte Dokumentationsdateien (`111 .md`, `7 .html`, `1` statisches Manifest) über 15 Verzeichnisse inventarisiert; 112 überholte/redundante Dateien entfernt; 12 kanonische Ground-Truth-Dateien flach unter `docs/` (konsolidiertes **Gesamtkonzept v1.3**) erstellt; 7 bestehende Kern-/Config-Dateien aktualisiert; 9 rein dokumentarische Pfadhinweise in 6 Code-/Konfigurationsdateien (`.github/workflows/ci.yml`, `frontend/pages.py`, `infrastructure/scripts/hpc_run.py`, `Makefile`, `.env.example`, `pyproject.toml`) angepasst. **Keine Anwendungs- oder Sicherheitslogik geändert.**
@@ -119,7 +156,7 @@ Separat wurden die bestehenden `CASES` aus [test_s1_handlers.py](../tests/unit/t
 | `ruff check .` / `ruff format --check .` | **blockiert (lokal nicht ausführbar)** — `.venv` / Modul `ruff` im lokalen Checkout nicht installiert |
 | `pytest -p no:cacheprovider --cov` | **blockiert (lokal nicht ausführbar)** — `.venv` / Modul `pytest` im lokalen Checkout nicht installiert (letzter vollständiger Software-Testlauf vom 14.12.2026 siehe 2.1; Code-Logik unverändert, vollständiger CI-Lauf über PR/GitHub Actions erforderlich) |
 
-### 2.1 Letzter vollständig gemessener Software-Lauf — Frontendüberarbeitung & lokaler Startbefehl (14.12.2026)
+### 2.2 Letzter vollständig gemessener Software-Lauf — Frontendüberarbeitung & lokaler Startbefehl (14.12.2026)
 
 - **Ausgangscommit:** `a4d55e1` (Arbeitskopie geändert) · **Umgebung:** Windows, Python `3.12.6`, Git im Prozess-`PATH`, erforderlicher Zugriff auf OS-Temp-Verzeichnis.
 - **Geänderter Umfang:** Seitenköpfe, Fortschrittsleiste und nächster Schritt in der Fallansicht, Dokument neben Erstbewertung, Pflichtangabenprüfung vor Freigabe, JSON-Sicherung des Sitzungsentwurfs, Registerkarten nach Freigabe, Entscheidungsübersicht, Befundauswahl je gewähltem Kriterium, HTML-Druckansicht des Entwurfs, Dokumentsuche über alle Seiten sowie [`infrastructure/scripts/run_dev.py`](../infrastructure/scripts/run_dev.py). Backend, Freigabegates, Importregeln und Response-Modelle blieben unverändert. Eine Import-Erweiterung um teilweise gültige Formularwerte wurde bewusst verworfen (bestehender Vertrag sieht für ungültige Zeilen keine Widgetwerte vor).
@@ -135,7 +172,7 @@ Separat wurden die bestehenden `CASES` aus [test_s1_handlers.py](../tests/unit/t
 | `check_documentation.py` (mit Git im Prozess-`PATH`) | **109 Dateien, 467 lokale Links geprüft, 0 Probleme** |
 | Realer Starttest `infrastructure/scripts/run_dev.py` | Backend `/health` und Streamlit `/_stcore/health` erreichbar; nach Stopp keine Listener auf Ports `8000`/`8501` |
 
-### 2.2 Vorhergehende gemessene Läufe (13.–14.12.2026 — Historie)
+### 2.3 Vorhergehende gemessene Läufe (13.–14.12.2026 — Historie)
 
 | Datum & Umfang | Basiscommit / Umgebung | Test- & Coverage-Ergebnis | Weitere ausgeführte Prüfungen & Rohartefakte |
 |---|---|---|---|
@@ -148,7 +185,7 @@ Separat wurden die bestehenden `CASES` aus [test_s1_handlers.py](../tests/unit/t
 - **10.12.2026 (Brainstorming-Abgleich, erster Integrationsstand):** 1.462 bestanden, 0 fehlgeschlagen, 7 Linux-Skips, 85,26 % Coverage (überholt durch 13./14.12.2026).
 - **28.11.2026 / 26.11.2026 (CI-Coverage-Ratchet):** 940 Tests / 87,05 % (28.11.) bzw. Ausgangsmessung 85,1 % (26.11.; Zielwert 70 % überschritten → `fail_under = 80` in [`pyproject.toml`](../pyproject.toml)).
 
-### 2.3 Reproduzierbare Hauptbefehle
+### 2.4 Reproduzierbare Hauptbefehle
 
 Unter Windows PowerShell (unter Linux `.venv/bin/python`; Git im `PATH` für DLP/Doku/HPC-Tests, Docker-CLI für Compose-Check, schreibbares OS-Tempverzeichnis außerhalb des Repos):
 
@@ -164,7 +201,7 @@ Unter Windows PowerShell (unter Linux `.venv/bin/python`; Git im `PATH` für DLP
 $env:PYTHONPATH = "backend"; .\.venv\Scripts\python.exe -m app.evaluation.academic_benchmark
 ```
 
-### 2.4 Blockierte und nicht verifizierte Gates
+### 2.5 Blockierte und nicht verifizierte Gates
 
 Die folgenden Prüfungen sind durch die oben dokumentierten Läufe **ausdrücklich NICHT abgedeckt oder aktuell blockiert**:
 

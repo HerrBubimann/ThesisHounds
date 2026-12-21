@@ -82,11 +82,35 @@ class CatalogCriterionReview(HumanInput):
     def not_relevant_has_no_tendency(self):
         if self.not_relevant and self.tendency is not None:
             raise ValueError("NOT_RELEVANT_CRITERION_HAS_NO_TENDENCY")
+
+
+# Sections of the DHBW review form (= blocks 1-4 of the scientific catalog). A regression
+# test keeps this aligned with Prüffragen/thesishounds_kriterienkatalog.yaml.
+FeedbackSection = Literal["1", "2", "3", "4"]
+
+
+class SectionFeedback(HumanInput):
+    section_id: FeedbackSection
+    remarks: str = Field(min_length=1, max_length=4000)
+
+
+class ReviewerFeedback(HumanInput):
+    """Free-text reviewer feedback. Human review content only; never enters the AI branch."""
+
+    general: str = Field(default="", max_length=4000)
+    sections: list[SectionFeedback] = Field(default_factory=list, max_length=4)
+
+    @model_validator(mode="after")
+    def one_remark_per_section(self):
+        ids = [s.section_id for s in self.sections]
+        if len(ids) != len(set(ids)):
+            raise ValueError("DUPLICATE_FEEDBACK_SECTION")
         return self
 
 
 class HumanReviewSubmission(StrictModel):
     criteria: list[CriterionReview] = Field(min_length=1, max_length=6)
+    feedback: ReviewerFeedback | None = None
     release: Literal[True]
     import_id: str | None = Field(default=None, max_length=100)
     import_confirmed: Literal[True] | None = None
