@@ -21,8 +21,14 @@ from tests.fixtures.pilot import pdf_bytes, pilot_setup
 from tests.fixtures.semantic_planning import SemanticProvider
 
 
-def test_planning_is_embargoed_and_bound_to_a_registered_pdf(tmp_path):
-    directory, catalog, document_id = pilot_setup(tmp_path)
+@pytest.mark.parametrize("applied", [True, False])
+def test_planning_is_embargoed_and_bound_to_a_registered_pdf(tmp_path, applied):
+    text = (
+        "Wir teilten zwoelf Pruefkoerper per Los auf und verglichen die Bruchlast."
+        if applied
+        else "Forschungsfrage: Ist die Methode nachvollziehbar?"
+    )
+    directory, catalog, document_id = pilot_setup(tmp_path, synthetic_text=text)
     provider = SemanticProvider(model_digest="a" * 64)
     app = create_app(
         Settings(
@@ -57,6 +63,10 @@ def test_planning_is_embargoed_and_bound_to_a_registered_pdf(tmp_path):
         assert "understanding" not in client.get(path).text
         assert client.post(path + "/release", json={"confirmed": True}).status_code == 200
         provenance = client.get(path + "/provenance").json()
+        if not applied:
+            assert provenance["adaptive_planning"]["status"] == "REJECTED_REQUIRES_HUMAN"
+            assert not provider.supplement_calls
+            return
         assert provenance["adaptive_planning"]["status"] == "VALIDATED_PROPOSAL"
         assert provenance["adaptive_planning"]["mocked"]
         assert all("HUMAN_PRIVATE_MARKER" not in json.dumps(p) for p in provider.planning_calls)

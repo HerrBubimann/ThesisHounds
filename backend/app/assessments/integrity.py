@@ -12,6 +12,18 @@ from app.schemas.domain import now
 from app.security.access_control import principal
 
 
+def scientific_snapshot_payload(record) -> dict:
+    """Content bound by ``scientific_snapshot_hash`` (layer-2 results only when present)."""
+    payload = {
+        "graph": record.evidence_graph.model_dump() if record.evidence_graph else None,
+        "review": record.scientific_review,
+        "quality_filter": record.quality_filter,
+    }
+    if record.s2_results:
+        payload["s2_results"] = record.s2_results
+    return payload
+
+
 def binding_data(record):
     return {
         "document": record.document.model_dump(mode="json"),
@@ -45,13 +57,7 @@ def validate_binding(record):
         record.evidence_graph.require_document(record.document)
     if (
         record.scientific_snapshot_hash
-        and content_digest(
-            {
-                "graph": record.evidence_graph.model_dump() if record.evidence_graph else None,
-                "review": record.scientific_review,
-            }
-        )
-        != record.scientific_snapshot_hash
+        and content_digest(scientific_snapshot_payload(record)) != record.scientific_snapshot_hash
     ):
         raise LLMError(409, "SCIENTIFIC_SNAPSHOT_INTEGRITY_FAILED")
     if not (record.human_snapshot or record.ai_snapshot):

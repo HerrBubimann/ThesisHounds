@@ -1,0 +1,28 @@
+id: SOFTWARE_ENGINEERING
+version: draft.v1
+approval_status: DRAFT
+display_name: Software Engineering & Architektur
+domain: DS_TECH
+pitfalls:
+  - Fehlende Rückverfolgbarkeit von Anforderungen zu Architektur- und Testnachweisen
+  - Nicht dokumentierte Qualitäts- oder Evaluationskriterien (z. B. Sicherheit, Performance)
+alternatives:
+  - Design Science Research mit formalem Evaluationszyklus
+  - Vergleichende Fallstudie bestehender Referenzarchitekturen
+validity_dimensions: [construct_validity, reproducibility, maintainability]
+detection_signals: [software architecture, requirements engineering, automated tests, system evaluation]
+exclusion_signals: [mention only, planned implementation]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: requirements_traceability
+    dimension: CONSISTENCY
+    severity: MEDIUM
+    required_evidence_types: [requirements and test results]
+    trigger: expert confirmed applied method
+    rule_or_module: methodology
+    expected_output: anchored questions with uncertainty and counterevidence; no automatic judgment
+exceptions: [academic implementation need not achieve production operations]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '2.6']
+reference_ids: []
+test_cases: [ORCH-01]

@@ -739,6 +739,37 @@ def render_combined(comparison):
         st.json(comparison.get("citation_style", {}))
 
 
+def s2_adoption_options(path, criterion):
+    """Gate-passed layer-2 findings free for (or already assigned to) this criterion."""
+    try:
+        run = request_backend("GET", path + "/s2-results")
+    except BackendError:
+        st.caption("Schicht 2 ist nicht verfügbar oder noch nicht freigegeben.")
+        return {}
+    with st.expander("Schicht 2 · Belegkarte, Fadenkarte, Methoden und Literatur"):
+        st.caption("Rohbefunde vor den Gates. Nur freigegebene Befunde sind unten wählbar.")
+        st.write("Laufstatus", run.get("status"), run.get("reason", ""))
+        for report in run.get("agents", []):
+            st.write(report["module"], report["status"], report.get("reason", ""))
+            if report.get("artifact"):
+                st.json(report["artifact"], expanded=False)
+    adoptable = set(run.get("adoptable_finding_ids", []))
+    assigned = run.get("assigned_to", {})
+    suggested = run.get("suggested_criterion", {})
+    rows = [
+        f
+        for f in run.get("findings", [])
+        if f["finding_id"] in adoptable and assigned.get(f["finding_id"], criterion) == criterion
+    ]
+    # Suggested findings first and marked; nothing is preselected (the reviewer decides).
+    rows.sort(key=lambda f: suggested.get(f["finding_id"]) != criterion)
+    return {
+        f["finding_id"]: ("Vorschlag · " if suggested.get(f["finding_id"]) == criterion else "")
+        + f"{f['criterion_ids'][0]} · S. {f.get('page') or '?'} · {f['description'][:140]}"
+        for f in rows
+    }
+
+
 def render_decision_workspace(path, record, comparison):
     names = criterion_names(record)
     ids = [row["criterion_id"] for row in comparison["criteria"]]
@@ -783,7 +814,14 @@ def render_decision_workspace(path, record, comparison):
         "decision",
         {d["criterion_id"]: d for d in comparison["decisions"]},
         ids,
-        ["conclusion", "rationale", "include_ai_finding", "resolution", "include_finding_ids"],
+        [
+            "conclusion",
+            "rationale",
+            "include_ai_finding",
+            "resolution",
+            "include_finding_ids",
+            "include_s2_finding_ids",
+        ],
     )
     # Outside the form: the supplemental findings below depend on the chosen criterion.
     criterion = st.selectbox(
@@ -798,6 +836,7 @@ def render_decision_workspace(path, record, comparison):
         for f in (row.get("ai") or {}).get("supplemental", [])
         if f["criterion_id"] == criterion
     ]
+    s2_options = s2_adoption_options(path, criterion)
     with st.form(path + "_criterion_decision"):
         left, right = st.columns(2)
         include = left.selectbox(
@@ -823,6 +862,13 @@ def render_decision_workspace(path, record, comparison):
             ),
             placeholder="Keine zusätzlichen Befunde",
         )
+        selected_s2 = st.multiselect(
+            "Schicht-2-Befunde diesem Kriterium zuordnen (nur nach Qualitätsfilter)",
+            list(s2_options),
+            format_func=s2_options.get,
+            placeholder="Keine Schicht-2-Befunde",
+            help="Die Zuordnung zum Kriterium treffen Sie selbst; jeder Befund nur einmal.",
+        )
         conclusion = st.text_area("Menschliche Schlussfolgerung", max_chars=1000)
         rationale = st.text_area("Begründung der Entscheidung", max_chars=1000)
         if st.form_submit_button("Entscheidung versioniert speichern", type="primary"):
@@ -838,6 +884,7 @@ def render_decision_workspace(path, record, comparison):
                     "conclusion": conclusion,
                     "rationale": rationale,
                     "include_finding_ids": selected_extras,
+                    "include_s2_finding_ids": selected_s2,
                     "resolution": resolution,
                 },
                 decision_state,
@@ -1198,20 +1245,30 @@ def render_reviewer_workspace(path, comparison, *, writable=True):
                         st.rerun()
         with st.form(path + "_reviewer_applied_method"):
             criterion = st.selectbox("Methodenprüfung zu Kriterium", criteria)
+            method_rows: list[dict] = []
+            methods_error = False
+            try:
+                method_rows = list(
+                    request_backend("GET", "/api/v1/assessments/methods").get("methods", [])
+                )
+            except BackendError:
+                methods_error = True
+            catalog_methods = [row["id"] for row in method_rows if row.get("id")]
+            method_labels = {
+                row["id"]: (
+                    f"{row['id']} — {row.get('display_name') or row['id']} "
+                    f"({row.get('approval_status', 'DRAFT')})"
+                )
+                for row in method_rows
+                if row.get("id")
+            }
+            if methods_error or not catalog_methods:
+                st.warning("Methodenkatalog derzeit nicht vom Backend abrufbar.")
             family = st.selectbox(
                 "Tatsächlich angewandte Methode",
-                [
-                    "MACHINE_LEARNING",
-                    "DEEP_LEARNING",
-                    "STATISTICS",
-                    "QUALITATIVE",
-                    "EXPERT_INTERVIEWS",
-                    "LITERATURE_REVIEW",
-                    "SOFTWARE_ENGINEERING",
-                    "DATA_ENGINEERING",
-                    "ECONOMIC_ANALYSIS",
-                ],
+                catalog_methods,
                 index=None,
+                format_func=lambda item: method_labels.get(item, item),
             )
             page = st.number_input("Seite des Methodenbelegs", min_value=1, step=1)
             quote = st.text_area("Exaktes Originalzitat zur angewandten Methode")

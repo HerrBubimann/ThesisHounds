@@ -1,0 +1,28 @@
+id: QUALITATIVE
+version: draft.v1
+approval_status: DRAFT
+display_name: Qualitative Forschung (allgemein)
+domain: WI_EMPIRIE
+pitfalls:
+  - Undokumentierte Fallauswahl oder intransparente Auswertungsregeln
+  - Fehlende Reflexion der eigenen Forscherrolle und Gegenbeispiele
+alternatives:
+  - Strukturierende qualitative Inhaltsanalyse nach Mayring/Kuckartz
+  - Triangulation mit quantitativer Befragung (Mixed Methods)
+validity_dimensions: [traceability, reflexivity, intersubjective_comprehensibility]
+detection_signals: [qualitative study, thematic coding, field notes, purposeful sampling]
+exclusion_signals: [mention only, planned without collected qualitative material]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: qualitative_sampling_and_reflexivity
+    dimension: QUALITY
+    severity: MEDIUM
+    required_evidence_types: [sampling rationale, analytic rules, reflexivity note]
+    trigger: applied qualitative design
+    rule_or_module: methodology
+    expected_output: anchored questions on sampling, coding transparency and reflexivity
+exceptions: [no fixed minimum case count applies across qualitative traditions]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '2.6']
+reference_ids: []
+test_cases: [ORCH-01]

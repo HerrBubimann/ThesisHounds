@@ -3,6 +3,7 @@
 from datetime import datetime
 from typing import Any, Literal
 
+from app.agents.s2.runner import S2Run
 from app.assessments.contracts import UnifiedFinding, VerificationEvent
 from app.assessments.diagnostics import ReviewFailure
 from app.assessments.evidence_graph import EvidenceGraph
@@ -368,6 +369,8 @@ class ProvenanceResponse(StrictModel):
     ai_state: AIReviewState
     analysis_complete: bool
     adaptive_planning: dict | None
+    s2_run_summary: dict | None = None
+    quality_filter_summary: dict | None = None
     findings: list[FindingProvenanceResponse]
     research_sources: list[dict]
     combined_result: dict
@@ -411,3 +414,43 @@ class ScientificEvidenceResponse(StrictModel):
     job_coverage: dict
     catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
     classification: Classification
+
+
+class S2ResultsResponse(S2Run):
+    """Layer-2 run (4 tracks) behind released(); raw findings plus their ledger eligibility."""
+
+    adoptable_finding_ids: list[str] = Field(default_factory=list)
+    assigned_to: dict[str, str] = Field(default_factory=dict)
+    # Display-only suggestion (not preselected, not normative); the reviewer decides.
+    suggested_criterion: dict[str, str] = Field(default_factory=dict)
+    classification: Classification
+
+
+class MethodCheckSummary(StrictModel):
+    id: str
+    dimension: Literal["EXISTENCE", "QUALITY", "CONSISTENCY"]
+    severity: Literal["HIGH", "MEDIUM", "LOW", "INFO"]
+
+
+class MethodCatalogEntry(StrictModel):
+    """Single canonical method entry (interface S4, A3-20)."""
+
+    id: str
+    display_name: str
+    domain: Literal["DS_TECH", "WI_EMPIRIE", "CROSS"]
+    version: str
+    approval_status: Literal["DRAFT", "APPROVED"]
+    applicable_work_types: list[Literal["PA1", "PA2", "BA"]]
+    criterion_ids: list[str]
+    checks: list[MethodCheckSummary]
+    pitfalls: list[str] = Field(default_factory=list)
+    alternatives: list[str] = Field(default_factory=list)
+
+
+class MethodCatalogResponse(StrictModel):
+    """Read-only S4 method list shared by Backend, Gate 1 severities, and P5 Cockpit (A3-20)."""
+
+    schema_version: Literal["method-catalog.v1"] = "method-catalog.v1"
+    registry_version: str
+    methods: list[MethodCatalogEntry]
+    all_draft_unapproved: bool = True

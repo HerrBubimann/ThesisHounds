@@ -8,7 +8,17 @@ from typing import TYPE_CHECKING
 from app.assessments.comparison import finding_groups
 from app.assessments.feedback import feedback_state
 from app.assessments.provenance import content_digest
+from app.assessments.quality_funnel import (
+    BLOCKED_FUNNEL_STATES,
+    adoptable_s2_findings,
+    funnel_states,
+)
 from app.llm.errors import LLMError
+
+_BLOCKING_FEEDBACK = frozenset(
+    {"REJECT", "NOT_RELEVANT", "INSUFFICIENT_EVIDENCE", "MANUAL_REVIEW_REQUIRED"}
+)
+_NO_AI_RESOLUTIONS = frozenset({"KEEP_HUMAN", "REJECT_AI", "FURTHER_REVIEW", "LEAVE_OPEN"})
 
 if TYPE_CHECKING:
     from app.assessments.record import Assessment
@@ -27,6 +37,8 @@ def build_report(record: Assessment, combined_result: dict, *, finalized: bool =
         for key in group["finding_ids"]
     }
     emitted = set()
+    states = funnel_states(record.quality_filter)
+    adoptable_s2 = adoptable_s2_findings(record.quality_filter)
     for c in record.profile.criteria:
         if c.id not in decisions:
             continue  # Optional, undecided criteria never acquire invented final content.
@@ -42,13 +54,10 @@ def build_report(record: Assessment, combined_result: dict, *, finalized: bool =
         for value in [finding, *finding.supplemental] if finding else []:
             if value.finding_id in selected:
                 feedback = feedback_state(record, value.finding_id)
-                if feedback["action"] in {
-                    "REJECT",
-                    "NOT_RELEVANT",
-                    "INSUFFICIENT_EVIDENCE",
-                    "MANUAL_REVIEW_REQUIRED",
-                }:
+                if feedback["action"] in _BLOCKING_FEEDBACK:
                     raise LLMError(409, "Befundfeedback vor Finalisierung klären.")
+                if states.get(value.finding_id) in BLOCKED_FUNNEL_STATES:
+                    raise LLMError(409, "FINDING_REJECTED_BY_QUALITY_FILTER")
                 description = feedback["correction"] or value.description
                 representation = (
                     duplicates.get(value.finding_id, value.finding_id),
@@ -76,6 +85,7 @@ def build_report(record: Assessment, combined_result: dict, *, finalized: bool =
                     text += "\nMenschliche Korrektur; keine automatische Evidenzbestätigung."
                 for supplement in feedback["supplements"]:
                     text += "\nMenschliche Ergänzung: " + supplement
+        text += _s2_report_lines(record, decision, adoptable_s2)
         parts.append(text)
     label = "Menschlich freigegeben" if finalized else "Gutachtenentwurf"
     academic = {d["finding_id"]: d for d in record.academic_decisions}
@@ -98,6 +108,38 @@ def build_report(record: Assessment, combined_result: dict, *, finalized: bool =
         "combined_result": combined_result,
         "classification": record.classification,
     }
+
+
+def _s2_report_lines(record: Assessment, decision: dict, adoptable: dict[str, dict]) -> str:
+    """Layer-2 findings the reviewer assigned to this criterion (same selection as the ledger)."""
+    selected = decision.get("include_s2_finding_ids", [])
+    if not selected or decision.get("resolution") in _NO_AI_RESOLUTIONS:
+        return ""
+    text = ""
+    for fid in selected:
+        row = adoptable.get(fid)
+        if row is None:
+            # The decision referenced a finding that is no longer adoptable: never drop silently.
+            raise LLMError(409, "S2_FINDING_NOT_ADOPTABLE")
+        feedback = feedback_state(record, fid)
+        if feedback["action"] in _BLOCKING_FEEDBACK:
+            raise LLMError(409, "Befundfeedback vor Finalisierung klären.")
+        finding = row["finding"]
+        description = feedback["correction"] or finding["description"]
+        ref = next(iter(finding.get("primary_evidence") or []), {})
+        text += (
+            f"\nÜbernommener Schicht-2-Befund ({fid}): {description}"
+            f"\nBeleg (Seite {ref.get('printed_page') or ref.get('pdf_page') or '–'}): "
+            f"{ref.get('quote') or 'ohne Zitat'}"
+            f"\nBelegsicherheit: {row['evidence_certainty'] or 'UNBEKANNT'}; "
+            f"Filterstatus: {finding.get('finding_state')}; "
+            "keine Garantie wissenschaftlicher Richtigkeit."
+        )
+        if feedback["correction"]:
+            text += "\nMenschliche Korrektur; keine automatische Evidenzbestätigung."
+        for supplement in feedback["supplements"]:
+            text += "\nMenschliche Ergänzung: " + supplement
+    return text
 
 
 def combined_view(record):

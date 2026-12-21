@@ -1,6 +1,15 @@
 id: QUANTITATIVE_SURVEY
 version: draft.v1
 approval_status: DRAFT
+display_name: Quantitative Umfrage / Befragung
+domain: WI_EMPIRIE
+pitfalls:
+  - Fehlende Operationalisierung / Skalenbegründung oder Suggestivfragen
+  - Non-Response-Bias oder unzulässige Verallgemeinerung aus Convenience-Sample
+alternatives:
+  - Leitfadengestützte Experteninterviews bei kleiner Grundgesamtheit
+  - Sekundärdatenanalyse bestehender Unternehmens-/Verhaltensdaten
+validity_dimensions: [measurement_validity, sampling_validity, nonresponse]
 detection_signals:
 - operationalization
 - recruitment
@@ -14,6 +23,7 @@ prerequisites:
 checks:
 - id: measurement_validity
   dimension: CONSISTENCY
+  severity: HIGH
   required_evidence_types:
   - instrument and sampling evidence
   trigger: expert confirmed applied method

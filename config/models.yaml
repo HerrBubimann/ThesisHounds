@@ -31,7 +31,7 @@ models:
     context_length: 8192
     estimated_ram_gib: 8
     estimated_vram_gib: 6
-    allowed_roles: [methodology, specialist, reviewer]
+    allowed_roles: [methodology, specialist, reviewer, synthesis]
     privacy: PUBLIC
     deployment_type: LOCAL
     approved_endpoint: http://ollama:11434

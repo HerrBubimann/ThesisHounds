@@ -302,6 +302,13 @@ def _import_metadata(
     return [r for r in result if r.doi or r.isbn or r.provider_id]
 
 
+def local_reference_id(record: MetadataRecord) -> str:
+    """Bind the normalized metadata and its imported snapshot to an opaque local ID."""
+    from app.assessments.provenance import content_digest
+
+    return "local:" + content_digest(record.model_dump(mode="json"))
+
+
 class LocalResearchCache:
     def __init__(self, records=(), *, database=None, manifest=None):
         self.records = tuple(r.model_copy(deep=True) for r in records)
@@ -311,6 +318,27 @@ class LocalResearchCache:
         from app.research.sqlite_store import query_records
 
         return query_records(self.database, sql, values)
+
+    def verified_ids(self, findings) -> set[str]:
+        """Resolve bounded metadata candidates anew. Never send text outside the local cache."""
+        ids = set()
+        for finding in findings:
+            if not finding.citation_ids or finding.layer != "S2":
+                continue
+            record = finding.extra_provenance.get("record") or {}
+            title = record.get("title", "")
+            doi = record.get("doi", "")
+            if not title:
+                continue
+            matches = self.lookup(doi) if doi else self.search(title)
+            for candidate in matches:
+                if (
+                    candidate.title[:300] == title
+                    and candidate.year == record.get("year")
+                    and candidate.snapshot_sha256 == record.get("snapshot_sha256")
+                ):
+                    ids.add(local_reference_id(candidate))
+        return ids
 
     def lookup(self, doi):
         if not normalize_doi(doi):

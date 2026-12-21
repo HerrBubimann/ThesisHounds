@@ -1,0 +1,28 @@
+id: STATISTICS
+version: draft.v1
+approval_status: DRAFT
+display_name: Statistische Analyse & Hypothesentests
+domain: DS_TECH
+pitfalls:
+  - Verletzte Verteilungs- oder Unabhängigkeitsannahmen ohne Prüfung
+  - p-Werte ohne Effektstärke, Konfidenzintervall oder Korrektur bei Mehrfachtests
+alternatives:
+  - Nichtparametrische Verfahren oder Bootstrap-Konfidenzintervalle
+  - Bayesianische Modellierung mit dokumentierten Priors
+validity_dimensions: [statistical_conclusion_validity, internal_validity]
+detection_signals: [hypothesis test, regression model, p-value, confidence interval]
+exclusion_signals: [mention only, descriptive counts without inference]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: statistical_assumptions
+    dimension: CONSISTENCY
+    severity: HIGH
+    required_evidence_types: [test assumptions, effect sizes, uncertainty reporting]
+    trigger: applied inferential statistical procedure
+    rule_or_module: methodology
+    expected_output: anchored questions on test assumptions and effect sizes; no automatic error judgment
+exceptions: [exploratory analyses may report descriptive estimates without confirmatory tests]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '2.6']
+reference_ids: []
+test_cases: [ORCH-01]

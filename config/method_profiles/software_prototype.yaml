@@ -1,6 +1,15 @@
 id: SOFTWARE_PROTOTYPE
 version: draft.v1
 approval_status: DRAFT
+display_name: Software-Prototyp / Proof of Concept
+domain: DS_TECH
+pitfalls:
+  - Fehlender Nachweis, wie Anforderungen durch Tests oder Evaluation überprüft wurden
+  - Vermischung von technischem Prototyp und produktiver Betriebsreife
+alternatives:
+  - Design Science Research mit strukturierter Feld- oder Nutzer-Evaluation
+  - Vergleichendes Benchmark-Experiment bestehender Systeme
+validity_dimensions: [requirements_traceability, reproducibility, evaluation_rigor]
 detection_signals:
 - requirements
 - architecture
@@ -14,6 +23,7 @@ prerequisites:
 checks:
 - id: requirements_traceability
   dimension: CONSISTENCY
+  severity: MEDIUM
   required_evidence_types:
   - requirements and test results
   trigger: expert confirmed applied method

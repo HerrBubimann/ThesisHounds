@@ -1,6 +1,15 @@
 id: DESIGN_SCIENCE
 version: draft.v1
 approval_status: DRAFT
+display_name: Design Science Research (DSR)
+domain: WI_EMPIRIE
+pitfalls:
+  - Artefakt wird nur gebaut, aber nicht gegen explizite Anforderungen evaluiert
+  - Fehlende Ableitung der Design-Prinzipien aus Problem und Wissensbasis
+alternatives:
+  - Software-Prototyp mit kontrolliertem Benutzerexperiment
+  - Aktionsforschung (Action Design Research) im Unternehmenskontext
+validity_dimensions: [artifact_utility, rigor, evaluation_fit]
 detection_signals:
 - problem
 - artifact
@@ -14,6 +23,7 @@ prerequisites:
 checks:
 - id: artifact_evaluation
   dimension: CONSISTENCY
+  severity: HIGH
   required_evidence_types:
   - design cycles and evaluation evidence
   trigger: expert confirmed applied method

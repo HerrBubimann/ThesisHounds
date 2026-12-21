@@ -1,0 +1,28 @@
+id: LITERATURE_REVIEW
+version: draft.v1
+approval_status: DRAFT
+display_name: Literaturarbeit / Narratives Review
+domain: WI_EMPIRIE
+pitfalls:
+  - Nicht nachvollziehbare Suchstrategie oder Ein-/Ausschlusskriterien (Selektionsbias)
+  - Rein deskriptive Aneinanderreihung ohne vergleichende Synthese
+alternatives:
+  - Systematisches Literaturreview (PRISMA / Webster & Watson)
+  - Empirische Ergänzung durch Fallstudie oder Experteninterviews
+validity_dimensions: [search_traceability, synthesis_depth, balance]
+detection_signals: [literature search, synthesis matrix, conceptual comparison, narrative review]
+exclusion_signals: [standard background chapter only, not primary method]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: literature_selection_transparency
+    dimension: CONSISTENCY
+    severity: MEDIUM
+    required_evidence_types: [search criteria, inclusion rationale, synthesis structure]
+    trigger: applied literature-based methodology
+    rule_or_module: methodology
+    expected_output: anchored questions on selection bias and comparative synthesis
+exceptions: [narrative reviews differ from full systematic protocols]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '3.1', '3.3']
+reference_ids: []
+test_cases: [ORCH-01]

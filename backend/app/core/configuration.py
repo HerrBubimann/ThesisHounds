@@ -1,8 +1,9 @@
+from datetime import date
 from pathlib import Path
 from typing import Literal
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.llm.model_registry import ModelRegistry
 from app.llm.model_router import ResourceBudget
@@ -35,6 +36,32 @@ class ExecutionLimits(BaseModel):
     max_retries: int = Field(default=1, ge=0, le=2)
     max_conflict_reviews: int = Field(default=2, ge=0, le=6)
     max_context_bytes: int = Field(default=12000, ge=256, le=64000)
+    max_gate1_recheck_loops: int = Field(default=1, ge=1, le=2)
+    enable_perspective_panel: bool = False
+    show_tendency: bool = False
+    enable_prose_drafter: bool = False
+    # Layer 2 (qualitative agents, 4 tracks) runs automatically with every AI review.
+    enable_s2_agents: bool = True
+    s2_max_model_calls: int = Field(default=16, ge=1, le=60)
+    s2_max_tokens: int = Field(default=120000, ge=1000, le=1000000)
+    s2_max_context_chars: int = Field(default=6000, ge=500, le=32000)
+    s2_max_output_tokens: int = Field(default=1536, ge=256, le=4096)
+    s2_literature_approved_by: str = ""
+    s2_literature_approved_at: date | None = None
+
+    @model_validator(mode="after")
+    def approved_threshold(self):
+        if self.s2_literature_recent_share_min is not None and not (
+            self.s2_literature_approved_by.strip() and self.s2_literature_approved_at
+        ):
+            raise ValueError("Literature threshold requires subject approval and date")
+        return self
+
+    # Draft threshold for the literature age profile; None = no threshold hint (needs approval).
+    s2_literature_recent_share_min: float | None = Field(default=None, gt=0, le=1)
+    # Separate budget for Gate 2a/2b in the review path (other manufacturer as verifier).
+    gate2_max_model_calls: int = Field(default=12, ge=0, le=60)
+    gate2_max_tokens: int = Field(default=60000, ge=0, le=1000000)
     capture_inference_resources: bool = False
     max_active_runs: int = Field(default=1, ge=1, le=2)
     max_retained_runs: int = Field(default=20, ge=1, le=100)
@@ -56,6 +83,10 @@ class AgentsConfig(BaseModel):
     orchestrator_model: str
     synthesis_model: str
     single_model: str
+    gate2_model: str = "mistral"
+    texter_model: str = "mistral"
+    # Layer-2 model; None = synthesis_model.
+    s2_model: str | None = None
     default_supervisors: list[Category]
     supervisors: list[SupervisorDefinition]
 
@@ -92,6 +123,8 @@ class RuntimeConfig:
         self.agents.single_model = settings.pilot_model_id
         self.agents.orchestrator_model = settings.pilot_model_id
         self.agents.synthesis_model = settings.pilot_model_id
+        self.agents.gate2_model = settings.pilot_verifier_model_id or settings.pilot_model_id
+        self.agents.texter_model = settings.pilot_verifier_model_id or settings.pilot_model_id
         self.agents.supervisors = [
             s.model_copy(update={"model_id": settings.pilot_model_id})
             for s in self.agents.supervisors

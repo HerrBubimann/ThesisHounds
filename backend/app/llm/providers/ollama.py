@@ -181,6 +181,7 @@ class OllamaProvider:
         if output_schema is not None:
             payload["format"] = output_schema
             payload["options"]["temperature"] = 0
+            payload["options"]["seed"] = 42
         data = await self.request("POST", "/api/chat", chat=True, json=payload)
         try:
             text = data["message"]["content"]

@@ -1,0 +1,28 @@
+id: DATA_ENGINEERING
+version: draft.v1
+approval_status: DRAFT
+display_name: Data Engineering & Datenpipelines
+domain: DS_TECH
+pitfalls:
+  - Undokumentierte Datenherkunft, Bereinigungsregeln oder Qualitätsmetriken
+  - Fehlende Pipeline-Validierung unter realistischen Fehl-/Randfällen
+alternatives:
+  - Deklarative Batch-Transformation mit reproduzierbaren Schematests
+  - Streaming- vs. Batch-Referenzarchitektur im Vergleich
+validity_dimensions: [data_quality, reproducibility, traceability]
+detection_signals: [ETL pipeline, data warehouse, schema validation, data lineage]
+exclusion_signals: [mention only, conceptual architecture diagram without implementation]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: data_lineage_and_quality
+    dimension: CONSISTENCY
+    severity: MEDIUM
+    required_evidence_types: [pipeline specification, data quality checks, validation log]
+    trigger: applied data engineering pipeline
+    rule_or_module: methodology
+    expected_output: anchored questions on data lineage, quality thresholds and validation
+exceptions: [synthetic pilot datasets need not mirror production scale]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '2.6']
+reference_ids: []
+test_cases: [ORCH-01]

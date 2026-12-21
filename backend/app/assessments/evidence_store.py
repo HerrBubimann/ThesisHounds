@@ -271,7 +271,8 @@ class EvidenceStore:
                 )
             ]
             if existing:
-                if existing != events:
+                # Rows written before the additive gate_stage field are compared normalized.
+                if _normalized_events(existing) != _normalized_events(events):
                     raise LLMError(409, "IMMUTABLE_VERIFICATION_CONFLICT")
                 return
             for i, event in enumerate(events, 1):
@@ -316,3 +317,9 @@ class EvidenceStore:
                 "DELETE FROM decision_event WHERE case_id=?",
             ):
                 db.execute(statement, (case_id,))
+
+
+def _normalized_events(events) -> list[dict]:
+    from app.assessments.contracts import VerificationEvent
+
+    return [VerificationEvent.model_validate(event).model_dump() for event in events]

@@ -7,6 +7,23 @@ from app.llm.providers.base import Completion
 from app.models.schemas import LocalModel
 from app.services.document_store import SYNTHETIC_PAGES
 
+# Exact top-level property sets of the layer-2 output schemas (app.agents.s2). Matching whole
+# sets keeps reviewer schemas that merely share a key (e.g. "strengths") on their own branch.
+S2_OUTPUT_SCHEMAS = frozenset(
+    {
+        frozenset({"conclusion_claims"}),
+        frozenset({"traces", "research_question_coverage"}),
+        frozenset({"weaknesses"}),
+        frozenset({"thread_map", "announcements", "term_drift"}),
+        frozenset({"method_memo", "alternatives"}),
+        frozenset({"metric_contexts"}),
+        frozenset({"strengths"}),
+        frozenset({"core_concepts"}),
+        frozenset({"core_theses"}),
+        frozenset({"items"}),
+    }
+)
+
 
 class DemoProvider:
     async def discover(self):
@@ -29,7 +46,10 @@ class DemoProvider:
             return Completion(text="MOCK: synthetischer Verbindungstest.", model=model.name)
         properties = output_schema["properties"]
         payload = json.loads(messages[-1]["content"])
-        if "understanding" in properties:
+        if frozenset(properties) in S2_OUTPUT_SCHEMAS:
+            # Layer-2 agents: honest empty result, never invented thesis content.
+            data = {key: [] for key in properties}
+        elif "understanding" in properties:
             data = {
                 "understanding": {},
                 "agents": [],
@@ -84,6 +104,53 @@ class DemoProvider:
                         "page": 1,
                         "quote": SYNTHETIC_PAGES[1],
                         "rationale": "MOCK: keine fachliche Bewertung.",
+                    }
+                ]
+            }
+        elif "quote_supports_claim" in properties:
+            data = {
+                "quote_supports_claim": "PARTIAL",
+                "rationale": "MOCK: keine semantische Wahrheitsprüfung.",
+                "context_gap": "",
+            }
+        elif "counter_found" in properties:
+            data = {
+                "counter_found": False,
+                "verdict": "UNCERTAIN",
+                "rationale": "MOCK: Gegenbelegsuche nicht durch reales Modell erfolgt.",
+                "counter_page": None,
+                "counter_quote": "",
+                "addresses_s1_requirement": False,
+            }
+        elif "argument" in properties:
+            data = {
+                "argument": "MOCK: Rollenperspektive ohne fachliche Prüfung.",
+                "caveat": "MOCK: Menschliche Prüfung erforderlich.",
+                "cited_page": None,
+                "cited_quote": "",
+            }
+        elif "consensus_text" in properties:
+            data = {
+                "consensus_text": "MOCK: Perspektiven wurden rein synthetisch zusammengefasst.",
+                "dissent_text": "MOCK: Etwaige Einwände sind menschlich zu prüfen.",
+                "open_questions": [],
+            }
+        elif "sections" in properties:
+            adopted = payload.get("adopted_items", [])
+            fids = [item["finding_id"] for item in adopted[:3]]
+            data = {
+                "sections": [
+                    {
+                        "section_id": "summary",
+                        "sentences": [
+                            {
+                                "text": "MOCK: Synthetischer Entwurf aus übernommenen Befunden.",
+                                "finding_ids": fids,
+                                "citations": [],
+                            }
+                        ]
+                        if fids
+                        else [],
                     }
                 ]
             }

@@ -1,0 +1,28 @@
+id: ECONOMIC_ANALYSIS
+version: draft.v1
+approval_status: DRAFT
+display_name: Wirtschaftlichkeits- & Kosten-Nutzen-Analyse
+domain: WI_EMPIRIE
+pitfalls:
+  - Unbelegte Kosten-/Nutzenannahmen oder fehlende Sensitivitätsanalyse
+  - Unvollständige Vergleichsbasis (Status-quo vs. Alternative, Zeithorizont/Diskontierung)
+alternatives:
+  - Nutzwertanalyse für nicht-monetäre Kriterien
+  - Szenario- oder Monte-Carlo-Sensitivitätsanalyse
+validity_dimensions: [assumption_transparency, sensitivity, comparability]
+detection_signals: [cost-benefit analysis, ROI, TCO, NPV, amortization, business case]
+exclusion_signals: [mention only, rough cost remark without calculation model]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: economic_assumptions_and_sensitivity
+    dimension: CONSISTENCY
+    severity: HIGH
+    required_evidence_types: [cost-benefit assumptions, calculation basis, sensitivity analysis]
+    trigger: applied economic evaluation
+    rule_or_module: methodology
+    expected_output: anchored questions on assumptions, comparison basis and sensitivity
+exceptions: [internal enterprise figures may require masked ranges]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '2.3', '2.6']
+reference_ids: []
+test_cases: [ORCH-01]

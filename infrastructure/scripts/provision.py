@@ -69,14 +69,14 @@ def run(*args: str, capture: bool = False) -> subprocess.CompletedProcess:
 
 
 def docker(*args: str):
+    if not shutil.which("docker"):
+        raise SystemExit("DOCKER_COMPOSE_REQUIRED")
     return subprocess.run(
         ["docker", *args], check=True, capture_output=True, text=True
     ).stdout.strip()
 
 
 def main() -> None:
-    if not shutil.which("docker"):
-        raise SystemExit("DOCKER_COMPOSE_REQUIRED")
     plan = provisioning_plan()
     volume = os.getenv("OLLAMA_MODEL_VOLUME", "thesishounds_ollama_models")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", volume):

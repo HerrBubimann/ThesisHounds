@@ -1,6 +1,15 @@
 id: CASE_STUDY
 version: draft.v1
 approval_status: DRAFT
+display_name: Fallstudie (Case Study)
+domain: WI_EMPIRIE
+pitfalls:
+  - Unbegründete Fallauswahl oder unzulässige statistische Verallgemeinerung aus Einzelfall
+  - Fehlende Daten- oder Methodentriangulation
+alternatives:
+  - Vergleichende Mehrfallstudie (Multiple-Case Design)
+  - Quantitative Umfrage zur Überprüfung der Generalisierbarkeit
+validity_dimensions: [construct_validity, analytic_generalization, triangulation]
 detection_signals:
 - case selection
 - context
@@ -14,6 +23,7 @@ prerequisites:
 checks:
 - id: case_traceability
   dimension: CONSISTENCY
+  severity: MEDIUM
   required_evidence_types:
   - case protocol and original data sources
   trigger: expert confirmed applied method

@@ -61,6 +61,7 @@ class CallBudget:
     reserved_tokens: int = 0
     observed_tokens: int = 0
     unknown_token_calls: int = 0
+    parent: "CallBudget | None" = None
 
     def reserve(self, input_bound: int, output_bound: int) -> None:
         _validate_token_bounds(input_bound, output_bound)
@@ -70,10 +71,16 @@ class CallBudget:
             or self.reserved_tokens + input_bound + output_bound > self.max_tokens
         ):
             raise LLMError(429, "Modellaufruf- oder Tokenbudget ist ausgeschöpft.")
+        if self.parent is not None:
+            self.parent.reserve(input_bound, output_bound)
         self.calls += 1
         self.reserved_tokens += input_bound + output_bound
 
     def record(self, response: Completion, *, reserved_input: int, reserved_output: int) -> None:
+        if self.parent is not None:
+            self.parent.record(
+                response, reserved_input=reserved_input, reserved_output=reserved_output
+            )
         if response.input_tokens is None or response.output_tokens is None:
             self.unknown_token_calls += 1
         self.observed_tokens += (response.input_tokens or 0) + (response.output_tokens or 0)

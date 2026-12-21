@@ -11,6 +11,7 @@ class CriterionDecisionEntry(TypedDict):
     conclusion: str
     rationale: str
     include_finding_ids: list[str]
+    include_s2_finding_ids: NotRequired[list[str]]
     resolution: DecisionResolution | None
     revision: int
     at: str

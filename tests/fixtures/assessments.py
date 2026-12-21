@@ -7,6 +7,7 @@ from unittest.mock import patch
 
 from app.config import Settings
 from app.llm.providers.base import Completion
+from app.llm.providers.demo import S2_OUTPUT_SCHEMAS
 from app.main import create_app
 from app.services.document_store import SYNTHETIC_PAGES
 from fastapi.testclient import TestClient
@@ -21,12 +22,18 @@ class AssessmentProvider(WorkflowProvider):
     def __init__(self, *, fail=False, delay=0):
         super().__init__()
         self.contexts, self.fail, self.delay = [], fail, delay
+        self.s2_calls = 0
 
     async def complete(self, model, messages, output_schema, max_tokens, *, unload):
         self.contexts.append(messages)
         await asyncio.sleep(self.delay)
         if self.fail:
             return Completion(text='{"points": 100}', model=model.name)
+        if frozenset(output_schema["properties"]) in S2_OUTPUT_SCHEMAS:
+            # Layer 2 runs automatically; the base fixture answers it honestly empty.
+            self.s2_calls += 1
+            data = {key: [] for key in output_schema["properties"]}
+            return Completion(text=json.dumps(data), model=model.name, input_tokens=10)
         if "understanding" in output_schema["properties"]:
             data = {
                 "understanding": {},
