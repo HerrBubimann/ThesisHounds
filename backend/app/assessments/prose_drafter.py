@@ -32,7 +32,7 @@ from app.assessments.finding_interfaces import (
     ProseSection,
     ProseSentence,
 )
-from app.assessments.gate1 import recheck_quotes_gate1
+from app.assessments.gate1 import masked_identity_pages, recheck_quotes_gate1
 from app.assessments.gate3 import content_stems
 from app.assessments.provenance import content_digest
 from app.assessments.quality_funnel import (
@@ -48,7 +48,8 @@ from app.schemas.domain import StrictModel
 from app.security.classification import Classification
 from app.security.information_flow import InformationLabel
 from app.services.document_store import Document
-from app.validation.assessment_language import GRADE_OR_POINTS_PATTERN
+from app.validation.assessment_language import GRADE_OR_POINTS_PATTERN, has_grade_or_decision
+from app.validation.evidence_validator import NormalizationCache
 from app.validation.nli import deterministic_flags
 from pydantic import Field
 
@@ -127,6 +128,8 @@ _EVALUATIVE_TERMS = re.compile(
 # System markers rendered into drafts; stripped before a human revision is re-validated.
 _SYSTEM_MARKERS = (
     "[OHNE BEFUND-ID – PRÜFEN]",
+    "[ENTFERNT – KI-SATZ OHNE BEFUND-ID]",
+    "[ENTFERNT – KI-SATZ MIT NOTEN-/PUNKTEAUSSAGE]",
     "[PRÜFHINWEIS]",
     "(Keine übernommenen Befunde für diesen Abschnitt im Decision Ledger.)",
 )
@@ -516,6 +519,9 @@ def validate_prose_draft(
     no_grade_ok = True
     draft_warnings: list[str] = []
     sent_counter = 0
+    # V6: mask and normalize the document once per draft, not once per sentence.
+    masked_pages = masked_identity_pages(document)
+    norm_cache: NormalizationCache = {}
 
     for sec_id, heading in PALLEDUHN_SECTIONS:
         sec_in = sec_inputs.get(sec_id)
@@ -571,8 +577,15 @@ def validate_prose_draft(
                         unlinked_count += 1
                         warnings.append("SENTENCE_WITHOUT_VALID_FINDING_ID")
 
-                    # A4-31 Guard 1: No grade, no points, no automatic evaluation scale.
-                    if GRADE_OR_POINTS_PATTERN.search(sub_text):
+                    # A4-31 Guard 1: No grade, no points, no automatic evaluation scale. Model
+                    # text is checked with both guard patterns and removed below (W5); human
+                    # wording is only flagged.
+                    grade_detected = (
+                        has_grade_or_decision(sub_text)
+                        if mode == "AI_PROSE"
+                        else bool(GRADE_OR_POINTS_PATTERN.search(sub_text))
+                    )
+                    if grade_detected:
                         no_grade_ok = False
                         status = "FLAGGED_GUARDRAIL"
                         warnings.append("GRADE_OR_POINTS_DETECTED")
@@ -670,6 +683,8 @@ def validate_prose_draft(
                             page_map=page_map,
                             loop_index=1,
                             max_loops=max_recheck_loops,
+                            masked_pages=masked_pages,
+                            normalization_cache=norm_cache,
                         )
                         verified_cites.extend(rc.verified)
                         if rc.failed:
@@ -691,7 +706,18 @@ def validate_prose_draft(
                             f"[BLOCKIERT – VERWORFENER BEFUND {','.join(forbidden_refs)} ENTFERNT]"
                         )
                         section_lines.append(stored_text)
+                    elif grade_detected and mode == "AI_PROSE":
+                        # DoD P4: no grade and no points in machine text; the sentence is removed
+                        # from text and JSON, the warning stays visible for the reviewer.
+                        stored_text = "[ENTFERNT – KI-SATZ MIT NOTEN-/PUNKTEAUSSAGE]"
+                        section_lines.append(stored_text)
+                    elif not has_valid_ids and mode == "AI_PROSE":
+                        # DoD P4: every AI sentence carries finding IDs. A model sentence without
+                        # one is removed from text and JSON; only the warning stays visible.
+                        stored_text = "[ENTFERNT – KI-SATZ OHNE BEFUND-ID]"
+                        section_lines.append(stored_text)
                     elif not has_valid_ids:
+                        # Human-revised text stays the reviewer's own wording and is only flagged.
                         section_lines.append(f"{sub_text} [OHNE BEFUND-ID – PRÜFEN]")
                     else:
                         id_suffix = f"[{', '.join(valid_fids)}]"
@@ -709,7 +735,8 @@ def validate_prose_draft(
                             finding_ids=valid_fids,
                             has_valid_finding_ids=has_valid_ids,
                             status=status,
-                            citations=[] if forbidden_refs else verified_cites,
+                            # A removed or blocked sentence keeps no citations either.
+                            citations=verified_cites if stored_text == sub_text else [],
                             warnings=warnings,
                         )
                     )

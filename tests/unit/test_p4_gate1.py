@@ -213,7 +213,19 @@ def test_relevance_rules_are_deterministic_versioned_and_have_fallback_A4_09():
             "LOW",
             "DIRECT_GATE_3",
         ),
-        (make_s2_finding("r5", module="s2.custom_unknown", severity="HIGH"), "HIGH", "GATE_2AB"),
+        (
+            make_s2_finding(
+                "r5", module="s2.custom_unknown", severity="HIGH", severity_source="METHOD_PROFILE"
+            ),
+            "HIGH",
+            "GATE_2AB",
+        ),
+        # A severity without an approved method profile never decides relevance.
+        (
+            make_s2_finding("r5b", module="s2.custom_unknown", severity="HIGH"),
+            "MEDIUM",
+            "DIRECT_GATE_3",
+        ),
         (
             make_s2_finding("r6", module="s2.custom_unknown", kind="CRITICISM"),
             "MEDIUM",

@@ -160,6 +160,7 @@ def validate_semantic_plan(plan, document, profile, config, index, trace):
     ):
         raise LLMError(422, "PLANNING_CATALOG_OR_QUOTA_DENIED")
     resolved_methods = {}
+    unproven: set[str] = set()
     for method in methods.values():
         resolved_methods[method.id] = [
             resolve_reference(r, document, index, selected) for r in method.evidence
@@ -168,10 +169,22 @@ def validate_semantic_plan(plan, document, profile, config, index, trace):
             procedure_evidence(document.pages[ref["page"]], ref["quote"])
             for ref in resolved_methods[method.id]
         ):
-            raise LLMError(422, "PLANNING_APPLICATION_UNPROVEN")
+            unproven.add(method.id)
+    if unproven:
+        # W9: an APPLIED claim without an action in its evidence is downgraded to UNCLEAR
+        # instead of discarding the whole plan; it never triggers a specialist or method check.
+        data = plan.model_dump()
+        for procedure in data["understanding"]["procedures"]:
+            if procedure["id"] in unproven:
+                procedure["use"] = "UNCLEAR"
+        plan = SemanticPlan.model_validate(data)
+        methods = {m.id: m for m in plan.understanding.procedures}
+        trace["unproven_applied_methods"] = sorted(unproven)
     proposals = []
     method_registry = MethodRegistry(config.directory / "method_profiles")
     for proposal in plan.agents:
+        if proposal.method_id in unproven:
+            continue  # its method was downgraded above: no specialist for a mere mention
         if (
             proposal.criterion_id not in catalog
             or proposal.method_id not in methods

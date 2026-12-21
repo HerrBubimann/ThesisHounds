@@ -175,6 +175,11 @@ def test_injected_sentence_without_id_grade_bad_quote_and_rejected_ref_are_flagg
                     text="Im Jahr 2019 wurden 999 Probanden untersucht.",
                     finding_ids=["F-ADOPT-1"],
                 ),
+                # 7. Verbal grade wording only the stricter decision pattern catches (W5).
+                DraftSentenceInput(
+                    text="Die Bewertung: sehr gut.",
+                    finding_ids=["F-ADOPT-1"],
+                ),
             ],
         )
     ]
@@ -193,11 +198,20 @@ def test_injected_sentence_without_id_grade_bad_quote_and_rejected_ref_are_flagg
     assert sents[0].status == "VERIFIED_LINKED" and sents[0].has_valid_finding_ids is True
     assert sents[1].status == "UNLINKED_REQUIRES_HUMAN"
     assert "SENTENCE_WITHOUT_VALID_FINDING_ID" in sents[1].warnings
-    assert "[OHNE BEFUND-ID – PRÜFEN]" in result.rendered_text
+    # An AI sentence without a finding ID never stays in the draft text or the JSON sentence.
+    assert "[ENTFERNT – KI-SATZ OHNE BEFUND-ID]" in result.rendered_text
+    assert sents[1].text == "[ENTFERNT – KI-SATZ OHNE BEFUND-ID]"
+    assert "[OHNE BEFUND-ID – PRÜFEN]" not in result.rendered_text
 
     assert sents[2].status == "FLAGGED_GUARDRAIL"
     assert "GRADE_OR_POINTS_DETECTED" in sents[2].warnings
     assert result.no_grade_verified is False
+    # W5: a model sentence with a grade or points never stays in the text or the JSON.
+    for removed in (sents[2], sents[6]):
+        assert removed.text == "[ENTFERNT – KI-SATZ MIT NOTEN-/PUNKTEAUSSAGE]"
+        assert removed.citations == []
+    assert "Note 1,7" not in result.rendered_text and "85 Punkten" not in result.rendered_text
+    assert "sehr gut" not in result.rendered_text
 
     assert sents[3].status == "UNVERIFIED_CITATION"
     assert result.gate1_recheck_passed is False

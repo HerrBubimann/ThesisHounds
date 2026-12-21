@@ -121,9 +121,21 @@ def unavailable_run(model_id: str, reason: str) -> S2Run:
     )
 
 
+# ValueError messages raised by S2Context itself (agent/contract bugs, not model output).
+_CONTRACT_ERRORS = (
+    "UNVERIFIED_S2_EVIDENCE",
+    "UNKNOWN_S2_MODULE",
+    "S2_RESERVED_PROVENANCE",
+    "S2 finding outside the",
+)
+
+
 def _failure(exc: BaseException) -> tuple[AgentStatus, str]:
     if isinstance(exc, LLMError):
         if exc.status_code == 429:
+            # V4: the per-agent call cap is not the shared layer budget.
+            if "S2_MODULE_LIMIT" in str(exc.detail):
+                return "NOT_RUN", "MODULE_CALL_LIMIT"
             return "NOT_RUN", "BUDGET_EXHAUSTED"
         if exc.status_code == 403:
             # Privacy policy (e.g. RESTRICTED document without approved model): not a failure.
@@ -131,7 +143,17 @@ def _failure(exc: BaseException) -> tuple[AgentStatus, str]:
         return "FAILED", f"MODEL_CALL_FAILED_{exc.status_code}"
     if isinstance(exc, TimeoutError):
         return "FAILED", "AGENT_TIMEOUT"
-    return "FAILED", "MODEL_OUTPUT_INVALID"
+    if isinstance(exc, ValidationError):
+        return "FAILED", "MODEL_OUTPUT_INVALID"
+    if isinstance(exc, ValueError):
+        # V4: an internal contract violation is not reported as a model-output problem.
+        if str(exc).startswith(_CONTRACT_ERRORS):
+            return "FAILED", "AGENT_CONTRACT_VIOLATION"
+        return "FAILED", "MODEL_OUTPUT_INVALID"
+    if isinstance(exc, OSError):
+        return "FAILED", "LOCAL_RESOURCE_ERROR"
+    # Unexpected programming error inside one agent; the message is never exposed.
+    return "FAILED", "AGENT_INTERNAL_ERROR"
 
 
 async def run_s2_layer(
@@ -155,6 +177,7 @@ async def run_s2_layer(
         started = time.monotonic()
         checkpoint = len(ctx.graph_edges)
         result = None
+        error_type = "NONE"
         try:
             async with asyncio.timeout(agent_timeout_seconds):
                 result = await operation()
@@ -199,9 +222,12 @@ async def run_s2_layer(
                     edge.finding_id = sources[0].finding_id
             findings.extend(produced)
             unified.extend(projections)
-        except (LLMError, TimeoutError, ValidationError, ValueError, OSError) as exc:
+        except Exception as exc:  # noqa: BLE001 - one agent bug must never cost the other eight
+            # CancelledError is a BaseException and still propagates to the workflow cleanup.
             del ctx.graph_edges[checkpoint:]
             status, reason = _failure(exc)
+            # V4: the exception class name helps debugging and carries no thesis content.
+            error_type = type(exc).__name__
             report = ctx.report(
                 module,
                 track,
@@ -214,13 +240,14 @@ async def run_s2_layer(
         reports[module] = report
         # Audit metadata only. Never log the prompt, source passages or failure payload.
         logger.info(
-            "s2_agent_run case_id=%s module=%s track=%d status=%s reason=%s "
+            "s2_agent_run case_id=%s module=%s track=%d status=%s reason=%s error_type=%s "
             "calls=%d findings=%d discarded=%d duration_s=%.4f model=%s",
             ctx.document.analysis_id,
             module,
             track,
             report.status,
             report.reason or "NONE",
+            error_type,
             report.model_calls,
             report.findings,
             report.discarded_quotes,
@@ -261,7 +288,13 @@ async def run_s2_layer(
             try:
                 async with asyncio.timeout(agent_timeout_seconds):
                     plan = await plan_provider()
-            except (LLMError, TimeoutError, ValidationError, ValueError, KeyError):
+            except Exception as exc:  # noqa: BLE001 - V4: a planner bug never costs the layer
+                # CancelledError is a BaseException and still reaches the workflow cleanup.
+                logger.info(
+                    "s2_planner_unavailable case_id=%s error_type=%s",
+                    ctx.document.analysis_id,
+                    type(exc).__name__,
+                )
                 plan = {"status": "UNAVAILABLE_REQUIRES_HUMAN", "reason": "PLANNER_UNAVAILABLE"}
             await call(
                 module,
@@ -301,7 +334,13 @@ async def run_s2_layer(
         or any(
             r.status in {"FAILED", "PARTIAL"}
             or r.discarded_quotes
-            or r.reason in {"BUDGET_EXHAUSTED", "POLICY_BLOCKED_CLASSIFICATION", "AGENT_TIMEOUT"}
+            or r.reason
+            in {
+                "BUDGET_EXHAUSTED",
+                "MODULE_CALL_LIMIT",
+                "POLICY_BLOCKED_CLASSIFICATION",
+                "AGENT_TIMEOUT",
+            }
             or r.coverage.get("truncated")
             or r.coverage.get("incomplete_trace")
             for r in agents
@@ -338,5 +377,10 @@ async def run_s2_layer(
         notes=[
             "Schicht 2 liefert Roh-Befunde; Relevanz, Gate 1-3 und Entscheidung liegen "
             "außerhalb der Agenten.",
+            *(
+                [f"RESEARCH_CORE_SPANS_DISCARDED:{ctx.research_core_discarded}"]
+                if ctx.research_core_discarded
+                else []
+            ),
         ],
     )

@@ -207,7 +207,7 @@ def assign_relevance(raw: S3RawFinding, *, extraction_ok: bool = True) -> Releva
             note=f"Claim-Tracing-Status '{raw.claim_tracing_status}' -> {rel}.",
         )
 
-    if raw.severity is not None and raw.severity_source != "MODULE_DEFAULT":
+    if raw.severity is not None and raw.severity_source == "METHOD_PROFILE":
         rel = METHOD_SEVERITY_TO_RELEVANCE[raw.severity]
         return RelevanceDecision(
             relevance=rel,

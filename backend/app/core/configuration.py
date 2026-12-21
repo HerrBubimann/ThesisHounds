@@ -45,7 +45,8 @@ class ExecutionLimits(BaseModel):
     max_context_bytes: int = Field(default=12000, ge=256, le=64000)
     max_gate1_recheck_loops: int = Field(default=1, ge=1, le=2)
     enable_perspective_panel: bool = False
-    show_tendency: bool = False
+    # The OF-10 tendency switch is S1_SHOW_TENDENCY (app.config.Settings, local only); there is
+    # deliberately no second switch here (W6).
     enable_prose_drafter: bool = False
     # Layer 2 (qualitative agents, 4 tracks) runs automatically with every AI review.
     enable_s2_agents: bool = True

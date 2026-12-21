@@ -14,7 +14,7 @@ from app.security.access_control import principal
 
 
 def scientific_snapshot_payload(record) -> dict:
-    """Content bound by ``scientific_snapshot_hash`` (layer-2 results only when present)."""
+    """Content bound by ``scientific_snapshot_hash`` (layer-1/2 results only when present)."""
     payload = {
         "graph": record.evidence_graph.model_dump() if record.evidence_graph else None,
         "review": record.scientific_review,
@@ -22,6 +22,8 @@ def scientific_snapshot_payload(record) -> dict:
     }
     if record.s2_results:
         payload["s2_results"] = record.s2_results
+    if getattr(record, "s1_results", None):
+        payload["s1_results"] = record.s1_results
     return payload
 
 

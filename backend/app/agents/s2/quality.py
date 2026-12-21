@@ -17,11 +17,11 @@ from decimal import Decimal, InvalidOperation
 
 from pydantic import Field
 
-from app.agents.s2.common import S2Context, json_bytes
+from app.agents.s2.common import S2_AGENT_SPECS, S2Context, json_bytes
 from app.assessments.finding_interfaces import CalculationClaim, S3RawFinding
 from app.assessments.routine_checks import numerical_consistency
 from app.schemas.domain import StrictModel
-from app.validation.numeric_checks import check_percentage_statements
+from app.validation.numeric_checks import COUNT_TOKEN, check_percentage_statements
 
 ZAHLEN_KONSISTENZ = "s2.zahlen_konsistenz"
 STAERKEN = "s2.staerken"
@@ -33,8 +33,9 @@ _TOTAL_CUE = re.compile(
     r"verteilen\s+sich|(?:Prozent)?anteile?)\b",
     re.I,
 )
+# Same count tokens as numeric_checks._RATIO, so "1.000.000" is one operand (B2).
 _RATIO_PAIR = re.compile(
-    r"\b(\d+(?:[.,]\d+)?)\s+(?:von|out of|of)\s+(?:insgesamt\s+)?(\d+(?:[.,]\d+)?)\b", re.I
+    rf"\b({COUNT_TOKEN})\s+(?:von|out of|of)\s+(?:insgesamt\s+)?({COUNT_TOKEN})\b", re.I
 )
 _MODIFIER_WORD = (
     r"(?!(?:und|oder|bis|auf|von|aus|mit|für|bei|als|wurden|wurde|waren|sind|"
@@ -210,7 +211,9 @@ def percent_sum_issues(pages: dict[int, str]) -> list[dict]:
                     )
             elif (
                 stated_val is not None
-                and re.search(r"\b(?:Prozentanteile?|Anteile?|Summe|summieren)\b", body, re.I)
+                # W7: only an explicit sum statement ("summieren sich auf", "Summe") claims a
+                # distribution; a single share ("Der Anteil liegt insgesamt bei 85 %") does not.
+                and re.search(r"\b(?:Summe|summieren\s+sich)\b", body, re.I)
                 and abs(stated_val - Decimal(100)) > Decimal("0.5") * Decimal(10) ** -places
             ):
                 tol = Decimal("0.5") * Decimal(10) ** -places
@@ -639,7 +642,11 @@ async def staerken(ctx: S2Context) -> tuple[list[S3RawFinding], dict]:
         ):
             continue
         seen.add(key)
-        if len(findings) >= MAX_STRENGTHS or strength.criterion_id not in ctx.catalog_criteria:
+        if (
+            len(findings) >= MAX_STRENGTHS
+            or strength.criterion_id not in ctx.catalog_criteria
+            or strength.criterion_id not in S2_AGENT_SPECS[STAERKEN].criterion_ids
+        ):
             continue
         if is_flattery_only(strength.description, strength.rationale):
             rejected_flattery += 1

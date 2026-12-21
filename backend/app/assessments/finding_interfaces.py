@@ -5,7 +5,7 @@ All models are strict, content-bounded, and never carry AI grades or unapproved 
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Annotated, Literal
 
 from app.assessments.contracts import (
     Answer,
@@ -94,6 +94,9 @@ class S3RawFinding(StrictModel):
     is_ko_trigger: bool = False
     s1_answer: Answer | None = None
     s1_method: Literal["REGEL", "KI", "KI+REGEL"] | None = None
+    # Gate-2 route decided by P2's executor (s1_executor.gate_route). "NONE" = executor did not
+    # route the answer; None = no executor decision available (P4 fallback routing applies).
+    s1_gate_route: Literal["2a", "2b", "NONE"] | None = None
     not_verifiable_reason: str = ""
     search_scope: list[str] = Field(default_factory=list, max_length=40)
     absence_reason: str = Field(default="", max_length=400)
@@ -113,8 +116,9 @@ class S3RawFinding(StrictModel):
     manufacturer: str = Field(default="deterministic", max_length=80)
     model_digest: str = Field(default="DETERMINISTIC", max_length=120)
     prompt_version: str = Field(default="unknown", max_length=80)
-    catalog_version: str = Field(default="0.2.0-entwurf", max_length=80)
-    rule_version: str = Field(default="", max_length=80)
+    # Layer-1 versions carry the catalog digest ("0.3.1-entwurf@sha256:<64 hex>").
+    catalog_version: str = Field(default="0.2.0-entwurf", max_length=160)
+    rule_version: str = Field(default="", max_length=160)
     measurement: float | None = None
     colloquium_hint: str = Field(default="", max_length=400)
     extra_provenance: dict = Field(default_factory=dict)
@@ -151,6 +155,7 @@ class S3RawFinding(StrictModel):
                 or self.is_core_question is not None
                 or self.is_excellence_question is not None
                 or self.is_ko_trigger
+                or self.s1_gate_route
             )
         ):
             raise ValueError("S2_CANNOT_ANSWER_S1")
@@ -179,6 +184,17 @@ class ClaimTracingEntry(StrictModel):
     evidence_chain: list[dict] = Field(default_factory=list, max_length=6)
     limitations_checked: bool = False
     finding_id: str | None = None
+    # V10: why a claim is "nicht_pruefbar". EXTRACTION_INCOMPLETE and CONCLUSION_TRUNCATED are
+    # extraction loss (NOT_VERIFIABLE); the other reasons mean the search did not settle the
+    # claim (UNCLEAR). Empty for every other status.
+    status_reason: Literal[
+        "",
+        "EXTRACTION_INCOMPLETE",
+        "CONCLUSION_TRUNCATED",
+        "NO_TRACE_RETURNED",
+        "TRACE_LEVEL_GAP",
+        "SEARCH_UNCONFIRMED",
+    ] = ""
 
 
 # ------------------------------------------------------------------ S3 Return Contract (P4 -> P2)
@@ -189,6 +205,9 @@ class S1GateStatus(StrictModel):
 
     question_id: str = Field(min_length=1)
     criterion_id: str = Field(min_length=1)
+    # Finding the status belongs to, so Gate 2 updates the right occurrence when a question
+    # appears more than once (V1). Empty for statuses built outside Gate 1.
+    finding_id: str = ""
     original_answer: Answer
     effective_answer: Answer
     gate: Literal["1", "2a", "2b"] = "1"
@@ -231,6 +250,46 @@ class S1GateReport(StrictModel):
     def to_schicht1_gate_report(self) -> dict:
         """Project onto schicht-1 ``s1_inputs.GateReport`` wire shape (A4-04)."""
         return {"answers": [a.to_schicht1_gate_answer() for a in self.answers]}
+
+
+def merge_s1_statuses(statuses: list[S1GateStatus]) -> list[S1GateStatus]:
+    """One conservative status per question (V1), in first-seen order.
+
+    A question that occurs more than once only counts as gated when every occurrence passed
+    with the same effective answer. Diverging answers (e.g. "nein" and "ja") become UNCLEAR,
+    so a "nein" never disappears behind a later "ja".
+    """
+    groups: dict[str, list[S1GateStatus]] = {}
+    for item in statuses:
+        groups.setdefault(item.question_id, []).append(item)
+    merged: list[S1GateStatus] = []
+    for items in groups.values():
+        if len(items) == 1:
+            merged.append(items[0])
+            continue
+        answers = {item.effective_answer for item in items}
+        agree = len(answers) == 1
+        passed = agree and all(item.gate_passed for item in items)
+        base = next((item for item in items if not item.gate_passed), items[0])
+        merged.append(
+            base.model_copy(
+                update={
+                    "finding_id": "",
+                    "gate_passed": passed,
+                    "effective_answer": base.effective_answer if agree else Answer.UNCLEAR,
+                    "status": base.status if agree else "UNCLEAR",
+                    "counter_evidence_found": any(i.counter_evidence_found for i in items),
+                    "measurement": next(
+                        (i.measurement for i in items if i.measurement is not None), None
+                    ),
+                    "reason": base.reason
+                    if agree
+                    else "Mehrere Befunde zu derselben Frage mit abweichender Antwort; "
+                    "bleibt unklar.",
+                }
+            )
+        )
+    return merged
 
 
 # ------------------------------------------------------------------ S5 Cockpit Contracts (P4 -> P5)
@@ -356,7 +415,7 @@ class StandardRuleCriterionView(StrictModel):
 
     criterion_id: str = Field(min_length=1)
     block_id: int = Field(ge=1, le=4)
-    status: Literal["TENDENCY", "RANGE", "OPEN", "NO_TENDENCY", "HIDDEN"]
+    status: Literal["TENDENCY", "RANGE", "OPEN", "NO_TENDENCY", "NOT_RELEVANT", "HIDDEN"]
     tendency: str | None = None
     low: str | None = None
     high: str | None = None
@@ -367,21 +426,37 @@ class StandardRuleCriterionView(StrictModel):
     e_yes_min: int = Field(default=0, ge=0)
     e_yes_max: int = Field(default=0, ge=0)
     unclear_ids: list[str] = Field(default_factory=list)
+    # "Kandidat extremer Mangel" (G8): the K.o. condition holds in every reading, exactly as
+    # in block_ko_candidates. A K.o. that only holds for some unclear answers is ko_possible.
     ko_candidate: bool = False
+    # Fields of P2's CriterionResult (standard_rule.py), projected unchanged.
+    ko_certain: bool = False
+    ko_possible: bool = False
+    rule: str = ""
+    form: str = ""
+    counts_text: str = ""
     notes: list[str] = Field(default_factory=list)
 
 
 class StandardRuleSummary(StrictModel):
-    """Post-Gate-1/2b standard-rule summary (OF-10 show_tendency Default OFF; G12 points OFF)."""
+    """Post-Gate-1/2b view of P2's standard rule (OF-10 show_tendency Default OFF; G12 OFF)."""
 
     work_type: Literal["PA1", "PA2", "BA"]
     rule_version: str = Field(min_length=1)
+    bridge_version: str = ""
+    catalog_version: str = ""
+    # NO_LAYER1_INPUT: no layer-1 answer reached the gates, so nothing was counted.
+    input_status: Literal["COMPUTED", "NO_LAYER1_INPUT"] = "COMPUTED"
+    notes: list[str] = Field(default_factory=list)
     show_tendency: bool = False
     tendency_hidden: bool = True
     points: None = None
     automatic_grade_effect: Literal[False] = False
     criteria: list[StandardRuleCriterionView] = Field(default_factory=list)
+    # Criteria with a certain K.o. per block (G8 candidate) ...
     block_ko_candidates: dict[int, list[str]] = Field(default_factory=dict)
+    # ... and, separately, criteria whose K.o. is only possible (unclear answers) (V7).
+    block_ko_possible: dict[int, list[str]] = Field(default_factory=dict)
 
 
 class AuditProtocol(StrictModel):
@@ -475,7 +550,10 @@ class ProseDraftRevisionRequest(StrictModel):
     expected_revision: int = Field(default=0, ge=0, strict=True)
     updated_text: str = Field(min_length=1, max_length=40_000)
     rationale: str = Field(min_length=1, max_length=1000)
-    edited_sections: list[str] = Field(default_factory=list, max_length=10)
+    # V9: section IDs are short (block_1..block_4, summary); each entry is bounded too.
+    edited_sections: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(
+        default_factory=list, max_length=10
+    )
 
     @model_validator(mode="after")
     def non_blank_text(self):

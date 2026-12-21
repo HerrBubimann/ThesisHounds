@@ -28,6 +28,11 @@ _DECISION = re.compile(
 )
 
 
+def has_grade_or_decision(text: str) -> bool:
+    """Grade, points, tendency or relevance wording in generated text (both guard patterns)."""
+    return bool(GRADE_OR_POINTS_PATTERN.search(text) or _DECISION.search(text))
+
+
 def check_generated(value):
     """Only verbatim location fields are exempt. They must pass the document matcher."""
     if isinstance(value, dict):

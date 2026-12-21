@@ -388,3 +388,38 @@ def test_gate2b_failure_preserves_gate2a_verdict_and_records_g2b_stage():
     assert out_f.quote_supports_claim == "SUPPORTED"
     assert "GATE2B_VERIFIER_UNAVAILABLE" in out_f.uncertainties
     assert any(ev.stage == "G2B" and ev.outcome == "UNAVAILABLE" for ev in g2.events)
+
+
+def test_gate2b_verified_counter_quote_without_counter_verdict_stays_visible_V3():
+    """V3: a Gate-1-verified counter passage is never dropped, even if the skeptic says none."""
+    doc = make_funnel_document()
+    finding = make_s2_finding(
+        "f-unclaimed-counter",
+        description="UNCLAIMED_COUNTER: Die Arbeit überdehnt ihre Generalisierung.",
+        page=4,
+        quote="Im Fazit wird daraus eine breite Übertragbarkeit auf sämtliche Branchen abgeleitet.",
+    )
+    provider = ScriptedP4Provider(
+        g2a_by_claim={"UNCLAIMED_COUNTER": {"quote_supports_claim": "SUPPORTED"}},
+        g2b_by_claim={
+            "UNCLAIMED_COUNTER": {
+                "counter_found": False,
+                "verdict": "NO_COUNTER_FOUND",
+                "rationale": "Keine Gegenstelle.",
+                "counter_page": 5,
+                "counter_quote": (
+                    "eine Generalisierung auf andere Branchen wird ausdrücklich ausgeschlossen."
+                ),
+            }
+        },
+    )
+    gateway, config = _gateway(provider)
+    g1 = evaluate_gate1([finding], doc, page_map=SYNTHETIC_PAGE_MAP)
+    g2 = asyncio.run(
+        run_gate2(g1, doc, gateway, config, CallBudget(20, 100000), page_map=SYNTHETIC_PAGE_MAP)
+    )
+    result = {f.finding_id: f for f in g2.findings}["f-unclaimed-counter"]
+    assert result.finding_state == FindingState.GATE2_CHALLENGED
+    assert result.evidence_certainty == "UNCERTAIN"
+    assert [ref.pdf_page for ref in result.counter_evidence] == [5]
+    assert "GATE2B_VERIFIED_COUNTER_QUOTE_WITHOUT_VERDICT" in result.uncertainties

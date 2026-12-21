@@ -486,6 +486,10 @@ class S1ResultsResponse(StrictModel):
     # Standard rule after gate 2: counts and K.o./block candidates; tendencies hidden, no points.
     standard_rule: dict | None = None
     standard_rule_status: Literal["COMPUTED", "GATE_2_PENDING"]
+    # QUALITY_FILTER_POST_GATE: the rule was recomputed on the shared Gate 1/2 statuses (A4-35).
+    standard_rule_source: Literal["S1_EXECUTOR", "QUALITY_FILTER_POST_GATE"] = "S1_EXECUTOR"
+    # Gate status per answer after the shared quality filter (P2 GateAnswer wire shape).
+    quality_filter_gate_report: list[dict] = Field(default_factory=list)
     catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
     automatic_grade_effect: Literal[False]
     classification: Classification

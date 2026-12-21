@@ -174,6 +174,56 @@ def test_s1_failure_never_fails_the_independent_review_and_get_does_not_recomput
         assert any(e["action"] == "S1_FAILED" for e in record.audit)
 
 
+def test_layer1_runs_through_the_shared_quality_filter_with_one_standard_rule(tmp_path):
+    """W8 / A4-35: the review path puts layer 1 into Gate 1-3 and shows one standard rule."""
+    with case(tmp_path, flag=True, release=True) as (client, path, record):
+        s1 = client.get(path + "/s1-results").json()
+        qf = client.get(path + "/quality-filter").json()
+        assert s1["standard_rule_source"] == "QUALITY_FILTER_POST_GATE"
+        gated = {a["question_id"] for a in qf["s1_gate_report"]["answers"]}
+        assert gated and {a["question_id"] for a in s1["quality_filter_gate_report"]} == gated
+        # Catalog layer-1 findings are in the cockpit package next to layer 2.
+        layers = {
+            e["finding"]["module"].split(".")[0]
+            for card in qf["block_cards"]
+            for e in card["entries"]
+        }
+        assert "s1" in layers
+        # /s1-results and the cockpit show the same counts: one rule, computed by P2's code.
+        summary = {c["criterion_id"]: c for c in qf["standard_rule_summary"]["criteria"]}
+        assert qf["standard_rule_summary"]["input_status"] == "COMPUTED"
+        for c in s1["standard_rule"]["criteria"]:
+            view = summary[c["criterion_id"]]
+            for key in ("k_n", "k_yes_min", "k_yes_max", "e_n", "e_yes_min", "e_yes_max"):
+                assert view[key] == c[key], (c["criterion_id"], key)
+        assert record.s1_status == "COMPLETED"
+        assert "s1_results" in integrity_payload_keys(record)
+
+
+def integrity_payload_keys(record) -> set[str]:
+    from app.assessments.integrity import scientific_snapshot_payload
+
+    return set(scientific_snapshot_payload(record))
+
+
+def test_layer1_failure_inside_the_shared_filter_never_fails_the_review(tmp_path):
+    """W3: a layer-1 problem in the shared filter drops layer 1 only."""
+    from app.workflows.assessment_workflow import AssessmentWorkflow
+
+    def broken(self, *args, **kwargs):
+        raise KeyError("layer-1 rule bug")
+
+    with patch.object(AssessmentWorkflow, "_s1_rule_after_filter", broken):
+        with case(tmp_path, flag=True, release=True) as (client, path, record):
+            assert client.get(path).json()["ai_state"] == "COMPLETED"
+            assert record.s1_status == "FAILED" and not record.s1_results
+            assert any(e["action"] == "S1_FAILED" for e in record.audit)
+            qf = client.get(path + "/quality-filter").json()
+            # The filter ran again without layer 1: no layer-1 answer and no counted rule.
+            assert qf["s1_gate_report"]["answers"] == []
+            assert qf["standard_rule_summary"]["input_status"] == "NO_LAYER1_INPUT"
+
+
 def test_gate_2_needs_another_manufacturer(tmp_path):
     with case(tmp_path, flag=True, release=False) as (client, path, record):
         workflow = client.app.state.runtime.assessments

@@ -5,7 +5,7 @@ import json
 import time
 from contextlib import suppress
 from copy import deepcopy
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from uuid import uuid4
 
 from app.agents.academic_review import AcademicReviewServices
@@ -54,6 +54,7 @@ from app.assessments.quality_funnel import (
     assessment_findings_to_s3,
     funnel_states,
     run_quality_funnel,
+    s1_findings_to_s3,
     suggest_profile_criterion,
 )
 from app.assessments.quality_gate import gate_findings
@@ -90,6 +91,7 @@ from app.assessments.scientific_consistency import (
     update_evidence,
 )
 from app.assessments.standard_rule import StandardRuleConfig, evaluate
+from app.assessments.standard_rule_bridge import standard_inputs_from_gate
 from app.assessments.state import (
     AIReviewState,
     HumanReviewPhase,
@@ -622,41 +624,78 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                 )
                 record.s2_results = s2_run.model_dump() if s2_run is not None else {}
                 s2_findings = s2_run.findings if s2_run is not None else []
-                gate2_enabled = limits.gate2_max_model_calls > 0 and limits.gate2_max_tokens > 0
-                funnel_package = await run_quality_funnel(
-                    [
-                        *assessment_findings_to_s3(
-                            result,
+                # Layer 1 enters the same quality filter as layer 2 (A4-35). It ran on its own
+                # copy; only its findings and Gate-2 verdicts are read, never layer-2 data.
+                s1_outcome = await s1_task
+                s1_run = s1_outcome[3] if s1_outcome[0] == "COMPLETED" else None
+                s1_findings: list[S3RawFinding] = []
+                if s1_run is not None:
+                    try:
+                        s1_findings = s1_findings_to_s3(
+                            [*s1_run.findings, *s1_run.sub_checks],
+                            s1_run.results,
                             document,
-                            catalog_version=profile.version,
-                        ),
-                        *s2_findings,
-                    ],
+                            measurements=s1_run.measurements,
+                            style_hint_ids=frozenset(s1_run.style_hint_ids),
+                            catalog_version=s1_run.catalog_version,
+                            s1_gate_model=s1_outcome[1].get("gate_model_id") or "",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - layer 1 stays optional
+                        # A conversion bug drops layer 1 only; the review and layer 2 go on.
+                        s1_outcome, s1_run = ("FAILED", {}, exc, None), None
+                gate2_enabled = limits.gate2_max_model_calls > 0 and limits.gate2_max_tokens > 0
+                reviewer_findings = assessment_findings_to_s3(
+                    result,
                     document,
-                    work_type=profile.work_type,
-                    # Gate 2a/2b run with a separate budget on a model of another manufacturer.
-                    gateway=self.gateway if gate2_enabled else None,
-                    runtime_config=self.config,
-                    budget=CallBudget(limits.gate2_max_model_calls, limits.gate2_max_tokens)
-                    if gate2_enabled
-                    else record.budget,
-                    graph=record.evidence_graph,
-                    page_map=derive_printed_page_map(document),
-                    known_criteria={c.id for c in profile.criteria}
-                    | set(self.scientific_catalog.criteria),
-                    claim_tracing_entries=s2_run.claim_tracing if s2_run is not None else (),
-                    local_cache=self.academic.cache,
-                    nli_backend=self.nli_backend,
-                    gate3_config=Gate3Config(
-                        enable_panel=self.config.limits.enable_perspective_panel,
-                        show_tendency=self.config.limits.show_tendency,
-                        max_gate1_recheck_loops=self.config.limits.max_gate1_recheck_loops,
-                    ),
-                    classification=record.classification,
                     catalog_version=profile.version,
-                    method_version=self.methods.version,
-                    reference_version=reference_version,
                 )
+
+                async def shared_filter(layer1: list[S3RawFinding], run, layer1_results: dict):
+                    package = await run_quality_funnel(
+                        [*layer1, *reviewer_findings, *s2_findings],
+                        document,
+                        work_type=profile.work_type,
+                        # Gate 2a/2b run with a separate budget on another manufacturer's model.
+                        gateway=self.gateway if gate2_enabled else None,
+                        runtime_config=self.config,
+                        budget=CallBudget(limits.gate2_max_model_calls, limits.gate2_max_tokens)
+                        if gate2_enabled
+                        else record.budget,
+                        graph=record.evidence_graph,
+                        page_map=derive_printed_page_map(document),
+                        known_criteria={c.id for c in profile.criteria}
+                        | set(self.scientific_catalog.criteria),
+                        claim_tracing_entries=s2_run.claim_tracing if s2_run is not None else (),
+                        local_cache=self.academic.cache,
+                        nli_backend=self.nli_backend,
+                        gate3_config=self._gate3_config(
+                            scope_deviation=layer1_results.get("scope_deviation")
+                        ),
+                        classification=record.classification,
+                        catalog_version=profile.version,
+                        method_version=self.methods.version,
+                        reference_version=reference_version,
+                    )
+                    # The stored layer-1 rule view uses the shared Gate 1/2 statuses, so the
+                    # cockpit and /s1-results show one standard-rule result (A4-35).
+                    rule = (
+                        self._s1_rule_after_filter(run, package, layer1_results)
+                        if run is not None
+                        else None
+                    )
+                    return package, rule
+
+                try:
+                    funnel_package, s1_rule = await shared_filter(
+                        s1_findings, s1_run, s1_outcome[1]
+                    )
+                except Exception as exc:  # noqa: BLE001 - layer 1 stays optional (W3)
+                    if s1_run is None:
+                        raise
+                    # A layer-1 problem inside the shared filter drops layer 1 only; the
+                    # filter runs again on the reviewer and layer-2 findings.
+                    s1_outcome, s1_run = ("FAILED", {}, exc, None), None
+                    funnel_package, s1_rule = await shared_filter([], None, {})
                 if s2_run:
                     funnel_package.s2_artifacts = s2_run.artifacts()
                     eligible = {
@@ -677,6 +716,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                         )
                         self.evidence_store.put_graph(record.evidence_graph)
                 record.quality_filter = funnel_package.model_dump()
+                if s1_rule is not None:
+                    s1_outcome[1].update(s1_rule)
                 self.evidence_store.verification(
                     record.id,
                     record.evidence_graph.id,
@@ -685,10 +726,11 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                         *record.quality_filter["audit_protocol"]["verification_events"],
                     ],
                 )
+            # Layer 1 is stored only after layer 2 succeeded and is bound by the snapshot hash.
+            self._store_s1(record, s1_outcome)
             record.scientific_snapshot_hash = content_digest(
                 integrity.scientific_snapshot_payload(record)
             )
-            self._store_s1(record, await s1_task)
             transition_ai(record, AIReviewState.COMPLETED)
             record.ai_snapshot = review_snapshot(
                 record, "AI_INDEPENDENT_REVIEW", [f.model_dump() for f in record.ai]
@@ -732,7 +774,14 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
         limits = self.config.limits
         mode = limits.adaptive_planning_mode
         if mode == "off" or document.classification != "PUBLIC":
-            return {"status": "DISABLED", "mode": mode, "proposals": []}
+            # The planner (and so the method lane) is released for PUBLIC documents only; the
+            # reason is reported instead of a silent "disabled".
+            return {
+                "status": "DISABLED",
+                "reason": "PLANNING_MODE_OFF" if mode == "off" else "POLICY_BLOCKED_CLASSIFICATION",
+                "mode": mode,
+                "proposals": [],
+            }
         try:
             async with asyncio.timeout(limits.agent_timeout_seconds):
                 available = await self.gateway.available_models(
@@ -917,50 +966,78 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
         if record.mode == "MANUAL_ONLY":
             raise LLMError(403, "MANUAL_ONLY_AI_DISABLED")
         self.writable(record)
-        if record.busy:
+        # W4: the independent review writes quality_filter itself; never race with it.
+        if record.busy or record.ai_state == AIReviewState.RUNNING:
             raise LLMError(409, "Verarbeitung läuft bereits.")
         record.busy = True
+        limits = self.config.limits
+        gate2_enabled = limits.gate2_max_model_calls > 0 and limits.gate2_max_tokens > 0
+        reference_version = content_digest(
+            [
+                (record.provenance_snapshot or {}).get("bibliographic_snapshot"),
+                self.reference_library.version,
+            ]
+        )
         try:
+            # Same inputs and the same separate Gate-2 budget as the review path.
             package = await run_quality_funnel(
                 raw_findings,
                 record.document.model_copy(deep=True),
                 work_type=record.profile.work_type,
-                gateway=self.gateway,
+                gateway=self.gateway if gate2_enabled else None,
                 runtime_config=self.config,
-                budget=record.budget,
+                budget=CallBudget(limits.gate2_max_model_calls, limits.gate2_max_tokens)
+                if gate2_enabled
+                else record.budget,
                 graph=record.evidence_graph,
                 page_map=(
                     page_map if page_map is not None else derive_printed_page_map(record.document)
                 ),
+                known_criteria={c.id for c in record.profile.criteria}
+                | set(self.scientific_catalog.criteria),
                 claim_tracing_entries=claim_tracing_entries,
+                local_cache=self.academic.cache,
                 nli_backend=self.nli_backend,
-                gate3_config=Gate3Config(
-                    enable_panel=(
-                        self.config.limits.enable_perspective_panel
-                        if enable_panel is None
-                        else enable_panel
-                    ),
-                    show_tendency=self.config.limits.show_tendency,
-                    max_gate1_recheck_loops=self.config.limits.max_gate1_recheck_loops,
-                ),
+                gate3_config=self._gate3_config(enable_panel=enable_panel),
                 classification=record.document.classification,
                 catalog_version=record.profile.version,
                 method_version=self.methods.version,
+                reference_version=reference_version,
             )
         finally:
             record.busy = False
         dumped = package.model_dump()
-        if not record.ai_released and record.terminal not in {
-            TerminalState.FINALIZED,
-            TerminalState.CANCELLED,
-            TerminalState.FAILED,
-        }:
+        # W4: once the independent AI review has a snapshot, its quality filter is bound by
+        # scientific_snapshot_hash, the ledger and the job record. A rerun never replaces it;
+        # only counts are returned and the rerun is recorded as an event.
+        stored = (
+            not record.ai_snapshot
+            and not record.ai_released
+            and record.terminal
+            not in {
+                TerminalState.FINALIZED,
+                TerminalState.CANCELLED,
+                TerminalState.FAILED,
+            }
+        )
+        if stored:
             record.quality_filter = dumped
             if record.evidence_graph is not None and record.scientific_review:
                 record.scientific_snapshot_hash = content_digest(
                     integrity.scientific_snapshot_payload(record)
                 )
-        return deepcopy(dumped)
+        self.event(record, "QUALITY_FILTER_STORED" if stored else "QUALITY_FILTER_RERUN_NOT_STORED")
+        # Embargo (A4-05): before release only counts leave this method; the generated Gate-2/3
+        # content is served exclusively through quality_filter_view() behind released().
+        protocol = dumped["audit_protocol"]
+        return {
+            "stored": stored,
+            "audit_protocol": {
+                key: protocol.get(key)
+                for key in ("total_raw_findings", "counts", "relevance_rule_version")
+                if key in protocol
+            },
+        }
 
     def _require_not_stale(self, record: Assessment) -> None:
         combined = self.combined_view(record)
@@ -1202,9 +1279,9 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             "classification": record.classification,
         }
 
-    def _store_s1(self, record: Assessment, outcome: tuple[str, dict, Exception | None]) -> None:
+    def _store_s1(self, record: Assessment, outcome: tuple) -> None:
         """Store the layer-1 outcome after layer 2 succeeded; a failure never fails the review."""
-        status, results, failure = outcome
+        status, results, failure = outcome[:3]
         record.s1_results, record.s1_status = results, status
         if status == "FAILED":
             self.event(record, "S1_FAILED", failure=review_failure(failure))
@@ -1212,17 +1289,56 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             record.provenance_snapshot["s1_results_sha256"] = content_digest(results)
             self.event(record, "S1_COMPLETED")
 
+    def _s1_rule_after_filter(self, run, package, results: dict) -> dict:
+        """P2's standard rule on the shared Gate 1/2 statuses of the layer-1 answers."""
+        statuses = package.s1_gate_report.answers
+        answers, preset, style = standard_inputs_from_gate(statuses)
+        rule = evaluate(
+            self.scientific_catalog.data,
+            run.work_type,
+            answers,
+            config=self._rule_config(),
+            preset_only=frozenset(run.preset_only_ids) | preset,
+            style_hints=frozenset(run.style_hint_ids) | style,
+            scope_deviation=results.get("scope_deviation"),
+        )
+        return {
+            "standard_rule": asdict(rule),
+            "standard_rule_status": (
+                "GATE_2_PENDING" if any(s.status == "PENDING" for s in statuses) else "COMPUTED"
+            ),
+            "standard_rule_source": "QUALITY_FILTER_POST_GATE",
+            "quality_filter_gate_report": package.s1_gate_report.to_schicht1_gate_report()[
+                "answers"
+            ],
+        }
+
     def _rule_config(self) -> StandardRuleConfig:
         return StandardRuleConfig(show_tendency=self.settings.s1_show_tendency)
 
-    async def _s1_run(self, record: Assessment, document) -> tuple[str, dict, Exception | None]:
+    def _gate3_config(
+        self, *, enable_panel: bool | None = None, scope_deviation: float | None = None
+    ) -> Gate3Config:
+        limits = self.config.limits
+        return Gate3Config(
+            enable_panel=limits.enable_perspective_panel if enable_panel is None else enable_panel,
+            # W6: one OF-10 switch for the cockpit and /s1-results. S1_SHOW_TENDENCY defaults
+            # to off and is refused outside deployment_mode=local.
+            show_tendency=self.settings.s1_show_tendency,
+            max_gate1_recheck_loops=limits.max_gate1_recheck_loops,
+            catalog=self.scientific_catalog.data,
+            scope_deviation=scope_deviation,
+        )
+
+    async def _s1_run(self, record: Assessment, document) -> tuple:
         """Layer 1 inside the independent AI review, once, with its own call budget.
 
         Only the document and the case preset enter; no human input and no layer-2 result.
-        Runs concurrently with layer 2 and returns its outcome instead of writing the record.
+        Runs concurrently with layer 2 and returns ``(status, results, failure, run)`` instead
+        of writing the record; ``run`` feeds the shared quality filter (A4-35).
         """
         if not self.settings.enable_s1_executor:
-            return "DISABLED", {}, None
+            return "DISABLED", {}, None, None
         limits = self.config.limits
         model = self.config.agents.s1_model or self.config.agents.synthesis_model
         label = InformationLabel(
@@ -1330,8 +1446,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             }
         except Exception as exc:  # noqa: BLE001 - S1 is optional; layer 2 must survive any S1 bug
             # CancelledError is a BaseException and still propagates to the cleanup in _review.
-            return "FAILED", {}, exc
-        return "COMPLETED", results, None
+            return "FAILED", {}, exc, None
+        return "COMPLETED", results, None, run
 
     def _scope_deviation(self, run) -> float | None:
         """Relative deviation of the measured text-part extent from the work-type bounds (4.4)."""
@@ -1376,6 +1492,24 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             "human_adjusted_rule": self._human_adjusted_rule(record),
         }
 
+    @staticmethod
+    def _stored_rule_inputs(results: dict) -> dict:
+        """Standard-rule inputs of the stored layer-1 result, with the gate status it used.
+
+        After the shared quality filter (A4-35) an answer counts as gated only if it passed
+        Gate 1 and Gate 2 there; P2's own gate report alone would count answers that the shared
+        Gate 1 left unclear (W2). Older results keep P2's gate report.
+        """
+        inputs = standard_inputs_from_results(results)
+        if results.get("standard_rule_source") != "QUALITY_FILTER_POST_GATE":
+            return inputs
+        passed = {
+            row["question_id"]
+            for row in results.get("quality_filter_gate_report", [])
+            if row.get("status") == "PASSED"
+        }
+        return {qid: replace(item, gate_passed=qid in passed) for qid, item in inputs.items()}
+
     def _human_adjusted_rule(self, record: Assessment) -> dict | None:
         """Standard rule recomputed after release with the human G5 and 4.4-M1 inputs.
 
@@ -1393,7 +1527,7 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
         rule = evaluate(
             self.scientific_catalog.data,
             record.s1_results["work_type"],
-            standard_inputs_from_results(record.s1_results),
+            self._stored_rule_inputs(record.s1_results),
             config=self._rule_config(),
             not_relevant=not_relevant,
             preset_only=executor.preset_only_ids(),

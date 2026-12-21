@@ -275,6 +275,44 @@ def test_percent_sum_uses_decimal_tolerance():
     assert issues and Decimal(issues[0]["sum"]) == Decimal(95)
 
 
+def test_thousands_separator_and_single_share_raise_no_number_findings():
+    """B2/W7: '12 von 1.000 (1,2 %)' is consistent and a single share is no distribution."""
+    from app.assessments.gate1 import evaluate_gate1
+    from app.validation.numeric_checks import (
+        check_percentage_statements,
+        verify_calculation_claim,
+    )
+
+    consistent = "Es nannten 12 von 1.000 Fällen (1,2 %) das Problem."
+    wrong = "Es nannten 12 von 1.000 Fällen (12 %) das Problem."
+    assert check_percentage_statements({1: consistent}) == []
+    millions = "Es nannten 300 von 1.200.000 Personen (0,025 %)."
+    assert check_percentage_statements({1: millions}) == []
+    issue = check_percentage_statements({1: wrong})[0]
+    assert issue["computed_percent"] == "1.20"
+    assert any("mehrdeutig" in a for a in issue["alternatives"])
+    ok, _, meta = verify_calculation_claim(
+        "ratio_percent", ["12", "1.000"], "1.20", tolerance="0.05", source_text=wrong
+    )
+    assert ok and meta["operands_read"] == ["12", "1000"] and meta["ambiguous_number_format"]
+    assert percent_sum_issues({1: "Der Anteil liegt insgesamt bei 85 %."}) == []
+    assert percent_sum_issues({1: "Die Prozentanteile summieren sich auf 107 %."})
+
+    pages = {
+        1: "1 Einleitung\n\nForschungsfrage: Wie häufig tritt das Problem auf?",
+        2: f"2 Ergebnisse\n\n{consistent} Der Anteil liegt insgesamt bei 85 %. {wrong}",
+    }
+    doc = make_s2_document("case-zk-b2").model_copy(update={"pages": pages})
+    findings, _ = run(zahlen_konsistenz(make_ctx(ScriptedS2Provider(), document=doc)))
+    assert not any(f.extra_provenance["check"] == "percent_sum" for f in findings)
+    ratios = [f for f in findings if f.extra_provenance["check"] == "ratio"]
+    assert len(ratios) == 1 and "(12 %" in ratios[0].quote
+    assert "berechnet 1.20 %" in ratios[0].description
+    g1 = evaluate_gate1(ratios, doc)
+    assert not g1.rejected_entries
+    assert g1.findings[0].provenance[0]["calculation_check"]["ok"] is True
+
+
 def test_staerken_verifies_quotes_and_caps_per_block():
     strength = {"description": "Klare Frage.", "rationale": "Synthetisch.", "page": 1}
     quote = "Forschungsfrage: Wie verbessert ein mehrstufiger Qualitätsfilter die"
@@ -649,6 +687,144 @@ def test_claim_tracing_limitations_checked_criteria_and_roter_faden_enhancements
     lit_ctx = make_ctx(lit_prov, document=empty_sections_doc)
     pf_f, pf_info = run(pflichtliteratur(lit_ctx, cache))
     gp_f, gp_info = run(gegenpositionen(lit_ctx, cache))
-    assert (pf_f, pf_info["status"], pf_info["reason"]) == ([], "NOT_RUN", "SECTIONS_NOT_LOCATED")
-    assert (gp_f, gp_info["status"], gp_info["reason"]) == ([], "NOT_RUN", "SECTIONS_NOT_LOCATED")
+    # Without a bibliography no hint is possible, so the agents stop before any model call.
+    assert (pf_f, pf_info["status"], pf_info["reason"]) == ([], "NOT_RUN", "BIBLIOGRAPHY_UNCLEAR")
+    assert (gp_f, gp_info["status"], gp_info["reason"]) == ([], "NOT_RUN", "BIBLIOGRAPHY_UNCLEAR")
     assert lit_prov.calls == []
+
+
+# ----------------------------------------------------------------------------- hardening
+
+
+def test_unexpected_agent_error_isolated_to_that_agent(monkeypatch):
+    """A programming error (KeyError) in one agent never costs the other agents."""
+    import app.agents.s2.runner as runner
+
+    async def broken(ctx):
+        raise KeyError("missing")
+
+    monkeypatch.setattr(runner, "zahlen_konsistenz", broken)
+    ctx = make_ctx(ScriptedS2Provider())
+    result = run(run_s2_layer(ctx, plan_provider=_no_plan(), cache=None, reference_year=2026))
+    reports = {r.module: r for r in result.agents}
+    assert reports["s2.zahlen_konsistenz"].status == "FAILED"
+    assert reports["s2.zahlen_konsistenz"].reason == "AGENT_INTERNAL_ERROR"
+    assert reports["s2.roter_faden"].status == "COMPLETED"
+    assert result.status == "PARTIAL"
+    assert "missing" not in result.model_dump_json()
+
+
+def test_finding_outside_the_module_criteria_is_rejected():
+    ctx = make_ctx(ScriptedS2Provider())
+    with pytest.raises(ValueError, match="outside the module criteria"):
+        ctx.finding(
+            "s2.zahlen_konsistenz",
+            "3.1",
+            "CRITICISM",
+            "Synthetische Beschreibung.",
+            "Synthetische Begründung.",
+            None,
+            "",
+            claim_type="ABSENCE",
+            deterministic=True,
+        )
+
+
+def test_planner_policy_block_is_reported_not_silent():
+    findings, info = run(
+        methoden_advocatus(
+            make_ctx(ScriptedS2Provider()),
+            {"status": "DISABLED", "reason": "POLICY_BLOCKED_CLASSIFICATION"},
+            [],
+        )
+    )
+    assert findings == []
+    assert info == {"status": "NOT_RUN", "reason": "POLICY_BLOCKED_CLASSIFICATION"}
+
+
+def test_failure_reasons_separate_model_output_contract_and_resources_V4():
+    from app.agents.s2.runner import _failure
+    from app.llm.errors import LLMError
+
+    assert _failure(LLMError(429, "S2_MODULE_LIMIT")) == ("NOT_RUN", "MODULE_CALL_LIMIT")
+    assert _failure(LLMError(429, "budget")) == ("NOT_RUN", "BUDGET_EXHAUSTED")
+    assert _failure(ValueError("malformed_json_payload")) == ("FAILED", "MODEL_OUTPUT_INVALID")
+    assert _failure(ValueError("UNVERIFIED_S2_EVIDENCE")) == (
+        "FAILED",
+        "AGENT_CONTRACT_VIOLATION",
+    )
+    assert _failure(ValueError("S2 finding outside the module criteria: x")) == (
+        "FAILED",
+        "AGENT_CONTRACT_VIOLATION",
+    )
+    assert _failure(OSError("disk")) == ("FAILED", "LOCAL_RESOURCE_ERROR")
+    assert _failure(KeyError("bug")) == ("FAILED", "AGENT_INTERNAL_ERROR")
+
+
+def test_planner_bug_never_costs_the_other_agents_and_logs_only_the_type_V4(caplog):
+    import logging
+
+    async def broken_plan():
+        raise RuntimeError("SECRET_PLANNER_PAYLOAD")
+
+    caplog.set_level(logging.INFO, logger="app.agents.s2")
+    result = run(
+        run_s2_layer(
+            make_ctx(ScriptedS2Provider()),
+            plan_provider=broken_plan,
+            cache=None,
+            reference_year=2026,
+        )
+    )
+    reports = {r.module: r for r in result.agents}
+    assert reports["s2.methodik_planner"].status == "NOT_RUN"
+    assert reports["s2.methoden_advocatus"].reason == "NO_VALIDATED_PLANNER_DIAGNOSIS"
+    assert reports["s2.zahlen_konsistenz"].status in {"COMPLETED", "PARTIAL"}
+    assert "error_type=RuntimeError" in caplog.text
+    assert "SECRET_PLANNER_PAYLOAD" not in caplog.text
+
+
+def test_verify_cache_and_normalization_cache_keep_results_identical_V6():
+    from app.validation.evidence_validator import check_evidence_tolerant
+
+    ctx = make_ctx(ScriptedS2Provider())
+    page, quote = 2, "Die  Auswertung erfolgte ohne\nKreuzvalidierung."
+    first = ctx.verify("s2.staerken", page, quote)
+    assert first is not None and ctx.verify("s2.staerken", page, quote) is first
+    cache: dict = {}
+    cases = ((page, quote), (3, quote), (page, "Erfunden ganz und gar"))
+    for target_page, target_quote in cases:
+        plain = check_evidence_tolerant(ctx.document, target_page, target_quote)
+        cached = check_evidence_tolerant(
+            ctx.document, target_page, target_quote, normalization_cache=cache
+        )
+        assert cached == plain
+    assert cache  # misses normalized the pages once and reused them
+
+
+def test_claim_map_says_why_a_claim_is_not_verifiable_V10():
+    from app.agents.s2.argumentation import _status_reason
+
+    link = TraceLink(candidate_id="k1", level=2, relation="stuetzt", base_type="Daten")
+
+    def reason(**kw):
+        values = dict(
+            document_complete=True, conclusion_complete=True, trace_returned=True, links=[]
+        )
+        return _status_reason("nicht_pruefbar", **{**values, **kw})
+
+    assert (
+        _status_reason(
+            "gedeckt",
+            document_complete=True,
+            conclusion_complete=True,
+            trace_returned=True,
+            links=[],
+        )
+        == ""
+    )
+    assert reason(document_complete=False) == "EXTRACTION_INCOMPLETE"
+    assert reason(conclusion_complete=False) == "CONCLUSION_TRUNCATED"
+    assert reason(trace_returned=False) == "NO_TRACE_RETURNED"
+    assert reason(links=[link]) == "TRACE_LEVEL_GAP"
+    assert reason() == "SEARCH_UNCONFIRMED"

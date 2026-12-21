@@ -64,7 +64,11 @@ def test_planning_is_embargoed_and_bound_to_a_registered_pdf(tmp_path, applied):
         assert client.post(path + "/release", json={"confirmed": True}).status_code == 200
         provenance = client.get(path + "/provenance").json()
         if not applied:
-            assert provenance["adaptive_planning"]["status"] == "REJECTED_REQUIRES_HUMAN"
+            # W9: an APPLIED claim without a described action is downgraded to UNCLEAR; the
+            # plan stays valid but yields no specialist and no supplemental call.
+            plan = provenance["adaptive_planning"]
+            assert plan["status"] == "VALIDATED_PROPOSAL" and not plan["proposals"]
+            assert {p["use"] for p in plan["understanding"]["procedures"]} == {"UNCLEAR"}
             assert not provider.supplement_calls
             return
         assert provenance["adaptive_planning"]["status"] == "VALIDATED_PROPOSAL"

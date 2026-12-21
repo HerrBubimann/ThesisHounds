@@ -274,6 +274,10 @@ class S2Context:
     calls: dict[str, int] = field(default_factory=dict)
     discarded: dict[str, int] = field(default_factory=dict)
     graph_edges: list[S2GraphEdge] = field(default_factory=list)
+    research_core_discarded: int = field(default=0, init=False)
+    # V6: run-scoped caches; they live as long as this context (one case, one layer-2 run).
+    _normalized: dict = field(default_factory=dict, init=False, repr=False)
+    _verified: dict = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self):
         self.original_document = self.document
@@ -281,8 +285,13 @@ class S2Context:
         if self.document.extraction_warnings:
             self.document = self.document.model_copy(update={"complete": False})
         self.structure = structure_document(self.document)
+        self.research_core_discarded = 0
         if self.research_core:
-            for spans in self.research_core.model_dump().values():
+            # A span that cannot be re-located is dropped (and counted), never used; the other
+            # spans and all nine agents stay available (A3-18).
+            kept: dict[str, list] = {}
+            for name, spans in self.research_core.model_dump().items():
+                kept[name] = []
                 for span in spans:
                     start, end = span["start"], span["end"]
                     if (
@@ -294,7 +303,11 @@ class S2Context:
                         )
                         or not self.verify("research_core", span["page"], span["quote"])
                     ):
-                        raise ValueError("UNVERIFIED_RESEARCH_CORE")
+                        self.research_core_discarded += 1
+                        continue
+                    kept[name].append(span)
+            if self.research_core_discarded:
+                self.research_core = type(self.research_core).model_validate(kept)
         self.model = self.gateway.registry.get(self.model_id, ROLE)
         self.label = InformationLabel(
             self.document.classification,
@@ -488,7 +501,14 @@ class S2Context:
         ):
             self.discarded[module] = self.discarded.get(module, 0) + 1
             return None
-        check = check_evidence_tolerant(self.document, page, quote)
+        cached = self._verified.get((page, quote))
+        if cached is not None:
+            return cached
+        # The context document is already pseudonymized, so no second masking pass is needed;
+        # a MASKED_HEADER match is rejected below anyway.
+        check = check_evidence_tolerant(
+            self.document, page, quote, masked_pages={}, normalization_cache=self._normalized
+        )
         if (
             check.status != "QUOTE_MATCHED"
             or check.pdf_page is None
@@ -500,6 +520,7 @@ class S2Context:
         ):
             self.discarded[module] = self.discarded.get(module, 0) + 1
             return None
+        self._verified[(page, quote)] = check
         return check
 
     def finding(
@@ -552,9 +573,13 @@ class S2Context:
             if not self.verify(module, location.get("page"), location.get("quote", "")):
                 raise ValueError("UNVERIFIED_S2_EVIDENCE")
         criteria = list(dict.fromkeys([criterion_id, *(extra_criteria or [])]))
+        allowed = S2_AGENT_SPECS[module].criterion_ids if module in S2_AGENT_SPECS else None
         for cid in criteria:
             if cid not in self.catalog_criteria:
                 raise ValueError(f"S2 finding outside the DHBW catalog: {cid}")
+            if allowed is not None and cid not in allowed:
+                # The module spec is the contract of each agent (A3-01), not documentation.
+                raise ValueError(f"S2 finding outside the module criteria: {module}:{cid}")
         key = content_digest([module, criterion_id, kind, description, page, quote])
         return S3RawFinding(
             finding_id=str(uuid5(NAMESPACE_URL, f"s2:{self.document.analysis_id}:{key}")),
@@ -578,7 +603,9 @@ class S2Context:
             search_scope=list(search_scope or [])[:40],
             absence_reason=absence_reason[:400],
             extraction_quality="SUFFICIENT" if self.document.complete else "INCOMPLETE",
-            severity=severity or "INFO",
+            # Only an approved method profile supplies a severity; otherwise none is shown, so
+            # the cockpit cannot read a module default as "low relevance".
+            severity=severity,
             severity_source="METHOD_PROFILE" if severity else "MODULE_DEFAULT",
             claim_tracing_status=claim_tracing_status,
             calculation=calculation,

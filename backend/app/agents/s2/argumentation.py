@@ -366,6 +366,29 @@ def resolve_status(statuses, links, candidates) -> ClaimTracingStatus:
     return next((s for s in STATUS_PRIORITY if s in allowed), "nicht_pruefbar")
 
 
+def _status_reason(
+    status: ClaimTracingStatus,
+    *,
+    document_complete: bool,
+    conclusion_complete: bool,
+    trace_returned: bool,
+    links,
+) -> str:
+    """V10: why a claim stays ``nicht_pruefbar`` (extraction loss vs. unsettled search)."""
+    if status != "nicht_pruefbar":
+        return ""
+    if not document_complete:
+        return "EXTRACTION_INCOMPLETE"
+    if not conclusion_complete:
+        return "CONCLUSION_TRUNCATED"
+    if not trace_returned:
+        return "NO_TRACE_RETURNED"
+    levels = {link.level for link in links}
+    if levels and levels != set(range(1, max(levels) + 1)):
+        return "TRACE_LEVEL_GAP"
+    return "SEARCH_UNCONFIRMED"
+
+
 # ----------------------------------------------------------------------------- Claim-Tracing
 
 
@@ -511,6 +534,13 @@ async def claim_tracing(ctx: S2Context) -> tuple[list[S3RawFinding], list[ClaimT
         status = resolve_status(trace.statuses if trace else [], links, candidates)
         if not ctx.document.complete or not conclusion.complete:
             status = "nicht_pruefbar"
+        status_reason = _status_reason(
+            status,
+            document_complete=ctx.document.complete,
+            conclusion_complete=conclusion.complete,
+            trace_returned=trace is not None,
+            links=links,
+        )
         chain = [
             {
                 "page": candidates[link.candidate_id]["page"],
@@ -609,6 +639,7 @@ async def claim_tracing(ctx: S2Context) -> tuple[list[S3RawFinding], list[ClaimT
                 limitations_checked=bool(trace)
                 and any(c["limitation"] for c in candidates.values()),
                 finding_id=finding_id,
+                status_reason=status_reason,
             )
         )
 
@@ -728,7 +759,11 @@ async def sachliche_analyse(
         ):
             skipped_duplicates += 1
             continue
-        cid = weakness.criterion_id if weakness.criterion_id in ctx.catalog_criteria else "2.3"
+        cid = (
+            weakness.criterion_id
+            if weakness.criterion_id in S2_AGENT_SPECS[SACHLICHE_ANALYSE].criterion_ids
+            else "2.3"
+        )
         findings.append(
             ctx.finding(
                 SACHLICHE_ANALYSE,

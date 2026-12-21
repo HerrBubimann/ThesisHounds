@@ -255,11 +255,26 @@ def is_substantive_quote(quote: str, *, min_quote_chars: int = 8) -> bool:
     return bool(words) and len(words[0]) >= MIN_SINGLE_TERM_CHARS
 
 
+# Page text -> normalized text and offset map. Callers own the dict and keep it only for one
+# batch or run, so normalized thesis text never outlives its case (V6).
+NormalizationCache = dict[str, tuple[str, list[int]]]
+
+
+def _normalized_page(page_text: str, cache: NormalizationCache | None) -> tuple[str, list[int]]:
+    if cache is None:
+        return normalize_with_offsets(page_text)
+    hit = cache.get(page_text)
+    if hit is None:
+        hit = cache[page_text] = normalize_with_offsets(page_text)
+    return hit
+
+
 def _match_on_text(
     page_text: str,
     quote: str,
     *,
     min_quote_chars: int = 8,
+    cache: NormalizationCache | None = None,
 ) -> tuple[str, int, int] | None:
     """Return ``(match_mode, start, end)`` if ``quote`` matches ``page_text`` strictly."""
     cleaned = quote.strip()
@@ -269,7 +284,7 @@ def _match_on_text(
         start = page_text.index(cleaned)
         return "EXACT", start, start + len(cleaned)
 
-    norm_page, offsets = normalize_with_offsets(page_text)
+    norm_page, offsets = _normalized_page(page_text, cache)
     norm_quote, _ = normalize_with_offsets(cleaned)
     if not norm_quote:
         return None
@@ -323,11 +338,14 @@ def check_evidence_tolerant(
     required_context: tuple[int, ...] | list[int] = (),
     masked_pages: dict[int, str] | None = None,
     min_quote_chars: int = 8,
+    normalization_cache: NormalizationCache | None = None,
 ) -> EvidenceCheck:
     """Gate-1 quote and page verification (A4-06, A4-07).
 
     Tolerance covers Unicode NFC, ligatures, typographic quotes/dashes, line-break hyphenation,
     whitespace collapsing and offset-preserving masked identity headers. No fuzzy matching.
+    ``masked_pages`` and ``normalization_cache`` let batch callers compute the header masking
+    and page normalization once instead of on every miss (V6); results are identical.
     """
     if claim_type == "ABSENCE":
         if not document.complete or (
@@ -376,7 +394,9 @@ def check_evidence_tolerant(
         )
 
     page_text = document.pages.get(resolved_page, "")
-    matched = _match_on_text(page_text, quote, min_quote_chars=min_quote_chars)
+    matched = _match_on_text(
+        page_text, quote, min_quote_chars=min_quote_chars, cache=normalization_cache
+    )
     if matched is not None:
         mode, start, end = matched
         return EvidenceCheck(
@@ -397,7 +417,10 @@ def check_evidence_tolerant(
         masked_pages = masked_doc.pages if masked_spans else {}
     if resolved_page in masked_pages:
         masked_match = _match_on_text(
-            masked_pages[resolved_page], quote, min_quote_chars=min_quote_chars
+            masked_pages[resolved_page],
+            quote,
+            min_quote_chars=min_quote_chars,
+            cache=normalization_cache,
         )
         if masked_match is not None:
             _, start, end = masked_match
@@ -415,7 +438,12 @@ def check_evidence_tolerant(
     for other_page, other_text in sorted(document.pages.items()):
         if other_page == resolved_page:
             continue
-        if _match_on_text(other_text, quote, min_quote_chars=min_quote_chars) is not None:
+        if (
+            _match_on_text(
+                other_text, quote, min_quote_chars=min_quote_chars, cache=normalization_cache
+            )
+            is not None
+        ):
             return EvidenceCheck(
                 "REJECTED",
                 f"Zitat steht nicht auf angegebener Seite {resolved_page} "

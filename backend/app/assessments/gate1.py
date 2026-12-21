@@ -41,7 +41,7 @@ from app.assessments.relevance_rules import (
 from app.schemas.domain import now
 from app.services.document_intelligence import structure_document
 from app.services.document_store import Document
-from app.validation.evidence_validator import check_evidence_tolerant
+from app.validation.evidence_validator import NormalizationCache, check_evidence_tolerant
 from app.validation.numeric_checks import verify_calculation_claim
 
 GATE1_VERSION = "gate1-hard.v1"
@@ -182,6 +182,15 @@ def _determine_route(
     """Route critical findings to Gate 2; MEDIUM/LOW go directly to Gate 3."""
     if raw.preset_only or raw.style_only:
         return "DIRECT_GATE_3"
+    if raw.layer == "S1" and raw.s1_gate_route is not None:
+        # A4-35: for catalog layer-1 answers P2's executor decides the route (gate_route):
+        # 2b for a core "nein", 2a for every model "ja", nothing for rule measurements.
+        if raw.s1_gate_route == "2a":
+            # Without a verified quote Gate 2 marks it unavailable; a "ja" never passes unread.
+            return "GATE_2A"
+        if raw.s1_gate_route == "2b":
+            return "GATE_2AB" if has_verified_quote else "GATE_2B"
+        return "DIRECT_GATE_3"
     # A4-10/A4-16: every S1 core-question "nein" (also from deterministic REGEL measurements)
     # must pass the Gate-2b counter-evidence search before the standard rule may count it.
     if raw.layer == "S1" and is_core and raw.s1_answer == Answer.NOT_FULFILLED:
@@ -194,6 +203,55 @@ def _determine_route(
     if relevance == "HIGH":
         return "GATE_2AB" if has_verified_quote else "GATE_2B"
     return "DIRECT_GATE_3"
+
+
+def _verify_extra_quote(
+    extra: dict,
+    document: Document,
+    *,
+    graph,
+    page_map: dict[int, str] | None,
+    masked_pages: dict[int, str],
+    normalization_cache: NormalizationCache | None = None,
+) -> tuple[EvidenceRef | None, str, str]:
+    """Gate-1 check of one supporting or counter quote: ``(ref, "", "")`` or a failure."""
+    quote = extra.get("quote", "")
+    if not quote or not isinstance(extra.get("page"), int):
+        return None, "INVALID_EVIDENCE_LOCATION", "Ungültiger Zusatzbeleg."
+    chk = check_evidence_tolerant(
+        document,
+        extra.get("page"),
+        quote,
+        printed_page=extra.get("printed_page"),
+        page_map=page_map,
+        masked_pages=masked_pages,
+        normalization_cache=normalization_cache,
+    )
+    if chk.status != "QUOTE_MATCHED":
+        return (
+            None,
+            chk.reason_code or "HALLUCINATED_QUOTE",
+            f"Zusatzbeleg fehlgeschlagen: {chk.detail}",
+        )
+    span_id = (
+        graph.anchor(chk.pdf_page, quote)
+        if graph is not None and chk.match_mode == "EXACT"
+        else None
+    ) or f"p{chk.pdf_page}:{chk.start}-{chk.end}"
+    return (
+        EvidenceRef(
+            span_id=span_id,
+            pdf_page=chk.pdf_page,
+            printed_page=chk.printed_page,
+            start=chk.start,
+            end=chk.end,
+            quote=quote,
+            match_mode=chk.match_mode,  # type: ignore[arg-type]
+            reliable_extraction=True,
+        ),
+        "",
+        "",
+    )
 
 
 def _make_rejection(
@@ -253,6 +311,8 @@ def evaluate_gate1(
 
     masked_doc, masked_spans = pseudonymize_identity_headers(document)
     masked_pages = masked_doc.pages if masked_spans else {}
+    # V6: normalize every page at most once per batch, not on every quote miss.
+    norm_cache: NormalizationCache = {}
     doc_extraction_ok = bool(
         document.complete and document.pages and not document.extraction_warnings
     )
@@ -397,6 +457,7 @@ def evaluate_gate1(
                     result.s1_statuses.append(
                         S1GateStatus(
                             question_id=raw.question_id,
+                            finding_id=raw.finding_id,
                             criterion_id=raw.criterion_ids[0],
                             original_answer=raw.s1_answer or Answer.UNCLEAR,
                             effective_answer=Answer.UNCLEAR,
@@ -443,6 +504,7 @@ def evaluate_gate1(
                 result.s1_statuses.append(
                     S1GateStatus(
                         question_id=raw.question_id,
+                        finding_id=raw.finding_id,
                         criterion_id=raw.criterion_ids[0],
                         original_answer=raw.s1_answer or Answer.NOT_VERIFIABLE,
                         effective_answer=Answer.NOT_VERIFIABLE,
@@ -485,6 +547,7 @@ def evaluate_gate1(
                 result.s1_statuses.append(
                     S1GateStatus(
                         question_id=raw.question_id,
+                        finding_id=raw.finding_id,
                         criterion_id=raw.criterion_ids[0],
                         original_answer=Answer.UNCLEAR,
                         effective_answer=Answer.UNCLEAR,
@@ -568,6 +631,7 @@ def evaluate_gate1(
                     printed_page=raw.printed_page,
                     page_map=page_map,
                     masked_pages=masked_pages,
+                    normalization_cache=norm_cache,
                 )
                 if chk.status != "QUOTE_MATCHED":
                     failure_code = chk.reason_code or "HALLUCINATED_QUOTE"
@@ -614,6 +678,7 @@ def evaluate_gate1(
                 printed_page=raw.printed_page,
                 page_map=page_map,
                 masked_pages=masked_pages,
+                normalization_cache=norm_cache,
             )
             if chk.status != "QUOTE_MATCHED":
                 failure_code = chk.reason_code or "HALLUCINATED_QUOTE"
@@ -643,45 +708,39 @@ def evaluate_gate1(
 
             # Verify every supporting quote as well.
             if not failure_code:
-                for is_counter, extra in [
-                    *((False, x) for x in raw.supporting_quotes),
-                    *((True, x) for x in raw.counter_quotes),
-                ]:
-                    if not extra.get("quote") or not isinstance(extra.get("page"), int):
-                        failure_code = "INVALID_EVIDENCE_LOCATION"
-                        failure_detail = "Ungültiger Zusatzbeleg."
-                        break
-                    e_chk = check_evidence_tolerant(
+                for extra in raw.supporting_quotes:
+                    ref, e_code, e_detail = _verify_extra_quote(
+                        extra,
                         document,
-                        extra.get("page"),
-                        extra.get("quote", ""),
-                        printed_page=extra.get("printed_page"),
+                        graph=graph,
                         page_map=page_map,
                         masked_pages=masked_pages,
+                        normalization_cache=norm_cache,
                     )
-                    if e_chk.status != "QUOTE_MATCHED":
-                        failure_code = e_chk.reason_code or "HALLUCINATED_QUOTE"
-                        failure_detail = f"Zusatzbeleg fehlgeschlagen: {e_chk.detail}"
+                    if ref is None:
+                        failure_code, failure_detail = e_code, e_detail
                         break
-                    e_span = (
-                        graph.anchor(e_chk.pdf_page, extra.get("quote", ""))
-                        if graph is not None and e_chk.match_mode == "EXACT"
-                        else None
-                    ) or f"p{e_chk.pdf_page}:{e_chk.start}-{e_chk.end}"
-                    (counter_refs if is_counter else primary_refs).append(
-                        EvidenceRef(
-                            span_id=e_span,
-                            pdf_page=e_chk.pdf_page,
-                            printed_page=e_chk.printed_page,
-                            start=e_chk.start,
-                            end=e_chk.end,
-                            quote=extra.get("quote", ""),
-                            match_mode=e_chk.match_mode,  # type: ignore[arg-type]
-                            reliable_extraction=True,
-                        )
-                    )
-                    if not is_counter:
-                        evidence_ids.append(e_span)
+                    primary_refs.append(ref)
+                    evidence_ids.append(ref.span_id)
+
+        # W1: counter quotes are checked for every claim type. Located counter-evidence (e.g.
+        # P2's Gate-2b result for a "nein" without own quote) stays visible even when the
+        # layer-1 answer itself ends UNCLEAR in Gate 1.
+        if not failure_code or raw.layer == "S1":
+            for extra in raw.counter_quotes:
+                ref, e_code, e_detail = _verify_extra_quote(
+                    extra,
+                    document,
+                    graph=graph,
+                    page_map=page_map,
+                    masked_pages=masked_pages,
+                    normalization_cache=norm_cache,
+                )
+                if ref is None:
+                    if not failure_code:
+                        failure_code, failure_detail = e_code, e_detail
+                    break
+                counter_refs.append(ref)
 
         # 4. Deterministic Decimal calculation verification (A4-08).
         if not failure_code and raw.calculation is not None:
@@ -753,6 +812,9 @@ def evaluate_gate1(
             else:
                 finding.verification_status = "UNRESOLVED"
                 finding.evidence_certainty = "UNCERTAIN"
+                # Verified counter-evidence stays visible next to the unclear answer (W1).
+                finding.counter_evidence = counter_refs
+                finding.counter_evidence_ids = list(dict.fromkeys(r.span_id for r in counter_refs))
                 finding.certainty_reason = (
                     f"Gate 1 fehlgeschlagen ({failure_code}): {failure_detail}"
                 )
@@ -775,6 +837,7 @@ def evaluate_gate1(
                     result.s1_statuses.append(
                         S1GateStatus(
                             question_id=raw.question_id,
+                            finding_id=raw.finding_id,
                             criterion_id=raw.criterion_ids[0],
                             original_answer=raw.s1_answer or Answer.UNCLEAR,
                             effective_answer=Answer.UNCLEAR,
@@ -854,6 +917,7 @@ def evaluate_gate1(
             result.s1_statuses.append(
                 S1GateStatus(
                     question_id=raw.question_id,
+                    finding_id=raw.finding_id,
                     criterion_id=raw.criterion_ids[0],
                     original_answer=raw.s1_answer or Answer.UNCLEAR,
                     effective_answer=raw.s1_answer or Answer.UNCLEAR,
@@ -878,6 +942,14 @@ def evaluate_gate1(
     return result
 
 
+def masked_identity_pages(document: Document) -> dict[int, str]:
+    """Offset-preserving masked first-page identity headers (empty when nothing is masked)."""
+    from app.services.context_management import pseudonymize_identity_headers
+
+    masked_doc, masked_spans = pseudonymize_identity_headers(document)
+    return masked_doc.pages if masked_spans else {}
+
+
 def recheck_quotes_gate1(
     citations: list[dict],
     document: Document,
@@ -887,17 +959,20 @@ def recheck_quotes_gate1(
     page_map: dict[int, str] | None = None,
     loop_index: int = 1,
     max_loops: int = 1,
+    masked_pages: dict[int, str] | None = None,
+    normalization_cache: NormalizationCache | None = None,
 ) -> QuoteRecheckResult:
     """Bounded Gate-1 re-verification for new quotes from Gate 3 or Prose Drafter (A4-24).
 
     Never regenerates in a loop: runs at most ``max_loops`` (default 1) deterministic checks.
+    Callers that recheck many sentences pass ``masked_pages`` and ``normalization_cache`` so
+    the masking and normalization run once per draft (V6).
     """
     if loop_index > max_loops:
         raise ValueError(f"GATE1_RECHECK_LOOP_LIMIT_EXCEEDED:{loop_index}>{max_loops}")
-    from app.services.context_management import pseudonymize_identity_headers
-
-    masked_doc, masked_spans = pseudonymize_identity_headers(document)
-    masked_pages = masked_doc.pages if masked_spans else {}
+    if masked_pages is None:
+        masked_pages = masked_identity_pages(document)
+    norm_cache: NormalizationCache = {} if normalization_cache is None else normalization_cache
     out = QuoteRecheckResult(loop_count=loop_index)
     for idx, cite in enumerate(citations):
         page = cite.get("page") or cite.get("pdf_page")
@@ -910,6 +985,7 @@ def recheck_quotes_gate1(
             printed_page=printed,
             page_map=page_map,
             masked_pages=masked_pages,
+            normalization_cache=norm_cache,
         )
         if chk.status == "QUOTE_MATCHED":
             ref = EvidenceRef(

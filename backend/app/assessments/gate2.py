@@ -47,10 +47,10 @@ from app.llm.gateway import CallBudget, LLMGateway
 from app.schemas.domain import StrictModel, now
 from app.security.information_flow import InformationLabel
 from app.security.injection_detection import detect_injection
-from app.services.context_management import LocalContextIndex
+from app.services.context_management import LocalContextIndex, pseudonymize_identity_headers
 from app.services.document_intelligence import structure_document
 from app.services.document_store import Document
-from app.validation.evidence_validator import check_evidence_tolerant
+from app.validation.evidence_validator import NormalizationCache, check_evidence_tolerant
 from app.validation.nli import NLIBackend, check_entailment, deterministic_flags
 from pydantic import Field
 
@@ -298,6 +298,15 @@ def _producer_manufacturer(provenance: dict, gateway: LLMGateway | None) -> str 
     return None
 
 
+def _status_key(finding: UnifiedFinding, statuses: dict[str, S1GateStatus]) -> str | None:
+    """Key of the S1 status that belongs to ``finding`` (finding ID first, then question ID)."""
+    if finding.layer != "S1":
+        return None
+    if finding.finding_id in statuses:
+        return finding.finding_id
+    return finding.question_id if finding.question_id in statuses else None
+
+
 def _spans_overlap(ref: EvidenceRef, page: int | None, start: int | None, end: int | None) -> bool:
     if (
         ref.pdf_page != page
@@ -330,8 +339,16 @@ async def run_gate2(
         notices=list(gate1_result.notices),
         nli_status="NOT_RUN_UNAPPROVED" if nli_backend is None else "UNAVAILABLE",
     )
-    s1_by_qid: dict[str, S1GateStatus] = {s.question_id: s for s in gate1_result.s1_statuses}
+    # V1: keyed by finding, so a question that occurs twice keeps one status per finding and
+    # every Gate-2 verdict lands on its own occurrence (merged conservatively in Gate 3).
+    s1_by_qid: dict[str, S1GateStatus] = {
+        s.finding_id or s.question_id: s for s in gate1_result.s1_statuses
+    }
     structure = structure_document(document)
+    # V6: header masking and page normalization once per run for the 2b counter-quote checks.
+    masked_doc, masked_spans = pseudonymize_identity_headers(document)
+    masked_pages = masked_doc.pages if masked_spans else {}
+    norm_cache: NormalizationCache = {}
     owns_index = index is None
     if index is None and document.pages:
         index = LocalContextIndex(document)
@@ -353,6 +370,13 @@ async def run_gate2(
 
             out.routed_count += 1
             first_prov = finding.provenance[0] if finding.provenance else {}
+            if finding.layer == "S1" and first_prov.get("schicht1_gate_status"):
+                # A4-35: catalog layer-1 answers already passed P2's batched Gate 2a/2b
+                # (s1_gate.py, other manufacturer, blind). Its verdict is adopted here instead of
+                # a second model call, so every S1 answer has exactly one Gate-2 decision.
+                _adopt_schicht1_gate_verdict(finding, out, s1_by_qid, first_prov)
+                out.findings.append(finding)
+                continue
             producer_mfr = _producer_manufacturer(first_prov, gateway)
             if producer_mfr is None:
                 # A4-12/A4-17 fail-closed: without a known producer manufacturer the skeptic
@@ -403,6 +427,14 @@ async def run_gate2(
             )
             partial_in_2a = False
             nli_flags: list[str] = []
+            if finding.gate_route == "GATE_2A" and not need_2a:
+                # A 2a-only finding without a quote cannot be checked and must never be
+                # marked verified by default.
+                _mark_unavailable(
+                    finding, out, s1_by_qid, "Kein geprüftes Zitat für Gate 2a vorhanden."
+                )
+                out.findings.append(finding)
+                continue
 
             if need_2a:
                 primary_ref = finding.primary_evidence[0]
@@ -555,9 +587,9 @@ async def run_gate2(
                             timestamp=now().isoformat(),
                         )
                     )
-                    if finding.layer == "S1" and finding.question_id in s1_by_qid:
-                        prev = s1_by_qid[finding.question_id]
-                        s1_by_qid[finding.question_id] = prev.model_copy(
+                    if (key := _status_key(finding, s1_by_qid)) is not None:
+                        prev = s1_by_qid[key]
+                        s1_by_qid[key] = prev.model_copy(
                             update={
                                 "gate": "2a",
                                 "status": "REJECTED",
@@ -633,11 +665,11 @@ async def run_gate2(
                 finding,
                 max_bytes=min(config.limits.max_context_bytes, max(1024, model.context_length * 2)),
             )
+            status_key = _status_key(finding, s1_by_qid)
             is_s1_negative_core = bool(
-                finding.layer == "S1"
-                and finding.is_core_question
-                and finding.question_id in s1_by_qid
-                and s1_by_qid[finding.question_id].original_answer == Answer.NOT_FULFILLED
+                finding.is_core_question
+                and status_key is not None
+                and s1_by_qid[status_key].original_answer == Answer.NOT_FULFILLED
             )
             user_payload_2b = {
                 "claim": finding.description,
@@ -707,6 +739,8 @@ async def run_gate2(
                     g2b.counter_page,
                     g2b.counter_quote,
                     page_map=page_map,
+                    masked_pages=masked_pages,
+                    normalization_cache=norm_cache,
                 )
                 overlaps_primary = any(
                     _spans_overlap(ref, c_chk.pdf_page, c_chk.start, c_chk.end)
@@ -777,11 +811,22 @@ async def run_gate2(
                 or g2b.addresses_s1_requirement
             )
 
-            if strong_counter and verified_counter_ref is not None:
+            # V3: a Gate-1-verified counter quote stays visible even when the skeptic's verdict
+            # does not call it counter-evidence; the finding then stays UNCERTAIN, never verified.
+            unclaimed_counter = verified_counter_ref is not None and not strong_counter
+            if verified_counter_ref is not None:
                 finding.counter_evidence.append(verified_counter_ref)
                 finding.counter_evidence_ids = list(
                     dict.fromkeys([*finding.counter_evidence_ids, verified_counter_ref.span_id])
                 )
+            if unclaimed_counter:
+                finding.uncertainties = list(
+                    dict.fromkeys(
+                        [*finding.uncertainties, "GATE2B_VERIFIED_COUNTER_QUOTE_WITHOUT_VERDICT"]
+                    )
+                )
+
+            if strong_counter and verified_counter_ref is not None:
                 _mark_challenged(
                     finding,
                     out,
@@ -802,16 +847,24 @@ async def run_gate2(
                     model_id=model.id,
                     counter_found=False,
                 )
-            elif g2b.verdict == "UNCERTAIN" or (
-                (g2b.counter_found or g2b.verdict in {"COUNTER_FOUND", "QUALIFIED_BY_CONTEXT"})
-                and verified_counter_ref is None
+            elif (
+                g2b.verdict == "UNCERTAIN"
+                or unclaimed_counter
+                or (
+                    (g2b.counter_found or g2b.verdict in {"COUNTER_FOUND", "QUALIFIED_BY_CONTEXT"})
+                    and verified_counter_ref is None
+                )
             ):
-                # Skeptic expressed doubt without a Gate-1-verifiable counter-quote: stay UNCERTAIN.
+                # Skeptic expressed doubt without a Gate-1-verifiable counter-quote, or returned a
+                # verified passage without calling it counter-evidence: stay UNCERTAIN.
                 finding.verification_status = "UNRESOLVED"
                 finding.evidence_certainty = "UNCERTAIN"
                 finding.certainty_reason = (
-                    "Gate 2b blieb unentschieden oder lieferte kein verifizierbares Gegenzitat; "
+                    "Gate 2b lieferte eine geprüfte Gegenstelle ohne eindeutiges Urteil; "
                     "menschliche Prüfung erforderlich."
+                    if unclaimed_counter
+                    else "Gate 2b blieb unentschieden oder lieferte kein verifizierbares "
+                    "Gegenzitat; menschliche Prüfung erforderlich."
                 )
                 finding.uncertainties = list(
                     dict.fromkeys(
@@ -830,9 +883,9 @@ async def run_gate2(
                     )
                 )
                 out.challenged_count += 1
-                if finding.layer == "S1" and finding.question_id in s1_by_qid:
-                    prev = s1_by_qid[finding.question_id]
-                    s1_by_qid[finding.question_id] = prev.model_copy(
+                if (key := _status_key(finding, s1_by_qid)) is not None:
+                    prev = s1_by_qid[key]
+                    s1_by_qid[key] = prev.model_copy(
                         update={
                             "gate": "2b",
                             "status": "UNCLEAR",
@@ -842,7 +895,7 @@ async def run_gate2(
                                 True if finding.quote_supports_claim == "SUPPORTED" else None
                             ),
                             "quote_support_verdict": finding.quote_supports_claim,
-                            "counter_evidence_found": False,
+                            "counter_evidence_found": unclaimed_counter,
                             "reason": finding.certainty_reason,
                         }
                     )
@@ -890,9 +943,9 @@ def _mark_verified(
         )
     )
     out.verified_count += 1
-    if finding.layer == "S1" and finding.question_id in s1_by_qid:
-        prev = s1_by_qid[finding.question_id]
-        s1_by_qid[finding.question_id] = prev.model_copy(
+    if (key := _status_key(finding, s1_by_qid)) is not None:
+        prev = s1_by_qid[key]
+        s1_by_qid[key] = prev.model_copy(
             update={
                 "gate": "2b" if stage == "G2B" else "2a",
                 "status": "PASSED",
@@ -937,8 +990,8 @@ def _mark_challenged(
         )
     )
     out.challenged_count += 1
-    if finding.layer == "S1" and finding.question_id in s1_by_qid:
-        prev = s1_by_qid[finding.question_id]
+    if (key := _status_key(finding, s1_by_qid)) is not None:
+        prev = s1_by_qid[key]
         # Counter-evidence to a core S1 "nein" sets UNCLEAR (A4-16); PARTIAL strength -> PARTIAL
         # (aligned with schicht-1 s1_gate.py).
         effective = (
@@ -952,7 +1005,7 @@ def _mark_challenged(
             )
             else prev.effective_answer
         )
-        s1_by_qid[finding.question_id] = prev.model_copy(
+        s1_by_qid[key] = prev.model_copy(
             update={
                 "gate": "2b" if stage == "G2B" else "2a",
                 "status": "UNCLEAR",
@@ -967,6 +1020,61 @@ def _mark_challenged(
                 "counter_evidence_found": counter_found,
                 "reason": reason,
             }
+        )
+
+
+def _adopt_schicht1_gate_verdict(
+    finding: UnifiedFinding,
+    out: Gate2BatchResult,
+    s1_by_qid: dict[str, S1GateStatus],
+    provenance: dict,
+) -> None:
+    """Map P2's Gate-2 status (PASSED/REJECTED/PENDING) onto the shared finding states."""
+    status = provenance.get("schicht1_gate_status")
+    route = provenance.get("schicht1_gate_hint")
+    stage: Literal["G2A", "G2B"] = "G2B" if route == "2b" else "G2A"
+    actor = str(provenance.get("schicht1_gate_model") or "S1_GATE")
+    if status == "PASSED":
+        if stage == "G2A":
+            finding.quote_supports_claim = "SUPPORTED"
+        _mark_verified(
+            finding,
+            out,
+            s1_by_qid,
+            stage=stage,
+            reason="Schicht-1-Gate 2 bestätigt (kein Wahrheitsbeweis).",
+            model_id=actor,
+        )
+    elif status == "REJECTED":
+        if stage == "G2A":
+            # V2: P2 rejects both a partly carrying and a misread quote; keep which one it was.
+            verdict = provenance.get("schicht1_gate_verdict")
+            finding.quote_supports_claim = (
+                "MISINTERPRETED" if verdict == "MISINTERPRETED" else "PARTIAL"
+            )
+        _mark_challenged(
+            finding,
+            out,
+            s1_by_qid,
+            stage=stage,
+            reason=(
+                "Schicht-1-Gate 2b fand einen Gegenbeleg; die Antwort bleibt unklar."
+                if stage == "G2B"
+                else "Schicht-1-Gate 2a: Zitat trägt die Deutung nicht (MISINTERPRETED)."
+                if finding.quote_supports_claim == "MISINTERPRETED"
+                else "Schicht-1-Gate 2a: Zitat trägt die Deutung nicht vollständig."
+            ),
+            model_id=actor,
+            counter_found=stage == "G2B",
+        )
+    else:
+        _mark_unavailable(
+            finding,
+            out,
+            s1_by_qid,
+            "Schicht-1-Gate 2 nicht gelaufen (kein herstellerverschiedenes Prüfmodell "
+            "oder Budget erschöpft).",
+            stage=stage,
         )
 
 
@@ -1000,9 +1108,9 @@ def _mark_unavailable(
         )
     )
     out.unavailable_count += 1
-    if finding.layer == "S1" and finding.question_id in s1_by_qid:
-        prev = s1_by_qid[finding.question_id]
-        s1_by_qid[finding.question_id] = prev.model_copy(
+    if (key := _status_key(finding, s1_by_qid)) is not None:
+        prev = s1_by_qid[key]
+        s1_by_qid[key] = prev.model_copy(
             update={
                 "gate": "2b" if stage == "G2B" else "2a",
                 "status": "PENDING",

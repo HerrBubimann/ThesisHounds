@@ -368,6 +368,14 @@ async def pflichtliteratur(
                 "strict_offline_notice": STRICT_OFFLINE_NOTICE,
             },
         }
+    # Checked before the model call: without a complete text and bibliography no hint is
+    # possible, so the call would only spend budget.
+    entries = _bibliography(ctx)
+    if not ctx.document.complete or not entries:
+        return [], {
+            "status": "NOT_RUN",
+            "reason": "NOT_VERIFIABLE" if not ctx.document.complete else "BIBLIOGRAPHY_UNCLEAR",
+        }
     skeleton = {"research_core": ctx.research_core_view(), "pages": {}}
     budget = ctx.text_budget(SYSTEM_CONCEPTS, skeleton, ConceptList, 1024)
     excerpt = ctx.excerpt(("einleitung",), budget)
@@ -380,12 +388,6 @@ async def pflichtliteratur(
         ConceptList,
         max_tokens=1024,
     )
-    entries = _bibliography(ctx)
-    if not ctx.document.complete or not entries:
-        return [], {
-            "status": "NOT_RUN",
-            "reason": "NOT_VERIFIABLE" if not ctx.document.complete else "BIBLIOGRAPHY_UNCLEAR",
-        }
     body = "\n".join(
         b.text
         for b in ctx.structure.blocks
@@ -444,6 +446,12 @@ async def gegenpositionen(
                 "strict_offline_notice": STRICT_OFFLINE_NOTICE,
             },
         }
+    entries = _bibliography(ctx)
+    if not ctx.document.complete or not entries:
+        return [], {
+            "status": "NOT_RUN",
+            "reason": "NOT_VERIFIABLE" if not ctx.document.complete else "BIBLIOGRAPHY_UNCLEAR",
+        }
     skeleton = {"research_core": ctx.research_core_view(), "pages": {}}
     budget = ctx.text_budget(SYSTEM_THESES, skeleton, ThesisList, 1024)
     excerpt = ctx.excerpt(("einleitung", "ergebnisse", "fazit"), budget)
@@ -456,12 +464,6 @@ async def gegenpositionen(
         ThesisList,
         max_tokens=1024,
     )
-    entries = _bibliography(ctx)
-    if not ctx.document.complete or not entries:
-        return [], {
-            "status": "NOT_RUN",
-            "reason": "NOT_VERIFIABLE" if not ctx.document.complete else "BIBLIOGRAPHY_UNCLEAR",
-        }
     body = "\n".join(
         b.text
         for b in ctx.structure.blocks

@@ -193,22 +193,44 @@ def test_standard_rule_bridge_rejects_points_and_respects_show_tendency_A4_23():
     hidden = evaluate_standard_rule_post_gate(statuses, work_type="BA", show_tendency=False)
     assert hidden.tendency_hidden is True
     assert all(c.status == "HIDDEN" and c.tendency is None for c in hidden.criteria)
-    assert 2 in hidden.block_ko_candidates
-    assert hidden.block_ko_candidates[2] == ["2.2"]  # 2.5 (nur_befunde) never triggers G8 a!
+
+    # The bridge has no rule of its own (A4-23/A4-35): counts, tendencies and K.o. come from P2's
+    # standard_rule.evaluate on the catalog. K.o. follows the catalog conditions, not a flag.
+    from app.assessments.catalog import default_catalog
+    from app.assessments.standard_rule import QuestionInput, StandardRuleConfig, evaluate
 
     shown = evaluate_standard_rule_post_gate(statuses, work_type="BA", show_tendency=True)
+    p2 = evaluate(
+        default_catalog().data,
+        "BA",
+        {
+            s.question_id: QuestionInput(s.question_id, s.effective_answer, s.gate_passed)
+            for s in statuses
+            if not s.preset_only
+        },
+        config=StandardRuleConfig(show_tendency=True),
+        preset_only=frozenset(s.question_id for s in statuses if s.preset_only),
+    )
     by_c = {c.criterion_id: c for c in shown.criteria}
-    assert by_c["1.1"].status == "RANGE" and by_c["1.1"].tendency == "+ bis ++"
-    assert by_c["1.1"].k_n == 2  # preset_only excluded!
-    assert by_c["2.2"].status == "TENDENCY" and by_c["2.2"].tendency == "--"
-    assert by_c["2.2"].k_n == 2  # NOT_VERIFIABLE stays in k_n (G3)!
-    assert by_c["2.2"].ko_candidate is True
-    assert by_c["2.5"].status == "NO_TENDENCY" and by_c["2.5"].tendency is None
-    assert by_c["3.1"].status == "OPEN"
-    # 4.1: K=1-3/3 (ungated N/A + NOT_VERIFIABLE both kept as UNCLEAR) -> OPEN, not "+"!
-    assert by_c["4.1"].k_n == 3
-    assert by_c["4.1"].k_yes_min == 1 and by_c["4.1"].k_yes_max == 3
-    assert by_c["4.1"].status == "OPEN"
+    for c in p2.criteria:
+        assert (by_c[c.criterion_id].status, by_c[c.criterion_id].tendency) == (
+            c.status,
+            c.tendency,
+        )
+        assert by_c[c.criterion_id].k_n == c.k_n
+        # V7: the criterion flag and the block list mean the same (certain K.o., G8).
+        assert by_c[c.criterion_id].ko_candidate is c.ko_certain
+        assert by_c[c.criterion_id].ko_possible is c.ko_possible
+    assert by_c["2.5"].tendency is None  # nur_befunde (OF-09) never gets a tendency
+    assert shown.block_ko_candidates == {
+        b: [c.criterion_id for c in p2.criteria if c.block_id == b and c.ko_certain]
+        for b in {c.block_id for c in p2.criteria if c.ko_certain}
+    }
+    possible_only = [c for c in p2.criteria if c.ko_possible and not c.ko_certain]
+    assert shown.block_ko_possible == {
+        b: [c.criterion_id for c in possible_only if c.block_id == b]
+        for b in {c.block_id for c in possible_only}
+    }
 
 
 def test_colloquium_fairness_rejects_accusatory_or_closed_questions_A4_25():

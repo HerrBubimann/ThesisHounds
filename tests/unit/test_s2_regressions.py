@@ -226,7 +226,9 @@ def test_all_nine_agents_share_real_gateway_and_deliver_unweighted_evidence_to_p
         assert UnifiedFinding.model_validate_json(uf.model_dump_json()) == uf
         assert uf.relevance is uf.scientific_relevance is None
         assert uf.layer == "S2" and uf.finding_state == FindingState.RAW
-        assert uf.severity == raw.severity and uf.severity
+        assert uf.severity == raw.severity
+        # Only an approved method profile supplies a severity; no hidden module default.
+        assert (uf.severity is None) == (raw.severity_source == "MODULE_DEFAULT")
         assert uf.primary_evidence and not raw.colloquium_hint
         assert uf.primary_evidence[0].quote == raw.quote
     graph = build_graph(ctx.document)
@@ -616,7 +618,12 @@ def test_independent_planner_budget_and_negative_application_evidence():
     with pytest.raises(LLMError):
         planner.reserve(1, 1)
     findings, *_ = review(SemanticProvider(applied=True), text=MENTION_ONLY)
-    assert findings[0].provenance["adaptive_planning"]["status"] == "REJECTED_REQUIRES_HUMAN"
+    plan = findings[0].provenance["adaptive_planning"]
+    # W9: the unproven APPLIED claim is downgraded; the rest of the plan stays usable, but no
+    # specialist and no method check is derived from a mere mention.
+    assert plan["status"] == "VALIDATED_PROPOSAL" and not plan["proposals"]
+    assert {p["use"] for p in plan["understanding"]["procedures"]} == {"UNCLEAR"}
+    assert plan["context"]["unproven_applied_methods"] == ["comparison"]
     assert not any(item.supplemental for item in findings)
 
 
@@ -640,8 +647,11 @@ def test_shared_core_handles_same_page_conclusion_and_excludes_repeated_question
     assert core.ziel[0].quote == "Eine Auswertung."
     assert len(core.hauptfragen) == 1 and not core.teilfragen
     core.hauptfragen[0].start = 0
-    with pytest.raises(ValueError, match="UNVERIFIED_RESEARCH_CORE"):
-        m._ctx(ScriptedS2Provider(), {1: text}, core=core)
+    # A span that no longer matches its offsets is dropped and counted; the layer still runs.
+    ctx = m._ctx(ScriptedS2Provider(), {1: text}, core=core)
+    assert ctx.research_core_discarded == 1
+    assert not ctx.research_core.hauptfragen
+    assert ctx.research_core.ziel[0].quote == "Eine Auswertung."
 
 
 def test_separate_provenance_fields_and_module_names():
@@ -883,7 +893,8 @@ def test_three_level_claim_chain_and_announcements_and_exact_check_severity():
     assert adv_meta["status"] == "PARTIAL"
     pitfall_findings = [f for f in adv_findings if f.extra_provenance.get("memo_part") == "pitfall"]
     assert len(pitfall_findings) == 1
-    assert pitfall_findings[0].severity == "INFO"
+    # No approved check bound: no severity is shown (never a hidden "low" default).
+    assert pitfall_findings[0].severity is None
     assert pitfall_findings[0].severity_source == "MODULE_DEFAULT"
 
     # 4. Sachliche Analyse records claim_map_available=False and claim_map_status when Claim-Tracing

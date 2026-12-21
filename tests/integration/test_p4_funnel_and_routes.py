@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 
+import pytest
 from app.assessments.contracts import Answer, normalize_certainty_v2
 from app.assessments.gate3 import Gate3Config
 from app.assessments.quality_funnel import (
@@ -11,7 +12,9 @@ from app.assessments.quality_funnel import (
     compute_funnel_metrics,
     run_quality_funnel,
 )
+from app.assessments.state import AIReviewState
 from app.core.configuration import RuntimeConfig
+from app.llm.errors import LLMError
 from app.llm.gateway import CallBudget, LLMGateway
 
 from tests.fixtures import CONFIG
@@ -409,10 +412,14 @@ def test_schicht1_wire_adapter_roundtrip_with_s1_locators_and_gate_report():
 def test_workflow_guards_for_s3_persistence_stale_busy_and_revision_before_draft(tmp_path):
     from tests.fixtures.assessments import human_submission
 
-    # 1. run_s3_quality_filter before release persists quality_filter & updates snapshot hash.
+    # 1. W4: after the independent AI review the snapshot-bound quality filter is never
+    #    replaced by a rerun; only counts leave the method and the rerun is an audit event.
     with assessment(tmp_path, release=False) as (app, client, path, key, _):
         service = app.state.runtime.assessments
         rec = service.records[key]
+        bound_filter = rec.quality_filter
+        bound_hash = rec.scientific_snapshot_hash
+        assert bound_filter and bound_hash and rec.ai_snapshot
         p1_quote = rec.document.pages[1][:40]
         s3_item = make_s2_finding(
             "s3-persisted-1",
@@ -424,11 +431,23 @@ def test_workflow_guards_for_s3_persistence_stale_busy_and_revision_before_draft
         )
         pkg = asyncio.run(service.run_s3_quality_filter(key, [s3_item]))
         assert pkg["audit_protocol"]["total_raw_findings"] == 1
+        # Embargo: before release only counts leave the method, never gate content.
+        assert pkg["stored"] is False and set(pkg) == {"stored", "audit_protocol"}
+        assert "block_cards" not in pkg and "rejected_entries" not in pkg["audit_protocol"]
+        assert rec.quality_filter == bound_filter
+        assert rec.scientific_snapshot_hash == bound_hash
+        assert rec.audit[-1]["action"] == "QUALITY_FILTER_RERUN_NOT_STORED"
+        # A rerun never races with a running independent review.
+        rec.ai_state = AIReviewState.RUNNING
+        with pytest.raises(LLMError) as busy:
+            asyncio.run(service.run_s3_quality_filter(key, [s3_item]))
+        assert busy.value.status_code == 409
+        rec.ai_state = AIReviewState.COMPLETED
         assert client.post(path + "/human-review", json=human_submission()).is_success
         assert client.post(path + "/release", json={"confirmed": True}).is_success
         qf = client.get(path + "/quality-filter")
         assert qf.status_code == 200
-        assert qf.json()["audit_protocol"]["total_raw_findings"] == 1
+        assert qf.json()["audit_protocol"] == bound_filter["audit_protocol"]
 
     # 2. Revision saved BEFORE POST /prose-draft is preserved on GET /prose-draft;
     #    busy and STALE_REQUIRES_NEW_REVIEW are both rejected with HTTP 409.

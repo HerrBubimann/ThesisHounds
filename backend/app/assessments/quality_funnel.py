@@ -60,6 +60,7 @@ def s1_findings_to_s3(
     style_hint_ids: frozenset[str] = frozenset(),
     ko_trigger_ids: frozenset[str] = frozenset(),
     catalog_version: str = "0.3.1-entwurf",
+    s1_gate_model: str = "",
 ) -> list[S3RawFinding]:
     """Adapt schicht-1 ``S1Run`` (UnifiedFinding + QuestionResult + s1 locators) to S3RawFinding.
 
@@ -101,8 +102,14 @@ def s1_findings_to_s3(
         primary_page: int | None = None
         primary_quote = ""
         supporting: list[dict] = []
+        counters: list[dict] = []
         locators = list(f.evidence_ids) or (list(qr.evidence_ids) if qr is not None else [])
-        for loc in locators:
+        # W1: P2's Gate 2b appends the located counter-evidence as the LAST locator of a
+        # REJECTED core "nein" (s1_gate.run_gate2). It is counter-evidence, never the evidence
+        # of the "nein" itself.
+        challenged_by_2b = prov.get("gate") == "2b" and prov.get("gate_status") == "REJECTED"
+        own_locators = locators[:-1] if challenged_by_2b and locators else locators
+        for loc in own_locators:
             parsed = parse_s1_locator(loc, document.pages)
             if parsed is None:
                 continue
@@ -111,8 +118,16 @@ def s1_findings_to_s3(
                 primary_page, primary_quote = p, q
             else:
                 supporting.append({"page": p, "quote": q})
+        if challenged_by_2b and locators:
+            parsed = parse_s1_locator(locators[-1], document.pages)
+            if parsed is not None:
+                counters.append({"page": parsed[0], "quote": parsed[3]})
 
         answer = qr.answer if qr is not None else None
+        if challenged_by_2b and not advisory:
+            # P2 routes only NOT_FULFILLED core answers to 2b and stores UNCLEAR after a counter
+            # was found. The original "nein" stays visible; Gate 2 adopts the challenge.
+            answer = Answer.NOT_FULFILLED
         if answer is None and not advisory:
             if f.kind == "STRENGTH":
                 answer = Answer.FULFILLED
@@ -163,6 +178,7 @@ def s1_findings_to_s3(
                 page=primary_page,
                 quote=primary_quote,
                 supporting_quotes=supporting,
+                counter_quotes=counters,
                 claim_type=claim_type,
                 question_id="" if advisory else qid,
                 is_core_question=is_core,
@@ -170,9 +186,22 @@ def s1_findings_to_s3(
                 is_ko_trigger=qid in ko_trigger_ids,
                 s1_answer=answer,
                 s1_method=s1_method,
+                s1_gate_route=(
+                    None
+                    if advisory or "gate" not in prov
+                    else prov["gate"]
+                    if prov["gate"] in {"2a", "2b"}
+                    else "NONE"
+                ),
                 not_verifiable_reason=qr.not_verifiable_reason if qr is not None else "",
                 search_scope=list(qr.search_scope) if qr is not None else [],
-                absence_reason=qr.absence_reason if qr is not None else "",
+                absence_reason=(qr.absence_reason if qr is not None else "")
+                or (
+                    "Schicht-1-„nein“ ohne eigene Fundstelle; Gate 2b hat einen Gegenbeleg "
+                    "lokalisiert."
+                    if challenged_by_2b and not primary_quote
+                    else ""
+                ),
                 extraction_quality=extraction_quality,
                 preset_only=is_preset,
                 style_only=is_style,
@@ -188,6 +217,26 @@ def s1_findings_to_s3(
                 colloquium_hint=f.colloquium_question,
                 extra_provenance={
                     "schicht1_gate_hint": prov.get("gate"),
+                    # P2's Gate-2 verdict for routed answers (PASSED/REJECTED/PENDING), A4-35.
+                    **(
+                        {
+                            "schicht1_gate_status": prov["gate_status"],
+                            "schicht1_gate_model": s1_gate_model,
+                            # V2: P2's 2a rejection stores PARTIAL for a partly carrying quote
+                            # and UNCLEAR for a misread one (s1_gate.run_gate2).
+                            **(
+                                {
+                                    "schicht1_gate_verdict": "PARTIAL"
+                                    if qr is not None and qr.answer == Answer.PARTIAL
+                                    else "MISINTERPRETED"
+                                }
+                                if prov.get("gate") == "2a" and prov["gate_status"] == "REJECTED"
+                                else {}
+                            ),
+                        }
+                        if prov.get("gate") in {"2a", "2b"} and prov.get("gate_status")
+                        else {}
+                    ),
                     "schicht1_advisory_only": advisory,
                     "schicht1_evidence_ids": locators,
                 },

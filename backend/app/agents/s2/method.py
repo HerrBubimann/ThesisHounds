@@ -61,6 +61,7 @@ def planner_summary(plan: dict | None) -> dict:
     procedures = (plan.get("understanding") or {}).get("procedures") or []
     return {
         "status": plan.get("status", "UNKNOWN"),
+        **({"reason": str(plan["reason"])[:120]} if plan.get("reason") else {}),
         "mode": plan.get("mode"),
         "procedures": [
             {"id": p.get("id"), "family": p.get("family"), "use": p.get("use")} for p in procedures
@@ -95,6 +96,8 @@ async def methoden_advocatus(
     *,
     profile_statuses: dict[str, str] | None = None,
 ) -> tuple[list[S3RawFinding], dict]:
+    if plan and plan.get("reason") == "POLICY_BLOCKED_CLASSIFICATION":
+        return [], {"status": "NOT_RUN", "reason": "POLICY_BLOCKED_CLASSIFICATION"}
     if not plan or not str(plan.get("status", "")).startswith("VALIDATED"):
         return [], {"status": "NOT_RUN", "reason": "NO_VALIDATED_PLANNER_DIAGNOSIS"}
     procedures = [

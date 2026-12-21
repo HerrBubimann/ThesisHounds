@@ -16,9 +16,9 @@ from __future__ import annotations
 import asyncio
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Literal
+from typing import Any, Literal
 
 from app.assessments.contracts import (
     Answer,
@@ -45,6 +45,7 @@ from app.assessments.finding_interfaces import (
     RejectedAuditEntry,
     S1GateReport,
     S1GateStatus,
+    merge_s1_statuses,
 )
 from app.assessments.gate1 import recheck_quotes_gate1
 from app.assessments.gate2 import Gate2BatchResult
@@ -174,6 +175,9 @@ class Gate3Config:
     max_gate1_recheck_loops: int = 1
     min_colloquium_questions: int = 5
     max_colloquium_questions: int = 10
+    # Inputs for P2's standard rule (None = process-wide default catalog, no 4.4 deviation).
+    catalog: Mapping[str, Any] | None = None
+    scope_deviation: float | None = None
 
 
 def content_stems(text: str) -> set[str]:
@@ -331,9 +335,25 @@ def _deduplicate_findings(
             and not match.preset_only
             and not match.style_only
         ):
+            # V11: rule ID, rule version and origin travel together, so the HIGH relevance
+            # stays traceable to the rule table entry of the merged duplicate.
+            previous = (match.scientific_relevance, match.relevance_rule_id)
             match.scientific_relevance = "HIGH"
             match.relevance = "HIGH"
             match.relevance_rule_id = candidate.relevance_rule_id or match.relevance_rule_id
+            match.relevance_rule_version = (
+                candidate.relevance_rule_version or match.relevance_rule_version
+            )
+            match.provenance.append(
+                {
+                    "stage": "G3_MERGE",
+                    "relevance_from_finding": candidate.finding_id,
+                    "previous_relevance": previous[0],
+                    "previous_relevance_rule_id": previous[1],
+                    "relevance_rule_id": match.relevance_rule_id,
+                    "relevance_rule_version": match.relevance_rule_version,
+                }
+            )
         match.related_findings.append(
             FindingRelation(
                 finding_id=candidate.finding_id,
@@ -967,14 +987,18 @@ async def run_gate3(
     events = list(gate2_result.events)
     rejected_entries = list(gate2_result.rejected_entries)
     notices = list(gate2_result.notices)
-    s1_by_qid = {s.question_id: s for s in gate2_result.s1_statuses}
+    # V1: one conservative status per question for synthesis, the rule and the S1 report.
+    s1_statuses = merge_s1_statuses(gate2_result.s1_statuses)
+    s1_by_qid = {s.question_id: s for s in s1_statuses}
 
     # 1. Invoke Standard Rule strictly after Gate 1 & Gate 2b (A4-23).
     standard_summary = evaluate_standard_rule_post_gate(
-        gate2_result.s1_statuses,
+        s1_statuses,
         work_type=work_type,
         show_tendency=cfg.show_tendency,
         enable_points=False,
+        catalog=cfg.catalog,
+        scope_deviation=cfg.scope_deviation,
     )
 
     # 2. Filter out terminally stopped S2 findings before synthesis.
@@ -1166,7 +1190,7 @@ async def run_gate3(
         audit_protocol=audit,
         panel=panel_report,
         claim_tracing_links=ct_links,
-        s1_gate_report=S1GateReport(answers=gate2_result.s1_statuses),
+        s1_gate_report=S1GateReport(answers=s1_statuses),
         standard_rule_summary=standard_summary,
         prose_draft=None,  # Strictly NEVER generated before Decision Ledger!
         classification=classification,
