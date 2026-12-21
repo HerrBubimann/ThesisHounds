@@ -46,6 +46,8 @@ def test_commands_bind_loopback_only():
     assert run_dev.backend_command("py", reload=True)[-1] == "--reload"
     frontend = run_dev.frontend_command("py", 8600)
     assert "--server.address=127.0.0.1" in frontend and "--server.port=8600" in frontend
+    assert "--server.fileWatcherType=poll" in frontend
+    assert "--server.maxUploadSize=30" in frontend
     assert not any("0.0.0.0" in part for part in [*backend, *frontend])  # nosec B104
 
 

@@ -15,6 +15,7 @@ from app.services.document_store import (
     load_pilot_document,
     register_pilot_pdf,
 )
+from app.services.pdf_limits import MAX_PDF_BYTES
 
 from tests.fixtures import ROOT
 from tests.fixtures.pilot import pdf_bytes, pilot_setup
@@ -34,7 +35,7 @@ def test_pilot_storage_cannot_be_inside_repository():
         checked_pilot_root(ROOT / ".runtime/pilot")
 
 
-@pytest.mark.parametrize("data", [b"not a pdf", b"%PDF-" + b"x" * 8_000_001])
+@pytest.mark.parametrize("data", [b"not a pdf", b"%PDF-" + b"x" * MAX_PDF_BYTES])
 def test_type_and_size_rejected_before_parser_or_storage(tmp_path, data):
     with patch("app.services.pdf_security.subprocess.run") as worker:
         with pytest.raises(ValueError):
