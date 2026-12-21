@@ -180,6 +180,25 @@ Bewahrt **rohe, unabhängige menschliche Einzelurteile vor der Adjudikation** (D
 
 ---
 
+### 2.4 Pilot für Schicht 1
+
+**ENTWURF · ungemessen, Freigabe offen (OF-11, OF-14, SCRUM-21).** Welche bestätigten Mängel findet Schicht 1 zusätzlich zu Schicht 2 und wie viel Zeit kostet ihre Prüfung? Die [M0-Fragen](entscheidungen_und_offene_fragen.md) sind vor dem Versuch zu klären.
+
+1. **Fälle auswählen.** Drei bis fünf synthetische Arbeiten über PA1, PA2 und BA verteilen. Eine Kontrollarbeit ohne absichtlich eingebaute Mängel einplanen. In den übrigen Fällen etwa eine fehlende Zielsetzung, einen Widerspruch in einem langen Hauptkapitel und einen fehlerhaften Quellenverweis einbauen. Auch passende Gegenbelege und formal passende, inhaltlich irrelevante Zitate einstreuen.
+2. **Referenz vorab festlegen.** Zwei Personen beantworten dieselben ausgewählten Fragen unabhängig, ohne Lösungsliste oder Modellergebnisse. Danach mit der Liste der eingebauten Mängel abgleichen. Je Mangel festhalten, welche Fundstelle oder welcher vollständig geprüfte Bereich ihn belegt. Dissens separat ausweisen und fachlich klären. Ungeklärte Fälle aus Treffer- und Fehlalarmquoten ausnehmen und ihre Anzahl berichten. Eine einzelne Uneinigkeit löst keine Katalogänderung aus.
+3. **Vergleich vorbereiten.** Vor dem Lauf festlegen, welche Fragen und Kriterien auswertbar sind, welche Kriterien als offen gelten, wie Treffer zugeordnet werden und welche Qualität und Wartezeit akzeptabel sind. Bei einer Teilauswahl keine Aussage über den gesamten Katalog ableiten. Menschliche Antworten und Lösungsliste bleiben außerhalb der Modellanfragen.
+4. **Nach Freigabe messen.** Für SCRUM-21 denselben Fallbestand, Katalog, Modellstand und dieselben Budgets verwenden. Zielhost, Ausführungsvariante, Modellwechsel und Abbrüche dokumentieren. Ergebnisse von S1 und S2 erst nach unabhängiger Prüfung und expliziter Freigabe vergleichen. Keine Dokumentinhalte protokollieren.
+
+| Messgröße | Auswertung je Arbeitstyp und Variante |
+|---|---|
+| Anteil offen je Kriterium | Für jedes Kriterium die Zahl offener Fälle durch die Zahl der dafür anwendbaren Fälle teilen. Gründe getrennt ausweisen, darunter unvollständiger Suchbereich, Extraktionsverlust und ausgebliebene Ausführung. |
+| Trefferquote | Eindeutig erkannte, bestätigte eingebaute Mängel geteilt durch alle bestätigten eingebauten Mängel im Prüfumfang. Mehrfachmeldungen einmal zählen. S1 allein, S2 allein und gemeinsame Treffer ausweisen. |
+| Laufzeit | Vom Start der automatischen Prüfung bis zum Abschluss beider Schichten einschließlich Gates messen. Wartezeit auf menschliche Freigabe separat erfassen. Abbrüche mit Dauer gesondert berichten. |
+| Fehlalarme und positive Kernantworten | Falsch beanstandete Fälle je bestätigtem intaktem Prüffall zählen. In einer vorab ausgewählten Stichprobe positiver Kernantworten zusätzlich prüfen, ob das Zitat die Aussage trägt. |
+| Aufwand für Gutachter:innen | Eingabezeit und Sichtungszeit getrennt erfassen. An vergleichbaren Fällen mit und ohne Hilfen messen, wie lange Überblick und Prüfung eines einzelnen Befunds dauern und ob die Erklärung stimmt. |
+
+Bei kleinen Fallzahlen stets Zähler und Nenner angeben. Ohne geeignete Fälle bleibt die Kennzahl unauswertbar. Der Pilot kann problematische Fragen sichtbar machen. Aussagen über die Zuverlässigkeit im regulären Prüfungsbetrieb erfordern weitere Evidenz.
+
 ## 3. Wissenschaftliche Grundlagen & Forschungssynthese
 
 ### 3.1 Automation Bias & Human-First-Begründung

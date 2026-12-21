@@ -211,7 +211,8 @@ class QuestionResult(StrictModel):
     counter_evidence_ids: list[str] = Field(default_factory=list)
     rule_version: str = ""
     rationale: str = Field(min_length=1)
-    # Additive (S1/P2 alignment): fixed reason from catalog when answer == NOT_VERIFIABLE.
+    # Additive (S1): fester Grund aus catalog.nicht_pruefbar_gruende. Bleibt leer, sofern
+    # die Antwort nicht NOT_VERIFIABLE ist. Der Executor erzwingt ihn, das Modell nicht.
     not_verifiable_reason: str = ""
 
     @model_validator(mode="after")
@@ -310,6 +311,8 @@ class UnifiedFinding(StrictModel):
     versions: VersionManifest
     colloquium_question: str = ""
     # --- Additive v2 fields (A4-01, P2 W8 alignment) ---
+    # question_id/is_core_question/preset_only are the layer-1 fields (TODO(W8): names to be
+    # confirmed with stakeholders); defaults keep stored findings round-trip valid.
     scientific_relevance: ScientificRelevance | None = None
     relevance_rule_id: str = ""
     relevance_rule_version: str = ""

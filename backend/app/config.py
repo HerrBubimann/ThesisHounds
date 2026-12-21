@@ -18,6 +18,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.security.privacy_policy_engine import SecurityMode
 from app.security.production_readiness import require_supported_mode
+from app.services.pdf_limits import MAX_PDF_BYTES
 
 
 class Settings(BaseSettings):
@@ -38,6 +39,9 @@ class Settings(BaseSettings):
     pilot_architecture: Literal["A", "E"] = "A"
     pilot_profile_id: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,39}$")
     pilot_document_dir: Path | None = None
+    pdf_import_max_bytes: int = Field(default=MAX_PDF_BYTES, ge=1024, le=MAX_PDF_BYTES)
+    pdf_import_max_pages: int = Field(default=200, ge=1, le=200)
+    pdf_import_timeout_seconds: float = Field(default=20, ge=1, le=20)
     ollama_base_url: HttpUrl = HttpUrl("http://ollama:11434")
     university_ollama_hosts: list[str] = Field(default_factory=list)
     university_ollama_ips: list[str] = Field(default_factory=list)
@@ -47,6 +51,13 @@ class Settings(BaseSettings):
     enable_internal_research: bool = False
     enable_ai_scoring: bool = False
     enable_local_language_tool: bool = False
+    # Layer-1 question executor (113 automatable catalog questions), run inside the independent
+    # AI review with its own budget. Off by default; coverage() is then unchanged
+    # (13 HUMAN_REQUIRED / 113 BLOCKED_APPROVAL).
+    enable_s1_executor: bool = False
+    # OF-10: show the standard-rule tendency (never a grade) after release. Undecided, so off;
+    # only a local deployment may switch it on for subject validation.
+    s1_show_tendency: bool = False
     max_concurrent_model_requests: int = Field(default=1, ge=1, le=4)
     llm_model: str = Field(
         default="qwen3:8b",
@@ -233,4 +244,6 @@ class Settings(BaseSettings):
         # These switches cannot activate unfinished or unapproved egress/scoring paths.
         if self.enable_public_research or self.enable_ai_scoring:
             raise ValueError("Public research and AI scoring are not released in this MVP.")
+        if self.s1_show_tendency and self.deployment_mode != "local":
+            raise ValueError("S1_TENDENCY_NOT_APPROVED_OF_10")
         return self

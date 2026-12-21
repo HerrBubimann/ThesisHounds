@@ -1,0 +1,24 @@
+{
+  "_comment": "Synthetic mock of the P1 shared evidence model. Not derived from any real thesis.",
+  "pages": {
+    "1": "Beispielarbeit: Automatisierte Qualitätsprüfung in der Musterfabrik\n\nInhaltsverzeichnis\n1 Einleitung\n2 Grundlagen\n3 Fazit\nLiteraturverzeichnis\n",
+    "2": "1 Einleitung\nProblem: Die Musterfabrik prüft Bauteile heute vollständig manuell.\nZiel dieser Arbeit ist es, ein Konzept für eine automatisierte Prüfung zu entwerfen.\nForschungsfrage: Wie lässt sich die Prüfzeit um die Hälfte senken?\n",
+    "3": "3 Fazit\nEine Grenze der Ergebnisse ist die kleine Stichprobe von zehn Bauteilen.\nAusblick: Weitere Tests mit größeren Serien sind geplant.\nLiteraturverzeichnis\nMuster, A. (2024): Prüfen. Beispielverlag.\n"
+  },
+  "research_core": {
+    "problem": [
+      {"page": 2, "start": 13, "end": 80, "quote": "Problem: Die Musterfabrik prüft Bauteile heute vollständig manuell."}
+    ],
+    "ziel": [
+      {"page": 2, "start": 81, "end": 165, "quote": "Ziel dieser Arbeit ist es, ein Konzept für eine automatisierte Prüfung zu entwerfen."}
+    ],
+    "hauptfragen": [
+      {"page": 2, "start": 166, "end": 232, "quote": "Forschungsfrage: Wie lässt sich die Prüfzeit um die Hälfte senken?"}
+    ],
+    "teilfragen": [],
+    "abgrenzung": []
+  },
+  "extraction_warnings": ["TEXT_ONLY_NO_OCR_OR_LAYOUT_GUARANTEE", "LOCKED_APPENDIX"],
+  "extraction_complete": true,
+  "supervisor_preset": "neutral"
+}

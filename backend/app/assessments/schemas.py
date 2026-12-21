@@ -22,6 +22,8 @@ class AssessmentRequest(StrictModel):
     )
     program: Literal["data_science_ai", "wirtschaftsinformatik"] = "data_science_ai"
     cohort: str | None = Field(default=None, pattern=r"^(DS|WI)[0-9]{2}$")
+    # Supervisor preset for layer 1; bound into the case snapshot at creation.
+    supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"] = "neutral"
 
 
 class HumanInput(StrictModel):
@@ -54,11 +56,88 @@ class CriterionReview(HumanInput):
         return self
 
 
+class HumanQuestionAnswer(HumanInput):
+    """Human answer to one of the 13 MENSCH catalog questions (independent initial review).
+
+    Stays in the human snapshot. It is never shown to or used by the independent AI branch;
+    only after release may 4.4-M1 enter the human-adjusted standard rule as consent.
+    """
+
+    question_id: str = Field(min_length=1, max_length=20)
+    answer: Literal["ja", "nein", "unklar", "nicht_anwendbar"]
+    note: str = Field(default="", max_length=600)
+
+
+Tendency = Literal["--", "-", "o", "+", "++"]
+
+
+class CatalogCriterionReview(HumanInput):
+    """Optional human view of one of the 18 DHBW catalog criteria (G5, independent review)."""
+
+    criterion_id: str = Field(min_length=1, max_length=10)
+    tendency: Tendency | None = None
+    not_relevant: bool = False
+    note: str = Field(default="", max_length=600)
+
+    @model_validator(mode="after")
+    def not_relevant_has_no_tendency(self):
+        if self.not_relevant and self.tendency is not None:
+            raise ValueError("NOT_RELEVANT_CRITERION_HAS_NO_TENDENCY")
+        return self
+
+
+# Sections of the DHBW review form (= blocks 1-4 of the scientific catalog). A regression
+# test keeps this aligned with Prüffragen/thesishounds_kriterienkatalog.yaml.
+FeedbackSection = Literal["1", "2", "3", "4"]
+
+
+class SectionFeedback(HumanInput):
+    section_id: FeedbackSection
+    remarks: str = Field(min_length=1, max_length=4000)
+
+
+class ReviewerFeedback(HumanInput):
+    """Free-text reviewer feedback. Human review content only; never enters the AI branch."""
+
+    general: str = Field(default="", max_length=4000)
+    sections: list[SectionFeedback] = Field(default_factory=list, max_length=4)
+
+    @model_validator(mode="after")
+    def one_remark_per_section(self):
+        ids = [s.section_id for s in self.sections]
+        if len(ids) != len(set(ids)):
+            raise ValueError("DUPLICATE_FEEDBACK_SECTION")
+        return self
+
+
 class HumanReviewSubmission(StrictModel):
     criteria: list[CriterionReview] = Field(min_length=1, max_length=6)
+    feedback: ReviewerFeedback | None = None
     release: Literal[True]
     import_id: str | None = Field(default=None, max_length=100)
     import_confirmed: Literal[True] | None = None
+    # Layer 1 (catalog 4/18/126): optional, validated against the catalog in integrity.
+    question_answers: list[HumanQuestionAnswer] = Field(default_factory=list, max_length=13)
+    catalog_criteria: list[CatalogCriterionReview] = Field(default_factory=list, max_length=18)
+
+
+class PlagiarismReportItem(HumanInput):
+    passage: str = Field(min_length=1, max_length=800)
+    source: str = Field(default="", max_length=300)
+    similarity: float | None = Field(default=None, ge=0, le=100)
+
+
+class HumanAidInputs(HumanInput):
+    """Reviewer-supplied material for the MENSCH questions (Aufgabe 2 aids).
+
+    Stored in the case only; never part of the binding, the AI prompts or the standard rule.
+    The derived hints are shown after release and never answer a MENSCH question.
+    """
+
+    task_statement: str = Field(default="", max_length=8000)
+    supervisor_consent_text: str = Field(default="", max_length=4000)
+    plagiarism_report: list[PlagiarismReportItem] = Field(default_factory=list, max_length=200)
+    synthetic_or_authorized_public_test_data: Literal[True]
 
 
 class HumanReviewImport(StrictModel):

@@ -1,12 +1,18 @@
 """Explicit projections prevent independent review contents leaking through status APIs."""
 
 import asyncio
+import hashlib
 from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.assessments.catalog_import import (
+    CatalogDraft,
+    CatalogDraftUpdate,
+    CatalogImportRequest,
+)
 from app.assessments.catalog_responses import PilotCatalogResponse, RulesResponse
 from app.assessments.finding_interfaces import (
     CockpitFilterPackage,
@@ -16,6 +22,7 @@ from app.assessments.finding_interfaces import (
     ProseDraftRevisionResponse,
 )
 from app.assessments.human_import import extract_review
+from app.assessments.pdf_import import PDFImportConfirmation, PDFImportRequest, PDFImportResponse
 from app.assessments.profile_registry import AssessmentProfile
 from app.assessments.responses import (
     AssessmentReportResponse,
@@ -34,13 +41,17 @@ from app.assessments.review_responses import (
     EmptyResponse,
     EvidenceResponse,
     FeedbackResponse,
+    HumanAidInputSummary,
+    HumanAidsResponse,
     HumanImportResponse,
+    HumanQuestionsResponse,
     HumanReviewResponse,
     MethodCatalogResponse,
     MethodConfirmationResponse,
     ProvenanceResponse,
     ReviewerNoteResponse,
     ReviewTimeResponse,
+    S1ResultsResponse,
     S2ResultsResponse,
     ScientificEvidenceResponse,
 )
@@ -59,6 +70,7 @@ from app.assessments.schemas import (
     DocumentSecurityDecision,
     ExplicitRelease,
     FindingFeedback,
+    HumanAidInputs,
     HumanReviewImport,
     HumanReviewSubmission,
     MethodConfirmation,
@@ -164,6 +176,56 @@ async def create(payload: AssessmentRequest, service: Dependency):
     return await service.create_async(payload)
 
 
+@router.post("/pdf-imports", status_code=202, response_model=PDFImportResponse)
+async def upload_pdf(payload: PDFImportRequest, service: Dependency):
+    return await service.upload_pdf(payload)
+
+
+@router.get("/pdf-imports/{import_id}", response_model=PDFImportResponse)
+async def pdf_import_status(import_id: UUID, service: Dependency):
+    return service.import_status(str(import_id))
+
+
+@router.get("/pdf-imports/{import_id}/document", response_model=Document)
+async def pdf_import_document(import_id: UUID, service: Dependency):
+    return service.import_document(str(import_id))
+
+
+@router.get(
+    "/pdf-imports/{import_id}/original-pdf",
+    response_class=Response,
+    responses={
+        200: {"content": {"application/pdf": {"schema": {"type": "string", "format": "binary"}}}}
+    },
+)
+async def pdf_import_original(import_id: UUID, service: Dependency):
+    return Response(
+        service.import_original(str(import_id)),
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="review-document.pdf"'},
+    )
+
+
+@router.post("/pdf-imports/{import_id}/cancel", response_model=PDFImportResponse)
+async def cancel_pdf_import(import_id: UUID, service: Dependency):
+    return await service.cancel_import(str(import_id))
+
+
+@router.post("/pdf-imports/{import_id}/retry", response_model=PDFImportResponse)
+async def retry_pdf_import(import_id: UUID, service: Dependency):
+    return service.retry_import(str(import_id))
+
+
+@router.post("/pdf-imports/{import_id}/adopt", response_model=AssessmentStatusResponse)
+async def adopt_pdf_import(import_id: UUID, payload: PDFImportConfirmation, service: Dependency):
+    return await service.adopt_pdf(str(import_id), payload)
+
+
+@router.delete("/pdf-imports/{import_id}", status_code=204)
+async def delete_pdf_import(import_id: UUID, service: Dependency):
+    await service.delete_import(str(import_id))
+
+
 @router.post("/academic-context/template", response_model=AcademicContext)
 async def academic_context_template(payload: AssessmentRequest, service: Dependency):
     profile = service._creation_profile(payload)
@@ -197,7 +259,6 @@ async def academic_context(assessment_id: UUID, service: Dependency):
 
 @router.get("/{assessment_id}/document", response_model=Document, response_model_exclude_unset=True)
 async def document(assessment_id: UUID, service: Dependency):
-    # Only the fixed synthetic fixture can be created by the assessment API.
     return service.get(str(assessment_id)).document.model_dump()
 
 
@@ -211,6 +272,16 @@ async def document(assessment_id: UUID, service: Dependency):
 async def original_pdf(assessment_id: UUID, service: Dependency):
     record = service.get(str(assessment_id))
     document = record.document.model_copy(deep=True)
+    if record.original_pdf:
+        if hashlib.sha256(record.original_pdf).hexdigest() != document.source_sha256:
+            raise LLMError(409, "DOCUMENT_VERSION_CHANGED")
+        if document.security_inspection.get("indicators"):
+            raise LLMError(403, "ORIGINAL_PDF_NOT_CLEARED_FOR_PREVIEW")
+        return Response(
+            record.original_pdf,
+            media_type="application/pdf",
+            headers={"Content-Disposition": 'inline; filename="review-document.pdf"'},
+        )
     if not document.source_sha256 or not service.settings.pilot_document_dir:
         raise LLMError(404, "ORIGINAL_PDF_NOT_AVAILABLE")
     try:
@@ -319,6 +390,33 @@ async def discard_human_import(assessment_id: UUID, service: Dependency):
     return service.discard_human_import(str(assessment_id))
 
 
+@router.post("/{assessment_id}/catalog-import-preview", response_model=CatalogDraft)
+async def import_catalog(assessment_id: UUID, payload: CatalogImportRequest, service: Dependency):
+    """Optional reviewer reference catalog; stays a per-case DRAFT and never reaches the AI."""
+    return await service.import_catalog(str(assessment_id), payload)
+
+
+@router.get(
+    "/{assessment_id}/catalog-import-preview",
+    response_model=CatalogDraft | EmptyResponse,
+    response_model_exclude_unset=True,
+)
+async def catalog_draft(assessment_id: UUID, service: Dependency):
+    return service.catalog_draft(str(assessment_id))
+
+
+@router.post("/{assessment_id}/catalog-import-preview/edits", response_model=CatalogDraft)
+async def update_catalog_draft(
+    assessment_id: UUID, payload: CatalogDraftUpdate, service: Dependency
+):
+    return service.update_catalog_draft(str(assessment_id), payload)
+
+
+@router.delete("/{assessment_id}/catalog-import-preview", response_model=DiscardImportResponse)
+async def discard_catalog_draft(assessment_id: UUID, service: Dependency):
+    return service.discard_catalog_draft(str(assessment_id))
+
+
 @router.post("/{assessment_id}/ai-review", status_code=202, response_model=AssessmentStatusResponse)
 async def ai_review(assessment_id: UUID, service: Dependency):
     return service.start_ai(str(assessment_id))
@@ -344,6 +442,30 @@ async def comparison(assessment_id: UUID, service: Dependency):
 )
 async def scientific_evidence(assessment_id: UUID, service: Dependency):
     return service.scientific_evidence(str(assessment_id))
+
+
+@router.get("/{assessment_id}/s1-results", response_model=S1ResultsResponse)
+async def s1_results(assessment_id: UUID, service: Dependency):
+    """Layer-1 results stored by the independent review; embargoed until release (read-only)."""
+    return service.s1_results(str(assessment_id))
+
+
+@router.get("/{assessment_id}/human-questions", response_model=HumanQuestionsResponse)
+async def human_questions(assessment_id: UUID, service: Dependency):
+    """The 13 human-only catalog questions and 18 criteria (static catalog text, no AI)."""
+    return service.human_questions(str(assessment_id))
+
+
+@router.put("/{assessment_id}/human-aids/inputs", response_model=HumanAidInputSummary)
+async def human_aid_inputs(assessment_id: UUID, payload: HumanAidInputs, service: Dependency):
+    """Store reviewer material for the MENSCH aids; never an AI or rule input."""
+    return service.store_human_aid_inputs(str(assessment_id), payload)
+
+
+@router.get("/{assessment_id}/human-aids", response_model=HumanAidsResponse)
+async def human_aids(assessment_id: UUID, service: Dependency):
+    """Deterministic hints for MENSCH questions; embargoed until release."""
+    return service.human_aids(str(assessment_id))
 
 
 @router.get(

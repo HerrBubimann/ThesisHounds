@@ -351,6 +351,7 @@ class ProvenanceResponse(StrictModel):
     catalog_sha256: str
     dhbw_guideline_snapshot: dict
     academic_context: dict
+    supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"] = "neutral"
     application_version: str
     git_commit_sha: str | None
     git_evidence: str
@@ -364,6 +365,7 @@ class ProvenanceResponse(StrictModel):
     retention: str
     bibliographic_snapshot: dict
     semantic_injection_check: dict | None = None
+    s1_results_sha256: str | None = None
     classification: Classification
     current_document_matches_snapshot: bool
     ai_state: AIReviewState
@@ -405,6 +407,93 @@ class ScientificReviewResponse(StrictModel):
     synthesis: list[dict]
     semantic_truth_verified: Literal[False]
     automatic_grade_effect: Literal[False]
+
+
+class HumanQuestion(StrictModel):
+    question_id: str
+    criterion_id: str
+    criterion_name: str
+    question: str
+    not_applicable_if: str
+    disposition: Literal["HUMAN_REQUIRED"]
+    ai_answer_allowed: Literal[False]
+
+
+class CatalogCriterion(StrictModel):
+    criterion_id: str
+    block_id: int
+    name: str
+    wording: str
+    not_relevant_allowed: bool
+    not_relevant_condition: str
+
+
+class HumanQuestionsResponse(StrictModel):
+    """The 13 human-only catalog questions and the 18 criteria. Static catalog text only."""
+
+    work_type: str
+    catalog_version: str
+    questions: list[HumanQuestion]
+    criteria: list[CatalogCriterion] = Field(default_factory=list)
+    ai_answer_allowed: Literal[False]
+
+
+class HumanAidInputSummary(StrictModel):
+    """Metadata only; the stored human material is not echoed."""
+
+    task_statement_present: bool
+    supervisor_consent_present: bool
+    plagiarism_items: int = Field(ge=0)
+    classification: Classification
+
+
+class HumanAidsResponse(StrictModel):
+    """Deterministic hints for MENSCH questions, served after release. Never an answer."""
+
+    version: str
+    catalog_version: str
+    aids: list[dict]
+    disclaimer: str
+    ai_answer_allowed: Literal[False]
+    rule_input: Literal[False]
+    model_calls: Literal[0]
+    classification: Classification
+
+
+class S1ResultsResponse(StrictModel):
+    """Layer-1 results computed once in the independent AI review and served after release."""
+
+    work_type: str
+    catalog_version: str
+    supervisor_preset: Literal["neutral", "palleduhn_2026", "individuell"]
+    model_id: str
+    question_coverage: list[dict]
+    findings: list[UnifiedFinding]
+    sub_checks: list[UnifiedFinding] = Field(default_factory=list)
+    # Question id -> "2a" (strength candidate) or "2b" (NOT_FULFILLED core question).
+    gate_routes: dict[str, Literal["2a", "2b"]] = Field(default_factory=dict)
+    # Gate-2 model (another manufacturer) or None (gate 2 pending); one entry per routed answer.
+    gate_model_id: str | None = None
+    gate_report: list[dict] = Field(default_factory=list)
+    gate_model_calls: int = Field(default=0, ge=0)
+    notes: list[str] = Field(default_factory=list)
+    model_calls: int = Field(default=0, ge=0)
+    model_call_attempts: int = Field(default=0, ge=0)
+    budget: dict
+    measurements: dict[str, float]
+    # Phase 2.3 verified research_core spans with explicit MODEL_INTERPRETATION provenance.
+    research_core: dict = Field(default_factory=dict)
+    # Standard rule after gate 2: counts and K.o./block candidates; tendencies hidden, no points.
+    standard_rule: dict | None = None
+    standard_rule_status: Literal["COMPUTED", "GATE_2_PENDING"]
+    catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
+    automatic_grade_effect: Literal[False]
+    classification: Classification
+    # Relative deviation of the text-part extent from the work-type bounds (rule 4.4 input).
+    scope_deviation: float | None = None
+    s1_results_sha256: str | None = None
+    # Recomputed after release with human G5 / 4.4-M1 inputs; None without such inputs.
+    human_adjusted_rule: dict | None = None
 
 
 class ScientificEvidenceResponse(StrictModel):

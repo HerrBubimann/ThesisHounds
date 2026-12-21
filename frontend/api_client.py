@@ -9,9 +9,24 @@ import httpx
 from frontend.egress import PinnedBackendTransport
 
 MAX_BACKEND_RESPONSE_BYTES = 8_000_000
+MAX_PDF_RESPONSE_BYTES = 30_000_000
 
 # Fixed text only: backend detail, prompts and unknown codes never become UI messages.
 DOMAIN_ERROR_MESSAGES = {
+    (403, "PDF_OPERATOR_APPROVAL_REQUIRED"): (
+        "Für diese exakte Datei fehlt die serverseitige Betreiberfreigabe als synthetisches "
+        "oder öffentliches Testdokument. Die Datenschutzbestätigung ersetzt diese Freigabe nicht."
+    ),
+    (413, "PDF_IMPORT_SIZE_LIMIT"): "Die PDF überschreitet das konfigurierte Dateigrößenlimit.",
+    (409, "PDF_INCOMPLETE_ADOPTION_BLOCKED"): "Unvollständige PDFs dürfen nicht übernommen werden.",
+    (
+        409,
+        "PDF_PREVIEW_CONFIRMATION_REQUIRED",
+    ): "Bitte die aktuelle PDF-Vorschau ausdrücklich bestätigen.",
+    (
+        409,
+        "PDF_IMPORT_RETRY_NOT_ALLOWED",
+    ): "Der Import läuft bereits oder hat drei Versuche erreicht.",
     (409, "REVIEW_REVISION_CONFLICT"): (
         "Der gespeicherte Stand wurde inzwischen geändert. Bitte den aktuellen Stand "
         "mit Ihrem Entwurf vergleichen und die Vergleichsbasis ausdrücklich übernehmen."
@@ -57,12 +72,30 @@ DOMAIN_ERROR_MESSAGES = {
         "Es läuft keine eigene Zeitmessung. Bitte den Status aktualisieren."
     ),
     (403, "MANUAL_ONLY_AI_DISABLED"): "Im rein menschlichen Modus sind KI-Funktionen gesperrt.",
+    (403, "S1_EXECUTOR_DISABLED"): (
+        "Schicht 1 (Katalog-Executor) ist in dieser Konfiguration deaktiviert."
+    ),
+    (409, "S1_RESULTS_UNAVAILABLE"): "Für diesen Fall liegen keine Schicht-1-Ergebnisse vor.",
     (403, "ORIGINAL_PDF_NOT_CLEARED_FOR_PREVIEW"): (
         "Die Original-PDF ist nicht mehr für die Vorschau freigegeben. "
         "Bitte die Textansicht verwenden und den Pilotkatalog prüfen lassen."
     ),
     (422, "REVIEW_IMPORT_CONFIRMATION_REQUIRED"): (
         "Bitte die Importvorschau prüfen und den Import ausdrücklich bestätigen."
+    ),
+    (422, "CATALOG_OCR_REQUIRED"): (
+        "Der Katalog enthält keinen lesbaren Text (z. B. Scan). OCR wird nicht ausgeführt; "
+        "bitte eine Textversion als PDF oder Word-Datei verwenden."
+    ),
+    (422, "CATALOG_STRUCTURE_NOT_RECOGNIZED"): (
+        "Im Katalog wurden keine Kriterien erkannt. Es wurde nichts übernommen oder ergänzt."
+    ),
+    (422, "CATALOG_IMPORT_REJECTED"): (
+        "Die Datei wurde abgelehnt: beschädigt, verschlüsselt, mit aktiven Inhalten oder "
+        "über einem Limit. Es wurde nichts übernommen."
+    ),
+    (409, "CATALOG_DRAFT_REVISION_CONFLICT"): (
+        "Der Katalogentwurf wurde inzwischen geändert. Bitte neu laden und erneut bearbeiten."
     ),
 }
 
@@ -121,7 +154,7 @@ def _request(method: str, path: str, *, pdf=False, **kwargs):
                 if pdf and not response.is_error and not response.is_redirect:
                     if response.headers.get("content-type", "").split(";")[0] != "application/pdf":
                         raise ValueError("Expected PDF")
-                    data = _read_bytes(response)
+                    data = _read_bytes(response, max_bytes=MAX_PDF_RESPONSE_BYTES)
                     if not data.startswith(b"%PDF-"):
                         raise ValueError("Expected PDF")
                     return bytes(data)
@@ -175,10 +208,11 @@ def read_response(response):
     return data
 
 
-def _read_bytes(response):
+def _read_bytes(response, *, max_bytes=None):
+    limit = MAX_BACKEND_RESPONSE_BYTES if max_bytes is None else max_bytes
     content = bytearray()
     for chunk in response.iter_bytes():
-        if len(content) + len(chunk) > MAX_BACKEND_RESPONSE_BYTES:
+        if len(content) + len(chunk) > limit:
             raise BackendError("Die Backend-Antwort überschreitet das zulässige Größenlimit.")
         content.extend(chunk)
     return content

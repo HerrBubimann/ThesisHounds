@@ -3,6 +3,7 @@
 import json
 from copy import deepcopy
 
+from app.assessments.catalog import default_catalog
 from app.assessments.diagnostics import ReviewFailure
 from app.assessments.provenance import content_digest
 from app.assessments.record import Assessment
@@ -101,6 +102,12 @@ def validate_human(record, submission):
     required = {c.id for c in record.profile.criteria if c.required}
     if len(actual) != len(set(actual)) or not required <= set(actual) <= allowed:
         raise LLMError(422, "Pflichtkriterien fehlen oder Kriterien sind ungültig.")
+    try:
+        default_catalog().validate_human_inputs(
+            submission.question_answers, submission.catalog_criteria
+        )
+    except ValueError:
+        raise LLMError(422, "HUMAN_CATALOG_INPUT_INVALID") from None
     return submission
 
 

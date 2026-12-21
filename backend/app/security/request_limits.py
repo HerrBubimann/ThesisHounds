@@ -4,12 +4,17 @@ import asyncio
 
 from starlette.responses import JSONResponse
 
+from app.services.pdf_limits import MAX_PDF_BYTES, PDF_IMPORT_ENVELOPE_BYTES
+
 MAX_REQUEST_BYTES = 1_048_576
 
 
 class RequestBodyLimitMiddleware:
-    def __init__(self, app, max_bytes=MAX_REQUEST_BYTES, read_timeout=15):
+    def __init__(
+        self, app, max_bytes=MAX_REQUEST_BYTES, read_timeout=15, pdf_import_max_bytes=MAX_PDF_BYTES
+    ):
         self.app, self.max_bytes, self.read_timeout = app, max_bytes, read_timeout
+        self.pdf_import_max_bytes = pdf_import_max_bytes
 
     async def reject(self, scope, receive, send, status, code):
         response = JSONResponse(
@@ -27,11 +32,14 @@ class RequestBodyLimitMiddleware:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        limit = self.max_bytes
+        if scope.get("method") == "POST" and scope.get("path") == "/api/v1/assessments/pdf-imports":
+            limit = 4 * ((self.pdf_import_max_bytes + 2) // 3) + PDF_IMPORT_ENVELOPE_BYTES
         lengths = [v for k, v in scope.get("headers", []) if k.lower() == b"content-length"]
         try:
             if len(lengths) > 1 or (lengths and (not lengths[0].isdigit())):
                 raise ValueError("INVALID_LENGTH")
-            if lengths and int(lengths[0]) > self.max_bytes:
+            if lengths and int(lengths[0]) > limit:
                 return await self.reject(scope, receive, send, 413, "REQUEST_TOO_LARGE")
         except ValueError:
             return await self.reject(scope, receive, send, 400, "INVALID_REQUEST_LENGTH")
@@ -45,7 +53,7 @@ class RequestBodyLimitMiddleware:
                     if message["type"] != "http.request":
                         return await self.reject(scope, receive, send, 400, "INVALID_REQUEST")
                     chunk = message.get("body", b"")
-                    if len(content) + len(chunk) > self.max_bytes:
+                    if len(content) + len(chunk) > limit:
                         return await self.reject(scope, receive, send, 413, "REQUEST_TOO_LARGE")
                     content.extend(chunk)
                     if not message.get("more_body", False):
