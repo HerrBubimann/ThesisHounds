@@ -9,6 +9,7 @@ import pytest
 from app.agents.academic_review import AcademicReviewServices
 from app.assessments.catalog import ScientificCatalog
 from app.assessments.s1_executor import S1Executor, standard_inputs_from_results
+from app.assessments.schemas import CatalogCriterionReview
 from app.assessments.standard_rule import evaluate
 from app.config import Settings
 from app.llm.gateway import LLMGateway
@@ -72,6 +73,17 @@ def test_duplicate_layer1_entries_are_rejected(tmp_path, field):
         payload = with_layer1()
         payload[field] = [payload[field][0], payload[field][0]]
         assert client.post(path + "/human-review", json=payload).status_code == 422
+
+
+def test_catalog_criterion_review_survives_model_validation_round_trip():
+    criterion = CatalogCriterionReview.model_validate({"criterion_id": "2.4", "not_relevant": True})
+
+    assert criterion.model_dump() == {
+        "criterion_id": "2.4",
+        "tendency": None,
+        "not_relevant": True,
+        "note": "",
+    }
 
 
 def test_layer1_human_inputs_are_snapshotted_and_never_reach_the_ai_branch(tmp_path, monkeypatch):
