@@ -111,7 +111,8 @@ def evidence_card(path, finding_id):
             "Markierung oder Bestätigung möglich."
         )
     else:
-        st.caption(
+        # The chapter title is document text written by the author: plain text, never Markdown.
+        st.text(
             f"Seite {evidence['page']} · {evidence.get('chapter') or 'Kapitel nicht bestimmt'} "
             f"· Zeichen {evidence['source_start']}–{evidence['source_end']}"
         )
@@ -194,7 +195,7 @@ def finding_card(path, finding, feedback):
         st.caption("Unsicherheit: " + label(finding.get("uncertainty", "UNKNOWN")))
         if finding.get("conflict"):
             st.warning("Widersprechende Perspektive vorhanden. Menschliche Klärung erforderlich.")
-        st.caption(
+        st.text(
             f"Seite: {finding.get('page') or 'nicht zugeordnet'} "
             f"· Kriterium: {finding['criterion_id']} · Erzeugendes Modell: "
             f"{finding.get('model_id') or finding.get('model') or 'nicht ausgewiesen'}"

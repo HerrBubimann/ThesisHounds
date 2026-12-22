@@ -64,8 +64,8 @@ EXIT_SETUP_FAILED = 2
 _RUN_ID = re.compile(r"^\d{8}-\d{6}$")
 _REMOTE_DIR = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
 _USER = re.compile(r"^[A-Za-z0-9._-]+$")
-_SLURM_TIME = re.compile(r"^(\d+-)?\d{1,2}(:\d{2}){1,2}$")
-_MEMORY = re.compile(r"^\d+[KMGT]?$")
+_SLURM_TIME = re.compile(r"^([0-9]+-)?[0-9]{1,2}(:[0-9]{2}){1,2}$")
+_MEMORY = re.compile(r"^[0-9]+[KMGT]?$")
 _OLLAMA_MODEL = re.compile(r"^[a-z0-9][a-z0-9._-]*(/[a-z0-9._-]+)?(:[A-Za-z0-9._-]+)?$")
 _NATIVE_MODEL = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,255}")
 INFER_SCRIPT = "infrastructure/scripts/hpc_ollama_batch.sh"
@@ -158,13 +158,13 @@ def save_user(user: str, path: Path = CONFIG_FILE) -> None:
 def validate_job_options(gpu: str, time_limit: str, cpus: int, mem: str) -> None:
     if gpu not in GPU_PRESETS:
         raise HpcError(f"Unbekannte GPU-Auswahl '{gpu}'.", f"Erlaubt: {', '.join(GPU_PRESETS)}")
-    if not _SLURM_TIME.match(time_limit):
+    if not _SLURM_TIME.fullmatch(time_limit):
         raise HpcError(
             f"Zeitlimit '{time_limit}' ist ungültig.", "Format HH:MM:SS oder T-HH:MM:SS."
         )
     if cpus < 1:
         raise HpcError("--cpus muss mindestens 1 sein.")
-    if not _MEMORY.match(mem):
+    if not _MEMORY.fullmatch(mem):
         raise HpcError(f"Speicherangabe '{mem}' ist ungültig.", "Beispiele: 16G, 32000M.")
 
 
@@ -855,11 +855,15 @@ def command_fetch(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Batch-Jobs auf dem DHBW-HPC-Cluster ausführen "
-        "(siehe docs/setup_und_betrieb.md#dhbw-hpc-cluster-batch-workflow)."
+        "(siehe docs/setup_und_betrieb.md#dhbw-hpc-cluster-batch-workflow).",
+        allow_abbrev=False,
     )
     sub = parser.add_subparsers(dest="action", required=True)
     sub.add_parser("setup", help="Einmalig: Benutzername speichern und SSH-Key hinterlegen.")
-    run = sub.add_parser("run", help="Code hochladen, Job starten, warten, Ergebnisse holen.")
+    # allow_abbrev=False: a prefix such as --keep must never expand to --keep-remote.
+    run = sub.add_parser(
+        "run", help="Code hochladen, Job starten, warten, Ergebnisse holen.", allow_abbrev=False
+    )
     run.add_argument("--gpu", default="none", choices=sorted(GPU_PRESETS))
     run.add_argument("--time", default="01:00:00", help="SLURM-Zeitlimit (Standard 01:00:00).")
     run.add_argument("--cpus", type=int, default=4)
@@ -870,6 +874,7 @@ def build_parser() -> argparse.ArgumentParser:
         "infer",
         help="KI-Batch: Ollama, vLLM oder Magnitude für die Dauer des Jobs starten, "
         "Antworten und Zeiten holen.",
+        allow_abbrev=False,
     )
     infer.add_argument("--engine", choices=["ollama", "vllm", "magnitude"], default="ollama")
     infer.add_argument("--models", nargs="+", help="Ollama-Tags oder exakte native Modell-ID.")
@@ -892,7 +897,9 @@ def build_parser() -> argparse.ArgumentParser:
     infer.add_argument("--cpus", type=int, default=8)
     infer.add_argument("--mem", default="32G")
     infer.add_argument("--keep-remote", action="store_true")
-    fetch = sub.add_parser("fetch", help="Auf einen laufenden Job warten und Ergebnisse holen.")
+    fetch = sub.add_parser(
+        "fetch", help="Auf einen laufenden Job warten und Ergebnisse holen.", allow_abbrev=False
+    )
     fetch.add_argument("run_id")
     fetch.add_argument("--keep-remote", action="store_true")
     return parser

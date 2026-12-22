@@ -390,7 +390,8 @@ def render_human(path, criteria):
             key = f"{path}_{criterion['id']}"
             required = criterion.get("required", True)
             with st.container(border=True):
-                st.markdown(f"**{index}. {criterion['description']}**")
+                st.markdown(f"**Kriterium {index}**")
+                st.text(criterion["description"])
                 st.caption(
                     ("Pflichtkriterium" if required else "Optional") + " · " + criterion["id"]
                 )
@@ -818,9 +819,10 @@ def s2_adoption_options(path, criterion):
         return {}
     with st.expander("Schicht 2 · Belegkarte, Fadenkarte, Methoden und Literatur"):
         st.caption("Rohbefunde vor den Gates. Nur freigegebene Befunde sind unten wählbar.")
-        st.write("Laufstatus", run.get("status"), run.get("reason", ""))
+        # Status reasons are backend values: plain text, never Markdown.
+        st.text(f"Laufstatus {run.get('status')} {run.get('reason', '')}".rstrip())
         for report in run.get("agents", []):
-            st.write(report["module"], report["status"], report.get("reason", ""))
+            st.text(f"{report['module']} {report['status']} {report.get('reason', '')}".rstrip())
             if report.get("artifact"):
                 st.json(report["artifact"], expanded=False)
     adoptable = set(run.get("adoptable_finding_ids", []))
@@ -1068,8 +1070,10 @@ def render_scientific_evidence(payload):
         "Originaltext und Gegenbelege zuerst. Relevanz und Belegsicherheit sind getrennt. "
         "Modellübereinstimmung bestätigt keine wissenschaftliche Wahrheit."
     )
-    for finding in review["findings"]:
-        with st.expander("Offene Prüfung · " + finding["description"]):
+    for number, finding in enumerate(review["findings"], 1):
+        # Model text never enters a Markdown label (images/links/directives); plain text only.
+        with st.expander(f"Offene Prüfung {number}"):
+            st.text(finding["description"])
             for role, key in (("Beleg", "evidence_ids"), ("Gegenbeleg", "counter_evidence_ids")):
                 for sid in finding[key]:
                     span = spans[sid]
@@ -1116,7 +1120,9 @@ def render_draft(path, record=None):
     title = "Gutachtenentwurf · " + (
         case_title(record) if record.get("work_type") else "ThesisHounds"
     )
-    html, text_file, markdown = st.columns(3)
+    # No Markdown export: adopted model text could carry remote-image/link syntax that a
+    # Markdown viewer would fetch; TXT carries the identical content without that sink.
+    html, text_file = st.columns(2)
     html.download_button(
         "Druckansicht (HTML) herunterladen",
         draft_html(draft["text"], title=title, finalized=finalized),
@@ -1132,14 +1138,6 @@ def render_draft(path, record=None):
         draft["text"],
         file_name=stem + ".txt",
         mime="text/plain",
-        on_click="ignore",
-        width="stretch",
-    )
-    markdown.download_button(
-        "Markdown herunterladen",
-        draft["text"],
-        file_name=stem + ".md",
-        mime="text/markdown",
         on_click="ignore",
         width="stretch",
     )
@@ -1243,7 +1241,7 @@ def render_reviewer_workspace(path, comparison, *, writable=True):
             st.text(item["text"][:6000])
             st.caption("Extrahierter Text; Abbildung oder Tabellenlayout nicht visuell bestätigt.")
         for question in workspace["questions"]:
-            st.write(question["criterion_id"] + " · " + question["reason"])
+            st.text(question["criterion_id"] + " · " + question["reason"])
             st.text(question["text"])
             for passage in question["passages"]:
                 st.text(f"Seite {passage['page']}: {passage['quote']}")

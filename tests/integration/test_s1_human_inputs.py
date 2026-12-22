@@ -394,7 +394,8 @@ def test_frontend_human_aids_only_after_release_and_labelled_as_hints():
         next(t for t in ui.toggle if t.label == "Hilfen laden").set_value(True).run()
         assert not ui.exception and calls == ["/case/human-aids"]
         assert any("keine Antwort" in c.value for c in ui.caption)
-        assert any("nicht gefunden (UNKLAR)" in c.value for c in ui.caption)
+        # Report passages are untrusted text and render as plain text, never as a caption.
+        assert any("nicht gefunden (UNKLAR)" in t.value for t in ui.text)
 
 
 def test_synthetic_pages_used_by_the_aid_test_are_unchanged():

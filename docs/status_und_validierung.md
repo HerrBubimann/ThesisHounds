@@ -84,7 +84,36 @@ Die folgenden Funktionen sind im aktuellen Code-Stand **bewusst deaktiviert, ges
 
 > **Nachweisregel:** Hier stehen ausschließlich tatsächlich ausgeführte Prüfungen mit Datum, Umfang, Ergebnis, Rohbeleg und Grenzen. Schätzungen, Zielwerte oder nicht ausgeführte Läufe werden niemals als Ergebnis eingetragen. Mock- und lokale Windows-Läufe belegen weder reale Modell-/GPU-Qualität noch ein grünes Linux-GitHub-Actions-Gate.
 
-> **Hinweis zum Merge von `main` (Schicht 1) in `feature/qualitaetsfilter-gates-fliesstext` (Schicht 2 & Qualitätsfilter):** Alle Testzahlen in den Abschnitten 2.0a bis 2.0f wurden **vor** dem Merge getrennt auf dem jeweiligen Branch gemessen (2.0a–2.0c auf `feature/qualitaetsfilter-gates-fliesstext`, 2.0d–2.0f auf `schicht-1`). Sie gelten **noch nicht** für den zusammengeführten Stand; ein vollständiger Lauf auf dem Merge-Stand steht aus. Auf dem Merge-Stand gemessen ist nur der gezielte Lauf in Abschnitt 2.0g.
+> **Hinweis zum Merge von `main` (Schicht 1) in `feature/qualitaetsfilter-gates-fliesstext` (Schicht 2 & Qualitätsfilter):** Alle Testzahlen in den Abschnitten 2.0a bis 2.0f wurden **vor** dem Merge getrennt auf dem jeweiligen Branch gemessen (2.0a–2.0c auf `feature/qualitaetsfilter-gates-fliesstext`, 2.0d–2.0f auf `schicht-1`). Sie gelten **noch nicht** für den zusammengeführten Stand; ein vollständiger Lauf auf dem Merge-Stand steht aus. Auf dem Merge-Stand gemessen sind der gezielte Lauf in Abschnitt 2.0g und die vollständigen Läufe in den Abschnitten 2.0h und 2.0i.
+
+### 2.0i Prompt-Injection-Review Runde 2 — Verifikation & Härtung (22.12.2026)
+
+- **Stand / Umgebung:** wie §2.0h (HEAD `11b1d4f` + nicht committete Änderungen beider Runden) · Windows, `.venv` Python `3.12.16`, Mock-Modelle, ohne Docker, ohne Netz.
+- **Umfang:** Senken `frontend/evidence.py` (Kapitel, Modell-ID), `hpc.py` (Modell/Prompt), `assessment_review.py` (Status-Gründe, kein Markdown-Download), `report_export.py` (CSP-Meta); `assessment_workflow.py` (`DELETE`-Audit vor dem Löschen und bei Retention); `api/hpc.py` + `hpc_run.py` (ASCII-Ziffern). Eine zunächst eingebaute Sperre der Legacy-Route `/runs/{id}/findings` außerhalb des Mock-Modus wurde nach dem ersten Volllauf (1 Fehlschlag in `test_run_review_scope.py`) zurückgenommen: Sie brach Entwickler-Demos mit echten Modellen, ohne ein reales Risiko zu senken. Analyse: [Bericht Runde 2](berichte/2026-12-22_prompt_injection_review_runde2.md).
+- **Tests:** `test_prompt_injection_suite.py` jetzt **56** (HPC-Router-Verhaltenstest je Modus statt AST-Muster, ASCII-Ziffern ×2, Spawn-Spy, Legacy-Barriere, 4 Charakterisierungen), `test_frontend_render_sinks.py` **4** (beliebiger Empfänger, Variablen, Selbsttest). Neu: `test_human_first_policy.py::test_every_assessment_get_route_from_openapi_keeps_ai_output_embargoed` (22 GET-Routen) und `DELETE`-Audit-Assertion. Angepasst: `test_frontend_viewmodels.py` (CSP), `test_frontend_rework.py` (kein Markdown-Export). **Korrektur:** §2.0h nannte 54 statt 48 Suite-Tests.
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Erster Volllauf `pytest -p no:cacheprovider --cov` | 2.214 bestanden, **1 Fehlschlag** (`test_run_review_scope.py`, Legacy-Sperre), 7 übersprungen → Sperre zurückgenommen |
+| Gezielter Nachlauf `tests/security` (ohne `test_provisioning_boundary.py`), `test_assessment_api.py`, `test_control_api.py`, `test_human_first_policy.py`, Export-Tests | **655 bestanden** (`164 s`) |
+| Zweiter Volllauf `pytest -p no:cacheprovider --cov` | **2.215 bestanden, 7 übersprungen** (Linux-only HPC), **0 Fehlschläge**, Coverage **87,50 %** (`1218 s`) |
+| `ruff check .` / `ruff format --check .` | **bestanden** — `All checks passed!`, `441 files already formatted` |
+| `check_documentation.py` / `privacy_dlp.py` | **bestanden** — `20 files, 315 local links, 0 problems` / `0 prohibited indexed paths` |
+| Browser-Netzwerkmitschnitt/CSP, Live-HPC, Linux-GitHub-Actions, Nutzerstudie (Anchoring/Wording) | **nicht ausgeführt** — blockiert bzw. nur empirisch messbar |
+
+### 2.0h Prompt-Injection-Review & Härtung (22.12.2026)
+
+- **Stand / Umgebung:** `feature/qualitaetsfilter-gates-fliesstext`, HEAD `11b1d4f` mit nicht committeten Änderungen · Windows, `.venv` Python `3.12.16`, Mock-Modelle, ohne Docker, ohne Netz.
+- **Umfang:** Render-Senken in `frontend/assessment_review.py`, `s1_view.py`, `hpc.py` (Modell-/Dokumenttext nur `st.text`). HPC-Operatorpfad: `api/hpc.py` (Pattern, Recht `process`), `hpc_job_service.py` (`require_safe_argv`, `hpc_subprocess_env`), `hpc_run.py` (`allow_abbrev=False`, `fullmatch`), `main.py` (Router nur `local`). Analyse: [Bericht](berichte/2026-12-22_prompt_injection_sicherheitsanalyse.md).
+- **Neue/angepasste Tests:** `tests/security/test_prompt_injection_suite.py` (48; ursprünglich falsch als 54 gemeldet, korrigiert in §2.0i), `tests/security/test_frontend_render_sinks.py` (3). In `integration/test_s1_human_inputs.py` wird die Fundstelle jetzt als Text statt als Caption erwartet (beabsichtigte Folge der Senken-Härtung).
+
+| Prüfung | Tatsächliches Ergebnis |
+|---|---|
+| Vollständiges `pytest -p no:cacheprovider --cov` | **2.205 bestanden, 7 übersprungen** (Linux-only HPC-Prozessgruppen/Port-Ownership), **0 Fehlschläge**, Coverage **87,42 %** (`1227 s`) |
+| Gezielter Lauf `tests/security` (ohne `test_provisioning_boundary.py`) + alle HPC-Unit/Integrationstests | **698 bestanden, 7 übersprungen** (`111 s`) |
+| `ruff check .` / `ruff format --check .` | **bestanden** — `All checks passed!`, `440 files already formatted` |
+| `check_documentation.py` / `privacy_dlp.py` | **bestanden** — `19 files, 0 problems` / `0 prohibited indexed paths` |
+| Browser-Netzwerkmitschnitt (Beacon/CSP), Live-HPC mit SSH/SLURM, Linux-GitHub-Actions | **nicht ausgeführt** — blockiert (kein Proxy/CSP, kein Cluster, kein Push) |
 
 ### 2.0g Nachlauf auf dem Merge-Stand — Review-Nacharbeit B2, W1–W9 (21.12.2026)
 
@@ -329,7 +358,7 @@ Testpfade liegen unter `tests/unit/`, `tests/integration/` und `tests/security/`
 | **SEC-02** | Store-Cross-Case-/FK- und wissenschaftliche ACL-Tests sowie bestehende Evidence-Explorer-Isolation. |
 | **SEC-03** | Ungültige/mutierte Human-First-Snapshots sowie neue Mutations-Ablehnungstests für Wissenschaftsprojektion und SQL-Ledger. |
 | **SEC-04** | Parallele Freigabe- und Revisionstests + atomare Store-Claim-/Ledger-Tests; Multi-Worker-Fall-Recovery nicht unterstützt. |
-| **SEC-05** | Bestehende Injection-Kontrollen, PDF-Preflight und Security-Workflow-Tests; vollständige visuelle/OCR-Hostabnahme offen. |
+| **SEC-05** | Bestehende Injection-Kontrollen, PDF-Preflight und Security-Workflow-Tests; `test_prompt_injection_suite.py` (`system`-Rolle nur Konstanten, Transport-/Output-Firewall, Cross-Agent, HPC-argv) und `test_frontend_render_sinks.py` (kein Modelltext in Markdown-Senken, §2.0h/§2.0i); OpenAPI-Embargo-Sweep (§2.0i); vollständige visuelle/OCR-Hostabnahme, Browser-CSP-Mitschnitt offen. |
 | **SEC-06** | Ablehnung nicht freigegebener lokaler Referenzen + bestehende Egress- und Academic-Privacy-Tests. |
 | **SEC-07** | `MANUAL_ONLY`-End-to-End mit 0 Graph-/Job-/Modellaufrufen und bestehender Finalisierungssweep. |
 | **SEC-08** | Neustart weist alte Fall-ID ab; Dateijob-Recovery separat getestet, vollständige Fall-Recovery nicht geliefert. |

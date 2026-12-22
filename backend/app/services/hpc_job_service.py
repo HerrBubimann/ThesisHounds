@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import re
 import sys
 from contextlib import suppress
@@ -30,8 +31,31 @@ _LOG_LIMIT = 200
 _TERMINAL = {"COMPLETED", "FAILED", "CANCELLED"}
 
 
+_SECRET_ENV = re.compile(r"(TOKEN|API_KEY|SECRET|PASSWORD|PASSWD|CREDENTIAL)", re.I)
+
+
 def _utc_now() -> datetime:
     return datetime.now(UTC)
+
+
+def require_safe_argv(values: list[str]) -> None:
+    """Reject caller values that argparse could read as options or that carry control chars."""
+    for value in values:
+        if not value or value.startswith("-") or any(ord(c) < 32 for c in value):
+            raise ValueError("HPC_ARGUMENT_DENIED")
+
+
+def hpc_subprocess_env(environ: dict[str, str] | None = None) -> dict[str, str]:
+    """The SSH/SLURM helper never inherits inference credentials of the backend.
+
+    ``HPC_*`` settings stay available because ``hpc_run.py`` reads them as overrides.
+    """
+    source = os.environ if environ is None else environ
+    return {
+        key: value
+        for key, value in source.items()
+        if key.upper().startswith("HPC_") or not _SECRET_ENV.search(key)
+    }
 
 
 @dataclass
@@ -224,11 +248,16 @@ class HPCJobService:
         if record.prompts:
             cmd += ["--prompts", record.prompts]
         try:
+            # Defense in depth behind the API schema: no caller value becomes an argv option.
+            require_safe_argv(
+                [*record.models, record.prompts or "x", record.time_limit, record.mem]
+            )
             proc = await asyncio.create_subprocess_exec(
                 *cmd,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.STDOUT,
                 cwd=str(ROOT),
+                env=hpc_subprocess_env(),
             )
             self._processes[job_id] = proc
             async for raw in proc.stdout:

@@ -22,7 +22,7 @@ from app.assessments.state import AIReviewState
 from app.schemas.domain import StrictModel
 from app.security.classification import Classification
 from app.security.document_security import SecurityFinding, SecurityState
-from pydantic import Field
+from pydantic import Field, model_validator
 
 
 class AcademicDecisionResponse(AcademicDecision):
@@ -460,6 +460,62 @@ class HumanAidsResponse(StrictModel):
     classification: Classification
 
 
+class S1CounterEvidence(StrictModel):
+    evidence_id: str
+    page: int
+    start: int
+    end: int
+    # Document text at the located span (location only; whether it answers the question is
+    # not checked).
+    quote: str
+
+
+class S1GateChange(StrictModel):
+    """Read-only gate-2 trail of one routed S1 answer (PI-01 transparency, no rule effect)."""
+
+    question_id: str
+    process: Literal["S1_GATE_2A", "S1_GATE_2B"]
+    pre_gate_answer: str
+    pre_gate_answer_source: Literal["RECORDED", "ROUTE_INVARIANT"]
+    verdict: Literal[
+        "SUPPORTED",
+        "PARTIAL",
+        "MISINTERPRETED",
+        "NLI_CONTRADICTION",
+        "COUNTER_LOCATED",
+        "NO_COUNTER_IN_SENT_TEXT",
+        "NOT_RUN",
+        "NOT_RECORDED",
+    ]
+    gate_status: Literal["PASSED", "REJECTED", "PENDING"]
+    post_gate_answer: str | None = None
+    rule_gate_passed: bool
+    reason_codes: list[
+        Literal[
+            "S1_G2A_PARTIAL",
+            "S1_G2A_MISINTERPRETED",
+            "S1_G2A_NLI_CONTRADICTION",
+            "S1_G2B_COUNTER_QUOTE_LOCATED",
+            "S1_G2A_REJECTED_VERDICT_NOT_RECORDED",
+            "S1_GATE_2_NOT_RUN",
+            "QUALITY_FILTER_GATE_NOT_PASSED",
+            "ANSWER_CHANGED_WITHOUT_GATE_CODE",
+        ]
+    ] = Field(default_factory=list)
+    counter_evidence: S1CounterEvidence | None = None
+    gate_model_id: str | None = None
+    gate_version: str = ""
+    decided_at: str | None = None
+
+    @model_validator(mode="after")
+    def changes_carry_a_reason(self):
+        # Invariant: a changed answer or a not-passed gate is never left without a fixed code.
+        changed = self.post_gate_answer not in {None, self.pre_gate_answer}
+        if (changed or not self.rule_gate_passed) and not self.reason_codes:
+            raise ValueError("gate change without reason code")
+        return self
+
+
 class S1ResultsResponse(StrictModel):
     """Layer-1 results computed once in the independent AI review and served after release."""
 
@@ -498,6 +554,8 @@ class S1ResultsResponse(StrictModel):
     s1_results_sha256: str | None = None
     # Recomputed after release with human G5 / 4.4-M1 inputs; None without such inputs.
     human_adjusted_rule: dict | None = None
+    # Read-time gate-2 trail (original -> gate -> final, reason codes, counter passage).
+    gate_changes: list[S1GateChange] = Field(default_factory=list)
 
 
 class ScientificEvidenceResponse(StrictModel):

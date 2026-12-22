@@ -313,7 +313,9 @@ def test_frontend_shows_human_questions_pre_release_and_s1_cockpit_post_release(
             s1_toggle.set_value(True).run()
             assert not ui.exception
             assert any(t.endswith("/s1-results") for _, t in calls)
-            assert any(m.label == "Geprüfte Fragen (S1)" and m.value == "113" for m in ui.metric)
+            assert any(
+                m.label == "Von KI beantwortete Fragen (S1)" and m.value == "113" for m in ui.metric
+            )
             assert any("MODEL_INTERPRETATION" in c.value for c in ui.caption)
             assert any("Palleduhn 2026" in c.value for c in ui.caption)
             assert not ui.error

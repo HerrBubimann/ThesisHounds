@@ -149,6 +149,9 @@ async def graph(run_id: UUID, runtime: RuntimeDependency) -> dict:
 
 @router.get("/runs/{run_id}/findings", response_model=list[Finding])
 async def findings(run_id: UUID, runtime: RuntimeDependency) -> list[Finding]:
+    # Legacy runs have no human-first phase and therefore no released() embargo. They only
+    # ever process the server-owned synthetic fixture (RunRequest.document_id is a Literal)
+    # and are refused in local_pilot, so no real case reaches this route.
     runtime.get(str(run_id))
     return runtime.findings[str(run_id)]
 

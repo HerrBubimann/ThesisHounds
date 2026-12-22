@@ -36,6 +36,40 @@ KIND_LABELS = {
 
 RELEVANCE_ORDER = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
 
+# Gate-2 trail labels: fixed maps only, unknown codes are shown as "nicht übersetzt" (never raw).
+ANSWER_LABELS = {
+    "FULFILLED": "ja",
+    "NOT_FULFILLED": "nein",
+    "PARTIAL": "teilweise",
+    "UNCLEAR": "unklar",
+    "NOT_VERIFIABLE": "nicht prüfbar (Extraktion)",
+    "NOT_APPLICABLE": "nicht anwendbar",
+    "CONTRADICTORY": "widersprüchlich",
+}
+GATE_VERDICT_LABELS = {
+    "SUPPORTED": "Prüfmodell hält die Deutung des Zitats für gestützt (Modellurteil, kein Beweis)",
+    "PARTIAL": "Prüfmodell hält die Deutung nur für teilweise gestützt (Modellurteil)",
+    "MISINTERPRETED": "Prüfmodell hält das Zitat für fehlgedeutet (Modellurteil)",
+    "NLI_CONTRADICTION": "Deterministische NLI-Prüfung meldet Widerspruch zum Zitat",
+    "COUNTER_LOCATED": "Gegenstelle im Dokument lokalisiert (nur Fundort, Deutung ungeprüft)",
+    "NO_COUNTER_IN_SENT_TEXT": "Im gesendeten Textausschnitt keine Gegenstelle gefunden "
+    "(keine Abwesenheitsgarantie)",
+    "NOT_RUN": "Gate 2 nicht ausgeführt (ausstehend)",
+    "NOT_RECORDED": "Ergebnis vor Einführung der Typfelder gespeichert, Verdikt nicht erfasst",
+}
+GATE_REASON_LABELS = {
+    "S1_G2A_PARTIAL": "2a: Zitat trägt die Aussage nur teilweise",
+    "S1_G2A_MISINTERPRETED": "2a: Zitat fehlgedeutet",
+    "S1_G2A_NLI_CONTRADICTION": "2a: NLI-Widerspruch",
+    "S1_G2B_COUNTER_QUOTE_LOCATED": "2b: Gegenstelle lokalisiert",
+    "S1_G2A_REJECTED_VERDICT_NOT_RECORDED": "2a: abgelehnt, Verdikt nicht erfasst (Altbestand)",
+    "S1_GATE_2_NOT_RUN": "Gate 2 nicht ausgeführt",
+    "QUALITY_FILTER_GATE_NOT_PASSED": "gemeinsamer Qualitätsfilter: nicht bestanden",
+    "ANSWER_CHANGED_WITHOUT_GATE_CODE": "Antwort geändert ohne Gate-Code",
+}
+GATE_PROCESS_LABELS = {"S1_GATE_2A": "Gate 2a", "S1_GATE_2B": "Gate 2b"}
+UNTRANSLATED = "nicht übersetzt"
+
 
 def preset_label(preset: str | None) -> str:
     return PRESET_LABELS.get(preset or "neutral", str(preset or "neutral"))
@@ -219,7 +253,8 @@ def render_human_aids(path: str, record: dict, request_backend) -> None:
                 st.json(details, expanded=False)
             for item in aid.get("items", []):
                 where = ", ".join(map(str, item["pages"])) or "nicht gefunden (UNKLAR)"
-                st.caption(f"„{item['passage']}“ · Quelle: {item['source']} · Seiten: {where}")
+                # Passages and source names come from the thesis/report text: plain text only.
+                st.text(f"„{item['passage']}“ · Quelle: {item['source']} · Seiten: {where}")
             if aid.get("note"):
                 st.caption(aid["note"])
 
@@ -262,7 +297,8 @@ def render_s1_cockpit(path: str, record: dict, request_backend) -> None:
             + " · Das unabhängige KI-Ergebnis oben bleibt unverändert."
         )
         _render_standard_rule(adjusted, "AFTER_RELEASE_HUMAN_INPUTS")
-    _render_s1_findings(path, data.get("findings", []), data.get("sub_checks", []))
+    changes = {row["question_id"]: row for row in data.get("gate_changes") or []}
+    _render_s1_findings(path, data.get("findings", []), data.get("sub_checks", []), changes)
     _render_s1_budget(data.get("budget") or {}, data.get("notes") or [])
 
 
@@ -271,12 +307,14 @@ def _render_s1_header(data: dict) -> None:
     reviewed = sum(row.get("disposition") == "REVIEWED" for row in coverage)
     not_run = sum(row.get("disposition") == "NOT_RUN" for row in coverage)
     human = sum(row.get("disposition") == "HUMAN_REQUIRED" for row in coverage)
-    gated = len(data.get("gate_report", []))
-    cols = st.columns(4)
-    cols[0].metric("Geprüfte Fragen (S1)", reviewed)
+    report = data.get("gate_report", [])
+    evaluated = sum(row.get("status") != "PENDING" for row in report)
+    cols = st.columns(5)
+    cols[0].metric("Von KI beantwortete Fragen (S1)", reviewed)
     cols[1].metric("Nicht ausgeführt", not_run)
     cols[2].metric("Nur Mensch (G7)", human)
-    cols[3].metric("Gate-2-geprüft", gated)
+    cols[3].metric("Gate 2 ausgewertet", evaluated)
+    cols[4].metric("Gate 2 ausstehend", len(report) - evaluated)
     gate_model = data.get("gate_model_id") or "ausstehend (kein Zweitmodell)"
     st.caption(
         f"Katalog {data.get('catalog_version', '')} (Entwurf, Fachfreigabe ausstehend) · "
@@ -293,8 +331,9 @@ def _render_research_core(core_meta: dict) -> None:
     verified = core_meta.get("verified_spans", 0)
     rejected = core_meta.get("rejected_quotes", 0)
     with st.expander(
-        f"Struktur-Extrakt (research_core) · Status: {status} · {verified} verifizierte Stellen",
-        expanded=verified > 0,
+        f"Struktur-Extrakt (research_core) · Status: {status} · {verified} im Text lokalisierte "
+        "Stellen",
+        expanded=False,
     ):
         st.caption(
             f"Herkunft: {core_meta.get('provenance', 'MODEL_INTERPRETATION')} · "
@@ -320,7 +359,7 @@ def _render_research_core(core_meta: dict) -> None:
                 )
                 st.text(span["quote"])
         if not any_span:
-            st.info("Keine verifizierten research_core-Fundstellen vorhanden.")
+            st.info("Keine lokalisierten research_core-Fundstellen vorhanden.")
 
 
 def _render_standard_rule(rule: dict | None, rule_status: str) -> None:
@@ -345,10 +384,11 @@ def _render_standard_rule(rule: dict | None, rule_status: str) -> None:
         e_n = item.get("e_n", 0)
         k_text = f"{item.get('k_yes_min', 0)}–{item.get('k_yes_max', 0)} / {k_n}" if k_n else "—"
         e_text = f"{item.get('e_yes_min', 0)}–{item.get('e_yes_max', 0)} / {e_n}" if e_n else "—"
+        # Deterministic rule on model answers, not a human confirmation.
         ko = (
-            "Bestätigt (prüfen)"
+            "Regelkandidat in jeder Lesart (menschlich prüfen)"
             if item.get("ko_certain")
-            else ("Möglich" if item.get("ko_possible") else "Nein")
+            else ("Regelkandidat nur bei unklaren Antworten" if item.get("ko_possible") else "Nein")
         )
         rows.append(
             {
@@ -369,33 +409,74 @@ def _render_standard_rule(rule: dict | None, rule_status: str) -> None:
             st.dataframe(rows, hide_index=True, width="stretch")
 
 
-def _finding_card(finding: dict) -> None:
+def _finding_card(finding: dict, change: dict | None = None) -> None:
     prov = (finding.get("provenance") or [{}])[0]
     gate = prov.get("gate", "1")
     gate_status = prov.get("gate_status")
     gate_text = f"Gate {gate} ({gate_status})" if gate_status else f"Gate {gate}"
     kind_text = KIND_LABELS.get(finding.get("kind", ""), finding.get("kind", ""))
-    st.markdown(f"**{finding['description']}**")
-    st.caption(
+    # Description and certainty reason may carry model or document text: plain text, never Markdown.
+    st.text(finding["description"])
+    st.text(
         f"Kriterium {', '.join(finding.get('criterion_ids', []))} · Modul {finding['module']} · "
         f"Art: {kind_text} · Relevanz: {finding['relevance']} · "
         f"Belegsicherheit: {finding['evidence_certainty']} · {gate_text}"
     )
+    if change:
+        _gate_trail(change)
+    st.caption("Modellbegründung inkl. Systemzusatz (Freitext, nicht maßgeblich):")
     st.text(finding.get("rationale", ""))
     if finding.get("evidence_ids"):
-        st.caption("Belegstellen: " + ", ".join(finding["evidence_ids"][:8]))
-    st.caption("Belegsicherheit: " + finding.get("certainty_reason", ""))
+        st.text("Belegstellen: " + ", ".join(finding["evidence_ids"][:8]))
+    st.text("Belegsicherheit: " + finding.get("certainty_reason", ""))
     if finding.get("uncertainties"):
-        st.caption("Unsicherheiten / Hinweise: " + ", ".join(finding["uncertainties"]))
+        st.text("Unsicherheiten / Hinweise: " + ", ".join(finding["uncertainties"]))
 
 
-def _render_s1_findings(path: str, findings: list[dict], sub_checks: list[dict]) -> None:
+def _gate_trail(change: dict) -> None:
+    """Machine gate-2 trail: frozen original, gate result, stored answer, fixed reason codes.
+
+    Built from fixed label maps; the counter passage is document text and stays plain text.
+    """
+    original = ANSWER_LABELS.get(change.get("pre_gate_answer"), UNTRANSLATED)
+    if change.get("pre_gate_answer_source") == "ROUTE_INVARIANT":
+        original += " (aus der Gate-Route abgeleitet)"
+    stored = ANSWER_LABELS.get(change.get("post_gate_answer"), UNTRANSLATED)
+    reasons = [GATE_REASON_LABELS.get(c, UNTRANSLATED) for c in change.get("reason_codes", [])]
+    st.caption("Maschinelle Prüfspur Gate 2 (kein menschliches Urteil):")
+    st.text(
+        f"Ursprüngliche Modellantwort (vor Gate 2, eingefroren): {original}\n"
+        f"{GATE_PROCESS_LABELS.get(change.get('process'), UNTRANSLATED)}: "
+        f"{GATE_VERDICT_LABELS.get(change.get('verdict'), UNTRANSLATED)}\n"
+        f"Systemstatus nach Gate 2 (maschinell): {stored} · zählt in der Standardregel: "
+        f"{'ja' if change.get('rule_gate_passed') else 'nein'}\n"
+        f"Änderungsgrund: {', '.join(reasons) or 'keine Änderung'} "
+        f"[{', '.join(change.get('reason_codes', [])) or '-'}]\n"
+        f"Prüfmodell: {change.get('gate_model_id') or 'ausstehend'} · Gate-Version: "
+        f"{change.get('gate_version') or '-'} · Zeitpunkt: {change.get('decided_at') or '-'}"
+    )
+    counter = change.get("counter_evidence")
+    if counter:
+        st.caption(
+            "Gegenstelle aus dem Dokument: nur Fundort gefunden; ob sie die Frage beantwortet, "
+            "ist nicht geprüft."
+        )
+        st.text(
+            f"PDF-Seite {counter.get('page')} · Zeichen {counter.get('start')}–{counter.get('end')}"
+        )
+        st.code(counter.get("quote", ""), language=None, wrap_lines=True)
+
+
+def _render_s1_findings(
+    path: str, findings: list[dict], sub_checks: list[dict], changes: dict | None = None
+) -> None:
+    changes = changes or {}
     regular = [f for f in findings if not f.get("preset_only")]
     preset_findings = [f for f in findings if f.get("preset_only")]
     preset_subs = [s for s in sub_checks if s.get("preset_only")]
     advisory_subs = [s for s in sub_checks if not s.get("preset_only")]
 
-    st.markdown("**Schicht-1-Befunde (Evidenz zuerst, keine vorausgewählte Übernahme)**")
+    st.markdown("**Schicht-1-Befunde (keine vorausgewählte Übernahme)**")
     left, right = st.columns(2)
     rel_filter = left.selectbox(
         "Relevanz filtern", ["Alle", "HIGH", "MEDIUM", "LOW"], key=path + "_s1_rel"
@@ -430,7 +511,7 @@ def _render_s1_findings(path: str, findings: list[dict], sub_checks: list[dict])
         st.caption(f"{len(primary)} relevante Befunde, offene Fragen oder Stärkenkandidaten:")
         for finding in primary[:30]:
             with st.container(border=True):
-                _finding_card(finding)
+                _finding_card(finding, changes.get(finding.get("question_id")))
         if len(primary) > 30:
             st.caption(f"Weitere {len(primary) - 30} Befunde über die Filter eingrenzen.")
     else:
@@ -442,7 +523,7 @@ def _render_s1_findings(path: str, findings: list[dict], sub_checks: list[dict])
             expanded=False,
         ):
             for finding in secondary:
-                _finding_card(finding)
+                _finding_card(finding, changes.get(finding.get("question_id")))
                 st.divider()
 
     all_preset = [*preset_findings, *preset_subs]

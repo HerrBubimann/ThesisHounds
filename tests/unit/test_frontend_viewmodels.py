@@ -113,7 +113,10 @@ def test_print_view_escapes_content_and_loads_nothing_external():
     assert "<script" not in html and "&lt;script&gt;" in html
     assert "Kriterium &amp; Begründung" in html and "Gutachtenentwurf &lt;PA1&gt;" in html
     assert "noch nicht menschlich freigegeben" in html and "14.12.2026 13:00" in html
-    assert "http" not in html and "src=" not in html and "<link" not in html
+    assert "http://" not in html and "https://" not in html
+    assert "src=" not in html and "<link" not in html
+    # Even a manipulated copy cannot load anything: the file pins a deny-all CSP.
+    assert "content=\"default-src 'none'; style-src 'unsafe-inline'\"" in html
     assert "Menschlich freigegebener" in draft_html("Text", title="T", finalized=True)
 
 

@@ -177,7 +177,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(router)
     application.include_router(control_router)
     application.include_router(assessment_router)
-    application.include_router(hpc_router)
+    if config.deployment_mode == "local":
+        # Operator-only development path with the operator's SSH identity; never in university.
+        application.include_router(hpc_router)
     application.add_middleware(
         RequestBodyLimitMiddleware, pdf_import_max_bytes=config.pdf_import_max_bytes
     )

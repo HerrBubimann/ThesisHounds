@@ -105,6 +105,8 @@ def test_comparison_is_tabbed_scopes_extras_per_criterion_and_gates_the_report(t
                 click(ui, "Entscheidung versioniert speichern")
             assert client.get(path).json()["state"] == "READY_FOR_FINALIZATION"
             assert "Druckansicht (HTML) herunterladen" in download_labels(ui)
+            # No Markdown export: adopted model text must not reach a Markdown viewer.
+            assert not any("Markdown" in label for label in download_labels(ui))
             assert any(
                 b.label == "Gutachtenentwurf abschließend menschlich freigeben" for b in ui.button
             )

@@ -33,6 +33,15 @@ def test_authorized_deletion_remains_available_after_integrity_failure(tmp_path)
         assert client.delete(path).status_code == 204
         assert key not in app.state.runtime.assessments.records
         assert client.get(path).status_code == 404
+        # Irreversible erasure leaves exactly one content-free audit line (no silent deletion).
+        lines = app.state.runtime.audit.path.read_text(encoding="utf-8").splitlines()
+        erasures = [json.loads(x) for x in lines if '"DELETE"' in x and key in x]
+        assert len(erasures) == 1 and set(erasures[0]) == {
+            "analysis_id",
+            "action",
+            "decision",
+            "at",
+        }
 
 
 def test_even_identical_human_content_cannot_use_another_assessments_snapshot(tmp_path):
@@ -408,3 +417,22 @@ def test_optional_human_criterion_can_be_omitted_without_inventing_an_assessment
             ).is_success
         assert client.post(path + "/finalize", json={"confirmed": True}).is_success
         assert "structure:" not in client.get(path + "/draft").json()["text"]
+
+
+def test_every_assessment_get_route_from_openapi_keeps_ai_output_embargoed(tmp_path):
+    # Enumerates the live OpenAPI schema instead of a hand-curated list, so a new GET route
+    # that returns generated content without released() fails here (AGENTS.md).
+    with assessment(tmp_path, release=False) as (app, client, path, key, _):
+        finding = app.state.runtime.assessments.records[key].ai[0].finding_id
+        routes = [
+            route.replace("{assessment_id}", key).replace("{finding_id}", finding)
+            for route, operations in app.openapi()["paths"].items()
+            if "get" in operations and route.startswith(BASE + "/{assessment_id}")
+        ]
+        assert len(routes) >= 20
+        leaks = [r for r in routes if "AI_EMBARGO_MARKER" in client.get(r).text]
+        assert leaks == []
+        # Positive control: the canary is real and becomes visible only after release.
+        client.post(path + "/human-review", json=human_submission())
+        assert client.post(path + "/release", json={"confirmed": True}).status_code == 200
+        assert "AI_EMBARGO_MARKER" in client.get(path + "/comparison").text

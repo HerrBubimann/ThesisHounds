@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-12-22 — Prompt-Injection-Review Runde 2 (Verifikation, Entscheidungsvorlagen, Härtungen)
+
+- Frontend: Kapitelüberschriften (Autor:innentext), HPC-Modell/Prompt, Status-Gründe und Modell-ID nur noch als `st.text`; kein Markdown-Download mehr (TXT/HTML bleiben), HTML-Export mit CSP-Meta `default-src 'none'`. Render-Guard prüft jeden Empfänger und im Modul gebundene Variablen.
+- Backend: inhaltsfreies `DELETE`-Audit vor dem Löschen einer Begutachtung und beim Ablauf der Aufbewahrung; HPC-Zeit/Speicher nur ASCII-Ziffern. Legacy `/runs/{id}/findings` bleibt bewusste Embargo-Ausnahme (nur servereigenes `synthetic-demo`, Test sichert die Barriere).
+- Tests: OpenAPI-Embargo-Sweep über alle GET-Routen einer Begutachtung, HPC-Router-Verhaltenstest je Modus (ersetzt AST-Muster), Spawn-Spy für `require_safe_argv`/Env, Charakterisierung der Quarantäne- und Guardrail-Fehlalarme.
+- Doku: Fehlannahmen der Runde 1 korrigiert (Testzahl 51 statt 57, L3 steuert harte Zustände, Quarantäne/`BLOCKED` sperrt auch die menschliche Finalisierung, HPC-Recht `process` wirkungslos), Register `DOC-R15`–`R19`, `SEC-R9`, offene Entscheidungen `PI-07`–`PI-10`. Bericht `docs/berichte/2026-12-22_prompt_injection_review_runde2.md`.
+
+## 2026-12-22 — Prompt-Injection-Review & Härtung (Render-Senken, HPC-Operatorpfad)
+
+- Frontend: Modell- und Dokumenttext (`description`, `certainty_reason`, `passage`, HPC-`response`/`error`) wird nur noch als reiner Text gerendert (`st.text`), nie in Markdown, Expander-Labels oder Meldungen. Ein AST-Regressionstest (`tests/security/test_frontend_render_sinks.py`) sichert das ab.
+- HPC-API: Router nur bei `deployment_mode = "local"`, Recht `process` erforderlich, Pattern für `models`/`prompts`/`time_limit`/`mem`, `require_safe_argv` vor dem Start, Subprozess ohne Token-Variablen, `hpc_run.py` mit `allow_abbrev=False` und `fullmatch` (`SEC-R7`).
+- Neue Sicherheits-Suite `tests/security/test_prompt_injection_suite.py`: `system`-Rolle nur aus Server-Konstanten (AST), Transport-/Output-Firewall, Verschleierung, Cross-Agent, IFC, Recherche geschlossen, flüchtiger Store, inaktive Importe, HPC.
+- Doku: Sicherheits-Slot korrigiert (Zeilenscan statt Fensterscan im Produktpfad, Tool-/Modell-Pin nur im Spezialistenpfad, Diskussions- und Prosa-Übergänge), Register um `DOC-R10`–`R14`, `SEC-R7`/`R8`, `MOS-R9`/`R10` erweitert, offene Freigaben `PI-01`–`PI-06`. Bericht unter `docs/berichte/2026-12-22_prompt_injection_sicherheitsanalyse.md`.
+
 ## 2026-12-21 — Schicht 1 im gemeinsamen Qualitätsfilter (Merge `main`, `A4-35`) & Härtungen S2/P4
 
 - `origin/main` (Schicht 1) in den Qualitätsfilter-Branch gemergt; Konflikte als Vereinigung aufgelöst (Routen, Contract-Felder, Konfiguration, Demo-Provider: S1-Gate-2b-Mock vor dem S2-Dummy-Schema).

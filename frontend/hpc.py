@@ -104,7 +104,8 @@ def _job_card(job: dict) -> None:
                 run_id = job.get("run_id", "–")
                 st.caption(f"SLURM-Job: {job['slurm_job_id']}  ·  HPC-Lauf: {run_id}")
             if job.get("error"):
-                st.error(job["error"])
+                st.error("HPC-Lauf mit Fehler beendet (Details im Log).")
+                st.text(job["error"])
             if job.get("log_tail"):
                 with st.expander("Log-Ausgabe"):
                     st.code("\n".join(job["log_tail"]), language=None)
@@ -150,9 +151,11 @@ def _render_results(job_id: str) -> None:
                 with st.container(border=True):
                     model = entry.get("model", "–")
                     prompt_id = entry.get("prompt_id", entry.get("id", i))
-                    st.caption(f"Modell: {model}  ·  Prompt: {prompt_id}")
+                    # Cluster output (results.jsonl) is untrusted: plain text, never Markdown.
+                    st.text(f"Modell: {model}  ·  Prompt: {prompt_id}")
                     if "response" in entry:
-                        st.write(entry["response"])
+                        # Raw model output from the cluster: plain text, never Markdown.
+                        st.text(str(entry["response"]))
                     else:
                         st.json(entry)
             if len(entries) > 50:

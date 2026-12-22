@@ -68,6 +68,7 @@ from app.assessments.s1_executor import (
     GatewayAnswerer,
     GatewayTermFilter,
     S1Executor,
+    gate_changes_from_results,
     standard_inputs_from_results,
 )
 from app.assessments.s1_gate import GatewayGate
@@ -112,6 +113,7 @@ from app.llm.gateway import CallBudget, LLMGateway
 from app.research.snapshot_store import load_cache
 from app.schemas.domain import now
 from app.security.access_control import AccessControl, principal
+from app.security.audit_service import AuditEvent
 from app.security.classification import Classification, combine
 from app.security.document_security import (
     SecurityFinding,
@@ -171,6 +173,12 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
 
     combined_view = staticmethod(combined_view)
 
+    def _audit_erasure(self, assessment_id: str) -> None:
+        """Irreversible erasure leaves a content-free trace (ID, action, time only)."""
+        audit = getattr(self.gateway, "audit", None)
+        if audit is not None:
+            audit.record(AuditEvent(analysis_id=assessment_id, action="DELETE", decision="ALLOW"))
+
     def cleanup(self):
         for key, job in list(self.pdf_imports.items()):
             if (now() - job.created_at).total_seconds() >= self.config.limits.retention_seconds:
@@ -184,10 +192,13 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             if age >= self.config.limits.retention_seconds and not record.busy:
                 task = self.tasks.get(key)
                 if task is None or task.done():
+                    # Write-ahead like delete(): no retention erasure without a prior trace;
+                    # the evidence rows go before the record so a failure stays retryable.
+                    self._audit_erasure(key)
+                    self.evidence_store.delete_case(key)
                     self.records.pop(key)
                     self.tasks.pop(key, None)
                     self.access.remove(key)
-                    self.evidence_store.delete_case(key)
 
     def get(self, assessment_id: str) -> Assessment:
         self.access.require(assessment_id)
@@ -1486,10 +1497,17 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             raise LLMError(403, "S1_EXECUTOR_DISABLED")
         if record.s1_status != "COMPLETED" or not record.s1_results:
             raise LLMError(409, "S1_RESULTS_UNAVAILABLE")
+        events = (
+            (record.quality_filter or {}).get("audit_protocol", {}).get("verification_events", [])
+        )
         return {
             **deepcopy(record.s1_results),
             "s1_results_sha256": record.provenance_snapshot.get("s1_results_sha256"),
             "human_adjusted_rule": self._human_adjusted_rule(record),
+            # Read-time projection after released(); the stored result and its hash stay as is.
+            "gate_changes": gate_changes_from_results(
+                record.s1_results, record.document.pages, events
+            ),
         }
 
     @staticmethod
@@ -2106,10 +2124,13 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             task.cancel()
             with suppress(asyncio.CancelledError):
                 await task
+        # Write-ahead: an erasure that cannot be audited does not happen silently.
+        self._audit_erasure(assessment_id)
+        # Evidence rows first: if their deletion fails, the case stays addressable for a retry.
+        self.evidence_store.delete_case(assessment_id)
         self.records.pop(assessment_id, None)
         self.tasks.pop(assessment_id, None)
         self.access.remove(assessment_id)
-        self.evidence_store.delete_case(assessment_id)
         for key, job in list(self.pdf_imports.items()):
             if job.assessment_id == assessment_id:
                 self.pdf_imports.pop(key)
