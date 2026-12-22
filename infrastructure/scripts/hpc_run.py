@@ -48,6 +48,7 @@ DEFAULT_COMMAND = (
 POLL_SECONDS = 20
 MAX_UPLOAD_BYTES = 300 * 1024 * 1024
 MAX_CONNECTION_RETRIES = 6
+CANCEL_TIMEOUT_SECONDS = 60
 
 # Partition/GRES names as documented in the HPC wiki (home page, "GPU-Jobs").
 GPU_PRESETS: dict[str, list[str]] = {
@@ -60,8 +61,9 @@ GPU_PRESETS: dict[str, list[str]] = {
 EXIT_OK = 0
 EXIT_JOB_FAILED = 1
 EXIT_SETUP_FAILED = 2
+EXIT_CANCEL_UNCONFIRMED = 3
 
-_RUN_ID = re.compile(r"^\d{8}-\d{6}$")
+_RUN_ID = re.compile(r"^[0-9]{8}-[0-9]{6}$")
 _REMOTE_DIR = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
 _USER = re.compile(r"^[A-Za-z0-9._-]+$")
 _SLURM_TIME = re.compile(r"^([0-9]+-)?[0-9]{1,2}(:[0-9]{2}){1,2}$")
@@ -342,20 +344,26 @@ def ssh_options(cfg: Config, batch: bool = True) -> list[str]:
 
 
 def run_ssh(
-    cfg: Config, remote_command: str, stdin: str | None = None, batch: bool = True
+    cfg: Config,
+    remote_command: str,
+    stdin: str | None = None,
+    batch: bool = True,
+    timeout: int = 3600,
 ) -> subprocess.CompletedProcess[bytes]:
     return subprocess.run(
         ["ssh", *ssh_options(cfg, batch), cfg.target(), remote_command],
         input=stdin.encode("utf-8") if stdin is not None else None,
         capture_output=batch,
-        timeout=3600,
+        timeout=timeout,
         check=False,
     )
 
 
-def run_remote_script(cfg: Config, script: str, *args: str) -> subprocess.CompletedProcess[bytes]:
+def run_remote_script(
+    cfg: Config, script: str, *args: str, timeout: int = 3600
+) -> subprocess.CompletedProcess[bytes]:
     quoted = " ".join(shlex.quote(a) for a in args)
-    return run_ssh(cfg, f"bash -s -- {quoted}", stdin=script)
+    return run_ssh(cfg, f"bash -s -- {quoted}", stdin=script, timeout=timeout)
 
 
 def decode(data: bytes | None) -> str:
@@ -507,7 +515,10 @@ def remote_run_dir(cfg: Config, run_id: str) -> str:
 
 
 def upload(cfg: Config, archive: Path, run_dir: str) -> None:
-    made = run_ssh(cfg, f"mkdir -p {shlex.quote(run_dir)}")
+    # The last directory must be new: run ids have a resolution of one second, and two runs in
+    # one directory could submit into or cancel each other.
+    parent = run_dir.rsplit("/", 1)[0]
+    made = run_ssh(cfg, f"mkdir -p {shlex.quote(parent)} && mkdir {shlex.quote(run_dir)}")
     if made.returncode != 0:
         raise HpcError("Remote-Verzeichnis konnte nicht angelegt werden.", decode(made.stderr))
     copied = subprocess.run(
@@ -542,15 +553,34 @@ def prepare_environment(cfg: Config, run_dir: str) -> None:
         raise HpcError(message, f"{hint}\n{detail}".strip())
 
 
+# "submitting" exists from before the check until the job id is stored or sbatch has refused.
+# Cancelling writes "cancelled" first and then looks for "submitting", so one side always sees
+# the other, even when the connection breaks while sbatch is running.
+REMOTE_SUBMIT_SCRIPT = r"""
+cd "$HOME/$1" || exit 1
+touch submitting || exit 1
+if [ -e cancelled ]; then rm -f submitting; echo "cancelled" >&2; exit 1; fi
+sbatch --parsable job.sh > jobid; rc=$?
+[ "$rc" = 0 ] || rm -f jobid submitting
+cat jobid 2>/dev/null
+exit "$rc"
+"""
+
+
 def submit(cfg: Config, run_dir: str) -> str:
-    result = run_ssh(cfg, f"cd {shlex.quote(run_dir)} && sbatch --parsable job.sh | tee jobid")
+    print("Reiche Job ein ...")
+    result = run_remote_script(cfg, REMOTE_SUBMIT_SCRIPT, run_dir)
     job_id = decode(result.stdout).strip().split(";")[0]
-    if result.returncode != 0 or not job_id.isdigit():
+    if result.returncode == 0 and job_id.isdigit():
+        return job_id
+    detail = decode(result.stderr).strip() or job_id
+    if result.returncode in {0, 255}:  # 255: ssh itself failed, sbatch may have succeeded.
         raise HpcError(
-            "sbatch hat den Job abgelehnt.",
-            (decode(result.stderr).strip() or job_id) + "\nPartition/GPU/Zeitlimit prüfen.",
+            "Verbindung beim Einreichen verloren; der Job läuft möglicherweise.",
+            f"{detail}\nPrüfen und beenden mit `hpc_run.py cancel <Lauf-ID>`.".strip(),
         )
-    return job_id
+    print("Kein Clusterjob gestartet.")
+    raise HpcError("sbatch hat den Job abgelehnt.", detail + "\nPartition/GPU/Zeitlimit prüfen.")
 
 
 # ---------------------------------------------------------------------------
@@ -559,7 +589,10 @@ def submit(cfg: Config, run_dir: str) -> str:
 
 REMOTE_POLL_SCRIPT = r"""
 run="$1"; job="$2"
-state=$(squeue -h -j "$job" -o %T 2>/dev/null | head -1)
+# A failed queue query is no evidence that the job ended.
+queue=$(squeue -h -u "$(id -un)" -o '%i %T' 2>/dev/null) || { echo "squeue failed" >&2; exit 1; }
+state=$(printf '%s\n' "$queue" | while read -r id value; do
+  [ "$id" = "$job" ] && echo "$value"; done | head -1)
 if [ -n "$state" ]; then echo "QUEUE $state"; exit 0; fi
 rc=$(cat "$HOME/$run/exitcode" 2>/dev/null || echo NONE)
 acct=$(sacct -n -P -X -j "$job" -o State 2>/dev/null | head -1 | cut -d' ' -f1)
@@ -622,6 +655,75 @@ def wait_for_job(cfg: Config, run_dir: str, job_id: str, run_id: str) -> PollRes
             print(f"  Job {job_id}: {poll.state} (nach {minutes} min)")
             last_state = poll.state
         time.sleep(POLL_SECONDS)
+
+
+# scancel only requests the end of a job. The job counts as ended when a successful query of the
+# own queue no longer lists it (COMPLETING jobs are still listed). The marker file stops a
+# later submission (see REMOTE_SUBMIT_SCRIPT). A submission still under way stays unconfirmed.
+REMOTE_CANCEL_SCRIPT = r"""
+run="$1"; job="$2"; name="$3"; me="$(id -un)"
+mkdir -p "$HOME/$run" && touch "$HOME/$run/cancelled" || exit 1
+for _ in 1 2 3; do
+  stored=$(cut -d';' -f1 "$HOME/$run/jobid" 2>/dev/null | head -1)
+  [ -n "$job" ] || job="$stored"
+  if [ -z "$job" ]; then
+    job=$(squeue -h -u "$me" -n "$name" -o %i 2>/dev/null) || exit 1
+    job=$(printf '%s' "$job" | head -1)
+  fi
+  [ -n "$job" ] && break
+  sleep 2
+done
+if [ -z "$job" ]; then
+  [ -e "$HOME/$run/submitting" ] && { echo "TH_CANCEL SUBMITTING"; exit 0; }
+  echo "TH_CANCEL ENDED - NOT_SUBMITTED"; exit 0
+fi
+# Never end a job that belongs to another run.
+[ -z "$stored" ] || [ "$stored" = "$job" ] || { echo "job id mismatch" >&2; exit 1; }
+case "$job" in *[!0-9]*) exit 1;; esac
+scancel "$job" 2>/dev/null
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  if queue=$(squeue -h -u "$me" -o %i 2>/dev/null) && ! printf '%s\n' "$queue" | grep -qx "$job"
+  then
+    acct=$(sacct -n -P -X -j "$job" -o State 2>/dev/null | head -1 | cut -d' ' -f1)
+    echo "TH_CANCEL ENDED $job ${acct:-UNKNOWN}"; exit 0
+  fi
+  sleep 2
+done
+echo "TH_CANCEL ACTIVE $job"
+"""
+
+
+@dataclass(frozen=True)
+class CancelResult:
+    """``ended`` is only true when the cluster itself no longer lists the job."""
+
+    ended: bool
+    job_id: str = ""
+    state: str = "UNKNOWN"
+
+
+def parse_cancel(output: str) -> CancelResult:
+    parts = output.strip().split()
+    if len(parts) == 4 and parts[:2] == ["TH_CANCEL", "ENDED"]:
+        return CancelResult(True, parts[2], parts[3])
+    if len(parts) == 3 and parts[:2] == ["TH_CANCEL", "ACTIVE"]:
+        return CancelResult(False, parts[2], "ACTIVE")
+    return CancelResult(False)
+
+
+def cancel_remote(cfg: Config, run_id: str, job_id: str = "") -> CancelResult:
+    try:
+        result = run_remote_script(
+            cfg,
+            REMOTE_CANCEL_SCRIPT,
+            remote_run_dir(cfg, run_id),
+            job_id,
+            f"thesishounds-{run_id}",
+            timeout=CANCEL_TIMEOUT_SECONDS,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return CancelResult(False, job_id)
+    return parse_cancel(decode(result.stdout)) if result.returncode == 0 else CancelResult(False)
 
 
 def download(cfg: Config, run_dir: str, run_id: str, cleanup: bool) -> Path:
@@ -697,6 +799,7 @@ def describe_failure(poll: PollResult) -> tuple[str, str]:
 def finish(cfg: Config, run_dir: str, run_id: str, job_id: str, cleanup: bool) -> int:
     print(f"Warte auf Job {job_id} ...")
     poll = wait_for_job(cfg, run_dir, job_id, run_id)
+    print(f"Job {job_id} beendet: {poll.state}")
     results = download(cfg, run_dir, run_id, cleanup)
     if poll.exit_code == 0:
         print(f"\n[OK] Job {job_id} erfolgreich. Ergebnisse: {results}")
@@ -831,17 +934,44 @@ def execute_job(args: argparse.Namespace, make_command) -> int:
         print(f"Lade {len(files)} Dateien ({size / 1e6:.1f} MB) hoch ...")
         upload(cfg, archive, run_dir)
     prepare_environment(cfg, run_dir)
-    job_id = submit(cfg, run_dir)
-    print(f"Job {job_id} abgeschickt.")
+    job_id = ""
     try:
+        job_id = submit(cfg, run_dir)
+        print(f"Job {job_id} abgeschickt.")
         return finish(cfg, run_dir, run_id, job_id, cleanup=not args.keep_remote)
     except KeyboardInterrupt:
-        run_ssh(cfg, f"scancel {job_id}")
-        raise HpcError(f"Abgebrochen; Job {job_id} wurde per scancel gestoppt.") from None
+        result = cancel_remote(cfg, run_id, job_id)
+        if result.ended:
+            raise HpcError(
+                f"Abgebrochen; Job {result.job_id} ist beendet ({result.state})."
+            ) from None
+        raise HpcError(
+            f"Beobachtung abgebrochen; Job {job_id or '?'} läuft möglicherweise weiter.",
+            f"Erneut abbrechen mit:\n  python infrastructure/scripts/hpc_run.py cancel {run_id}",
+            EXIT_CANCEL_UNCONFIRMED,
+        ) from None
+
+
+def command_cancel(args: argparse.Namespace) -> int:
+    if not _RUN_ID.fullmatch(args.run_id):
+        raise HpcError(f"'{args.run_id}' ist keine gültige Lauf-ID (Format JJJJMMTT-HHMMSS).")
+    if args.job_id and not re.fullmatch(r"[0-9]+", args.job_id):
+        raise HpcError(f"'{args.job_id}' ist keine gültige SLURM-Job-ID.")
+    cfg = connect(interactive=sys.stdin.isatty())
+    result = cancel_remote(cfg, args.run_id, args.job_id or "")
+    if result.ended:
+        print(f"TH_CANCEL ENDED {result.job_id} {result.state}")
+        return EXIT_OK
+    print(f"TH_CANCEL UNCONFIRMED {result.state}")
+    raise HpcError(
+        "Das Ende des Clusterjobs ist nicht nachgewiesen.",
+        "Er läuft möglicherweise weiter. Auf dem Cluster mit squeue prüfen.",
+        EXIT_CANCEL_UNCONFIRMED,
+    )
 
 
 def command_fetch(args: argparse.Namespace) -> int:
-    if not _RUN_ID.match(args.run_id):
+    if not _RUN_ID.fullmatch(args.run_id):
         raise HpcError(f"'{args.run_id}' ist keine gültige Lauf-ID (Format JJJJMMTT-HHMMSS).")
     cfg = connect(interactive=sys.stdin.isatty())
     run_dir = remote_run_dir(cfg, args.run_id)
@@ -902,6 +1032,11 @@ def build_parser() -> argparse.ArgumentParser:
     )
     fetch.add_argument("run_id")
     fetch.add_argument("--keep-remote", action="store_true")
+    cancel = sub.add_parser(
+        "cancel", help="Clusterjob eines Laufs beenden und das Ende prüfen.", allow_abbrev=False
+    )
+    cancel.add_argument("run_id")
+    cancel.add_argument("--job-id", help="SLURM-Job-ID, falls bekannt.")
     return parser
 
 
@@ -917,6 +1052,7 @@ def main(argv: list[str] | None = None) -> int:
         "run": command_run,
         "infer": command_infer,
         "fetch": command_fetch,
+        "cancel": command_cancel,
     }
     try:
         return handlers[args.action](args)

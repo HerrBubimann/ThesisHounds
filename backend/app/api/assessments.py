@@ -124,8 +124,15 @@ async def listing(service: Dependency):
     )
     for key in list(service.records):
         if service.access.allows(key):
-            row = service.status(key, include_analysis=False)
-            rows.append({name: row[name] for name in fields})
+            error = None
+            try:
+                row = service.status(key, include_analysis=False)
+            except LLMError as exc:
+                # One inconsistent case must stay visible and must not hide all others.
+                if exc.status_code != 409:
+                    raise
+                error, row = exc.detail, service.unverified_status(key)
+            rows.append({**{name: row[name] for name in fields}, "integrity_error": error})
     return sorted(rows, key=lambda row: row["created_at"], reverse=True)
 
 

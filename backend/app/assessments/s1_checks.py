@@ -146,7 +146,7 @@ def captions(pages: Mapping[int, str], stop: float | None = None) -> list[dict]:
             found.append(
                 {
                     "kind": kind,
-                    "number": int(match.group("number")),
+                    "number": int(match.group("number")[:9]),
                     "title": match.group("title").strip(),
                     "page": page,
                     "start": match.start(),

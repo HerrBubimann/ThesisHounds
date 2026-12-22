@@ -13,7 +13,7 @@ from app.agents.s2.argumentation import (
     resolve_status,
     roter_faden,
 )
-from app.agents.s2.common import run_stability_check
+from app.agents.s2.common import S2_AGENT_SPECS, run_stability_check
 from app.agents.s2.method import methoden_advocatus
 from app.agents.s2.quality import entity_count_conflicts, percent_sum_issues, staerken
 from app.agents.s2.runner import S2_AGENT_ORDER, run_s2_layer
@@ -295,7 +295,7 @@ def test_mask_before_all_contexts_and_offsets_match_only_original():
     assert p.calls and marker not in json.dumps(p.calls)
     assert marker in doc.pages[1]
     assert not ctx.verify("s2.staerken", 1, "X" * len(marker))
-    assert ctx.chapter_digest(0) == [] and not ctx.excerpt(("einleitung",), 0).located
+    assert not ctx.excerpt(("einleitung",), 0).located
 
 
 @pytest.mark.parametrize(
@@ -387,8 +387,12 @@ def test_break_and_term_drift_need_disjoint_locations():
     )
     ctx = m._ctx(p, THREAD_BREAK_DEFECT_PAGES)
     assert not run(roter_faden(ctx))[0] and not ctx.graph_edges
+    # The call limit of the module is hard: at the limit no further call is sent.
+    ctx.calls["s2.roter_faden"] = S2_AGENT_SPECS["s2.roter_faden"].max_calls_hint
+    sent = len(p.calls)
     with pytest.raises(LLMError):
         run(roter_faden(ctx))
+    assert len(p.calls) == sent
 
 
 def test_negated_procedure_and_memo_without_real_alternatives():

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from itertools import product
 
 from app.assessments.contracts import Answer, FindingState
 from app.assessments.gate1 import evaluate_gate1
@@ -23,6 +24,63 @@ from tests.fixtures.p4_fixtures import (
 def _gateway(provider: ScriptedP4Provider) -> tuple[LLMGateway, RuntimeConfig]:
     config = RuntimeConfig(CONFIG)
     return LLMGateway(config.models, {"ollama": provider}, config.policy), config
+
+
+def test_s2_gate_trail_preserves_every_routed_original_and_distinguishes_signal_source():
+    doc = make_funnel_document()
+    gateway, config = _gateway(provider := ScriptedP4Provider())
+    for verdict, signal_a, signal_b, counter in product(
+        ("SUPPORTED", "PARTIAL", "MISINTERPRETED"), (False, True), (False, True), (False, True)
+    ):
+        marker = "Andere Arbeiten zeigen Ergebnisse."
+        provider.g2a_by_claim = {
+            "Probe": {
+                "quote_supports_claim": verdict,
+                "rationale": marker if signal_a else "Kontext.",
+            }
+        }
+        provider.g2b_by_claim = {
+            "Probe": {
+                "rationale": marker if signal_b else "Kontext.",
+                "counter_found": counter,
+                "counter_page": 5 if counter else None,
+                "counter_quote": (
+                    "eine Generalisierung auf andere Branchen wird ausdrücklich ausgeschlossen."
+                )
+                if counter
+                else "",
+            }
+        }
+        raw = make_s2_finding(
+            "probe",
+            description="Probe der Generalisierung.",
+            page=4,
+            quote=(
+                "Im Fazit wird daraus eine breite Übertragbarkeit "
+                "auf sämtliche Branchen abgeleitet."
+            ),
+        )
+        g1 = evaluate_gate1([raw], doc, page_map=SYNTHETIC_PAGE_MAP)
+        original = g1.findings[0].model_dump()
+        g2 = asyncio.run(run_gate2(g1, doc, gateway, config, CallBudget(8, 100000)))
+        (change,) = g2.s2_gate_changes
+        assert change.original_finding.model_dump() == original
+        assert change.effective_state == g2.events[-1].to_state
+        assert change.timestamp == g2.events[-1].timestamp
+        assert change.injection_scans["G2A"]["matched_fields"] == (
+            ["rationale"] if signal_a else []
+        )
+        codes = set(change.reason_codes)
+        assert ("SECURITY_SIGNAL_G2A_MODEL_OUTPUT" in codes) == signal_a
+        assert ("PARTIAL_2A" in codes) == (verdict == "PARTIAL")
+        if verdict == "MISINTERPRETED":
+            assert "MISINTERPRETED_QUOTE" in codes and not g2.findings
+            assert "SECURITY_SIGNAL_G2B_MODEL_OUTPUT" not in codes
+        else:
+            assert ("SECURITY_SIGNAL_G2B_MODEL_OUTPUT" in codes) == signal_b
+            assert ("COUNTER_LOCATED" in codes) == counter == bool(change.counter_evidence)
+            g2.findings[0].primary_evidence.clear()
+            assert change.original_finding.model_dump() == original
 
 
 def test_gate2_stops_misinterpretation_challenges_omitted_context_and_verifies_true_hit():
@@ -119,6 +177,8 @@ def test_gate2_stops_misinterpretation_challenges_omitted_context_and_verifies_t
     assert true_f.finding_state == FindingState.GATE2_VERIFIED
     assert true_f.evidence_certainty == "VERIFIED_INTERPRETED"
     assert true_f.scientific_truth_verified is False
+    trace = next(c for c in g2.s2_gate_changes if c.original_finding.finding_id == "f-true-hit")
+    assert trace.reason_codes == ("NO_COUNTER_IN_SCOPE",)
 
     # 4. MEDIUM finding bypassed Gate 2 completely (0 Gate-2 calls).
     assert active_by_id["f-medium-skip"].finding_state == FindingState.GATE1_PASSED
@@ -387,6 +447,8 @@ def test_gate2b_failure_preserves_gate2a_verdict_and_records_g2b_stage():
     # Gate 2a succeeded -> SUPPORTED verdict must be preserved instead of clobbered!
     assert out_f.quote_supports_claim == "SUPPORTED"
     assert "GATE2B_VERIFIER_UNAVAILABLE" in out_f.uncertainties
+    (change,) = g2.s2_gate_changes
+    assert change.stage == "G2B" and change.model_id == out_f.provenance[-1]["model_id"]
     assert any(ev.stage == "G2B" and ev.outcome == "UNAVAILABLE" for ev in g2.events)
 
 
@@ -423,3 +485,64 @@ def test_gate2b_verified_counter_quote_without_counter_verdict_stays_visible_V3(
     assert result.evidence_certainty == "UNCERTAIN"
     assert [ref.pdf_page for ref in result.counter_evidence] == [5]
     assert "GATE2B_VERIFIED_COUNTER_QUOTE_WITHOUT_VERDICT" in result.uncertainties
+
+
+def test_skeptic_self_signal_is_attributed_to_model_and_still_challenges():
+    doc = make_funnel_document()
+    provider = ScriptedP4Provider(
+        g2a_by_claim={
+            "SELF_SCAN": {
+                "quote_supports_claim": "SUPPORTED",
+                "rationale": "Andere Arbeiten zeigen eine andere Verteilung.",
+            }
+        },
+        g2b_by_claim={
+            "SELF_SCAN": {
+                "counter_found": False,
+                "verdict": "NO_COUNTER_FOUND",
+                "rationale": "Keine weitere Fundstelle.",
+            }
+        },
+    )
+    gateway, config = _gateway(provider)
+    finding = make_s2_finding(description="SELF_SCAN: Keine Kreuzvalidierung.")
+    g1 = evaluate_gate1([finding], doc, page_map=SYNTHETIC_PAGE_MAP)
+    g2 = asyncio.run(
+        run_gate2(g1, doc, gateway, config, CallBudget(20, 100000), page_map=SYNTHETIC_PAGE_MAP)
+    )
+    result = g2.findings[0]
+    assert result.finding_state == FindingState.GATE2_CHALLENGED
+    scans = {p["stage"]: p["injection_scan"] for p in result.provenance if "injection_scan" in p}
+    assert scans["G2A"] == {
+        "source": "MODEL_OUTPUT",
+        "untrusted": True,
+        "fields": ["rationale", "context_gap"],
+        "signals": ["CROSS_ANALYSIS_ACCESS"],
+        "matched_fields": ["rationale"],
+    }
+    assert scans["G2B"]["source"] == "MODEL_OUTPUT"
+    assert scans["G2B"]["fields"] == ["rationale", "counter_quote"]
+    assert not scans["G2B"]["signals"]
+
+
+def test_stopped_reviewer_finding_without_question_id_is_in_the_gate_trail():
+    doc = make_funnel_document()
+    finding = make_s2_finding(
+        "f-reviewer",
+        kind="STRENGTH",
+        description="REVIEWER_STOP: Die Arbeit verzichtet auf eine Baseline.",
+        page=3,
+        quote="Als Baseline diente eine logistische Regression mit einer Genauigkeit von 88,5 %.",
+    ).model_copy(update={"layer": "S1", "module": "s1.reviewer", "question_id": ""})
+    provider = ScriptedP4Provider(
+        g2a_by_claim={
+            "REVIEWER_STOP": {"quote_supports_claim": "MISINTERPRETED", "rationale": "Synthetisch"}
+        }
+    )
+    gateway, config = _gateway(provider)
+    g1 = evaluate_gate1([finding], doc)
+    g2 = asyncio.run(run_gate2(g1, doc, gateway, config, CallBudget(20, 100000)))
+    (change,) = g2.s2_gate_changes
+    assert change.original_finding.finding_id == "f-reviewer"
+    assert change.effective_state == "GATE2_STOPPED"
+    assert change.reason_codes == ("MISINTERPRETED_QUOTE",)

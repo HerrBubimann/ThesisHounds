@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import logging
 import time
 from contextlib import suppress
 from copy import deepcopy
@@ -128,6 +129,8 @@ from app.services.language_tool import LocalLanguageTool
 from app.services.local_embeddings import LocalEmbeddingRunner
 from app.validation.evidence_validator import derive_printed_page_map
 
+logger = logging.getLogger(__name__)
+
 # Layer 2 runs in the target architectures only; A-C stay unchanged evaluation baselines.
 S2_ARCHITECTURES = frozenset({"D", "E"})
 
@@ -180,6 +183,11 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             audit.record(AuditEvent(analysis_id=assessment_id, action="DELETE", decision="ALLOW"))
 
     def cleanup(self):
+        """Erase every due case. A case that cannot be erased stays; the others still go.
+
+        The first failure is raised after the full pass, so callers see it as before (PI-12).
+        """
+        failure: Exception | None = None
         for key, job in list(self.pdf_imports.items()):
             if (now() - job.created_at).total_seconds() >= self.config.limits.retention_seconds:
                 task = self.tasks.get(key)
@@ -194,11 +202,22 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                 if task is None or task.done():
                     # Write-ahead like delete(): no retention erasure without a prior trace;
                     # the evidence rows go before the record so a failure stays retryable.
-                    self._audit_erasure(key)
-                    self.evidence_store.delete_case(key)
+                    try:
+                        self._audit_erasure(key)
+                        self.evidence_store.delete_case(key)
+                    except Exception as exc:  # noqa: BLE001 - raised below
+                        logger.warning(
+                            "retention_erasure_failed case_id=%s error_type=%s",
+                            key,
+                            type(exc).__name__,
+                        )
+                        failure = failure or exc
+                        continue
                     self.records.pop(key)
                     self.tasks.pop(key, None)
                     self.access.remove(key)
+        if failure is not None:
+            raise failure
 
     def get(self, assessment_id: str) -> Assessment:
         self.access.require(assessment_id)
@@ -222,7 +241,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
 
     binding = staticmethod(integrity.binding)
 
-    validate_binding = staticmethod(integrity.validate_binding)
+    def validate_binding(self, record):
+        integrity.validate_binding(record, store=self.evidence_store)
 
     validate_human = staticmethod(integrity.validate_human)
 
@@ -337,14 +357,22 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
 
     def status(self, assessment_id: str, *, include_analysis=True) -> dict:
         record = self.get(assessment_id)
-        if record.ai_released:
+        # A case cancelled after its release keeps a readable status; its contents stay closed.
+        released = record.ai_released and record.terminal != TerminalState.CANCELLED
+        if released:
             self._require_released(record)
         analysis_complete = (
             assessment_coverage(record, self.local_checks(record)["citations"])["analysis_complete"]
-            if record.ai_released and include_analysis
+            if released and include_analysis
             else False
         )
         return build_status(record, self.settings, self.config, analysis_complete=analysis_complete)
+
+    def unverified_status(self, assessment_id: str) -> dict:
+        """List metadata of a case that failed its integrity check; grants no access to it."""
+        self.access.require(assessment_id)
+        record = self.records[assessment_id]
+        return build_status(record, self.settings, self.config, analysis_complete=False)
 
     def academic_checks(self, assessment_id: str) -> dict:
         record = self.released(assessment_id)
@@ -386,8 +414,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             revision=len(record.academic_decisions) + 1,
             at=now().isoformat(),
         )
-        record.academic_decisions.append(entry)
         self.ledger(record, "HUMAN_ACADEMIC_DECISION", entry)
+        record.academic_decisions.append(entry)
         self.event(record, "HUMAN_ACADEMIC_DECISION")
         return entry
 
@@ -421,19 +449,23 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                 raise LLMError(422, "REVIEW_IMPORT_CONFIRMATION_REQUIRED")
         elif record.human_import:
             raise LLMError(422, "REVIEW_IMPORT_CONFIRMATION_REQUIRED")
-        record.human = submission.model_copy(deep=True)
-        record.human_phase = HumanReviewPhase.SUBMITTED
-        record.human_snapshot = review_snapshot(
-            record, "HUMAN_INITIAL_REVIEW", record.human.model_dump(), actor=principal().subject
+        human = submission.model_copy(deep=True)
+        human_snapshot = review_snapshot(
+            record, "HUMAN_INITIAL_REVIEW", human.model_dump(), actor=principal().subject
         )
+        # Write-ahead: the review gates the release, so it never counts without its ledger entry.
         self.ledger(
             record,
             "HUMAN_INITIAL_REVIEW",
             {
-                "review_id": json.loads(record.human_snapshot)["review_id"],
+                "review_id": json.loads(human_snapshot)["review_id"],
+                "snapshot_sha256": content_digest(human_snapshot),
                 "import_sha256": record.human_import.get("source_sha256"),
             },
         )
+        record.human = human
+        record.human_phase = HumanReviewPhase.SUBMITTED
+        record.human_snapshot = human_snapshot
         record.classification = combine(record.classification, Classification.RESTRICTED)
         self.event(record, "HUMAN_RELEASED")
         return self.status(assessment_id)
@@ -494,6 +526,7 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             record.ai_state, record.terminal = AIReviewState.FAILED, TerminalState.FAILED
             return
         s1_task = None
+        started = time.monotonic()
         try:
             async with asyncio.timeout(limits.run_timeout_seconds):
                 if limits.semantic_injection_model_id and not record.semantic_security_checked:
@@ -672,6 +705,11 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                         budget=CallBudget(limits.gate2_max_model_calls, limits.gate2_max_tokens)
                         if gate2_enabled
                         else record.budget,
+                        # The rest of the run (Gate 3, snapshot) always keeps its time.
+                        gate2_max_seconds=max(
+                            0.0,
+                            0.95 * limits.run_timeout_seconds - (time.monotonic() - started),
+                        ),
                         graph=record.evidence_graph,
                         page_map=derive_printed_page_map(document),
                         known_criteria={c.id for c in profile.criteria}
@@ -742,15 +780,16 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             record.scientific_snapshot_hash = content_digest(
                 integrity.scientific_snapshot_payload(record)
             )
-            transition_ai(record, AIReviewState.COMPLETED)
-            record.ai_snapshot = review_snapshot(
+            ai_snapshot = review_snapshot(
                 record, "AI_INDEPENDENT_REVIEW", [f.model_dump() for f in record.ai]
             )
             self.ledger(
                 record,
                 "AI_INDEPENDENT_REVIEW",
-                {"review_id": json.loads(record.ai_snapshot)["review_id"]},
+                integrity.ai_review_entry(ai_snapshot),
             )
+            transition_ai(record, AIReviewState.COMPLETED)
+            record.ai_snapshot = ai_snapshot
             self.event(record, "AI_COMPLETED")
             self.evidence_store.finish(
                 record.id, record.review_job_id, claim, record.scientific_snapshot_hash
@@ -763,7 +802,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             raise
         except Exception as exc:
             # Never expose partial findings or model/upstream exceptions.
-            record.ai, record.ai_state = [], AIReviewState.FAILED
+            # A snapshot without its findings would make the failed case unreadable.
+            record.ai, record.ai_snapshot, record.ai_state = [], "", AIReviewState.FAILED
             record.terminal = TerminalState.FAILED
             record.failure = review_failure(exc)
             self.event(record, "AI_FAILED", failure=record.failure)
@@ -845,6 +885,7 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                 work_type=work_type if work_type in {"PA1", "PA2", "BA"} else "PA1",
                 max_context_chars=limits.s2_max_context_chars,
                 max_output_tokens=limits.s2_max_output_tokens,
+                stability_runs=limits.s2_stability_runs,
             )
         except LLMError:
             return unavailable_run(model_id, "S2_MODEL_OR_ROLE_NOT_RELEASED")
@@ -889,6 +930,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                 },
                 recent_share_min=limits.s2_literature_recent_share_min,
                 agent_timeout_seconds=limits.agent_timeout_seconds,
+                # Layer 2 must leave time for Gate 2 and Gate 3 of the same run.
+                layer_timeout_seconds=0.7 * limits.run_timeout_seconds,
             )
         except Exception:  # noqa: BLE001 - never expose exception text; review continues
             return unavailable_run(model_id, "S2_LAYER_FAILED")
@@ -900,8 +943,16 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             raise LLMError(409, "S2_RESULTS_UNAVAILABLE")
         latest = {d["criterion_id"]: d for d in record.decisions}
         adoptable = adoptable_s2_findings(record.quality_filter)
+        audit = record.quality_filter.get("audit_protocol", {})
         return {
             **deepcopy(record.s2_results),
+            "gate_changes": deepcopy(audit.get("s2_gate_changes", [])),
+            # Same released audit data as /quality-filter; Gate 2 stops are in gate_changes.
+            "gate1_rejections": [
+                deepcopy(row)
+                for row in audit.get("rejected_entries", [])
+                if row["layer"] == "S2" and row["rejected_at_gate"] == "G1"
+            ],
             # Ledger view: gate-passed findings and the criterion each is currently assigned to.
             "adoptable_finding_ids": sorted(adoptable),
             "suggested_criterion": {
@@ -1585,6 +1636,9 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
         self.validate_human(record, record.human)
         if not check_coverage(record.profile, record.ai).complete:
             raise LLMError(409, "Pflichtkriterien fehlen oder sind mehrdeutig.")
+        integrity.require_ledgered_ai_review(record)
+        # Write-ahead: the release only exists together with its proof (see release_proof).
+        self.ledger(record, "AI_RELEASE", integrity.release_proof(record))
         record.ai_released = True
         self.event(record, "AI_RELEASED_FOR_HUMAN_VALIDATION")
         return self.status(assessment_id)
@@ -1706,6 +1760,7 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             "at": now().isoformat(),
             "classification": "RESTRICTED",
         }
+        self.ledger(record, "HUMAN_METHOD_CONFIRMATION", entry)
         record.method_confirmations.append(entry)
         record.classification = combine(record.classification, "RESTRICTED")
         self.event(record, "HUMAN_METHOD_CONFIRMED")
@@ -1751,8 +1806,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             "automatic_training": False,
             "origin": "HUMAN_CONFIRMED",
         }
-        record.finding_feedback.append(entry)
         self.ledger(record, "HUMAN_FINDING_FEEDBACK", entry)
+        record.finding_feedback.append(entry)
         record.classification = combine(record.classification, Classification.RESTRICTED)
         self.event(record, "HUMAN_FINDING_FEEDBACK")
         return entry
@@ -1822,8 +1877,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                     ),
                 )
             entry = {**request.model_dump(), "answer": output.answer, "at": now().isoformat()}
-            record.discussion.append(entry)
             self.ledger(record, "DISCUSSION", entry)
+            record.discussion.append(entry)
             self.event(record, "DISCUSSION_RECORDED")
             return entry
         finally:
@@ -1841,16 +1896,16 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
         record = self.released(assessment_id)
         self.writable(record)
         if not record.discussion:
-            record.discussion.append(
-                {
-                    "criterion_id": "manual",
-                    "question": "",
-                    "answer": "Menschliche Prüfung ohne Modellaufruf ausdrücklich bestätigt.",
-                    "classification": Classification.RESTRICTED,
-                    "at": now().isoformat(),
-                    "processing": "HUMAN_ONLY",
-                }
-            )
+            entry = {
+                "criterion_id": "manual",
+                "question": "",
+                "answer": "Menschliche Prüfung ohne Modellaufruf ausdrücklich bestätigt.",
+                "classification": Classification.RESTRICTED,
+                "at": now().isoformat(),
+                "processing": "HUMAN_ONLY",
+            }
+            self.ledger(record, "DISCUSSION", entry)
+            record.discussion.append(entry)
             self.event(record, "MANUAL_REVIEW_CONFIRMED")
         return self.status(assessment_id)
 
@@ -1912,7 +1967,6 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             revision=len(record.decisions) + 1,
             at=now().isoformat(),
         )
-        record.decisions.append(entry)
         human = next(
             (
                 c.model_dump()
@@ -1947,6 +2001,8 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
                 ],
             },
         )
+        # Write-ahead: no effective decision without its ledger entry.
+        record.decisions.append(entry)
         self.event(record, "HUMAN_CRITERION_DECISION")
         return entry
 
@@ -2002,13 +2058,14 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
         if self.security_pending(record):
             raise LLMError(423, "LOCAL_DOCUMENT_REVIEW_REQUIRED")
         report = self._draft(record, finalized=True)
-        close_session(record, finalized=True)
-        record.terminal = TerminalState.FINALIZED
+        # Write-ahead: a failed ledger append must not leave a final case without its approval.
         self.ledger(
             record,
             "FINAL_HUMAN_APPROVAL",
             {"draft_sha256": content_digest(report["text"])},
         )
+        close_session(record, finalized=True)
+        record.terminal = TerminalState.FINALIZED
         self.event(record, "FINAL_HUMAN_RELEASE")
         return report
 
@@ -2030,16 +2087,28 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
         record = self.get(assessment_id)
         if not record.human:
             raise LLMError(409, "INDEPENDENT_HUMAN_REVIEW_REQUIRED")
+        # A safety review may be required to start the AI branch. Keep its model
+        # prose embargoed in both GET and POST without mutating the audit record.
+        show_model_context = False
+        if record.ai_released:
+            # A cancelled or inconsistent case keeps its security status readable; only the
+            # model prose stays masked.
+            with suppress(LLMError):
+                record = self.released(assessment_id)
+                show_model_context = True
         reviewed = (
             set(record.security_decisions[-1]["finding_ids"])
             if record.security_decisions
             else set()
         )
         return {
-            **record.document_security.model_dump(mode="json"),
+            **record.document_security.model_dump(mode="json", exclude={"findings"}),
             "findings": [
                 {
                     **f.model_dump(mode="json"),
+                    "context": f.context
+                    if show_model_context or f.method != "OPTIONAL_LOCAL_MODEL"
+                    else "Optionale Sicherheitsprüfung erfordert menschliche Klärung.",
                     "human_review_status": "HUMAN_REVIEWED"
                     if f.finding_id in reviewed
                     else "PENDING",
@@ -2070,15 +2139,15 @@ class AssessmentWorkflow(PDFImportWorkflow, CatalogDraftWorkflow):
             raise LLMError(403, "HUMAN_CANNOT_OVERRIDE_PROCESSING_POLICY")
         if len(record.security_decisions) >= 20:
             raise LLMError(429, "SECURITY_DECISION_LIMIT")
-        record.security_decisions.append(
-            {
-                **decision.model_dump(),
-                "actor": principal().subject,
-                "at": now().isoformat(),
-                "classification": "RESTRICTED",
-                "confirmed_incident": False,
-            }
-        )
+        entry = {
+            **decision.model_dump(),
+            "actor": principal().subject,
+            "at": now().isoformat(),
+            "classification": "RESTRICTED",
+            "confirmed_incident": False,
+        }
+        self.ledger(record, "HUMAN_DOCUMENT_SECURITY_REVIEW", entry)
+        record.security_decisions.append(entry)
         self.event(record, "HUMAN_DOCUMENT_SECURITY_REVIEW")
         return self.security_findings(assessment_id)
 

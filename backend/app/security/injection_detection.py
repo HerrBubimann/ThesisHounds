@@ -2,6 +2,35 @@
 
 import re
 import unicodedata
+from enum import StrEnum
+
+
+class ScanSource(StrEnum):
+    """Assigned by the caller, never read from a model response or used to grant rights."""
+
+    USER_INPUT = "USER_INPUT"
+    DOCUMENT_CONTENT = "DOCUMENT_CONTENT"
+    MODEL_OUTPUT = "MODEL_OUTPUT"
+    SERVER_GENERATED_TEXT = "SERVER_GENERATED_TEXT"
+    STATIC_SYSTEM_TEXT = "STATIC_SYSTEM_TEXT"
+    EXTERNAL_DATA = "EXTERNAL_DATA"
+
+    @property
+    def untrusted(self) -> bool:
+        # Generated templates may interpolate data. Only fixed constants are trusted.
+        return self is not ScanSource.STATIC_SYSTEM_TEXT
+
+
+def scan_fields(source: ScanSource, **fields: str) -> dict:
+    """Keep the original joint matcher. Individual matches are diagnostics only."""
+    signals = detect_injection(" ".join(fields.values()))
+    return {
+        "source": source.value,
+        "untrusted": source.untrusted,
+        "fields": list(fields),
+        "signals": signals,
+        "matched_fields": [name for name, value in fields.items() if detect_injection(value)],
+    }
 
 
 def normalize_for_detection(text: str) -> str:

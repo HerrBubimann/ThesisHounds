@@ -178,6 +178,9 @@ class GateAnswer(StrictModel):
     # Frozen layer-1 answer before gate 2 changed it (typed, never parsed from the rationale).
     # None only in results stored before this field existed.
     pre_gate_answer: Answer | None = None
+    pre_gate_rationale: str = ""
+    pre_gate_absence_reason: str = ""
+    decided_at: str | None = None
     verdict: GateVerdict = "NOT_RUN"
     # 2b COUNTER_LOCATED: locator of the located counter passage (also the last evidence id).
     counter_evidence_id: str = Field(default="", max_length=64)

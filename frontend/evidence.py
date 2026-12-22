@@ -34,7 +34,7 @@ def render_document_text(path, record, height=440):
         return
     pages = document["pages"]
     st.subheader("Dokument")
-    st.caption("Verifizierter extrahierter Text · kein Layout- oder OCR-Nachweis")
+    st.caption("Extrahierter Text · Sichtbarkeit, Layout und OCR nicht geprüft")
     selector, finder = st.columns([1, 2])
     page = selector.selectbox(
         "Dokumentseite",
@@ -106,17 +106,14 @@ def evidence_card(path, finding_id):
     evidence = api_client.request_backend("GET", path + "/findings/" + finding_id + "/evidence")
     st.subheader("Originalbeleg")
     if not evidence["matched"]:
-        st.warning(
-            "Keine eindeutige verifizierte Originaltextstelle. Keine "
-            "Markierung oder Bestätigung möglich."
-        )
+        st.warning("Keine eindeutige Fundstelle im extrahierten Text. Bitte das Original prüfen.")
     else:
         # The chapter title is document text written by the author: plain text, never Markdown.
         st.text(
             f"Seite {evidence['page']} · {evidence.get('chapter') or 'Kapitel nicht bestimmt'} "
             f"· Zeichen {evidence['source_start']}–{evidence['source_end']}"
         )
-        st.text("Originalzitat: " + evidence["quote"])
+        st.text("Zitat aus dem extrahierten Text: " + evidence["quote"])
         with st.expander("Textkontext", expanded=True):
             st.text(evidence["original_text"])
     st.caption(

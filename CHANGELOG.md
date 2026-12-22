@@ -1,5 +1,53 @@
 # Changelog
 
+## 2026-12-22 — Zerlegung in Pakete, Löschfehler behoben
+
+- Behoben: Ein Fall, dessen Löschung sich nicht protokollieren lässt, bleibt erhalten und hält die übrigen nicht mehr auf. Die zeitgesteuerte Löschung läuft danach weiter. Anfragen verhalten sich unverändert (`PI-12`).
+- Gate 2b bricht bei normal langen Arbeiten nicht mehr mit 422 ab. Solche Befunde werden jetzt tatsächlich geprüft.
+- Neue Tests halten die heutige Modellautorität fest (`PI-01`, `PI-10`, `DOC-R21`).
+- Der Diff ist in Security und Bugfixes sowie Bewertung und Budget getrennt. Zehn Bewertungsänderungen und die Budgets warten auf Freigabe.
+
+## 2026-12-22 — Merge-Vorbereitung (nur Dokumentation)
+
+- Diff seit `ffd5c12` eingeordnet, Merge-Blocker benannt. Acht Änderungen der Bewertungslogik brauchen eine fachliche Bestätigung, nicht nur `S2-07`.
+- Neu offen: `PI-11` (manueller Weg nach KI-Ausfall) und `PI-12` (Ausfall von `audit.jsonl`). Messplan für `PI-09`.
+- Gefundener Fehler, inzwischen behoben: Ein Audit-Schreibfehler beendete die zeitgesteuerte Löschung bis zum Neustart.
+
+## 2026-12-22 — Security-Runde 4 (Audit-Bindung, HPC-Abbruch, `PUT`)
+
+- Freigabe, Entscheidungen, Sicherheitsprüfung, Methodenbestätigung und Abschluss gelten nur mit passendem Ledger-Eintrag. Ein entfernter letzter Eintrag fällt beim nächsten Zugriff auf. Neu ist der Eintrag `AI_RELEASE`.
+- Ein beschädigter Fall blockiert die Fallliste nicht mehr und erscheint mit `integrity_error`. Ein nach der Freigabe abgebrochener Fall behält einen lesbaren Status.
+- HPC: `CANCELLED` nur bei bestätigtem Ende des Clusterjobs, sonst `CANCEL_UNCONFIRMED`. Neuer Befehl `hpc_run.py cancel <Lauf-ID>`. Ein Ausfall von `squeue` gilt nicht mehr als Jobende.
+- „Material speichern“ funktioniert, der API-Client erlaubt `PUT` für genau diese Route.
+- Bewertungs-, Zähl-, Übernahme- und Freigaberegeln sind unverändert. `PI-01` bis `PI-10`, `DOC-R21` und die HPC-Variante warten auf Entscheidungen.
+
+## 2026-12-22 — Schicht 2: Relevanz nach Inhalt, Gate 2 nach Wichtigkeit (`relevance-rules.v3`)
+
+- „Neu im Fazit“: Kommt kein Hauptwort einer Fazit-Aussage vorher im Text vor, lautet der Status `neu_im_fazit` statt `nicht_pruefbar`. Der Befund nennt die verglichenen Wörter.
+- Relevanz: Überdehnte Hauptaussagen sind `HIGH` und gehen an Gate 2. Kritik der sachlichen Analyse an Nebenstellen ist `MEDIUM`. **Die fachliche Bestätigung dieser Regeln steht aus (`S2-07`).**
+- Gate 2 prüft nach Wichtigkeit statt nach Reihenfolge. Nach Ablauf der Zeit bleiben Befunde als ungeprüft sichtbar. Eine Ablehnung der alten Gegenprüfung löst keinen zweiten Aufruf aus.
+- Claim-Tracing urteilt bis zu dreimal. Widersprechen sich die Läufe, wird daraus eine offene Frage.
+- Profile deklarieren `dhbw_criteria`, 2.3 gilt nicht mehr als „Formales“. Vorgeschlagene Befunde lassen sich im Frontend gesammelt auswählen.
+- Budgets: `s2_max_model_calls` 130, `s2_max_tokens` 1070000, `gate2_max_model_calls` 30, `gate2_max_tokens` 250000, neu `s2_stability_runs` 3.
+- Offen: Der alte Kriterien-Reviewer läuft weiter (`S2-09`), weil Freigabe und Vergleich an seinen Kriterien hängen.
+
+## 2026-12-22 — Schicht 2 liest vollständig und verfolgt Aussagen zurück (`s2-layer.v2`)
+
+- Claim-Tracing sucht in bis zu drei Runden nach. Das Modell nennt Suchbegriffe, Python sucht und folgt Verweisen auf Tabellen, Abbildungen, Kapitel und Literatureinträge. Die Belegkarte nennt Runden, Suchbegriffe und Fundorte.
+- Sachliche Analyse und Roter Faden lesen die ganze Arbeit kapitelweise (`agents/s2/reading.py`) und führen die Notizen danach zusammen. Ungelesene Teile stehen im Bericht.
+- Pflichtliteratur prüft ohne lokalen Bestand, ob Kernkonzepte in der Arbeit belegt sind. Aktualität zeigt ohne freigegebene Schwelle ein neutrales Altersprofil. Abrufdaten zählen nicht mehr als Erscheinungsjahr.
+- Behoben: Gate 2b bricht bei normal langen Arbeiten nicht mehr ab. Ein mehrseitiges Fazit macht Claims nicht mehr `nicht_pruefbar`, Unterkapitel des Fazits werden mitgelesen. Verlaufsangaben in Prozent gelten nicht mehr als Verteilung.
+- Technische Budgets erhöht: `s2_max_model_calls` 110, `s2_max_tokens` 900000, `gate2_max_tokens` 100000. Ein KI-Review dauert dadurch deutlich länger. Reale Modelle sind nicht gemessen.
+
+## 2026-12-22 — Security-Runde 3 (Prüfspuren, Ledger-Reihenfolge, Schicht-1-Übergabe)
+
+- Transparenz ohne Regeländerung: `/s2-results` liefert `gate_changes` (Original, Grundcodes, Modellstand, Fundstellen, auch gestoppte Befunde und Kriterienbefunde), `gate1_rejections` und `bibliography_spans`. Schicht 1 friert Erstantwort, Begründung und Entscheidungszeit ein. Die UI zeigt diese Spuren nach der Freigabe und bezeichnet Texttreffer nur als Fundort.
+- Behoben: Lange Modell- oder Regelbegründungen, mehr als 9 Fundstellen oder ganzseitige Messspannen verwerfen nicht mehr die gesamte Schicht 1 (`DOC-R20`). Übergabetexte tragen bei Kürzung einen Vermerk, der Volltext bleibt in `s1_results`.
+- Behoben: Erstbewertung, Entscheidung, Feedback, Notiz, Diskussion, Fachentscheidung und Abschluss werden erst nach erfolgreichem Ledger-Eintrag wirksam.
+- Behoben: Inline-Bilder lösen die Unvollständigkeitswarnung aus. Die Begründung des optionalen Sicherheitsmodells bleibt bis zur Freigabe gesperrt. Die 423-Meldung nennt den Umfang der Sperre. `panel_enabled` in der Provenienz liest das richtige Feld.
+- Injection-Benchmark nutzt den Produktionsscanner `inspect_document`. `ScanSource` weist die Herkunft gescannter Texte aus.
+- Offen und nicht aktiviert: PI-01 bis PI-10 (PI-07 entscheidungsreif mit deaktivierten Solltests), HPC-Variante A/B, `DOC-R21`. Bericht `docs/berichte/2026-12-22_security_runde3.md`.
+
 ## 2026-12-22 — Prompt-Injection-Review Runde 2 (Verifikation, Entscheidungsvorlagen, Härtungen)
 
 - Frontend: Kapitelüberschriften (Autor:innentext), HPC-Modell/Prompt, Status-Gründe und Modell-ID nur noch als `st.text`; kein Markdown-Download mehr (TXT/HTML bleiben), HTML-Export mit CSP-Meta `default-src 'none'`. Render-Guard prüft jeden Empfänger und im Modul gebundene Variablen.

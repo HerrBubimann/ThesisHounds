@@ -275,6 +275,8 @@ MAX_CONCURRENT_MODEL_REQUESTS=1
 
 ## DHBW HPC-Cluster Batch-Workflow
 
+**Betreiberhinweis zur lokalen API.** Bei `deployment_mode=local` ist der HPC-Router eingebunden. Das Recht `process` ist unter `DEMO_PRINCIPAL` keine wirksame Zugriffsschranke. Jede Anfrage erhält es über die Middleware. Die API arbeitet bei konfiguriertem SSH-Zugang mit der Identität des Operators. Für Mehrbenutzerbetrieb besitzt die HPC-API damit keine wirksame Zugriffsschranke. Den Entwicklungsdienst daher nicht für andere Benutzer erreichbar machen. Über Opt-in und echte Identitäten ist [noch zu entscheiden](entscheidungen_und_offene_fragen.md).
+
 `infrastructure/scripts/hpc_run.py` führt selbstbeendende SLURM-Batch-Jobs auf dem DHBW-Mosbach-Cluster `slurmfront.ai.lehre.mosbach.dhbw.de` aus (Grundlage: GitLab-Wiki `auch/hpc-doku`).
 
 - **Cluster-Grenzen & Datenschutz:** Dauerhafte Server-Prozesse sind verboten. Bei `infer` läuft eine Engine ausschließlich job-lokal auf Loopback und wird beim Jobende sauber beendet (erfordert dennoch Abstimmung mit dem Cluster-Administrator). **Keine vertraulichen Arbeiten hochladen:** Der Cluster ist keine freigegebene `UNIVERSITY_SECURE`-Infrastruktur; ausschließlich synthetische oder freigegebene öffentliche Testdaten verwenden.
@@ -294,7 +296,7 @@ MAX_CONCURRENT_MODEL_REQUESTS=1
 | `v100x4` | `--gres=gpu:tesla:4` | `volta01` |
 | `a100` | `--partition=amdcpu --gres=gpu:nvidia_a100_80gb_pcie:1` | `epyc01` (80 GB PCIe) |
 
-*Lebenszyklus (`run` / `infer` / `fetch`):* (1) TCP-Check auf `slurmfront:22` (VPN-Prüfung); (2) Dateisammlung per `git ls-files --cached --others --exclude-standard` — schließt `.env*` (außer `.env.example`) und `.git/` immer aus, max. **300 MB**; (3) Upload nach `~/thesishounds/runs/<YYYYMMDD-HHMMSS>/code`; (4) gecachte Python-3.12-Umgebung via `uv` im NFS-Home (`~/thesishounds/venv`) aus gehashtem `backend/requirements.lock` (Neuaufbau nur bei Lockfile-Änderung); (5) `sbatch` + Status-Polling alle **20 s** (`Strg+C` führt `scancel` aus; abgebrochene Sitzungen mit `hpc_run.py fetch <lauf-id>` nachholen); (6) Download von `slurm.out`, `slurm.err`, `exitcode`, `output/` (`$TH_OUTPUT_DIR`) und `code/reports` nach `reports/hpc/<lauf-id>/` sowie Löschung des Remote-Codes (außer mit `--keep-remote`).
+*Lebenszyklus (`run` / `infer` / `fetch` / `cancel`):* (1) TCP-Check auf `slurmfront:22` (VPN-Prüfung); (2) Dateisammlung per `git ls-files --cached --others --exclude-standard` — schließt `.env*` (außer `.env.example`) und `.git/` immer aus, max. **300 MB**; (3) Upload nach `~/thesishounds/runs/<YYYYMMDD-HHMMSS>/code`; (4) gecachte Python-3.12-Umgebung via `uv` im NFS-Home (`~/thesishounds/venv`) aus gehashtem `backend/requirements.lock` (Neuaufbau nur bei Lockfile-Änderung); (5) `sbatch` + Status-Polling alle **20 s** (`Strg+C` führt `scancel` aus und meldet nur ein vom Cluster bestätigtes Ende; abgebrochene Sitzungen mit `hpc_run.py fetch <lauf-id>` nachholen); (6) Download von `slurm.out`, `slurm.err`, `exitcode`, `output/` (`$TH_OUTPUT_DIR`) und `code/reports` nach `reports/hpc/<lauf-id>/` sowie Löschung des Remote-Codes (außer mit `--keep-remote`).
 
 ### CLI-Nutzung (`hpc_run.py`, `hpc_ollama_batch.sh`, `hpc_native_batch.py`, `hpc_batch_inference.py`)
 
@@ -334,12 +336,15 @@ make hpc-infer ENGINE=vllm MODELS=qwen3-hpc EXTRA="--engine-bin ~/thesishounds/e
 | `0` | Job erfolgreich abgeschlossen |
 | `1` | Job-/Batch-Fehler (Einzelfall-/Schemafehler, Zeit-/RAM-Limit, Abbruch); letzte Logzeilen & Teilergebnisse werden angezeigt |
 | `2` | Lokales Setup / Verbindung / Upload / `sbatch` fehlgeschlagen (VPN, SSH, 300-MB-Limit) |
+| `3` | Abbruch nicht bestätigt, der Clusterjob läuft möglicherweise weiter (`squeue` prüfen, Abbruch wiederholen) |
 | `20`–`23` | Remote-Umgebungsfehler auf dem Cluster (SLURM / `uv` / Python / `pip`-Lock-Installation) |
 | `30`–`34` | Ollama-Jobfehler (Download, SHA-256, Entpacken, Serverstart, Modell-Pull) |
 | `35` | Nativer Engine-Fehler (Version/Binary, Seed-/Modellkonfiguration, belegter Port 10100, Starttimeout) |
 | `90` / `91` | Remote-Codeverzeichnis bzw. Remote-`.venv` fehlt auf dem Rechenknoten |
 
-Verbindungsabbruch während des Wartens beendet den SLURM-Job nicht — Ergebnisse anschließend mit `hpc_run.py fetch <lauf-id>` abrufen.
+Verbindungsabbruch während des Wartens beendet den SLURM-Job nicht — Ergebnisse anschließend mit `hpc_run.py fetch <lauf-id>` abrufen oder den Job mit `hpc_run.py cancel <lauf-id>` beenden.
+
+**Abbruch über API und Browser.** `CANCELLED` erscheint nur, wenn die Warteschlange den Job nicht mehr führt oder keiner entstanden ist. Sonst steht dort `CANCEL_UNCONFIRMED` mit `remote_may_be_running`. Der Eintrag bleibt dann erhalten und der Abbruch lässt sich wiederholen. Ein Neustart des Backends beendet keine Clusterjobs und vergisst ihre Einträge. Geprüft ist das mit einem Schein-SLURM, nicht am Cluster. Die Skripttests brauchen eine POSIX-Shell, unter Windows zum Beispiel `TH_TEST_SHELL="wsl -d docker-desktop -e sh"`.
 
 ---
 

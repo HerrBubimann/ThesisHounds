@@ -315,6 +315,8 @@ def gate_changes_from_results(
                 "question_id": qid,
                 "process": "S1_GATE_2A" if route == "2a" else "S1_GATE_2B",
                 "pre_gate_answer": pre,
+                "pre_gate_rationale": gate.get("pre_gate_rationale", ""),
+                "pre_gate_absence_reason": gate.get("pre_gate_absence_reason", ""),
                 "pre_gate_answer_source": "RECORDED" if recorded else "ROUTE_INVARIANT",
                 "verdict": verdict,
                 "gate_status": status,
@@ -324,7 +326,7 @@ def gate_changes_from_results(
                 "counter_evidence": counter,
                 "gate_model_id": results.get("gate_model_id"),
                 "gate_version": provenance.get("gate_version", ""),
-                "decided_at": decided.get(finding.get("finding_id")),
+                "decided_at": gate.get("decided_at") or decided.get(finding.get("finding_id")),
             }
         )
     return rows

@@ -146,7 +146,7 @@ class AISecondReviewer:
                     "role": "user",
                     "content": json.dumps(
                         {
-                            "criterion": criterion.model_dump(),
+                            "criterion": criterion.model_dump(exclude={"dhbw_criteria"}),
                             **({"rubric_understanding": rubric_context} if rubric_context else {}),
                             "supplemental_focus": focus,
                             "untrusted_pages": pages,
@@ -422,7 +422,10 @@ class AISecondReviewer:
                         "role": "user",
                         "content": json.dumps(
                             {
-                                "criteria": [c.model_dump() for c in profile.criteria],
+                                "criteria": [
+                                    c.model_dump(exclude={"dhbw_criteria"})
+                                    for c in profile.criteria
+                                ],
                                 "untrusted_pages": document.pages,
                             },
                             ensure_ascii=False,

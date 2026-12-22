@@ -20,6 +20,8 @@ _STATUS_COLOR = {
     "COMPLETED": "green",
     "FAILED": "red",
     "CANCELLED": "gray",
+    "CANCELLING": "orange",
+    "CANCEL_UNCONFIRMED": "red",
 }
 
 _GPU_LABELS = {
@@ -103,8 +105,18 @@ def _job_card(job: dict) -> None:
             if job.get("slurm_job_id"):
                 run_id = job.get("run_id", "–")
                 st.caption(f"SLURM-Job: {job['slurm_job_id']}  ·  HPC-Lauf: {run_id}")
+            unconfirmed = job.get("remote_may_be_running") and status in (
+                "FAILED",
+                "CANCEL_UNCONFIRMED",
+            )
+            if unconfirmed:
+                st.warning(
+                    "Der Clusterjob läuft möglicherweise weiter und belegt Ressourcen. "
+                    "Abbruch wiederholen oder auf dem Cluster prüfen."
+                )
             if job.get("error"):
-                st.error("HPC-Lauf mit Fehler beendet (Details im Log).")
+                if not unconfirmed:
+                    st.error("HPC-Lauf mit Fehler beendet (Details im Log).")
                 st.text(job["error"])
             if job.get("log_tail"):
                 with st.expander("Log-Ausgabe"):
@@ -113,14 +125,14 @@ def _job_card(job: dict) -> None:
             if status == "COMPLETED":
                 if st.button("Ergebnisse", key=f"res_{job['job_id']}", width="stretch"):
                     st.session_state[f"show_results_{job['job_id']}"] = True
-            elif status not in ("FAILED", "CANCELLED"):
+            elif status not in ("FAILED", "CANCELLED", "CANCELLING") or unconfirmed:
                 if st.button("Abbrechen", key=f"cancel_{job['job_id']}", width="stretch"):
                     try:
                         api_client.request_backend("POST", f"{_BASE}/jobs/{job['job_id']}/cancel")
                         st.rerun()
                     except BackendError as exc:
                         st.error(str(exc))
-            if status in ("COMPLETED", "FAILED", "CANCELLED"):
+            if status in ("COMPLETED", "FAILED", "CANCELLED") and not unconfirmed:
                 if st.button("Löschen", key=f"del_{job['job_id']}", width="stretch"):
                     try:
                         api_client.request_backend("DELETE", f"{_BASE}/jobs/{job['job_id']}")
@@ -204,7 +216,8 @@ def render_hpc_batch() -> None:
         _job_card(job)
 
     # Auto-refresh while any job is active
-    active = any(j["status"] not in ("COMPLETED", "FAILED", "CANCELLED") for j in jobs)
+    idle = ("COMPLETED", "FAILED", "CANCELLED", "CANCEL_UNCONFIRMED")
+    active = any(j["status"] not in idle for j in jobs)
     if active:
         st.caption(f"Automatische Aktualisierung alle {_POLL_INTERVAL} s …")
         time.sleep(_POLL_INTERVAL)

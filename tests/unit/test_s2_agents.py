@@ -19,7 +19,7 @@ from app.agents.s2.argumentation import (
     sachliche_analyse,
 )
 from app.agents.s2.common import CoreSpan, ResearchCoreInput, S2Context
-from app.agents.s2.literature import age_profile, literatur_aktualitaet, pflichtliteratur
+from app.agents.s2.literature import age_profile, gegenpositionen, literatur_aktualitaet
 from app.agents.s2.method import methoden_advocatus
 from app.agents.s2.quality import percent_sum_issues, staerken, zahlen_konsistenz
 from app.assessments.catalog import ScientificCatalog
@@ -334,16 +334,18 @@ def test_staerken_verifies_quotes_and_caps_per_block():
 # ----------------------------------------------------------------------------- Track 4
 
 
-def test_literature_db_agents_are_disabled_offline_without_model_calls():
+def test_literature_agents_offline_name_no_foreign_works_and_judge_no_age():
     provider = ScriptedS2Provider()
     ctx = make_ctx(provider)
-    findings, info = run(pflichtliteratur(ctx, None))
+    findings, info = run(gegenpositionen(ctx, None))
     assert findings == [] and info["status"] == "DISABLED"
     assert info["reason"] == "STRICT_OFFLINE_NO_LOCAL_LITERATURE_DB"
+    assert provider.calls == []
     findings, info = run(
         literatur_aktualitaet(ctx, None, reference_year=2026, recent_share_min=None)
     )
-    assert info["status"] == "COMPLETED" and findings == []
+    assert info["status"] == "COMPLETED"
+    assert [(f.kind, f.model_id) for f in findings] == [("OBSERVATION", "deterministic")]
     profile = info["artifact"]["age_profile"]
     assert profile["with_year"] == 2 and profile["oldest"] == 2001
     assert profile["classics_flagged"] is False
@@ -421,7 +423,9 @@ def test_run_isolates_failures_and_reports_every_agent():
     assert set(reports) == {m for m, _ in S2_AGENT_ORDER} | {"s2.methodik_planner"}
     assert reports["s2.sachliche_analyse"].status == "FAILED"
     assert reports["s2.sachliche_analyse"].reason.startswith("MODEL_")
-    assert reports["s2.literatur_pflicht"].status == "DISABLED"
+    assert reports["s2.literatur_pflicht"].status == "COMPLETED"
+    assert reports["s2.literatur_pflicht"].reason == "THESIS_INTERNAL_ONLY_NO_LOCAL_LITERATURE_DB"
+    assert reports["s2.literatur_gegenpositionen"].status == "DISABLED"
     assert reports["s2.methoden_advocatus"].status == "NOT_RUN"
     assert reports["s2.methodik_planner"].status == "NOT_RUN"
     assert reports["s2.roter_faden"].status == "COMPLETED"
@@ -465,7 +469,8 @@ def test_criterion_suggestion_is_display_only_by_category():
     ]
     assert suggest_profile_criterion("2.2", criteria) == "methodology"
     assert suggest_profile_criterion("3.1", criteria) == "literature"
-    assert suggest_profile_criterion("2.3", criteria) == "structure"
+    # Argumentation is content, not form, unless the profile declares it elsewhere.
+    assert suggest_profile_criterion("2.3", criteria) == "literature"
     assert suggest_profile_criterion("4.2", criteria) == "structure"
     assert suggest_profile_criterion("1.1", criteria) == "literature"
     assert suggest_profile_criterion("2.2", criteria[:1]) is None
@@ -587,7 +592,7 @@ def test_zahlen_konsistenz_canonical_v13_cases_and_gate1_calculation_check():
 
 
 def test_claim_tracing_limitations_checked_criteria_and_roter_faden_enhancements():
-    from app.agents.s2.literature import gegenpositionen, pflichtliteratur
+    from app.agents.s2.literature import pflichtliteratur
     from app.research.provider_registry import LocalResearchCache, MetadataRecord
 
     # 1. Claim-Tracing sets limitations_checked when limitations chapter exists even without link,
@@ -808,23 +813,49 @@ def test_claim_map_says_why_a_claim_is_not_verifiable_V10():
     link = TraceLink(candidate_id="k1", level=2, relation="stuetzt", base_type="Daten")
 
     def reason(**kw):
-        values = dict(
-            document_complete=True, conclusion_complete=True, trace_returned=True, links=[]
-        )
+        values = dict(document_complete=True, trace_returned=True, links=[])
         return _status_reason("nicht_pruefbar", **{**values, **kw})
 
     assert (
         _status_reason(
             "gedeckt",
             document_complete=True,
-            conclusion_complete=True,
             trace_returned=True,
             links=[],
         )
         == ""
     )
     assert reason(document_complete=False) == "EXTRACTION_INCOMPLETE"
-    assert reason(conclusion_complete=False) == "CONCLUSION_TRUNCATED"
+    assert reason(searched=False) == "SEARCH_WITHOUT_HIT"
     assert reason(trace_returned=False) == "NO_TRACE_RETURNED"
     assert reason(links=[link]) == "TRACE_LEVEL_GAP"
     assert reason() == "SEARCH_UNCONFIRMED"
+
+
+@pytest.mark.parametrize("version", ["text-structure.v1", "text-structure.v2"])
+def test_bibliography_classification_is_traceable_across_pages(version):
+    # PI-09 remains open. Even a prose prefix currently changes downstream selection.
+    for prefix in ("Literatur zeigt Lücken.", "References are discussed.", "Literaturverzeichnis"):
+        for count in (1, 7, 41):
+            pages = {
+                1: prefix + "\n\nErster Text.",
+                2: "\n\n".join(f"Folgeabsatz {i}." for i in range(count)),
+                3: "Anhang\n\nWeiterer Text.",
+            }
+            document = make_s2_document().model_copy(
+                update={"pages": pages, "structure_version": version}
+            )
+            ctx = make_ctx(ScriptedS2Provider(), document=document)
+            result = run(
+                run_s2_layer(ctx, plan_provider=_no_plan(), cache=None, reference_year=2026)
+            )
+            spans = result.bibliography_spans
+            assert len(spans) == count + 2
+            assert [pages[s.page][s.start : s.end] for s in spans] == [
+                prefix,
+                "Erster Text.",
+                *(f"Folgeabsatz {i}." for i in range(count)),
+            ]
+            assert {s.block_id for s in spans} == {
+                b.id for b in ctx.structure.blocks if b.kind == "BIBLIOGRAPHY"
+            }

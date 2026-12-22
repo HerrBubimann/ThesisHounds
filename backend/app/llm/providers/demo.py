@@ -13,6 +13,7 @@ S2_OUTPUT_SCHEMAS = frozenset(
     {
         frozenset({"conclusion_claims"}),
         frozenset({"traces", "research_question_coverage"}),
+        frozenset({"chapter_notes"}),
         frozenset({"weaknesses"}),
         frozenset({"thread_map", "announcements", "term_drift"}),
         frozenset({"method_memo", "alternatives"}),

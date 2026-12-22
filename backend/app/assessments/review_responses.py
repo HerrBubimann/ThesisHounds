@@ -7,6 +7,7 @@ from app.agents.s2.runner import S2Run
 from app.assessments.contracts import UnifiedFinding, VerificationEvent
 from app.assessments.diagnostics import ReviewFailure
 from app.assessments.evidence_graph import EvidenceGraph
+from app.assessments.finding_interfaces import RejectedAuditEntry, S2GateChange
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentFinding,
@@ -476,6 +477,8 @@ class S1GateChange(StrictModel):
     question_id: str
     process: Literal["S1_GATE_2A", "S1_GATE_2B"]
     pre_gate_answer: str
+    pre_gate_rationale: str = ""
+    pre_gate_absence_reason: str = ""
     pre_gate_answer_source: Literal["RECORDED", "ROUTE_INVARIANT"]
     verdict: Literal[
         "SUPPORTED",
@@ -570,6 +573,8 @@ class ScientificEvidenceResponse(StrictModel):
 class S2ResultsResponse(S2Run):
     """Layer-2 run (4 tracks) behind released(); raw findings plus their ledger eligibility."""
 
+    gate_changes: list[S2GateChange] = Field(default_factory=list)
+    gate1_rejections: list[RejectedAuditEntry] = Field(default_factory=list)
     adoptable_finding_ids: list[str] = Field(default_factory=list)
     assigned_to: dict[str, str] = Field(default_factory=dict)
     # Display-only suggestion (not preselected, not normative); the reviewer decides.

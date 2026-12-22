@@ -304,6 +304,16 @@ class EvidenceStore:
                 (case_id, revision + 1, previous_hash, claimed_hash, json.dumps(entry)),
             )
 
+    def decision_head(self, case_id) -> tuple[int, str | None]:
+        """Revision and hash of the last stored ledger entry, ``(0, None)`` without entries."""
+        with self.lock:
+            row = self.db.execute(
+                "SELECT revision,hash FROM decision_event WHERE case_id=? "
+                "ORDER BY revision DESC LIMIT 1",
+                (case_id,),
+            ).fetchone()
+        return (row[0], row[1]) if row else (0, None)
+
     def delete_case(self, case_id):
         # Explicit lifecycle deletion, separate from append-only review operations.
         with self.transaction() as db:

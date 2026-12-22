@@ -21,6 +21,7 @@ WEAKNESS_QUOTE = "Es gab keine zufällige Zuteilung."
 S2_KEYS = {
     "conclusion_claims",
     "traces",
+    "chapter_notes",
     "weaknesses",
     "thread_map",
     "method_memo",

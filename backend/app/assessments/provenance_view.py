@@ -33,7 +33,7 @@ def _quality_filter_summary(quality_filter: dict, prose_draft: dict | None) -> d
     if not quality_filter:
         return None
     proto = quality_filter.get("audit_protocol") or {}
-    panel = quality_filter.get("panel_report") or {}
+    panel = quality_filter.get("panel") or {}
     return {
         "schema_version": quality_filter.get("schema_version"),
         "relevance_rule_version": proto.get("relevance_rule_version"),

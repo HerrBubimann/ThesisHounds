@@ -1172,6 +1172,7 @@ async def run_gate3(
         gate2_verified=gate2_result.verified_count,
         gate2_challenged=gate2_result.challenged_count,
         gate2_stopped=gate2_result.stopped_count,
+        s2_gate_changes=gate2_result.s2_gate_changes,
         gate2_unavailable=gate2_result.unavailable_count,
         gate3_merged_duplicates=merged_count,
         gate3_conflicts_marked=len(conflicts),

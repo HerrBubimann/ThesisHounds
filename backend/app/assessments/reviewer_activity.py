@@ -55,8 +55,8 @@ def add_note(
         origin="HUMAN_CONFIRMED",
         question_snapshot=deepcopy(by_id.get(note.question_id)) if note.question_id else None,
     )
-    record.reviewer_notes.append(entry)
     ledger(record, "HUMAN_REVIEWER_NOTE", entry, store=store)
+    record.reviewer_notes.append(entry)
     record.classification = combine(record.classification, "RESTRICTED")
     event(record, "HUMAN_REVIEWER_NOTE")
     return deepcopy(entry)

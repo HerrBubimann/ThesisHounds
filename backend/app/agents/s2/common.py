@@ -35,8 +35,10 @@ from app.services.document_store import Document
 from app.validation.assessment_language import check_generated
 from app.validation.evidence_validator import EvidenceCheck, check_evidence_tolerant
 
-S2_LAYER_VERSION = "s2-layer.v1"
-PROMPT_VERSION = "s2-prompts.v1"
+S2_LAYER_VERSION = "s2-layer.v2"
+PROMPT_VERSION = "s2-prompts.v2"
+# Waiting for the shared model slot costs no budget, so a queue timeout is retried.
+QUEUE_ATTEMPTS = 6
 ROLE = "specialist"
 
 SAFETY = (
@@ -131,7 +133,7 @@ class S2AgentSpec(StrictModel):
     criterion_ids: list[str] = Field(min_length=1)
     depends_on: list[str] = Field(default_factory=list)
     prompt_version: str = Field(min_length=1, max_length=80)
-    max_calls_hint: int = Field(default=2, ge=0, le=10)
+    max_calls_hint: int = Field(default=2, ge=0, le=60)
     requires_local_cache: bool = False
     deterministic_only: bool = False
 
@@ -143,7 +145,7 @@ S2_AGENT_SPECS: dict[str, S2AgentSpec] = {
         criterion_ids=["2.2", "2.3", "2.6"],
         depends_on=[],
         prompt_version=f"{PROMPT_VERSION}:s2.claim_tracing",
-        max_calls_hint=3,
+        max_calls_hint=56,
     ),
     "s2.sachliche_analyse": S2AgentSpec(
         module="s2.sachliche_analyse",
@@ -151,7 +153,7 @@ S2_AGENT_SPECS: dict[str, S2AgentSpec] = {
         criterion_ids=["1.1", "1.2", "2.3"],
         depends_on=["s2.claim_tracing"],
         prompt_version=f"{PROMPT_VERSION}:s2.sachliche_analyse",
-        max_calls_hint=1,
+        max_calls_hint=60,
     ),
     "s2.roter_faden": S2AgentSpec(
         module="s2.roter_faden",
@@ -159,7 +161,7 @@ S2_AGENT_SPECS: dict[str, S2AgentSpec] = {
         criterion_ids=["1.2", "1.3", "2.1", "2.3"],
         depends_on=[],
         prompt_version=f"{PROMPT_VERSION}:s2.roter_faden",
-        max_calls_hint=1,
+        max_calls_hint=60,
     ),
     "s2.methodik_planner": S2AgentSpec(
         module="s2.methodik_planner",
@@ -249,6 +251,38 @@ def json_bytes(value) -> int:
     return len(json.dumps(value, ensure_ascii=False).encode("utf-8"))
 
 
+def payload_bytes(value) -> int:
+    """Size inside the final request, where the JSON payload is escaped a second time.
+
+    PDF text has a line break every 80 characters; counting it once made full excerpts exceed
+    the model window although they seemed to fit.
+    """
+    return json_bytes(json.dumps(value, ensure_ascii=False))
+
+
+@dataclass(frozen=True)
+class TextPart:
+    """Consecutive verbatim text that fits into one model call."""
+
+    id: str
+    pages: dict[int, str]
+    chapters: tuple[str, ...]
+    chars: int
+
+
+# Directories and appendices carry no argument of the thesis; they are reported, not read.
+_NOT_READ = (
+    "inhaltsverzeichnis",
+    "contents",
+    "abbildungsverzeichnis",
+    "tabellenverzeichnis",
+    "abkürzungsverzeichnis",
+    "anhang",
+    "anhänge",
+    "appendix",
+)
+
+
 def _matches(chapter: str | None, cues: tuple[str, ...]) -> bool:
     return chapter is not None and any(cue in chapter.casefold() for cue in cues)
 
@@ -270,12 +304,19 @@ class S2Context:
     research_core: ResearchCoreInput | None = None
     max_context_chars: int = 6000
     max_output_tokens: int = 1536
+    stability_runs: int = 1
     structure: DocumentStructure = field(init=False)
     calls: dict[str, int] = field(default_factory=dict)
     discarded: dict[str, int] = field(default_factory=dict)
     graph_edges: list[S2GraphEdge] = field(default_factory=list)
     research_core_discarded: int = field(default=0, init=False)
+    # Shared chapter reading (``reading.py``) and the time limit of the running agent.
+    reading_parts: tuple[TextPart, ...] | None = field(default=None, init=False, repr=False)
+    reading_notes: dict[str, dict] = field(default_factory=dict, init=False, repr=False)
+    deadline: float | None = field(default=None, init=False)
+    slowest_call: float = field(default=0.0, init=False)
     # V6: run-scoped caches; they live as long as this context (one case, one layer-2 run).
+    _parents: dict[str, str] = field(default_factory=dict, init=False, repr=False)
     _normalized: dict = field(default_factory=dict, init=False, repr=False)
     _verified: dict = field(default_factory=dict, init=False, repr=False)
 
@@ -285,6 +326,7 @@ class S2Context:
         if self.document.extraction_warnings:
             self.document = self.document.model_copy(update={"complete": False})
         self.structure = structure_document(self.document)
+        self._parents = self._parent_titles()
         self.research_core_discarded = 0
         if self.research_core:
             # A span that cannot be re-located is dropped (and counted), never used; the other
@@ -357,17 +399,27 @@ class S2Context:
         def counted():
             self.calls[module] = self.calls.get(module, 0) + 1
 
-        _, parsed = await self.gateway.complete(
-            self.model_id,
-            ROLE,
-            self.document.classification,
-            messages,
-            self.budget,
-            output_type=output_type,
-            max_tokens=max_tokens,
-            on_call=counted,
-            label=self.label,
-        )
+        for attempt in range(1, QUEUE_ATTEMPTS + 1):
+            started = time.monotonic()
+            try:
+                _, parsed = await self.gateway.complete(
+                    self.model_id,
+                    ROLE,
+                    self.document.classification,
+                    messages,
+                    self.budget,
+                    output_type=output_type,
+                    max_tokens=max_tokens,
+                    on_call=counted,
+                    label=self.label,
+                )
+                break
+            except LLMError as exc:
+                if not str(exc.detail).startswith("MODEL_QUEUE") or attempt == QUEUE_ATTEMPTS:
+                    raise
+                await asyncio.sleep(0.5)
+            finally:
+                self.slowest_call = max(self.slowest_call, time.monotonic() - started)
         if (
             parsed is None
             or not parsed.model_fields_set
@@ -377,16 +429,123 @@ class S2Context:
         check_generated(parsed.model_dump())
         return parsed
 
+    def has_time(self, *, calls: int) -> bool:
+        """True if ``calls`` more calls fit before the agent's time limit (slowest call so far)."""
+        if self.deadline is None:
+            return True
+        return time.monotonic() + calls * self.slowest_call < self.deadline
+
+    def has_room(self, *, calls: int) -> bool:
+        """True if one more call still leaves ``calls`` full-size calls for the other agents."""
+        needed = calls + 1
+        return (
+            self.budget.calls + needed <= self.budget.max_calls
+            and self.budget.reserved_tokens + needed * self.model.context_length
+            <= self.budget.max_tokens
+        )
+
     # ------------------------------------------------------------------ excerpts
 
-    def section_blocks(self, name: str):
-        cues = SECTION_CUES[name]
-        bibliography = name == "literatur"
+    def reading_blocks(self):
+        """Everything of the thesis except bibliography, directories and appendices."""
         return [
             b
             for b in self.structure.blocks
-            if _matches(b.chapter, cues) and (bibliography or b.kind != "BIBLIOGRAPHY")
+            if b.kind != "BIBLIOGRAPHY" and not _matches(b.chapter, _NOT_READ)
         ]
+
+    def text_parts(self, blocks, byte_budget: int) -> tuple[TextPart, ...]:
+        """Split ``blocks`` into complete, consecutive parts; nothing is dropped.
+
+        A new chapter starts a new part once the current one is half full. A block that is too
+        long is split at a sentence, line or word boundary.
+        """
+        if byte_budget < 400:
+            raise LLMError(422, "S2_CONTEXT_EXCEEDED")
+        parts: list[TextPart] = []
+        pages: dict[int, list[str]] = {}
+        chapters: list[str] = []
+        used = chars = 0
+
+        def close():
+            nonlocal used, chars
+            if pages:
+                parts.append(
+                    TextPart(
+                        id=f"t{len(parts) + 1}",
+                        pages={p: "\n".join(texts) for p, texts in pages.items()},
+                        chapters=tuple(chapters),
+                        chars=chars,
+                    )
+                )
+            pages.clear()
+            chapters.clear()
+            used = chars = 0
+
+        for block in blocks:
+            title = (block.chapter or "")[:80]
+            overhead = 24 + (0 if title in chapters else payload_bytes(title))
+            if title not in chapters and used > byte_budget // 2:
+                close()
+            rest = block.text
+            while rest.strip():
+                size = payload_bytes(rest) + overhead
+                if used + size > byte_budget:
+                    # Keep a block whole if little room is lost; otherwise fill the part.
+                    if used > byte_budget * 3 // 4 and size <= byte_budget:
+                        close()
+                        continue
+                    room = byte_budget - used - overhead
+                    if room < 300:
+                        close()
+                        continue
+                    piece = _cut(rest, room)
+                else:
+                    piece = rest
+                if title and title not in chapters:
+                    chapters.append(title)
+                pages.setdefault(block.page, []).append(piece)
+                used += payload_bytes(piece) + overhead
+                chars += len(piece)
+                rest = rest[len(piece) :]
+        close()
+        return tuple(parts)
+
+    def section_blocks(self, name: str):
+        """Blocks of a section including subsections whose own title names no other section.
+
+        "6 Fazit" usually continues in "6.1 Beantwortung der Forschungsfrage" or "6.2 Kritische
+        Würdigung"; without them most of a conclusion was never read.
+        """
+        cues = SECTION_CUES[name]
+        bibliography = name == "literatur"
+        found = []
+        for block in self.structure.blocks:
+            if block.kind == "BIBLIOGRAPHY" and not bibliography:
+                continue
+            parent = self._parents.get(block.id)
+            if _matches(block.chapter, cues) or (
+                _matches(parent, cues)
+                and not bibliography
+                and not any(_matches(block.chapter, other) for other in SECTION_CUES.values())
+            ):
+                found.append(block)
+        return found
+
+    def _parent_titles(self) -> dict[str, str]:
+        """Block id -> title of the top-level chapter, for blocks inside numbered subsections."""
+        headings = {(s["page"], s["start"]): s for s in self.structure.sections}
+        parents: dict[str, str] = {}
+        top, inside = "", False
+        for block in self.structure.blocks:
+            heading = headings.get((block.page, block.start))
+            if heading is not None:
+                inside = heading["level"] > 1
+                if not inside:
+                    top = heading["title"]
+            if inside and top:
+                parents[block.id] = top
+        return parents
 
     def excerpt(self, names: tuple[str, ...], byte_budget: int) -> Excerpt:
         """Verbatim blocks of the named sections, split fairly across the sections.
@@ -403,7 +562,7 @@ class S2Context:
                 groups.append((name, blocks))
         out = Excerpt(located=bool(groups))
         out.total_chars = sum(len(b.text) for _, blocks in groups for b in blocks)
-        groups.sort(key=lambda g: sum(json_bytes(b.text) for b in g[1]))
+        groups.sort(key=lambda g: sum(payload_bytes(b.text) for b in g[1]))
         parts: dict[int, list[str]] = {}
         complete = True
         remaining = byte_budget
@@ -411,20 +570,20 @@ class S2Context:
             allowance = remaining // max(1, len(groups) - index)
             used = 0
             for block in blocks:
-                size = json_bytes(block.text) + 8
+                size = payload_bytes(block.text) + 24
                 if used + size <= allowance:
                     parts.setdefault(block.page, []).append(block.text)
                     used += size
                     out.sent_chars += len(block.text)
                     continue
                 complete = False
-                room = allowance - used - 8
+                room = allowance - used - 24
                 if room > 80:
                     cut = block.text[: max(0, room // 2)]
                     cut = cut[: cut.rfind(" ")] if " " in cut else cut
                     if cut.strip():
                         parts.setdefault(block.page, []).append(cut)
-                        used += json_bytes(cut) + 8
+                        used += payload_bytes(cut) + 24
                         out.sent_chars += len(cut)
                 break
             out.sections.append(name)
@@ -444,31 +603,6 @@ class S2Context:
             for s in self.structure.sections
             if s["title"] in grouped
         }
-
-    def chapter_digest(self, byte_budget: int, *, head: int = 360, tail: int = 240) -> list[dict]:
-        """Start and end of every chapter (verbatim) for the forward thread check."""
-        chapters: list[dict] = []
-        for title, blocks in self.chapter_blocks().items():
-            text = " ".join(b.text for b in blocks)
-            first, last = blocks[0], blocks[-1]
-            chapters.append(
-                {
-                    "title": title,
-                    "page": first.page,
-                    "start_text": first.text[:head],
-                    "end_page": last.page,
-                    "end_text": last.text[-tail:] if len(text) > head else "",
-                }
-            )
-        while chapters and json_bytes(chapters) > byte_budget:
-            head, tail = int(head * 0.8), int(tail * 0.8)
-            if head < 60:
-                chapters.pop()
-                continue
-            for c in chapters:
-                c["start_text"] = c["start_text"][:head]
-                c["end_text"] = c["end_text"][-tail:] if c["end_text"] else ""
-        return chapters
 
     def research_core_view(self) -> dict:
         """Research core for prompts. Without Phase 2.3 the introduction is the fallback."""
@@ -539,6 +673,7 @@ class S2Context:
         absence_reason: str = "",
         severity: Literal["HIGH", "MEDIUM", "LOW", "INFO"] | None = None,
         claim_tracing_status: ClaimTracingStatus | None = None,
+        centrality: Literal["CENTRAL", "LOCAL"] | None = None,
         calculation: CalculationClaim | None = None,
         counters: list[dict] | None = None,
         citation_ids: list[str] | None = None,
@@ -608,6 +743,7 @@ class S2Context:
             severity=severity,
             severity_source="METHOD_PROFILE" if severity else "MODULE_DEFAULT",
             claim_tracing_status=claim_tracing_status,
+            centrality=centrality,
             calculation=calculation,
             model_id="deterministic" if deterministic else self.model_id,
             manufacturer="deterministic" if deterministic else self.model.manufacturer,
@@ -796,6 +932,23 @@ class S2Context:
             coverage=coverage or {},
             artifact=artifact or {},
         )
+
+
+def _cut(text: str, room: int) -> str:
+    """Longest prefix within ``room`` bytes, ending at a sentence, line or word if possible."""
+    low, high = 1, len(text)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if payload_bytes(text[:middle]) <= room:
+            low = middle
+        else:
+            high = middle - 1
+    prefix = text[:low]
+    for boundary in (". ", ".\n", "\n", " "):
+        position = prefix.rfind(boundary)
+        if position > low // 2:
+            return prefix[: position + 1]
+    return prefix
 
 
 def section_titles(excerpt: Excerpt, ctx: S2Context) -> list[str]:

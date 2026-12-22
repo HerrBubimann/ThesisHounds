@@ -2,12 +2,17 @@
 
 Strict offline: the only literature database is the operator-imported, local
 ``LocalResearchCache`` (public metadata snapshots). Nothing is sent to OpenAlex/Crossref; that
-plugin stays behind ``egress_policy`` (default OFF, ADR-002/ADR-007). Without a local snapshot,
-Pflichtliteratur and Gegenpositionen are cleanly disabled instead of guessing from model weights.
+plugin stays behind ``egress_policy`` (default OFF, ADR-002/ADR-007). Works are never guessed from
+model weights.
+
+Pflichtliteratur always checks the thesis itself: which core concepts of the research question
+carry a source in the text or in the bibliography. Only the comparison with other works needs a
+local snapshot. Gegenpositionen stays disabled without one.
 
 Literatur-Aktualität is pure Python: publication years from the bibliography form an age
-profile. A single classic is never flagged as outdated; a profile hint needs an approved
-threshold (``s2_literature_recent_share_min``, default off).
+profile. Without an approved threshold (``s2_literature_recent_share_min``, default off) the
+profile is reported as a neutral observation; only an approved threshold turns it into a hint
+that the share of recent sources is low. A classic is never flagged as outdated.
 """
 
 from __future__ import annotations
@@ -17,6 +22,7 @@ from statistics import median
 
 from pydantic import Field
 
+from app.agents.s2.argumentation import cited_entries, word_stems
 from app.agents.s2.common import S2Context
 from app.assessments.finding_interfaces import S3RawFinding
 from app.research.citations import extract_citations
@@ -48,9 +54,20 @@ _CLASSIC_CUE = re.compile(
 )
 STRICT_OFFLINE_NOTICE = (
     "Strict-Offline-Modus aktiv: keine externen Literaturabfragen (OpenAlex/Crossref "
-    "gesperrt). Pflichtliteratur und Gegenpositionen erfordern einen lokalen Metadatenbestand "
-    "oder menschliche Fachprüfung (3.1-M1)."
+    "gesperrt). Der Abgleich mit Werken außerhalb der Arbeit (Pflichtliteratur, Gegenpositionen) "
+    "erfordert einen lokalen Metadatenbestand oder menschliche Fachprüfung (3.1-M1)."
 )
+# Access dates of web sources are no publication years.
+_ACCESS_DATE = re.compile(
+    r"\b(?:Zugriff|abgerufen|letzter\s+Abruf|zuletzt|accessed|retrieved|Stand)\b.*", re.I | re.S
+)
+# Any recognizable citation: [12], (Müller, 2020), Müller (2020), vgl. ...
+_CITATION = re.compile(
+    r"\[\d+(?:\s*[,;–-]\s*\d+)*\]|\([^()\n]{0,80}\b(?:1[89]|20)\d{2}[a-z]?\b[^()\n]{0,40}\)"
+    r"|\b(?:vgl|cf)\.",
+    re.I,
+)
+CITATION_WINDOW = 300
 
 
 _DYNAMIC_ROLES = frozenset({"STAND_DER_TECHNIK", "EMPIRIE_FALL"})
@@ -136,7 +153,7 @@ def entry_year(entry) -> int | None:
     """Parsed year, else the first (year) or bare year in the raw entry (verbatim text)."""
     if entry.year:
         return entry.year
-    raw = entry.raw or ""
+    raw = _ACCESS_DATE.sub("", entry.raw or "")
     match = _YEAR_PAREN.search(raw) or _YEAR.search(raw)
     return int(match.group(1)) if match else None
 
@@ -164,8 +181,8 @@ class ThesisList(StrictModel):
 
 SYSTEM_CONCEPTS = (
     "Derive at most five core concepts of the research question of an academic thesis. Give "
-    "each concept as a short public search term (no company or personal data) with a verbatim "
-    "quote that shows the concept in the thesis."
+    "each concept as a short public search term in the wording of the thesis (no company or "
+    "personal data) with a verbatim quote that shows the concept in the thesis."
 )
 SYSTEM_THESES = (
     "Extract at most four core theses of an academic thesis. For each give up to four short "
@@ -257,6 +274,58 @@ def age_profile(entries, reference_year: int) -> dict:
     }
 
 
+def _age_observation(ctx: S2Context, entries, roles, profile: dict, dynamic: dict) -> list:
+    """Neutral age profile while no threshold is approved: numbers and places, no judgment."""
+    if not profile["with_year"]:
+        return []
+    by_id = {role["entry_id"]: role for role in roles}
+    dated = []
+    for entry in entries:
+        role = by_id[entry.id]
+        quote = ctx.document.pages[entry.page][entry.start : entry.end].strip()[:400]
+        # Classics, norms, definitions and method works are expected to be older.
+        if role["year"] and role["role"] in {*_DYNAMIC_ROLES, "UNKLAR"} and quote:
+            dated.append((role["year"], entry.page, quote))
+    if not dated:
+        return []
+    shown = [
+        {"page": page, "quote": quote}
+        for _, page, quote in sorted(dated)[:MAX_LITERATURE_HINTS]
+        if ctx.verify(AKTUALITAET, page, quote) is not None
+    ]
+    if not shown:
+        return []
+    description = (
+        f"Altersprofil der Literatur (Bezugsjahr {profile['reference_year']}): "
+        f"{profile['with_year']} Einträge mit erkanntem Jahr, von {profile['oldest']} bis "
+        f"{profile['newest']}, Median {profile['median_year']:.0f}. "
+        f"{profile['share_last_5_years']:.0%} sind höchstens fünf, "
+        f"{profile['share_last_10_years']:.0%} höchstens zehn Jahre alt."
+    )
+    if dynamic.get("with_year"):
+        description += (
+            f" Bei den {dynamic['with_year']} Quellen zu Stand der Technik und Empirie sind es "
+            f"{dynamic['share_last_10_years']:.0%} mit höchstens zehn Jahren."
+        )
+    return [
+        ctx.finding(
+            AKTUALITAET,
+            "3.1",
+            "OBSERVATION",
+            description,
+            "Rein rechnerisches Altersprofil ohne Bewertung; ein Schwellenwert ist nicht "
+            "freigegeben. Gezeigt sind die ältesten Einträge, die nicht als Klassiker, Norm, "
+            "Definition oder Methodenwerk erkannt wurden. Ob das Alter zum Thema passt, "
+            "entscheidet die Gutachter:in.",
+            shown[0]["page"],
+            shown[0]["quote"],
+            supporting=shown[1:],
+            extra={"profile": profile, "dynamic_profile": dynamic, "threshold": None},
+            deterministic=True,
+        )
+    ]
+
+
 async def literatur_aktualitaet(
     ctx: S2Context,
     cache: LocalResearchCache | None,
@@ -273,6 +342,8 @@ async def literatur_aktualitaet(
     )
     dynamic_profile = age_profile(dynamic_entries, reference_year)
     findings: list[S3RawFinding] = []
+    if recent_share_min is None:
+        findings += _age_observation(ctx, entries, roles, profile, dynamic_profile)
     # Role-aware recency check (A3-31/32): classics, norms and method textbooks never trigger it.
     target_entry = dynamic_entries[0] if dynamic_entries else entries[0]
     anchor = ctx.document.pages[target_entry.page][target_entry.start : target_entry.end].strip()
@@ -356,18 +427,64 @@ async def literatur_aktualitaet(
 # ----------------------------------------------------------------------------- Pflichtliteratur
 
 
+def concept_sources(ctx: S2Context, concept: str, entries) -> dict:
+    """Which sources does the thesis itself give for a concept? Text search, no judgment.
+
+    A source counts if its bibliography entry names the concept or if a citation stands near a
+    mention in the text. ``NO_SOURCE_FOUND`` therefore only means "not found by this search".
+    """
+    wanted = word_stems(concept)
+    # Short terms such as "KI" or "ERP" have no stem; they are searched literally.
+    word = re.compile(
+        re.escape(max(sorted(wanted), key=len))
+        if wanted
+        else rf"(?<!\w){re.escape(concept.strip())}(?!\w)",
+        re.I,
+    )
+
+    def names_concept(text: str) -> bool:
+        return wanted <= word_stems(text) if wanted else bool(word.search(text))
+
+    named = [e for e in entries if names_concept(e.raw or "")]
+    mentions = cited = 0
+    near: dict[str, object] = {}
+    literature = {b.id for b in ctx.section_blocks("literatur")}
+    for block in ctx.reading_blocks():
+        if block.id in literature or not names_concept(block.text):
+            continue
+        for match in word.finditer(block.text):
+            window = block.text[
+                max(0, match.start() - CITATION_WINDOW) : match.end() + CITATION_WINDOW
+            ]
+            if not names_concept(window):
+                continue
+            mentions += 1
+            sources = cited_entries(window, entries)
+            near.update({e.id: e for e in sources})
+            if sources or _CITATION.search(window):
+                cited += 1
+    if not mentions:
+        status = "CONCEPT_NOT_FOUND_IN_TEXT"
+    elif named or cited:
+        status = "SOURCE_FOUND"
+    else:
+        status = "NO_SOURCE_FOUND"
+    return {
+        "status": status,
+        "mentions": mentions,
+        "cited_mentions": cited,
+        "bibliography_entries": [
+            {"page": e.page, "year": entry_year(e), "entry": (e.raw or "").strip()[:200]}
+            for e in list({e.id: e for e in [*named, *near.values()]}.values())[:5]
+        ],
+    }
+
+
 async def pflichtliteratur(
     ctx: S2Context, cache: LocalResearchCache | None
 ) -> tuple[list[S3RawFinding], dict]:
-    if cache is None or not cache_available(cache):
-        return [], {
-            "status": "DISABLED",
-            "reason": "STRICT_OFFLINE_NO_LOCAL_LITERATURE_DB",
-            "artifact": {
-                "egress": "BLOCKED_DEFAULT_DENY",
-                "strict_offline_notice": STRICT_OFFLINE_NOTICE,
-            },
-        }
+    """Core concepts of the research question against the thesis and, if present, the local DB."""
+    library = cache_available(cache)
     # Checked before the model call: without a complete text and bibliography no hint is
     # possible, so the call would only spend budget.
     entries = _bibliography(ctx)
@@ -395,14 +512,48 @@ async def pflichtliteratur(
     )
     findings: list[S3RawFinding] = []
     concepts = []
+    # Footnote numbers without brackets are lost in the text; then no search can find citations.
+    citations_recognized = bool(_CITATION.search(body)) or bool(cited_entries(body, entries))
     for concept in result.core_concepts:
         if ctx.verify(PFLICHTLITERATUR, concept.page, concept.quote) is None:
             continue
-        records = _search(cache, [concept.concept])
+        sources = concept_sources(ctx, concept.concept, entries)
+        records = _search(cache, [concept.concept]) if library and cache is not None else []
         missing = [r for r in records if not _cited(r, entries, body)]
         concepts.append(
-            {"concept": concept.concept, "local_matches": len(records), "not_cited": len(missing)}
+            {
+                "concept": concept.concept,
+                "page": concept.page,
+                "thesis_sources": sources,
+                "local_matches": len(records) if library else None,
+                "not_cited": len(missing) if library else None,
+            }
         )
+        if (
+            sources["status"] == "NO_SOURCE_FOUND"
+            and citations_recognized
+            and not missing
+            and len(findings) < MAX_LITERATURE_HINTS
+        ):
+            findings.append(
+                ctx.finding(
+                    PFLICHTLITERATUR,
+                    "3.1",
+                    "QUESTION",
+                    f"Zum Kernkonzept „{concept.concept}“ der Forschungsfrage wurde keine Quelle "
+                    "gefunden: kein Literatureintrag nennt den Begriff, und an "
+                    f"{sources['mentions']} Textstelle(n) steht kein Beleg in der Nähe. Worauf "
+                    "stützt die Arbeit dieses Konzept?",
+                    "Suche nur innerhalb der Arbeit (Wortlaut, Literaturverzeichnis, Umfeld der "
+                    "Fundstellen). Eine Quelle mit anderer Begrifflichkeit kann übersehen sein. "
+                    "Ob maßgebliche Standardwerke fehlen (3.1-M1), beantwortet allein die "
+                    "Gutachter:in.",
+                    concept.page,
+                    concept.quote,
+                    extra_criteria=["1.4"] if "1.4" in ctx.catalog_criteria else [],
+                    extra={"thesis_sources": sources, "human_question": "3.1-M1"},
+                )
+            )
         for record in missing[:1]:
             if len(findings) >= MAX_LITERATURE_HINTS:
                 break
@@ -426,8 +577,18 @@ async def pflichtliteratur(
             )
     return findings, {
         "status": "COMPLETED",
-        "coverage": {**excerpt.coverage(), "bibliography_entries": len(entries)},
-        "artifact": {"concepts": concepts, "egress": "NONE_LOCAL_SNAPSHOT_ONLY"},
+        "reason": "" if library else "THESIS_INTERNAL_ONLY_NO_LOCAL_LITERATURE_DB",
+        "coverage": {
+            **excerpt.coverage(),
+            "bibliography_entries": len(entries),
+            "citations_recognized": citations_recognized,
+            "local_db": library,
+        },
+        "artifact": {
+            "concepts": concepts,
+            "egress": "NONE_LOCAL_SNAPSHOT_ONLY",
+            "strict_offline_notice": "" if library else STRICT_OFFLINE_NOTICE,
+        },
     }
 
 

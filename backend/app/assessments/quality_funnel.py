@@ -20,6 +20,8 @@ from app.assessments.contracts import (
     normalize_certainty_v2,
 )
 from app.assessments.finding_interfaces import (
+    MAX_QUOTE_CHARS,
+    MAX_SUPPORTING_QUOTES,
     ClaimTracingEntry,
     CockpitFilterPackage,
     S3RawFinding,
@@ -49,6 +51,12 @@ def parse_s1_locator(locator_id: str, pages: Mapping[int, str]) -> tuple[int, in
     if text is None or start < 0 or end <= start or end > len(text):
         return None
     return page, start, end, text[start:end]
+
+
+def _fit(text: str, limit: int) -> str:
+    """Bounded transport copy; the complete text stays in the stored layer-1 result."""
+    mark = " … [gekürzt, vollständig im Schicht-1-Ergebnis]"
+    return text if len(text) <= limit else text[: limit - len(mark)] + mark
 
 
 def s1_findings_to_s3(
@@ -114,6 +122,9 @@ def s1_findings_to_s3(
             if parsed is None:
                 continue
             p, _, _, q = parsed
+            # A page-wide measurement span is transported as its literal beginning; the full
+            # locator stays in the layer-1 result. One oversized span must never drop layer 1.
+            q = q[:MAX_QUOTE_CHARS]
             if primary_page is None:
                 primary_page, primary_quote = p, q
             else:
@@ -121,7 +132,7 @@ def s1_findings_to_s3(
         if challenged_by_2b and locators:
             parsed = parse_s1_locator(locators[-1], document.pages)
             if parsed is not None:
-                counters.append({"page": parsed[0], "quote": parsed[3]})
+                counters.append({"page": parsed[0], "quote": parsed[3][:MAX_QUOTE_CHARS]})
 
         answer = qr.answer if qr is not None else None
         if challenged_by_2b and not advisory:
@@ -172,12 +183,12 @@ def s1_findings_to_s3(
                 module=f.module,
                 criterion_ids=list(f.criterion_ids),
                 kind=f.kind,
-                description=f.description,
-                rationale=f.rationale,
-                potential_impact=f.potential_impact,
+                description=_fit(f.description, 1200),
+                rationale=_fit(f.rationale, 1600),
+                potential_impact=_fit(f.potential_impact, 600),
                 page=primary_page,
                 quote=primary_quote,
-                supporting_quotes=supporting,
+                supporting_quotes=supporting[:MAX_SUPPORTING_QUOTES],
                 counter_quotes=counters,
                 claim_type=claim_type,
                 question_id="" if advisory else qid,
@@ -195,7 +206,7 @@ def s1_findings_to_s3(
                 ),
                 not_verifiable_reason=qr.not_verifiable_reason if qr is not None else "",
                 search_scope=list(qr.search_scope) if qr is not None else [],
-                absence_reason=(qr.absence_reason if qr is not None else "")
+                absence_reason=_fit(qr.absence_reason if qr is not None else "", 1600)
                 or (
                     "Schicht-1-„nein“ ohne eigene Fundstelle; Gate 2b hat einen Gegenbeleg "
                     "lokalisiert."
@@ -214,7 +225,7 @@ def s1_findings_to_s3(
                 catalog_version=f.versions.catalog or catalog_version,
                 rule_version=qr.rule_version if qr is not None else f.versions.rules,
                 measurement=meas.get(qid),
-                colloquium_hint=f.colloquium_question,
+                colloquium_hint=_fit(f.colloquium_question, 400),
                 extra_provenance={
                     "schicht1_gate_hint": prov.get("gate"),
                     # P2's Gate-2 verdict for routed answers (PASSED/REJECTED/PENDING), A4-35.
@@ -382,14 +393,21 @@ def suggest_profile_criterion(dhbw_criterion: str, profile_criteria) -> str | No
     """Display-only suggestion of the profile criterion for a layer-2 finding.
 
     Not a normative mapping: it only orders the reviewer's choices; nothing is preselected and
-    the reviewer decides the assignment. Order: methodology (2.2), literature block (3.x) ->
-    content, outline/argument/form (1.3, 2.3, 4.x) -> formal, everything else -> content.
+    the reviewer decides the assignment. A profile may name the DHBW criteria each of its
+    criteria covers; that wins. Otherwise the category decides, and only form (4.x) is "formal":
+    outline and argumentation (1.3, 2.3) are content.
     """
+    declared = next(
+        (c.id for c in profile_criteria if dhbw_criterion in getattr(c, "dhbw_criteria", [])),
+        None,
+    )
+    if declared:
+        return declared
     if dhbw_criterion == "2.2":
         category = "methodology"
     elif dhbw_criterion.startswith("3."):
         category = "content"
-    elif dhbw_criterion in {"1.3", "2.3"} or dhbw_criterion.startswith("4."):
+    elif dhbw_criterion.startswith("4."):
         category = "formal"
     else:
         category = "content"
@@ -417,6 +435,7 @@ async def run_quality_funnel(
     method_version: str = "draft.v1",
     reference_version: str = "empty.v1",
     available: dict | None = None,
+    gate2_max_seconds: float | None = None,
 ) -> CockpitFilterPackage:
     """Execute Gate 1 -> Gate 2 -> Standard Rule -> Gate 3 in one deterministic pipeline."""
     g1 = evaluate_gate1(
@@ -457,6 +476,7 @@ async def run_quality_funnel(
         page_map=page_map,
         nli_backend=nli_backend,
         available=available,
+        max_seconds=gate2_max_seconds,
     )
     return await run_gate3(
         g2,

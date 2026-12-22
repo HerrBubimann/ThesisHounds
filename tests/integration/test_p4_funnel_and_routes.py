@@ -584,12 +584,22 @@ def test_stale_prose_draft_is_withheld_after_ledger_change_and_revisions_are_val
         assert qf["prose_draft_stale"] is False and qf["prose_draft"] is not None
 
 
-def _reseal(record):
-    """Test-only: re-seal the scientific snapshot after injecting synthetic filter state."""
+def _reseal(app, record):
+    """Test-only: re-seal and re-release after injecting synthetic filter state.
+
+    A changed scientific snapshot without a matching release entry is refused on purpose
+    (test_ledger_evidence.py); this test is about adoption rules, so it releases again.
+    """
     from app.assessments import integrity
     from app.assessments.provenance import content_digest
+    from app.security.access_control import DEMO_PRINCIPAL, current_principal
 
     record.scientific_snapshot_hash = content_digest(integrity.scientific_snapshot_payload(record))
+    token = current_principal.set(DEMO_PRINCIPAL)
+    try:
+        app.state.runtime.assessments.ledger(record, "AI_RELEASE", integrity.release_proof(record))
+    finally:
+        current_principal.reset(token)
 
 
 def test_quality_filter_rejection_blocks_adoption_and_report_includes_adopted_s2(tmp_path):
@@ -617,7 +627,7 @@ def test_quality_filter_rejection_blocks_adoption_and_report_includes_adopted_s2
             card["entries"] = [
                 e for e in card["entries"] if e["finding"]["finding_id"] != rejected.finding_id
             ]
-        _reseal(record)
+        _reseal(app, record)
         response = _decide(client, path, first, "ADOPT_AI")
         assert response.status_code == 409
         assert response.json()["detail"] == "FINDING_REJECTED_BY_QUALITY_FILTER"
@@ -637,7 +647,7 @@ def test_quality_filter_rejection_blocks_adoption_and_report_includes_adopted_s2
             "evidence_certainty": "VERIFIED_INTERPRETED",
         }
         record.quality_filter["block_cards"][1]["entries"].append(s2_entry)
-        _reseal(record)
+        _reseal(app, record)
         assert _decide(client, path, first, "KEEP_HUMAN").is_success
         assert _decide(
             client, path, second, "ADOPT_AI", include_s2_finding_ids=["s2-synthetic-1"]

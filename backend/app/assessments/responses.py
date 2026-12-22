@@ -29,6 +29,8 @@ class AssessmentSummaryResponse(StrictModel):
     human_completed: bool
     ai_state: AIReviewState
     ai_released: bool
+    # Set when the case fails its integrity check; its other fields are then unverified.
+    integrity_error: str | None = None
 
 
 class ReleasePrerequisites(StrictModel):

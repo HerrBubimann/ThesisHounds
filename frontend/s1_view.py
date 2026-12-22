@@ -50,7 +50,7 @@ GATE_VERDICT_LABELS = {
     "SUPPORTED": "Prüfmodell hält die Deutung des Zitats für gestützt (Modellurteil, kein Beweis)",
     "PARTIAL": "Prüfmodell hält die Deutung nur für teilweise gestützt (Modellurteil)",
     "MISINTERPRETED": "Prüfmodell hält das Zitat für fehlgedeutet (Modellurteil)",
-    "NLI_CONTRADICTION": "Deterministische NLI-Prüfung meldet Widerspruch zum Zitat",
+    "NLI_CONTRADICTION": "NLI-Modell meldet Widerspruch zum Zitat",
     "COUNTER_LOCATED": "Gegenstelle im Dokument lokalisiert (nur Fundort, Deutung ungeprüft)",
     "NO_COUNTER_IN_SENT_TEXT": "Im gesendeten Textausschnitt keine Gegenstelle gefunden "
     "(keine Abwesenheitsgarantie)",
@@ -58,8 +58,8 @@ GATE_VERDICT_LABELS = {
     "NOT_RECORDED": "Ergebnis vor Einführung der Typfelder gespeichert, Verdikt nicht erfasst",
 }
 GATE_REASON_LABELS = {
-    "S1_G2A_PARTIAL": "2a: Zitat trägt die Aussage nur teilweise",
-    "S1_G2A_MISINTERPRETED": "2a: Zitat fehlgedeutet",
+    "S1_G2A_PARTIAL": "2a: laut Prüfmodell nur teilweise gestützt",
+    "S1_G2A_MISINTERPRETED": "2a: laut Prüfmodell fehlgedeutet",
     "S1_G2A_NLI_CONTRADICTION": "2a: NLI-Widerspruch",
     "S1_G2B_COUNTER_QUOTE_LOCATED": "2b: Gegenstelle lokalisiert",
     "S1_G2A_REJECTED_VERDICT_NOT_RECORDED": "2a: abgelehnt, Verdikt nicht erfasst (Altbestand)",
@@ -297,9 +297,40 @@ def render_s1_cockpit(path: str, record: dict, request_backend) -> None:
             + " · Das unabhängige KI-Ergebnis oben bleibt unverändert."
         )
         _render_standard_rule(adjusted, "AFTER_RELEASE_HUMAN_INPUTS")
-    changes = {row["question_id"]: row for row in data.get("gate_changes") or []}
+    trail = data.get("gate_changes") or []
+    if trail:
+        # A question may have no visible card (filters, display limit, preset or no finding).
+        with st.expander(f"Alle Gate-2-Prüfungen unabhängig vom Befundfilter ({len(trail)})"):
+            for row in trail:
+                st.text(row["question_id"])
+                _gate_trail(row)
+    changes = {row["question_id"]: row for row in trail}
+    _render_uncounted_answers(data, changes)
     _render_s1_findings(path, data.get("findings", []), data.get("sub_checks", []), changes)
     _render_s1_budget(data.get("budget") or {}, data.get("notes") or [])
+
+
+def _render_uncounted_answers(data: dict, changes: dict) -> None:
+    """Answers the shared filter did not pass although they never took a gate-2 route."""
+    answers = {row["question_id"]: row.get("answer") for row in data.get("question_coverage", [])}
+    rows = [
+        (row["question_id"], answers.get(row["question_id"]))
+        for row in data.get("quality_filter_gate_report", [])
+        if row.get("status") != "PASSED"
+        and row["question_id"] not in changes
+        and answers.get(row["question_id"]) not in {None, "UNCLEAR", "NOT_VERIFIABLE"}
+    ]
+    if not rows:
+        return
+    with st.expander(f"Antworten ohne bestandene Belegprüfung im gemeinsamen Filter ({len(rows)})"):
+        st.caption(
+            "Die gespeicherte Antwort bleibt sichtbar, gilt in der Standardregel aber nicht als "
+            "bestanden (maschinelle Prüfung, kein menschliches Urteil)."
+        )
+        for question_id, answer in rows:
+            st.text(
+                f"{question_id} · gespeicherte Antwort: {ANSWER_LABELS.get(answer, UNTRANSLATED)}"
+            )
 
 
 def _render_s1_header(data: dict) -> None:
@@ -455,6 +486,12 @@ def _gate_trail(change: dict) -> None:
         f"Prüfmodell: {change.get('gate_model_id') or 'ausstehend'} · Gate-Version: "
         f"{change.get('gate_version') or '-'} · Zeitpunkt: {change.get('decided_at') or '-'}"
     )
+    for text in dict.fromkeys(
+        (change.get("pre_gate_rationale"), change.get("pre_gate_absence_reason"))
+    ):
+        if text:
+            st.caption("Begründung vor Gate 2 (Modelltext)")
+            st.code(text, language=None, wrap_lines=True)
     counter = change.get("counter_evidence")
     if counter:
         st.caption(

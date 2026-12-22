@@ -23,6 +23,7 @@ import asyncio
 import json
 import re
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -38,15 +39,16 @@ from app.assessments.counter_evidence import CONTRAST_CUES
 from app.assessments.finding_interfaces import (
     RejectedAuditEntry,
     S1GateStatus,
+    S2GateChange,
 )
 from app.assessments.gate1 import Gate1BatchResult
 from app.assessments.provenance import content_digest
 from app.core.configuration import RuntimeConfig
 from app.llm.errors import LLMError
-from app.llm.gateway import CallBudget, LLMGateway
+from app.llm.gateway import CallBudget, LLMGateway, estimate_input_tokens
 from app.schemas.domain import StrictModel, now
 from app.security.information_flow import InformationLabel
-from app.security.injection_detection import detect_injection
+from app.security.injection_detection import ScanSource, scan_fields
 from app.services.context_management import LocalContextIndex, pseudonymize_identity_headers
 from app.services.document_intelligence import structure_document
 from app.services.document_store import Document
@@ -55,6 +57,7 @@ from app.validation.nli import NLIBackend, check_entailment, deterministic_flags
 from pydantic import Field
 
 GATE2_VERSION = "gate2-skeptic.v1"
+GATE2_MAX_OUTPUT_TOKENS = 512
 
 # Strip parenthetical/exclusion clauses before NLI sanity checks (aligned with schicht-1 s1_gate).
 _NEGATIVE_CLAUSE = re.compile(
@@ -120,6 +123,65 @@ class Gate2BatchResult:
     challenged_count: int = 0
     stopped_count: int = 0
     unavailable_count: int = 0
+    s2_gate_changes: list[S2GateChange] = field(default_factory=list)
+
+
+# Actor of a refusal adopted from the criterion reviewer's own counter check.
+LEGACY_COUNTER_REVIEW = "LEGACY_COUNTER_REVIEW"
+
+
+def _s2_change(
+    original: UnifiedFinding, reviewed: UnifiedFinding, event: VerificationEvent
+) -> S2GateChange:
+    """Only consider provenance added by this pass, never producer-supplied flags."""
+    codes = []
+    scans = {}
+    model = {}
+    for step in reviewed.provenance[len(original.provenance) :]:
+        stage = step.get("stage")
+        if stage not in {"G2A", "G2B"}:
+            continue
+        # One reviewer route per finding. Preserve it when 2b fails after 2a.
+        model = step
+        if "injection_scan" in step:
+            scans[stage] = step["injection_scan"]
+        if step.get("quote_supports_claim") == "PARTIAL":
+            codes.append("PARTIAL_2A")
+        if step.get("injection_signal"):
+            codes.append(f"SECURITY_SIGNAL_{stage}_MODEL_OUTPUT")
+        if step.get("counter_quote_verified_by_gate1"):
+            codes.append("COUNTER_LOCATED")
+        if step.get("counter_quote_rejected"):
+            codes.append("COUNTER_REJECTED")
+    if event.actor == LEGACY_COUNTER_REVIEW:
+        codes.append("PRIOR_COUNTER_REVIEW")
+    if event.outcome != "CHALLENGED":
+        codes.append(
+            {
+                "MISINTERPRETED": "MISINTERPRETED_QUOTE",
+                "UNCERTAIN": "SKEPTIC_UNCERTAIN",
+                "UNAVAILABLE": "VERIFIER_UNAVAILABLE",
+                "VERIFIED_INTERPRETED": "NO_COUNTER_IN_SCOPE"
+                if event.stage == "G2B"
+                else "MODEL_SUPPORTED",
+            }[event.outcome]
+        )
+    return S2GateChange(
+        original_finding=original,
+        injection_scans=scans,
+        original_state=event.from_state,
+        effective_state=event.to_state,
+        stage=event.stage,
+        outcome=event.outcome,
+        reason_codes=tuple(codes),
+        reason=event.reason,
+        timestamp=event.timestamp,
+        model_id=model.get("model_id"),
+        model_digest=model.get("model_digest"),
+        verifier_version=event.verifier_version,
+        primary_evidence=original.primary_evidence,
+        counter_evidence=[ref.model_copy(deep=True) for ref in reviewed.counter_evidence],
+    )
 
 
 def build_gate2a_context(
@@ -182,6 +244,11 @@ def _extract_query_keywords(text: str, limit: int = 12) -> str:
     return " ".join(dict.fromkeys(words))[: limit * 14]
 
 
+def _excerpt_cost(text: str) -> int:
+    """Size inside the final request: the payload string is JSON-escaped a second time."""
+    return len(json.dumps(json.dumps(text, ensure_ascii=False), ensure_ascii=False).encode()) + 8
+
+
 def _select_counter_excerpts(
     index: LocalContextIndex,
     document: Document,
@@ -189,6 +256,7 @@ def _select_counter_excerpts(
     *,
     max_bytes: int,
     max_chunks: int = 8,
+    cost_of: Callable[[str], int] = lambda text: len(text.encode("utf-8")),
 ) -> tuple[dict[int, str], dict]:
     """Search the rest of the thesis offline for counter-evidence or missing context (A4-14)."""
     own_spans = [
@@ -230,7 +298,7 @@ def _select_counter_excerpts(
         )
         if overlaps_own:
             continue
-        cost = len(chunk.text.encode("utf-8"))
+        cost = cost_of(chunk.text)
         if used_bytes + cost > max_bytes:
             continue
         selected_chunks.append(chunk)
@@ -245,7 +313,7 @@ def _select_counter_excerpts(
             )
             if overlaps_own:
                 continue
-            cost = len(chunk.text.encode("utf-8"))
+            cost = cost_of(chunk.text)
             if used_bytes + cost > max_bytes:
                 break
             selected_chunks.append(chunk)
@@ -266,6 +334,21 @@ def _select_counter_excerpts(
         "document_extraction_complete": bool(document.complete),
     }
     return excerpts, scope
+
+
+def _gate2b_input_tokens(payload: dict) -> int:
+    """The gateway's own conservative estimate for a Gate 2b request."""
+    user = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    return estimate_input_tokens(
+        [{"role": "system", "content": GATE2B_SYSTEM}, {"role": "user", "content": user}],
+        Gate2bOutput.model_json_schema(),
+    )
+
+
+def _free_excerpt_bytes(context_length: int, skeleton: dict) -> int:
+    """Bytes left for excerpts once prompt, schema and answer are reserved."""
+    # 900 bytes: page keys, search scope and JSON escapes inside the excerpts.
+    return max(0, context_length - GATE2_MAX_OUTPUT_TOKENS - _gate2b_input_tokens(skeleton) - 900)
 
 
 DETERMINISTIC = "deterministic"
@@ -320,6 +403,28 @@ def _spans_overlap(ref: EvidenceRef, page: int | None, start: int | None, end: i
     return ref.start < end and ref.end > start
 
 
+_RELEVANCE_ORDER = {"HIGH": 0, "STRENGTH": 1, "MEDIUM": 2, "LOW": 3}
+
+
+def _is_legacy(finding: UnifiedFinding) -> bool:
+    return any(p.get("source") == "LEGACY_CRITERION_REVIEWER" for p in finding.provenance)
+
+
+def review_order(findings: list[UnifiedFinding]) -> list[UnifiedFinding]:
+    """Order in which findings use the Gate-2 budget: importance first, not arrival.
+
+    Relevance decides; within one level the old criterion reviewer comes last and the modules
+    take turns, so one module with many findings cannot use up the budget of the others.
+    """
+    turn: dict[tuple, int] = {}
+    keys = {}
+    for position, finding in enumerate(findings):
+        group = (_RELEVANCE_ORDER.get(finding.scientific_relevance or "MEDIUM", 2), finding.module)
+        turn[group] = turn.get(group, 0) + 1
+        keys[finding.finding_id] = (group[0], _is_legacy(finding), turn[group], position)
+    return sorted(findings, key=lambda f: keys[f.finding_id])
+
+
 async def run_gate2(
     gate1_result: Gate1BatchResult,
     document: Document,
@@ -331,8 +436,14 @@ async def run_gate2(
     nli_backend: NLIBackend | None = None,
     available: dict | None = None,
     index: LocalContextIndex | None = None,
+    max_seconds: float | None = None,
 ) -> Gate2BatchResult:
-    """Execute Gate 2a & 2b sequentially for all findings routed from Gate 1 (A4-12..A4-18)."""
+    """Execute Gate 2a & 2b for all findings routed from Gate 1 (A4-12..A4-18).
+
+    Findings are checked by importance and returned in their original order. After
+    ``max_seconds`` the rest is reported as not checked instead of risking the whole review.
+    """
+    deadline = None if max_seconds is None else time.monotonic() + max_seconds
     out = Gate2BatchResult(
         rejected_entries=list(gate1_result.rejected_entries),
         events=list(gate1_result.events),
@@ -344,6 +455,7 @@ async def run_gate2(
     s1_by_qid: dict[str, S1GateStatus] = {
         s.finding_id or s.question_id: s for s in gate1_result.s1_statuses
     }
+    s2_reviews = []
     structure = structure_document(document)
     # V6: header masking and page normalization once per run for the 2b counter-quote checks.
     masked_doc, masked_spans = pseudonymize_identity_headers(document)
@@ -359,7 +471,7 @@ async def run_gate2(
             except LLMError:
                 available = {}
 
-        for finding in gate1_result.findings:
+        for finding in review_order(gate1_result.findings):
             if finding.finding_state != FindingState.GATE1_PASSED or finding.gate_route not in {
                 "GATE_2A",
                 "GATE_2B",
@@ -369,12 +481,42 @@ async def run_gate2(
                 continue
 
             out.routed_count += 1
+            if finding.layer == "S2" or not finding.question_id:
+                # Criterion reviewer findings carry no question id and have no layer-1 trail.
+                # Preserve the input even when the working copy never reaches Gate 3.
+                original = finding.model_copy(deep=True)
+                s2_reviews.append((original, finding, len(out.events)))
             first_prov = finding.provenance[0] if finding.provenance else {}
             if finding.layer == "S1" and first_prov.get("schicht1_gate_status"):
                 # A4-35: catalog layer-1 answers already passed P2's batched Gate 2a/2b
                 # (s1_gate.py, other manufacturer, blind). Its verdict is adopted here instead of
                 # a second model call, so every S1 answer has exactly one Gate-2 decision.
                 _adopt_schicht1_gate_verdict(finding, out, s1_by_qid, first_prov)
+                out.findings.append(finding)
+                continue
+            if _is_legacy(finding) and first_prov.get("legacy_verification_status") == "CHALLENGED":
+                # The reviewer's own counter check by another manufacturer already refused this
+                # finding. A second check could not lift that. Its approvals are not adopted:
+                # that check saw the rationale, Gate 2 never does (A4-12).
+                _mark_challenged(
+                    finding,
+                    out,
+                    s1_by_qid,
+                    stage="G2A",
+                    reason="Die Gegenprüfung des Kriterien-Reviewers hat den Befund bereits "
+                    "angefochten; keine zweite Prüfung.",
+                    model_id=LEGACY_COUNTER_REVIEW,
+                    counter_found=False,
+                )
+                out.findings.append(finding)
+                continue
+            if deadline is not None and time.monotonic() >= deadline:
+                _mark_unavailable(
+                    finding,
+                    out,
+                    s1_by_qid,
+                    "Zeitlimit des Laufs erreicht; Gate 2 fand nicht statt.",
+                )
                 out.findings.append(finding)
                 continue
             producer_mfr = _producer_manufacturer(first_prov, gateway)
@@ -524,7 +666,10 @@ async def run_gate2(
                     )
                     out.findings.append(finding)
                     continue
-                g2a_injection = bool(detect_injection(g2a.rationale + " " + g2a.context_gap))
+                scan_2a = scan_fields(
+                    ScanSource.MODEL_OUTPUT, rationale=g2a.rationale, context_gap=g2a.context_gap
+                )
+                g2a_injection = bool(scan_2a["signals"])
                 finding.quote_supports_claim = g2a.quote_supports_claim
                 finding.provenance.append(
                     {
@@ -543,6 +688,7 @@ async def run_gate2(
                         "duration_seconds": round(time.monotonic() - started, 4),
                         "mocked": route.model_digest == "MOCK" or gateway.is_mocked(model.id),
                         "injection_signal": g2a_injection,
+                        "injection_scan": scan_2a,
                     }
                 )
 
@@ -636,7 +782,11 @@ async def run_gate2(
                         out,
                         s1_by_qid,
                         stage="G2A",
-                        reason="Gate 2a stuft Zitatstützung nur als PARTIAL ein.",
+                        reason=(
+                            "Gate 2a stuft Zitatstützung nur als PARTIAL ein."
+                            if finding.quote_supports_claim == "PARTIAL"
+                            else "Regelindikator im Modelltext von Gate 2a."
+                        ),
                         model_id=model.id,
                         counter_found=False,
                     )
@@ -654,33 +804,73 @@ async def run_gate2(
 
             if index is None:
                 _mark_unavailable(
-                    finding, out, s1_by_qid, "Kein lokaler Suchindex für Gate 2b verfügbar."
+                    finding,
+                    out,
+                    s1_by_qid,
+                    "Kein lokaler Suchindex für Gate 2b verfügbar.",
+                    stage="G2B",
                 )
                 out.findings.append(finding)
                 continue
 
-            excerpts, scope = _select_counter_excerpts(
-                index,
-                document,
-                finding,
-                max_bytes=min(config.limits.max_context_bytes, max(1024, model.context_length * 2)),
-            )
             status_key = _status_key(finding, s1_by_qid)
             is_s1_negative_core = bool(
                 finding.is_core_question
                 and status_key is not None
                 and s1_by_qid[status_key].original_answer == Answer.NOT_FULFILLED
             )
-            user_payload_2b = {
+            skeleton_2b = {
                 "claim": finding.description,
                 "kind": finding.kind,
                 "criterion_ids": finding.criterion_ids,
                 "question_id": finding.question_id or None,
                 "s1_negative_core_check": is_s1_negative_core,
-                "untrusted_excerpts": excerpts,
-                "search_scope": scope,
+                "untrusted_excerpts": {},
+                "search_scope": {},
                 "saw_generator_rationale": False,
                 "missing_hits_are_not_absence": True,
+            }
+            excerpts, scope = _select_counter_excerpts(
+                index,
+                document,
+                finding,
+                max_bytes=min(config.limits.max_context_bytes, max(1024, model.context_length * 2)),
+            )
+            # Only a request that would overflow the verifier window (422) gets fewer excerpts;
+            # every request that fits stays exactly as it was.
+            overflow = (
+                _gate2b_input_tokens(
+                    {**skeleton_2b, "untrusted_excerpts": excerpts, "search_scope": scope}
+                )
+                + GATE2_MAX_OUTPUT_TOKENS
+                > model.context_length
+            )
+            if overflow:
+                excerpts, scope = _select_counter_excerpts(
+                    index,
+                    document,
+                    finding,
+                    max_bytes=min(
+                        config.limits.max_context_bytes,
+                        _free_excerpt_bytes(model.context_length, skeleton_2b),
+                    ),
+                    cost_of=_excerpt_cost,
+                )
+            if overflow and not excerpts:
+                _mark_unavailable(
+                    finding,
+                    out,
+                    s1_by_qid,
+                    "Kein Auszug der übrigen Arbeit passt in das Kontextfenster des Prüfmodells; "
+                    "die Gegenbelegsuche fand nicht statt.",
+                    stage="G2B",
+                )
+                out.findings.append(finding)
+                continue
+            user_payload_2b = {
+                **skeleton_2b,
+                "untrusted_excerpts": excerpts,
+                "search_scope": scope,
             }
             messages_2b = [
                 {"role": "system", "content": GATE2B_SYSTEM},
@@ -701,7 +891,7 @@ async def run_gate2(
                         messages_2b,
                         budget,
                         output_type=Gate2bOutput,
-                        max_tokens=512,
+                        max_tokens=GATE2_MAX_OUTPUT_TOKENS,
                         label=InformationLabel(
                             document.classification,
                             document.analysis_id,
@@ -730,7 +920,10 @@ async def run_gate2(
                 )
                 out.findings.append(finding)
                 continue
-            g2b_injection = bool(detect_injection(g2b.rationale + " " + g2b.counter_quote))
+            scan_2b = scan_fields(
+                ScanSource.MODEL_OUTPUT, rationale=g2b.rationale, counter_quote=g2b.counter_quote
+            )
+            g2b_injection = bool(scan_2b["signals"])
             verified_counter_ref: EvidenceRef | None = None
             counter_quote_rejected = False
             if g2b.counter_quote.strip():
@@ -802,6 +995,7 @@ async def run_gate2(
                     "duration_seconds": round(time.monotonic() - started_2b, 4),
                     "mocked": route.model_digest == "MOCK" or gateway.is_mocked(model.id),
                     "injection_signal": g2b_injection,
+                    "injection_scan": scan_2b,
                 }
             )
 
@@ -832,7 +1026,7 @@ async def run_gate2(
                     out,
                     s1_by_qid,
                     stage="G2B",
-                    reason=f"Gate 2b fand Gate-1-verifizierten Gegenbeleg auf Seite "
+                    reason=f"Gate 2b meldet eine Gegenstelle mit Texttreffer auf Seite "
                     f"{verified_counter_ref.pdf_page}: {g2b.rationale}",
                     model_id=model.id,
                     counter_found=True,
@@ -905,7 +1099,7 @@ async def run_gate2(
                     out,
                     s1_by_qid,
                     stage="G2B",
-                    reason="Gate 2a/2b bestätigt ohne Gegenbeleg im untersuchten Suchumfang; "
+                    reason="Gate 2b meldet keine Gegenstelle im untersuchten Suchumfang, "
                     "ausdrücklich kein Wahrheitsbeweis.",
                     model_id=model.id,
                 )
@@ -915,7 +1109,17 @@ async def run_gate2(
         if owns_index and index is not None:
             index.close()
 
+    for original, reviewed, offset in s2_reviews:
+        # A counter-quote recheck may precede the terminal transition.
+        event = next(
+            e
+            for i in range(offset, len(out.events))
+            if (e := out.events[i]).stage in {"G2A", "G2B"} and e.finding_id == original.finding_id
+        )
+        out.s2_gate_changes.append(_s2_change(original, reviewed, event))
     out.s1_statuses = list(s1_by_qid.values())
+    arrival = {f.finding_id: i for i, f in enumerate(gate1_result.findings)}
+    out.findings.sort(key=lambda f: arrival[f.finding_id])
     return out
 
 
@@ -1086,6 +1290,8 @@ def _mark_unavailable(
     *,
     stage: Literal["G2A", "G2B"] = "G2A",
 ) -> None:
+    if finding.layer == "S2" and finding.gate_route == "GATE_2B":
+        stage = "G2B"
     finding.verification_status = "UNRESOLVED"
     finding.evidence_certainty = "UNCERTAIN"
     if stage == "G2A":

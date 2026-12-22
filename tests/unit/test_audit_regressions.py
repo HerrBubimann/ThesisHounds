@@ -114,11 +114,14 @@ def test_g17_missing_optional_finding_can_be_compared_and_finalized(tmp_path):
         item.ai = await flow.reviewer.review(key, item.document, item.profile, item.budget)
         item.ai = [f for f in item.ai if f.criterion_id != "structure"]
         item.ai_state = "COMPLETED"
+        from app.assessments.integrity import ai_review_entry
         from app.assessments.provenance import review_snapshot
 
         item.ai_snapshot = review_snapshot(
             item, "AI_INDEPENDENT_REVIEW", [f.model_dump() for f in item.ai]
         )
+        # A released snapshot must be recorded, as at the end of a real AI review.
+        flow.ledger(item, "AI_INDEPENDENT_REVIEW", ai_review_entry(item.ai_snapshot))
         flow.submit_human(key, HumanReviewSubmission.model_validate(human_submission()))
         flow.release_ai(key)
         row = flow.comparison(key)["criteria"][-1]

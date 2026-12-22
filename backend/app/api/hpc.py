@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/v1/hpc", tags=["HPC batch"])
 
 
 def _get_hpc(request: Request) -> HPCJobService:
-    # Acting with the operator's cluster credentials requires the processing right.
+    # Not an effective barrier today: the demo principal always carries every right (SEC-R7).
     if "process" not in principal().permissions:
         raise LLMError(403, "HPC_ACTOR_DENIED")
     return request.app.state.runtime.hpc
@@ -101,7 +101,11 @@ async def job_results(job_id: str, service: Dependency):
 
 @router.post("/jobs/{job_id}/cancel")
 async def cancel_job(job_id: str, service: Dependency):
-    """Terminate a running job and mark it CANCELLED."""
+    """End the cluster job.
+
+    ``CANCELLED`` only after the cluster confirmed the end, else ``CANCEL_UNCONFIRMED`` with
+    ``remote_may_be_running``.
+    """
     try:
         record = await service.cancel(job_id)
         return record.as_dict()

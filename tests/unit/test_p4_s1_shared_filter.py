@@ -9,11 +9,20 @@ from app.assessments.catalog import default_catalog
 from app.assessments.contracts import Answer
 from app.assessments.finding_interfaces import S1GateStatus, S3RawFinding
 from app.assessments.gate1 import _determine_route
-from app.assessments.quality_funnel import run_quality_funnel
+from app.assessments.quality_funnel import (
+    parse_s1_locator,
+    run_quality_funnel,
+    s1_findings_to_s3,
+)
+from app.assessments.s1_checks import captions
+from app.assessments.s1_executor import S1Executor
 from app.assessments.standard_rule import QuestionInput, StandardRuleConfig, evaluate
 from app.assessments.standard_rule_bridge import evaluate_standard_rule_post_gate
+from app.services.document_store import Document
 
 from tests.fixtures.p4_fixtures import make_funnel_document, make_s1_finding
+from tests.unit.test_s1_executor import DEFECT, KiAnswer, Scripted, run
+from tests.unit.test_s1_gate import FIRST, FakeGate, document
 
 INTRO = (
     "Forschungsfrage: Wie verbessert ein mehrstufiger Qualitätsfilter die Nachvollziehbarkeit "
@@ -502,3 +511,89 @@ def test_prose_revision_section_ids_are_bounded_V9():
     for bad in (["x" * 41], [""]):
         with pytest.raises(ValidationError):
             ProseDraftRevisionRequest(updated_text="Text.", rationale="Grund.", edited_sections=bad)
+
+
+@pytest.mark.parametrize("quote", ["", DEFECT])
+@pytest.mark.parametrize("language", [False, True])
+def test_long_model_reason_or_many_locators_never_drop_the_whole_layer(quote, language):
+    """One 800-character reason, 14 cover fields or page-wide spans once disabled layer 1."""
+
+    class PageCounts:
+        async def check_pages(self, pages, *, classification):
+            return {
+                "status": "COMPLETED_PAGE_CHECK",
+                "pages": dict.fromkeys(pages, 1),
+                "quote_counts": {"x": len(pages)},
+                "pages_checked": len(pages),
+                "pages_total": len(pages),
+                "complete": True,
+            }
+
+    catalog = default_catalog()
+    reason = ("Grund. " * 115)[:800]
+    answers = {
+        qid: KiAnswer(result="nein", quote=quote, page=FIRST, reasoning=reason)
+        for qid, item in catalog.questions.items()
+        if item["methode"] != "MENSCH"
+    }
+    source = document(intro=DEFECT)
+    executor = S1Executor(
+        catalog,
+        answerer=Scripted(answers),
+        gate=FakeGate(),
+        language_tool=PageCounts() if language else None,
+    )
+    result = run(executor, source)
+    origin = [*result.findings, *result.sub_checks]
+    assert max(len(f.evidence_ids) for f in origin) > 9
+    stored = Document(
+        document_id="synthetic",
+        analysis_id="case-s1",
+        classification="PUBLIC",
+        pages=dict(source.pages),
+        complete=True,
+    )
+    raw = s1_findings_to_s3(origin, result.results, stored, measurements=result.measurements)
+    assert [r.finding_id for r in raw] == [f.finding_id for f in origin]
+    assert any(len(r.absence_reason) > 400 for r in raw)
+    for before, after in zip(origin, raw, strict=True):
+        located = [v for v in before.evidence_ids if parse_s1_locator(v, stored.pages)]
+        carried = bool(after.quote) + len(after.supporting_quotes) + len(after.counter_quotes)
+        assert carried == len(located)
+        for item in after.supporting_quotes:
+            assert item["quote"] in stored.pages[item["page"]]
+    package = asyncio.run(
+        run_quality_funnel(raw, stored, work_type="PA1", known_criteria=set(catalog.criteria))
+    )
+    cover = next(s for s in package.s1_gate_report.answers if s.question_id == "4.1-K1")
+    assert cover.gate_passed
+
+
+def test_overlong_layer1_texts_are_marked_as_shortened_and_never_drop_the_layer():
+    source = document(intro=DEFECT)
+    result = run(S1Executor(default_catalog(), gate=FakeGate()), source)
+    stored = Document(
+        document_id="synthetic",
+        analysis_id="case-s1",
+        classification="PUBLIC",
+        pages=dict(source.pages),
+        complete=True,
+    )
+    long = "Quelle fehlt im Verzeichnis. " * 400
+    first = result.findings[0].model_copy(
+        update={
+            "description": long,
+            "rationale": long,
+            "potential_impact": long,
+            "colloquium_question": long,
+        }
+    )
+    (raw,) = s1_findings_to_s3([first], result.results, stored)
+    for value in (raw.description, raw.rationale, raw.potential_impact, raw.colloquium_hint):
+        assert value.endswith("[gekürzt, vollständig im Schicht-1-Ergebnis]")
+        assert value.startswith("Quelle fehlt im Verzeichnis.")
+    assert first.rationale == long
+
+
+def test_absurd_caption_number_does_not_abort_the_layer():
+    assert captions({1: "Abbildung " + "9" * 5000 + ": Synthetisch"})[0]["title"] == "Synthetisch"

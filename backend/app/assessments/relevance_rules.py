@@ -11,7 +11,9 @@ from dataclasses import dataclass
 from app.assessments.contracts import Answer, ScientificRelevance
 from app.assessments.finding_interfaces import S3RawFinding
 
-RELEVANCE_RULES_VERSION = "relevance-rules.v2"
+# v3: relevance of layer-2 findings follows their content. Requested on 2026-12-22; the
+# accountable subject confirmation is still open (S2-07, A4-09).
+RELEVANCE_RULES_VERSION = "relevance-rules.v3"
 
 BLOCK_NAMES: dict[int, str] = {
     1: "Problemstellung und Aufbau",
@@ -201,6 +203,9 @@ def assign_relevance(raw: S3RawFinding, *, extraction_ok: bool = True) -> Releva
 
     if raw.claim_tracing_status is not None:
         rel, rid = CLAIM_TRACING_RELEVANCE[raw.claim_tracing_status]
+        if raw.claim_tracing_status == "ueberdehnt" and raw.centrality == "CENTRAL":
+            # An overstated main result is a core defect and must reach the skeptic (Gate 2).
+            rel, rid = "HIGH", "R6_CT_OVEREXTENDED_CENTRAL"
         return RelevanceDecision(
             relevance=rel,
             rule_id=rid,
@@ -218,6 +223,10 @@ def assign_relevance(raw: S3RawFinding, *, extraction_ok: bool = True) -> Releva
     module_hit = S2_MODULE_RELEVANCE.get((raw.module, raw.kind))
     if module_hit is not None:
         rel, rid = module_hit
+        if raw.module == "s2.sachliche_analyse" and raw.centrality == "LOCAL":
+            # A detail away from the central argument is no core defect. Unknown stays HIGH, so
+            # a missing research question never spares a finding the skeptic.
+            rel, rid = "MEDIUM", "R8_S2_SACHLICHE_ANALYSE_LOCAL"
         return RelevanceDecision(
             relevance=rel,
             rule_id=rid,

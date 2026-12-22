@@ -5,6 +5,7 @@ trail add information without changing any standard-rule input (synthetic materi
 """
 
 import random
+from datetime import datetime
 
 import pytest
 from app.assessments.contracts import Answer
@@ -30,7 +31,14 @@ from tests.unit.test_s1_executor import (
 from tests.unit.test_s1_gate import FIRST, REASON, FakeGate, criticism, document, gate_status
 
 COUNTER = "Ein klarer Handlungsbedarf der Modellfabrik wird im Fazit ausdrücklich benannt."
-NEW_FIELDS = ("pre_gate_answer", "verdict", "counter_evidence_id")
+NEW_FIELDS = (
+    "pre_gate_rationale",
+    "pre_gate_absence_reason",
+    "decided_at",
+    "pre_gate_answer",
+    "verdict",
+    "counter_evidence_id",
+)
 
 
 def strength(gate, reasoning=""):
@@ -106,10 +114,13 @@ def test_every_gate_path_freezes_the_original_answer_as_a_typed_field(
 ):
     result = make()
     gate = gate_status(result, qid)
+    assert datetime.fromisoformat(gate.decided_at).tzinfo is not None
     assert gate.pre_gate_answer == Answer(original)
     assert gate.verdict == verdict and gate.status == status
     (row,) = [r for r in gate_changes_from_results(stored(result), document().pages)]
     S1GateChange.model_validate(row)
+    assert row["decided_at"] == gate.decided_at
+    assert row["gate_version"]
     assert row["pre_gate_answer"] == original and row["pre_gate_answer_source"] == "RECORDED"
     assert row["post_gate_answer"] == by_id(result)[qid].answer.value
     if status != "PASSED":
@@ -122,6 +133,7 @@ def test_located_counter_passage_is_shown_with_its_text_and_is_the_appended_evid
     assert gate.counter_evidence_id == by_id(result)["1.1-K1"].evidence_ids[-1]
     (row,) = gate_changes_from_results(stored(result), criticism_pages(COUNTER))
     assert row["counter_evidence"]["evidence_id"] == gate.counter_evidence_id
+    assert row["pre_gate_absence_reason"] == REASON
     assert row["counter_evidence"]["quote"] == COUNTER
     assert row["reason_codes"] == ["S1_G2B_COUNTER_QUOTE_LOCATED"]
     # Location only: the stored final answer is UNCLEAR, the frozen original stays "nein".

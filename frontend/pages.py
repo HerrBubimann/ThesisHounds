@@ -45,7 +45,13 @@ def case_card(row, *, key_prefix="open_"):
         with main:
             st.markdown(f"**{case_title(row)}** · Fall `{row['id'][:8]}`")
             status_badges(row["state"], row["classification"])
-            st.caption("Nächster Schritt: " + next_review_step(row))
+            if row.get("integrity_error"):
+                st.error(
+                    "Integritätsprüfung fehlgeschlagen. Der Fall ist gesperrt, seine Angaben sind "
+                    "ungeprüft. Löschen bleibt möglich."
+                )
+            else:
+                st.caption("Nächster Schritt: " + next_review_step(row))
             st.caption(
                 f"Zuletzt geändert: {format_timestamp(row.get('updated_at'))} · "
                 + document_label(row["document_id"])

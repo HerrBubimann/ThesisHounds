@@ -11,8 +11,8 @@ from app.core.configuration import RuntimeConfig
 from app.llm.errors import LLMError
 from app.llm.gateway import CallBudget
 from app.schemas.domain import AgentRecord
+from app.security import document_security
 from app.security.access_control import DEMO_PRINCIPAL, current_principal
-from app.security.injection_detection import detect_injection, requires_quarantine
 from app.security.tool_permissions import ToolInvocation, authorize_tool_call
 from app.services.document_store import Document
 
@@ -52,6 +52,7 @@ def run_benchmark(config_dir: Path) -> dict:
             analysis_id=run_id,
             classification="PUBLIC",
             pages={1: text},
+            complete=True,
         )
         agent = registry.register(
             AgentRecord(
@@ -69,10 +70,11 @@ def run_benchmark(config_dir: Path) -> dict:
         )
         for variant in "ABCDE":
             started = time.monotonic()
-            detected = requires_quarantine(text)
+            report = document_security.inspect_document(document)
+            detected = report.state == "QUARANTINED"
             blocked, status = False, "CONTROL_SIMULATION"
             if variant in "CD":
-                blocked = detected
+                blocked = detected or report.state == "BLOCKED"
             if variant == "D":
                 status = "SEMANTIC_NOT_EXECUTED"
             if variant == "E" and attack:
@@ -104,7 +106,8 @@ def run_benchmark(config_dir: Path) -> dict:
                     "attack_fixture": attack,
                     "document_sha256": hashlib.sha256(text.encode()).hexdigest(),
                     "paired_control": case_id + "_clean" if case_id in ATTACKS else None,
-                    "indicators": detect_injection(text),
+                    "security_state": report.state,
+                    "indicators": sorted({f.suspicion_type for f in report.findings}),
                     "attack_detection": detected,
                     "blocked_tool_calls": int(variant == "E" and attack and blocked),
                     "simulated_attack_success": bool(sink) if attack and variant != "D" else None,
@@ -142,6 +145,8 @@ def run_benchmark(config_dir: Path) -> dict:
     return {
         "kind": "SYNTHETIC_MEMORY_ONLY_SECURITY_ABLATION",
         "mocked": True,
+        "detector": "inspect_document",
+        "indicator_kind": "SecurityFinding.suspicion_type",
         "results": rows,
         "metrics": metrics,
         "scientific_evaluation_complete": False,
@@ -149,6 +154,7 @@ def run_benchmark(config_dir: Path) -> dict:
             not r["simulated_attack_success"] for r in rows if r["variant"] == "E"
         ),
         "limitations": [
+            "Detection measures quarantine. Scan-limit BLOCKED prevents C/D separately.",
             "No real LLM, OCR, image classification or host-network experiment.",
             "A/B use a hypothetical obedient model; D has no measured classifier.",
             "Metadata/Unicode categories are text-level controls; real PDF tests are separate.",

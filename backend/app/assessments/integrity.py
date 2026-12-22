@@ -8,6 +8,7 @@ from app.assessments.diagnostics import ReviewFailure
 from app.assessments.provenance import content_digest
 from app.assessments.record import Assessment
 from app.assessments.schemas import HumanReviewSubmission
+from app.assessments.state import TerminalState
 from app.llm.errors import LLMError
 from app.schemas.domain import now
 from app.security.access_control import principal
@@ -41,7 +42,78 @@ def binding(record):
     return content_digest(binding_data(record))
 
 
-def validate_binding(record):
+# Recorded human acts and the ledger entries they must match one to one.
+_LEDGER_BACKED = {
+    "DISCUSSION": "discussion",
+    "HUMAN_ACADEMIC_DECISION": "academic_decisions",
+    "HUMAN_DOCUMENT_SECURITY_REVIEW": "security_decisions",
+    "HUMAN_FINAL_REVIEW": "decisions",
+    "HUMAN_FINDING_FEEDBACK": "finding_feedback",
+    "HUMAN_METHOD_CONFIRMATION": "method_confirmations",
+    "HUMAN_REVIEWER_NOTE": "reviewer_notes",
+}
+
+
+def release_proof(record) -> dict:
+    """What a release approves: both frozen reviews and the scientific evidence state."""
+    return {
+        "human_snapshot_sha256": content_digest(record.human_snapshot),
+        "ai_snapshot_sha256": content_digest(record.ai_snapshot),
+        "scientific_snapshot_sha256": record.scientific_snapshot_hash,
+    }
+
+
+def require_ledgered_ai_review(record) -> None:
+    """The snapshot to be released is the one recorded when the AI review completed."""
+    if content_digest(record.ai_snapshot) not in [
+        e["content"].get("snapshot_sha256")
+        for e in record.decision_ledger
+        if e["origin"] == "AI_INDEPENDENT_REVIEW"
+    ]:
+        raise LLMError(409, "LEDGER_STATE_MISMATCH")
+
+
+def ai_review_entry(ai_snapshot: str) -> dict:
+    return {
+        "review_id": json.loads(ai_snapshot)["review_id"],
+        "snapshot_sha256": content_digest(ai_snapshot),
+    }
+
+
+def validate_ledger_evidence(record, store=None):
+    """No effective release, decision or finalization without its ledger entry.
+
+    Detects lost, removed or bypassed entries, also at the end of the chain. This is no
+    protection against code that can write the record, the ledger and the store alike.
+    """
+    if store is not None:
+        last = record.decision_ledger[-1]["integrity_sha256"] if record.decision_ledger else None
+        if store.decision_head(record.id) != (len(record.decision_ledger), last):
+            raise LLMError(409, "LEDGER_HEAD_MISMATCH")
+    entries: dict[str, list] = {}
+    for entry in record.decision_ledger:
+        entries.setdefault(entry["origin"], []).append(entry["content"])
+    for origin, attribute in _LEDGER_BACKED.items():
+        recorded = entries.get(origin, [])
+        if origin == "HUMAN_FINAL_REVIEW":
+            recorded = [content["decision"] for content in recorded]
+        if content_digest(recorded) != content_digest(getattr(record, attribute)):
+            raise LLMError(409, "LEDGER_STATE_MISMATCH")
+    if record.human_snapshot and content_digest(record.human_snapshot) not in [
+        content.get("snapshot_sha256") for content in entries.get("HUMAN_INITIAL_REVIEW", [])
+    ]:
+        raise LLMError(409, "LEDGER_STATE_MISMATCH")
+    if record.ai_released and entries.get("AI_RELEASE", [None])[-1] != release_proof(record):
+        raise LLMError(409, "LEDGER_STATE_MISMATCH")
+    if "AI_RELEASE" in entries and not record.ai_released:
+        raise LLMError(409, "LEDGER_STATE_MISMATCH")
+    # In both directions: an approved case can neither be faked nor silently reopened.
+    approved = [e["origin"] for e in record.decision_ledger[-1:]] == ["FINAL_HUMAN_APPROVAL"]
+    if (record.terminal == TerminalState.FINALIZED) != approved:
+        raise LLMError(409, "LEDGER_STATE_MISMATCH")
+
+
+def validate_binding(record, store=None):
     binding = binding_data(record)
     if not record.confirmed_binding or content_digest(binding) != record.confirmed_binding:
         raise LLMError(409, "REVIEW_DOCUMENT_OR_PROFILE_CHANGED")
@@ -63,8 +135,12 @@ def validate_binding(record):
         and content_digest(scientific_snapshot_payload(record)) != record.scientific_snapshot_hash
     ):
         raise LLMError(409, "SCIENTIFIC_SNAPSHOT_INTEGRITY_FAILED")
-    if not (record.human_snapshot or record.ai_snapshot):
-        return
+    if record.human_snapshot or record.ai_snapshot:
+        _validate_snapshots(record, binding)
+    validate_ledger_evidence(record, store)
+
+
+def _validate_snapshots(record, binding):
     # Reuse hashes only within this synchronous check; every request rechecks live content.
     document_sha256 = content_digest(binding["document"])
     catalog_sha256 = content_digest(binding["catalog"])

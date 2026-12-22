@@ -810,21 +810,121 @@ def render_combined(comparison):
         st.json(comparison.get("citation_style", {}))
 
 
-def s2_adoption_options(path, criterion):
-    """Gate-passed layer-2 findings free for (or already assigned to) this criterion."""
+def render_s2_review(path):
+    """Read the released run once, even before discussion and after finalization."""
     try:
         run = request_backend("GET", path + "/s2-results")
     except BackendError:
         st.caption("Schicht 2 ist nicht verfügbar oder noch nicht freigegeben.")
         return {}
+    spans = run.get("bibliography_spans") or []
+    if spans:
+        with st.expander(f"Als Literatur eingeordnete Textblöcke ({len(spans)})"):
+            st.caption(
+                "Als Literatur klassifiziert, in Teilen der Analyse ausgeblendet. "
+                "Abschnittsgrenzen am Original prüfen."
+            )
+            st.text(
+                "\n".join(
+                    f"Seite {s['page']} · Zeichen {s['start']}–{s['end']} · Block {s['block_id']}"
+                    for s in spans
+                )
+            )
+    changes = run.get("gate_changes") or []
+    if changes:
+        stopped = sum(c["effective_state"] == "GATE2_STOPPED" for c in changes)
+        with st.expander(
+            "Schicht 2 und Kriterienprüfung · Gate-2-Prüfspur "
+            f"({len(changes)} Einträge, {stopped} gestoppt)"
+        ):
+            st.caption(
+                "Maschinelle Prüfung. Gestoppte Befunde bleiben hier einsehbar und sind "
+                "nicht übernehmbar. Ein Texttreffer belegt nur den Fundort."
+            )
+            for change in changes:
+                with st.container(border=True):
+                    render_s2_change(change)
+    rejections = run.get("gate1_rejections") or []
+    if rejections:
+        raw = {f["finding_id"]: f for f in run.get("findings", [])}
+        with st.expander(f"Schicht 2 · in Gate 1 abgelehnt ({len(rejections)})"):
+            st.caption(
+                "Die deterministische Belegprüfung ist fehlgeschlagen. Nicht übernehmbar, "
+                "der KI-Erstbefund bleibt einsehbar."
+            )
+            for row in rejections:
+                st.text(
+                    f"Befund {row['source_finding_id']} · {row['reason_code']} · "
+                    f"PDF-Seite {row.get('claimed_page') or 'unbekannt'}"
+                )
+                st.code(row["reason_detail"], language=None, wrap_lines=True)
+                original = raw.get(row["source_finding_id"], {})
+                if original.get("description"):
+                    st.code(original["description"], language=None, wrap_lines=True)
     with st.expander("Schicht 2 · Belegkarte, Fadenkarte, Methoden und Literatur"):
-        st.caption("Rohbefunde vor den Gates. Nur freigegebene Befunde sind unten wählbar.")
+        st.caption(
+            "Rohbefunde vor den Gates. Nur freigegebene Befunde sind unter Entscheidungen wählbar."
+        )
         # Status reasons are backend values: plain text, never Markdown.
         st.text(f"Laufstatus {run.get('status')} {run.get('reason', '')}".rstrip())
         for report in run.get("agents", []):
             st.text(f"{report['module']} {report['status']} {report.get('reason', '')}".rstrip())
             if report.get("artifact"):
                 st.json(report["artifact"], expanded=False)
+    return run
+
+
+def render_s2_change(change):
+    original = change["original_finding"]
+    status = {
+        "GATE2_VERIFIED": (
+            "Keine Gegenstelle im Suchumfang gemeldet"
+            if change["stage"] == "G2B"
+            else "Modell sieht Zitatstützung, keine fachliche Bestätigung"
+        ),
+        "GATE2_CHALLENGED": "Befund infrage gestellt",
+        "GATE2_STOPPED": "Befund vom Filter gestoppt",
+        "GATE2_UNAVAILABLE": "Nachprüfung nicht verfügbar",
+    }.get(change["effective_state"], "Status nicht übersetzt")
+    st.text(f"Befund {original['finding_id']} · Kriterien {', '.join(original['criterion_ids'])}")
+    for key, title in (("primary_evidence", "Textstelle"), ("counter_evidence", "Gegenstelle")):
+        for ref in change.get(key, []):
+            position = f"{title} · PDF-Seite {ref.get('pdf_page') or 'unbekannt'}"
+            if ref.get("start") is not None and ref.get("end") is not None:
+                position += f" · Zeichen {ref['start']}–{ref['end']}"
+            st.text(position)
+            st.code(ref["quote"], language=None, wrap_lines=True)
+    if not change.get("counter_evidence"):
+        st.caption("Keine Gegenstelle hinterlegt. Das schließt Gegenbelege nicht aus.")
+    st.text(f"KI-Erstbefund · {original['kind']} · {change['original_state']}")
+    st.code(original["description"], language=None, wrap_lines=True)
+    if original.get("rationale"):
+        st.caption("Begründung des KI-Erstbefunds")
+        st.code(original["rationale"], language=None, wrap_lines=True)
+    for uncertainty in original.get("uncertainties", []):
+        st.text("Unsicherheit des KI-Erstbefunds · " + uncertainty)
+    st.text(
+        f"Nachprüfung {change['stage']} · {change['outcome']}\n"
+        f"Maschineller Status nach Gate 2 · {status} ({change['effective_state']})\n"
+        f"Grundcodes · {', '.join(change['reason_codes'])}"
+    )
+    for stage, scan in change.get("injection_scans", {}).items():
+        if scan["signals"]:
+            fields = ", ".join(scan["matched_fields"]) or "nur in Kombination"
+            st.text(
+                f"{stage} · Regelhinweis im Modelltext · {fields} · {', '.join(scan['signals'])}"
+            )
+    st.caption("Erläuterung zur Nachprüfung (Freitext)")
+    st.code(change["reason"], language=None, wrap_lines=True)
+    st.text(
+        f"Prüfmodell · {change.get('model_id') or 'nicht ausgewiesen'} · "
+        f"Digest {change.get('model_digest') or 'nicht ausgewiesen'}\n"
+        f"Prüfversion · {change['verifier_version']} · Zeitpunkt {change['timestamp']}"
+    )
+
+
+def s2_adoption_options(run, criterion):
+    """Only explicit adoption IDs count. The audit trail never authorizes an action."""
     adoptable = set(run.get("adoptable_finding_ids", []))
     assigned = run.get("assigned_to", {})
     suggested = run.get("suggested_criterion", {})
@@ -842,7 +942,7 @@ def s2_adoption_options(path, criterion):
     }
 
 
-def render_decision_workspace(path, record, comparison):
+def render_decision_workspace(path, record, comparison, s2_run):
     names = criterion_names(record)
     ids = [row["criterion_id"] for row in comparison["criteria"]]
     st.subheader("Schlussentscheidungen")
@@ -908,7 +1008,23 @@ def render_decision_workspace(path, record, comparison):
         for f in (row.get("ai") or {}).get("supplemental", [])
         if f["criterion_id"] == criterion
     ]
-    s2_options = s2_adoption_options(path, criterion)
+    human = next(
+        row.get("human") for row in comparison["criteria"] if row["criterion_id"] == criterion
+    )
+    if human:
+        st.caption("Ihre eingefrorene Erstbewertung zum gewählten Kriterium")
+        st.text(label(human.get("judgment")))
+        st.text(human.get("rationale") or "Keine Begründung hinterlegt.")
+    s2_options = s2_adoption_options(s2_run, criterion)
+    s2_key = f"{path}_s2_selection_{criterion}"
+    suggested = [
+        fid for fid in s2_options if s2_run.get("suggested_criterion", {}).get(fid) == criterion
+    ][:7]
+    # A deliberate click fills the selection; nothing is adopted before the decision is saved.
+    if suggested and st.button(
+        f"{len(suggested)} vorgeschlagene Schicht-2-Befunde auswählen", key=s2_key + "_fill"
+    ):
+        st.session_state[s2_key] = suggested
     with st.form(path + "_criterion_decision"):
         left, right = st.columns(2)
         include = left.selectbox(
@@ -939,6 +1055,8 @@ def render_decision_workspace(path, record, comparison):
             list(s2_options),
             format_func=s2_options.get,
             placeholder="Keine Schicht-2-Befunde",
+            max_selections=7,
+            key=s2_key,
             help="Die Zuordnung zum Kriterium treffen Sie selbst; jeder Befund nur einmal.",
         )
         conclusion = st.text_area("Menschliche Schlussfolgerung", max_chars=1000)
@@ -980,6 +1098,11 @@ def render_comparison(path, record):
     )
     with overview:
         render_review_overview(comparison)
+        s2_run = (
+            render_s2_review(path)
+            if record.get("ai_released") and record.get("mode") != "MANUAL_ONLY"
+            else {}
+        )
         render_coverage(comparison)
         render_combined(comparison)
     with evidence:
@@ -989,7 +1112,7 @@ def render_comparison(path, record):
         render_s1_cockpit(path, record, request_backend)
         render_human_aids(path, record, request_backend)
     with decisions:
-        render_decision_workspace(path, record, comparison)
+        render_decision_workspace(path, record, comparison, s2_run)
         if comparison.get("reviewer_workspace"):
             render_reviewer_workspace(path, comparison, writable=writable)
     with report:

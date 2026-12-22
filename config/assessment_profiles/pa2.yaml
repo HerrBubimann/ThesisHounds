@@ -16,6 +16,7 @@ criteria:
     max_points: 10
     required: true
     source: "Synthetic example v0.1: literature"
+    dhbw_criteria: ["3.1", "3.2", "3.3", "4.5"]
   - id: methodology
     category: methodology
     description: "Passt die beschriebene Methode zur Forschungsfrage?"
@@ -25,6 +26,7 @@ criteria:
     max_points: 10
     required: true
     source: "Synthetic example v0.1: methodology"
+    dhbw_criteria: ["2.2", "2.6"]
   - id: structure
     category: formal
     description: "Ist der argumentierende Aufbau im verfügbaren Text nachvollziehbar?"
@@ -34,3 +36,4 @@ criteria:
     max_points: 10
     required: true
     source: "Synthetic example v0.1: structure"
+    dhbw_criteria: ["1.1", "1.2", "1.3", "2.1", "2.3"]

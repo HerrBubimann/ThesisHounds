@@ -28,11 +28,25 @@ STAERKEN = "s2.staerken"
 MAX_STRENGTHS = 6
 MAX_STRENGTHS_PER_BLOCK = 2
 _PERCENT = re.compile(r"(?<![\d,.])(\d{1,3}(?:[.,]\d{1,4})?)\s*(?:%|Prozent)")
-_TOTAL_CUE = re.compile(
-    r"\b(?:Summe|summieren(?:\s+sich)?|insgesamt|zusammen|in\s+Summe|total|"
-    r"verteilen\s+sich|(?:Prozent)?anteile?)\b",
+# Words that state a distribution. "insgesamt", "zusammen" or a single "Anteil" alone do not:
+# they also introduce time series and multiple answers.
+_DISTRIBUTION_CUE = re.compile(
+    r"\b(?:Summe|summier(?:en|t)(?:\s+sich)?|verteil(?:en|t|ten|te)\s+sich|(?:Prozent)?anteilen?|"
+    r"(?:Prozent)?anteile|zusammen\s+(?:ergeben|bilden|machen|betragen)|"
+    r"set(?:zt|zen)\s+sich\s+zusammen)\b",
     re.I,
 )
+_SUM_STATEMENT = re.compile(r"\b(?:Summe|summier(?:en|t))\b", re.I)
+# A development over time or multiple answers never has to add up to 100 %.
+_SERIES_CUE = re.compile(
+    r"\b(?:stieg\w*|steig\w*|gestiegen|anstieg\w*|sank\w*|sink\w*|gesunken|fiel\w*|gefallen|"
+    r"wuchs\w*|wächst|gewachsen|erhöh\w*|verringer\w*|reduzier\w*|zunahm\w*|abnahm\w*|"
+    r"gesteigert|verbesser\w*|verschlechter\w*|entwickel\w*|veränder\w*|"
+    r"mehrfach(?:nennung|antwort|auswahl)\w*)\b"
+    r"|\bvon\s+\d{1,3}(?:[.,]\d+)?\s*(?:%|Prozent)\s+(?:auf|über|bis|zu)\b",
+    re.I,
+)
+_YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
 # Same count tokens as numeric_checks._RATIO, so "1.000.000" is one operand (B2).
 _RATIO_PAIR = re.compile(
     rf"\b({COUNT_TOKEN})\s+(?:von|out of|of)\s+(?:insgesamt\s+)?({COUNT_TOKEN})\b", re.I
@@ -149,21 +163,28 @@ def _dec(raw: str) -> Decimal | None:
 
 
 def percent_sum_issues(pages: dict[int, str]) -> list[dict]:
-    """A stated distribution (cue word + percentages) must add up to 100 %."""
+    """A stated distribution must add up to 100 %; time series and multiple answers need not."""
     issues = []
     for page, text in sorted(pages.items()):
         for sentence in re.finditer(r"[^.!?\n]+(?:[.,]\d[^.!?\n]*)*[.!?]?", text):
             body = sentence.group()
-            if not _TOTAL_CUE.search(body):
-                continue
             matches = list(_PERCENT.finditer(body))
             raw_tokens = [m.group(1) for m in matches]
             values = [Decimal(tok.replace(",", ".")) for tok in raw_tokens]
             stated = re.search(
-                r"(?:Summe|summieren\s+sich\s+auf|total|insgesamt)\D{0,12}(\d{2,3}(?:[.,]\d+)?)\s*%",
+                r"(?:(?:Summe|summieren\s+sich\s+auf)\D{0,12}|"
+                r"(?:total|insgesamt)\s*(?:auf|von|bei|sind|=|:)?\s*)(\d{2,3}(?:[.,]\d+)?)\s*%",
                 body,
                 re.I,
             )
+            if not _DISTRIBUTION_CUE.search(body):
+                continue
+            if (
+                not stated
+                and not _SUM_STATEMENT.search(body)
+                and (_SERIES_CUE.search(body) or len(set(_YEAR.findall(body))) > 1)
+            ):
+                continue
             parts = list(values)
             part_tokens = list(raw_tokens)
             stated_val: Decimal | None = None

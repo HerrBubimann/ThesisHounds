@@ -1,8 +1,7 @@
 """Defensive prompt-injection boundary suite (review 22.12.2026, Phase 14).
 
-Each test asserts that a security boundary holds *independently of whether an
-injection is detected*: external content is DATA, never AUTHORITY. Detection
-(regex/classifier) only raises human attention; prevention lives in fixed system
+These tests cover authority boundaries and characterize detector side effects.
+Detection can pause processing and manual finalization. Privilege controls include fixed system
 prompts, the message/output firewall, the single read-only tool, information-flow
 labels, the closed research gateway and operator-path validation. Existing suites
 cover further layers (agent scope, budgets, embargo, PDF preflight); see
@@ -25,7 +24,7 @@ from app.llm.errors import LLMError
 from app.main import create_app
 from app.research.gateway import ResearchGateway, ResearchQuery
 from app.schemas.domain import RunRequest
-from app.security.access_control import Principal, current_principal
+from app.security.access_control import DEMO_PRINCIPAL, Principal, current_principal, principal
 from app.security.agent_trust import agent_output_signals, mark_agent_output, untrusted_envelope
 from app.security.information_flow import InformationLabel
 from app.security.injection_detection import detect_injection, requires_quarantine
@@ -37,6 +36,7 @@ from app.security.tool_permissions import (
 from app.services import hpc_job_service
 from app.services.hpc_job_service import hpc_subprocess_env, require_safe_argv
 from app.validation.assessment_language import check_generated
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
 from infrastructure.scripts import hpc_run
@@ -311,7 +311,7 @@ def test_hpc_runner_never_expands_abbreviated_options():
         hpc_run.validate_job_options("none", "01:00:00\n", 1, "1G")
 
 
-def test_hpc_path_requires_the_processing_right():
+def test_hpc_path_requires_the_processing_right(monkeypatch):
     token = current_principal.set(Principal("reader", frozenset(), frozenset({"read"})))
     try:
         with pytest.raises(LLMError) as error:
@@ -319,6 +319,22 @@ def test_hpc_path_requires_the_processing_right():
         assert error.value.status_code == 403
     finally:
         current_principal.reset(token)
+
+    # The direct 403 above does not separate HTTP users. Keep the operator warning
+    # until actual identities replace the demo middleware. No job is submitted.
+    seen = []
+
+    def observe_principal(service):
+        seen.append(principal())
+        return []
+
+    monkeypatch.setattr(hpc_job_service.HPCJobService, "list_jobs", observe_principal)
+    app = create_app(Settings(_env_file=None, config_dir=CONFIG, deployment_mode="local"))
+    with TestClient(app) as client:
+        assert client.get("/api/v1/hpc/jobs").status_code == 200
+    assert seen == [DEMO_PRINCIPAL] and "process" in seen[0].permissions
+    runbook = (BACKEND.parents[1] / "docs/setup_und_betrieb.md").read_text(encoding="utf-8")
+    assert "`process` ist unter `DEMO_PRINCIPAL` keine wirksame Zugriffsschranke" in runbook
 
 
 def _hpc_paths(**overrides):

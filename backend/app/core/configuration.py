@@ -50,8 +50,11 @@ class ExecutionLimits(BaseModel):
     enable_prose_drafter: bool = False
     # Layer 2 (qualitative agents, 4 tracks) runs automatically with every AI review.
     enable_s2_agents: bool = True
-    s2_max_model_calls: int = Field(default=16, ge=1, le=60)
-    s2_max_tokens: int = Field(default=120000, ge=1000, le=1000000)
+    # Upper bounds for a bachelor thesis read completely (about 45 parts) with an 8k window.
+    s2_max_model_calls: int = Field(default=130, ge=1, le=200)
+    s2_max_tokens: int = Field(default=1070000, ge=1000, le=2000000)
+    # Claim statuses are judged this often; extra runs only use time and budget left over (CT-04).
+    s2_stability_runs: int = Field(default=3, ge=1, le=3)
     s2_max_context_chars: int = Field(default=6000, ge=500, le=32000)
     s2_max_output_tokens: int = Field(default=1536, ge=256, le=4096)
     s2_literature_approved_by: str = ""
@@ -68,8 +71,8 @@ class ExecutionLimits(BaseModel):
     # Draft threshold for the literature age profile; None = no threshold hint (needs approval).
     s2_literature_recent_share_min: float | None = Field(default=None, gt=0, le=1)
     # Separate budget for Gate 2a/2b in the review path (other manufacturer as verifier).
-    gate2_max_model_calls: int = Field(default=12, ge=0, le=60)
-    gate2_max_tokens: int = Field(default=60000, ge=0, le=1000000)
+    gate2_max_model_calls: int = Field(default=30, ge=0, le=60)
+    gate2_max_tokens: int = Field(default=250000, ge=0, le=1000000)
     capture_inference_resources: bool = False
     max_active_runs: int = Field(default=1, ge=1, le=2)
     max_retained_runs: int = Field(default=20, ge=1, le=100)

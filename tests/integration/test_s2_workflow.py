@@ -28,7 +28,7 @@ def test_s2_findings_enter_the_quality_funnel_and_route_after_release(tmp_path):
         assert len(reports) == 10 and "s2.methodik_planner" in reports
         assert reports["s2.staerken"]["status"] == "COMPLETED"
         assert reports["s2.claim_tracing"]["status"] == "NOT_RUN"  # no conclusion chapter
-        assert reports["s2.literatur_pflicht"]["status"] == "DISABLED"
+        assert reports["s2.literatur_gegenpositionen"]["status"] == "DISABLED"
         modules = {f["module"] for f in body["findings"]}
         assert {"s2.staerken", "s2.sachliche_analyse"} <= modules
         assert all(f["layer"] == "S2" for f in body["findings"])
@@ -42,11 +42,49 @@ def test_s2_findings_enter_the_quality_funnel_and_route_after_release(tmp_path):
         assert body["unified_findings"] and all(
             f["scientific_relevance"] is None for f in body["unified_findings"]
         )
-        rejected = {e["finding_id"] for e in package["audit_protocol"]["rejected_entries"]}
+        rejected = {e["source_finding_id"] for e in package["audit_protocol"]["rejected_entries"]}
         assert not rejected & {f["finding_id"] for f in body["findings"]}
         # Gate 2 really runs in the review path (other manufacturer than the S2 model).
         assert package["audit_protocol"]["gate2_routed"] >= 1
         assert record.s2_results["findings"] == body["findings"]
+
+
+def test_stopped_s2_keeps_original_after_release_without_becoming_adoptable(tmp_path):
+    class StopProvider(S2WorkflowProvider):
+        async def complete(self, model, messages, output_schema, max_tokens, *, unload):
+            if "quote_supports_claim" in (output_schema or {}).get("properties", {}):
+                return Completion(
+                    text=json.dumps(
+                        {
+                            "quote_supports_claim": "MISINTERPRETED",
+                            "rationale": "Synthetische Gegenposition.",
+                        }
+                    ),
+                    model=model.name,
+                    input_tokens=5,
+                )
+            return await super().complete(model, messages, output_schema, max_tokens, unload=unload)
+
+    with s2_assessment(tmp_path, provider=StopProvider()) as (app, client, path, key, _):
+        run = client.get(path + "/s2-results").json()
+        audit = client.get(path + "/quality-filter").json()["audit_protocol"]
+        rows = run["gate_changes"]
+        assert rows and rows == audit["s2_gate_changes"]
+        raw = {f["finding_id"]: f for f in run["findings"]}
+        for row in rows:
+            original = row["original_finding"]
+            fid = original["finding_id"]
+            assert original["description"] == raw[fid]["description"]
+            assert row["primary_evidence"][0]["quote"] == raw[fid]["quote"]
+            assert row["original_state"] == original["finding_state"] == "GATE1_PASSED"
+            assert row["effective_state"] == "GATE2_STOPPED"
+            assert row["stage"] == "G2A" and row["outcome"] == "MISINTERPRETED"
+            assert row["reason_codes"] == ["MISINTERPRETED_QUOTE"]
+            assert row["timestamp"] and row["model_id"] and row["verifier_version"]
+            assert fid not in run["adoptable_finding_ids"]
+        view = app.state.runtime.assessments.s2_results_view(key)
+        view["gate_changes"][0]["original_finding"]["description"] = "mutated projection"
+        assert client.get(path + "/s2-results").json()["gate_changes"] == rows
 
 
 def test_s2_results_are_embargoed_until_release(tmp_path):
@@ -109,11 +147,9 @@ def test_reviewer_assigns_gate_passed_s2_findings_into_ledger_and_prose(tmp_path
         suggested = run["suggested_criterion"]
         by_id = {f["finding_id"]: f for f in run["findings"]}
         assert set(suggested) == set(adoptable)
-        assert all(
-            suggested[fid]
-            == ("literature" if by_id[fid]["criterion_ids"][0] == "1.1" else "structure")
-            for fid in adoptable
-        )
+        # The example profile declares 1.1 and 2.3 for "argumentierender Aufbau" (structure).
+        assert {by_id[fid]["criterion_ids"][0] for fid in adoptable} <= {"1.1", "2.3"}
+        assert set(suggested.values()) == {"structure"}
         assert client.post(path + "/manual-review", json={"confirmed": True}).is_success
 
         # Contradictory resolution, unknown ids and MERGE without gate pass are refused.
@@ -303,7 +339,7 @@ def test_s2_planner_fallback_evidence_persistence_provenance_and_no_legacy_s2_le
         reports = {a["module"]: a for a in s2_body["agents"]}
         assert reports["s2.methodik_planner"]["status"] == "COMPLETED"
         assert reports["s2.methoden_advocatus"]["status"] == "COMPLETED"
-        assert reports["s2.methoden_advocatus"]["prompt_version"].startswith("s2-prompts.v1:")
+        assert reports["s2.methoden_advocatus"]["prompt_version"].startswith("s2-prompts.v2:")
         assert reports["s2.methoden_advocatus"]["model_id"] == "qwen"
 
         # Provenance exposes both s2_run_summary and quality_filter_summary.
@@ -342,3 +378,31 @@ def test_s2_planner_fallback_evidence_persistence_provenance_and_no_legacy_s2_le
         assert converted[0].layer == "S1"
         assert converted[0].extra_provenance["legacy_origin"] == "ADAPTIVE"
         assert legacy_adaptive.finding_id not in adoptable_s2_findings(record.quality_filter)
+
+
+def test_gate1_rejection_of_layer2_is_served_with_the_run(tmp_path):
+    with s2_assessment(tmp_path) as (app, client, path, key, _):
+        audit = app.state.runtime.assessments.get(key).quality_filter["audit_protocol"]
+        assert client.get(path + "/s2-results").json()["gate1_rejections"] == [
+            e
+            for e in audit["rejected_entries"]
+            if e["layer"] == "S2" and e["rejected_at_gate"] == "G1"
+        ]
+        row = {
+            "audit_entry_id": "audit:synthetic",
+            "source_finding_id": "f-1",
+            "layer": "S2",
+            "module": "s2.staerken",
+            "rejected_at_gate": "G1",
+            "reason_code": "UNKNOWN_CITATION_ID",
+            "reason_detail": "Synthetisch",
+            "rule_version": "test",
+            "timestamp": "2026-12-22T00:00:00Z",
+        }
+        rows = [row, {**row, "layer": "S1"}, {**row, "rejected_at_gate": "G2A"}]
+        service = app.state.runtime.assessments
+        record = service.get(key).__class__(**vars(service.get(key)))
+        record.quality_filter = {**record.quality_filter}
+        record.quality_filter["audit_protocol"] = {**audit, "rejected_entries": rows}
+        with patch.object(service, "released", return_value=record):
+            assert service.s2_results_view(key)["gate1_rejections"] == [row]

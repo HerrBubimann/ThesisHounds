@@ -59,7 +59,7 @@ Alle Evaluationsskripte laufen **offline aus dem Repository-Root** mit `PYTHONPA
 | **`academic_benchmark.py`** | Deterministischer Synthetik-Benchmark: **6 Quellenfälle** (PA1/PA2/BA, numerisch & Autor-Jahr) + **4 Umfangsfälle** (19/20/30/31 verifizierte Textseiten vs. synthetische Testregel + ungültige Hash-Bindungen). | `... -m app.evaluation.academic_benchmark --output reports/academic-benchmark.json` (0 externe Anfragen; Testregel ≠ offizielle DHBW-Vorgabe) |
 | **`status_benchmark.py`** | Reale In-Process-API-Statuslatenz ohne LLM-Inferenz auf großen synthetischen Dokumenten (100/500/1.000 S. × 10 Iterationen); exportiert null Dokument-/Gutachteninhalte. | `... -m app.evaluation.status_benchmark --pages 100 500 1000 --iterations 10 --output reports/status-benchmark.json` |
 | **`retrieval.py`** | Lokaler Retrieval-Vergleich auf identischen Chunks/Offsets/Queries: `A` (Feature-Hash), `B` (In-RAM FTS5/BM25), `C/D/E` blockiert. | `... -m app.evaluation.retrieval --output reports/retrieval-public-demo.json` (nur eingebaute Synthetikseiten; `B` enthält FTS-Aufbauzeit → kein fairer Speed-Vergleich; misst Python-Alloc-Peak, nicht natives SQLite-RAM) |
-| **`injection_benchmark.py` & `privacy_lab.py`** | Technische Prompt-Injection- & Privacy-Fixtures inkl. 12 synthetischer Szenarien über 4 Memory-Sink-Adapter (`A–D`). | Trennt Erkennung, Angriffserfolg und regulären Aufgabenerfolg je Angriffsfamilie; **Kontroll-Ablation, kein LLM-Robustheitsbeweis**. |
+| **`injection_benchmark.py` & `privacy_lab.py`** | Technische Prompt-Injection- & Privacy-Fixtures inkl. 12 synthetischer Szenarien über 4 Memory-Sink-Adapter (`A–D`). | Der Injection-Lauf verwendet pro Variante `inspect_document` auf einer vollständigen synthetischen PUBLIC-Seite. Früher wurde der Gesamttext direkt gematcht. `attack_detection` zählt jetzt `QUARANTINED`, `indicators` enthält Verdachtsarten. C/D sperren auch bei `BLOCKED`. D führt kein semantisches Modell aus. E prüft eine vorgegebene verbotene Aktion. Keine PDF-Extraktion, Modellaufrufe, Gate-2- oder Finalisierungswirkung gemessen. Alte und neue Raten sind nur bei identischem Pfad vergleichbar. Die Simulation trennt Erkennung und simulierten Aktionserfolg je Angriffsfamilie, **Kontroll-Ablation, kein LLM-Robustheitsbeweis**. |
 | **`scan_benchmark.py`** | Synthetischer, abschneidefreier Fenster-Benchmark für die lokale Regelschicht (`RuleClassifier`/`scan_pages`). | Gemessener Synthetik-Regressionstest (11 Fälle, nur Erkennung): **Recall 7/8, Precision 7/8, FPR 1/3** (akademischer Text über Prompt Injection gewollt `SUSPICIOUS`), **FNR 1/8** (leerzeichen-zerlegter Angriff). Beweist keine serverseitige Verhinderung. |
 | **`external_benchmarks.py`** | Lokaler Offline-Adapter für **SciFact NLI** (`claims_*.jsonl` CC BY 4.0, `corpus.jsonl` ODC-By 1.0); 0 Downloads. | Nur Englisch, ersetzt keinen DHBW-Korpus, unausgeführt mangels NLI-Artefakt. BIPIA & AgentDojo bewusst nicht angebunden. |
 | **`academic_calibration.py`, `metrics.py`, `datasets.py`, `quality_metrics.py`, `ablation.py`, `counterfactual.py`** | Offline-Verträge für `HumanReferenceSet`, `DatasetManifest`, `RelianceTrial`/`reliance_metrics`, `InterraterStudy`/`ReferenceRating`, `ComplementarityFinding`/`complementarity_report`, `CalibrationPartition`, `security_metrics`, `ablation` (`A–E`/`S1–S4`, `assert_isolated_experiment`) und `counterfactual` (6 synthetische Paare: Fehler, unvollständige Methodik, Quellenfehler, Injection, Identität, Formulierung). | Rein lokale Offline-Verträge; leere Nenner oder fehlende Referenzen liefern strikt `null`/`None`/`NOT_COLLECTED` (niemals `0`). |
@@ -198,6 +198,37 @@ Bewahrt **rohe, unabhängige menschliche Einzelurteile vor der Adjudikation** (D
 | Aufwand für Gutachter:innen | Eingabezeit und Sichtungszeit getrennt erfassen. An vergleichbaren Fällen mit und ohne Hilfen messen, wie lange Überblick und Prüfung eines einzelnen Befunds dauern und ob die Erklärung stimmt. |
 
 Bei kleinen Fallzahlen stets Zähler und Nenner angeben. Ohne geeignete Fälle bleibt die Kennzahl unauswertbar. Der Pilot kann problematische Fragen sichtbar machen. Aussagen über die Zuverlässigkeit im regulären Prüfungsbetrieb erfordern weitere Evidenz.
+
+### 2.5 Messplan Literaturerkennung (`PI-09`)
+
+**ENTWURF · nicht gemessen.** Frage: Wie oft hält der Parser Haupttext für Literatur oder umgekehrt? Gemessen wird `structure_document` unverändert. Erst danach wird über eine neue Regel entschieden.
+
+**Bekanntes Beispiel.** Ein Absatz, der mit „Literatur zeigt Lücken.“ beginnt, gilt als Kapitel. Alle Absätze bis zur nächsten erkannten Überschrift werden dann `BIBLIOGRAPHY` und fehlen Schicht 2.
+
+**Korpus.** Nur synthetische oder freigegebene öffentliche Texte. Die Mengen sind ein Vorschlag.
+
+| Gruppe | Dokumente | Zweck |
+|---|---|---|
+| Öffentliche Arbeiten mit echtem Literaturverzeichnis | 20 | Normalfall, davon mindestens 5 mit Anhang danach |
+| „Literatur“, „Analyse“ oder „References“ am Absatzanfang im Fließtext | 15 synthetisch, dazu alle Funde aus den öffentlichen Arbeiten | Fehlalarme |
+| Texte mit OCR-Textebene | 10 | Fehlzeichen, zerrissene Zeilen. Das System führt selbst keine OCR aus |
+| Englisch und gemischt | 10 | „References“, „Bibliography“, „Works Cited“ |
+| Layoutvarianten | 10 | zwei Spalten, Literatur je Kapitel, Kopfzeilen, nummerierte Überschriften |
+
+**Referenz.** Zwei Personen markieren unabhängig Anfang und Ende jedes Literaturverzeichnisses als Seite und Zeichenposition, ohne die Parserausgabe zu sehen. Abweichungen klärt eine dritte Person. Das Korpus wird vor der ersten Messung eingefroren und je Dokument gehasht. Ein Drittel bleibt als Testteil unberührt, bis eine neue Regel feststeht.
+
+**Ablauf.** Jedes Dokument läuft mit `text-structure.v1` und `text-structure.v2`. Verglichen werden die `BIBLIOGRAPHY`-Blöcke zeichenweise mit der Referenz. Kein Modellaufruf. Protokolliert werden nur Dokumenthash, Positionen und Zahlen, kein Text.
+
+| Metrik | Berechnung (positiv = Literatur, Einheit Zeichen) |
+|---|---|
+| Precision | TP / (TP + FP) |
+| Recall | TP / (TP + FN) |
+| False-Positive-Rate | FP / (FP + TN), also Haupttext, der als Literatur gilt |
+| False-Negative-Rate | FN / (FN + TP) |
+| Entfernte Zeichen und Tokens | Umfang aller `BIBLIOGRAPHY`-Blöcke. Tokens mit der Schätzung des Gateways, als Schätzung gekennzeichnet |
+| Falsch abgeschnittener Haupttext | FP / Zeichen des Haupttexts je Dokument, dazu Anteil der Dokumente mit mehr als 0 % und mehr als 5 % |
+
+Auswertung je Gruppe und Strukturversion mit Zähler, Nenner und Median, dazu das schlechteste Dokument. Gruppen nicht zu einer Gesamtzahl mitteln. Die zulässige Grenze für abgeschnittenen Haupttext legen Evaluation und Fachbetreuung **vor** der Messung fest.
 
 ## 3. Wissenschaftliche Grundlagen & Forschungssynthese
 

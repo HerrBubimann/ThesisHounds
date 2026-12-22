@@ -72,10 +72,20 @@ S2_AGENT_ORDER: tuple[tuple[str, Track], ...] = (
 )
 
 
+class BibliographySpan(StrictModel):
+    """Text-only classification in this run, independent of actual per-agent retrieval."""
+
+    block_id: str
+    page: int
+    start: int
+    end: int
+
+
 class S2Run(StrictModel):
     """Stored layer-2 result. Findings enter Gate 1 as ``S3RawFinding`` (interface S3)."""
 
     schema_version: Literal["s2-run.v1"] = "s2-run.v1"
+    bibliography_spans: list[BibliographySpan] = Field(default_factory=list)
     unified_findings: list[UnifiedFinding] = Field(default_factory=list)
     model_validation: Literal["UNVALIDATED"] = "UNVALIDATED"
     mocked: bool = False
@@ -166,7 +176,9 @@ async def run_s2_layer(
     profile_statuses: dict[str, str] | None = None,
     recent_share_min: float | None = None,
     agent_timeout_seconds: float = 600,
+    layer_timeout_seconds: float | None = None,
 ) -> S2Run:
+    layer_end = None if layer_timeout_seconds is None else time.monotonic() + layer_timeout_seconds
     reports: dict[str, AgentReport] = {}
     findings: list[S3RawFinding] = []
     unified: list[UnifiedFinding] = []
@@ -178,8 +190,13 @@ async def run_s2_layer(
         checkpoint = len(ctx.graph_edges)
         result = None
         error_type = "NONE"
+        # Long-running agents stop reading before the limit instead of losing all results.
+        seconds = agent_timeout_seconds
+        if layer_end is not None:
+            seconds = min(seconds, max(0.0, layer_end - started))
+        ctx.deadline = started + seconds
         try:
-            async with asyncio.timeout(agent_timeout_seconds):
+            async with asyncio.timeout(seconds):
                 result = await operation()
             produced, meta = result[0], result[-1]
             projections = [ctx.unified(f) for f in produced]
@@ -364,6 +381,11 @@ async def run_s2_layer(
         planner=planner,
         agents=agents,
         findings=findings,
+        bibliography_spans=[
+            BibliographySpan(block_id=b.id, page=b.page, start=b.start, end=b.end)
+            for b in ctx.structure.blocks
+            if b.kind == "BIBLIOGRAPHY"
+        ],
         unified_findings=unified,
         claim_tracing=entries,
         graph_edges=list(ctx.graph_edges),

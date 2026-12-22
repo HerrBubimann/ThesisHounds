@@ -65,6 +65,10 @@ class CalculationClaim(StrictModel):
     require_operands_in_text: bool = True
 
 
+MAX_SUPPORTING_QUOTES = 50
+MAX_QUOTE_CHARS = 1200
+
+
 class S3RawFinding(StrictModel):
     """Canonical finding input from Layer 1 (P2) or Layer 2 (P3) entering Gate 1 (S3)."""
 
@@ -83,9 +87,10 @@ class S3RawFinding(StrictModel):
     # Optional primary quote/page location (S1 absence/measurement findings may omit quote).
     page: int | None = Field(default=None, ge=1)
     printed_page: str | None = Field(default=None, max_length=32)
-    quote: str = Field(default="", max_length=1200)
+    quote: str = Field(default="", max_length=MAX_QUOTE_CHARS)
     counter_quotes: list[dict] = Field(default_factory=list, max_length=8)
-    supporting_quotes: list[dict] = Field(default_factory=list, max_length=8)
+    # Layer-1 rules may cite up to 50 locators (measurements list every checked page).
+    supporting_quotes: list[dict] = Field(default_factory=list, max_length=MAX_SUPPORTING_QUOTES)
     claim_type: Literal["TEXT", "ABSENCE", "MEASUREMENT"] = "TEXT"
     # S1 metadata (from P2 catalog).
     question_id: str = Field(default="", max_length=40)
@@ -99,7 +104,8 @@ class S3RawFinding(StrictModel):
     s1_gate_route: Literal["2a", "2b", "NONE"] | None = None
     not_verifiable_reason: str = ""
     search_scope: list[str] = Field(default_factory=list, max_length=40)
-    absence_reason: str = Field(default="", max_length=400)
+    # Not narrower than the layer-1 model answer it carries (KiAnswer.reasoning: 800).
+    absence_reason: str = Field(default="", max_length=1600)
     extraction_quality: Literal["SUFFICIENT", "INCOMPLETE", "UNREADABLE"] = "SUFFICIENT"
     preset_only: bool = False
     style_only: bool = False
@@ -107,6 +113,9 @@ class S3RawFinding(StrictModel):
     severity_source: Literal["METHOD_PROFILE", "MODULE_DEFAULT"] | None = None
     severity: Literal["HIGH", "MEDIUM", "LOW", "INFO"] | None = None
     claim_tracing_status: ClaimTracingStatus | None = None
+    # Set by Python from verified locations, never by the model: does the finding concern the
+    # central argument (research question, conclusion, basis of a central claim)? None = unknown.
+    centrality: Literal["CENTRAL", "LOCAL"] | None = None
     block_id: int | None = Field(default=None, ge=1, le=4)
     # Optional deterministic checks in Gate 1.
     calculation: CalculationClaim | None = None
@@ -181,19 +190,32 @@ class ClaimTracingEntry(StrictModel):
     page: int = Field(ge=1)
     printed_page: str | None = None
     quote: str = Field(min_length=1, max_length=1200)
-    evidence_chain: list[dict] = Field(default_factory=list, max_length=6)
+    evidence_chain: list[dict] = Field(default_factory=list, max_length=12)
+    # Backward search: rounds run, search terms requested by the model, and the located end
+    # points (table, figure, data statement, bibliography entry). Locations only, no support.
+    trace_rounds: int = Field(default=0, ge=0, le=3)
+    follow_up_searches: list[str] = Field(default_factory=list, max_length=8)
+    origins: list[dict] = Field(default_factory=list, max_length=8)
+    origin_status: Literal["", "LOCATED", "NOT_LOCATED"] = ""
+    # Nouns of the claim that occur nowhere before the conclusion (complete word comparison).
+    absent_terms: list[str] = Field(default_factory=list, max_length=8)
+    # Repeated judgements of the same passages in another order (CT-04).
+    stability: Literal["", "SINGLE_RUN", "STABLE", "UNSTABLE", "DETERMINISTIC"] = ""
+    observed_statuses: list[ClaimTracingStatus] = Field(default_factory=list, max_length=3)
     limitations_checked: bool = False
     finding_id: str | None = None
-    # V10: why a claim is "nicht_pruefbar". EXTRACTION_INCOMPLETE and CONCLUSION_TRUNCATED are
-    # extraction loss (NOT_VERIFIABLE); the other reasons mean the search did not settle the
-    # claim (UNCLEAR). Empty for every other status.
+    # V10: why a claim is "nicht_pruefbar". EXTRACTION_INCOMPLETE is extraction loss
+    # (NOT_VERIFIABLE); the other reasons mean the search did not settle the claim (UNCLEAR).
+    # CONCLUSION_TRUNCATED only occurs in runs before s2-layer.v2. Empty for every other status.
     status_reason: Literal[
         "",
         "EXTRACTION_INCOMPLETE",
         "CONCLUSION_TRUNCATED",
         "NO_TRACE_RETURNED",
         "TRACE_LEVEL_GAP",
+        "SEARCH_WITHOUT_HIT",
         "SEARCH_UNCONFIRMED",
+        "UNSTABLE_ACROSS_RUNS",
     ] = ""
 
 
@@ -459,6 +481,40 @@ class StandardRuleSummary(StrictModel):
     block_ko_possible: dict[int, list[str]] = Field(default_factory=dict)
 
 
+class S2GateChange(StrictModel, frozen=True):
+    """Display-only snapshot before Gate 3, never a ledger input."""
+
+    original_finding: UnifiedFinding
+    injection_scans: dict[Literal["G2A", "G2B"], dict] = Field(default_factory=dict)
+    original_state: Literal["GATE1_PASSED"]
+    effective_state: str
+    stage: Literal["G2A", "G2B"]
+    outcome: str
+    reason_codes: tuple[
+        Literal[
+            "MISINTERPRETED_QUOTE",
+            "PARTIAL_2A",
+            "COUNTER_LOCATED",
+            "COUNTER_REJECTED",
+            "SECURITY_SIGNAL_G2A_MODEL_OUTPUT",
+            "SECURITY_SIGNAL_G2B_MODEL_OUTPUT",
+            "SKEPTIC_UNCERTAIN",
+            "VERIFIER_UNAVAILABLE",
+            "MODEL_SUPPORTED",
+            "NO_COUNTER_IN_SCOPE",
+            "PRIOR_COUNTER_REVIEW",
+        ],
+        ...,
+    ] = Field(min_length=1)
+    reason: str
+    timestamp: str
+    model_id: str | None
+    model_digest: str | None
+    verifier_version: str
+    primary_evidence: list[EvidenceRef]
+    counter_evidence: list[EvidenceRef]
+
+
 class AuditProtocol(StrictModel):
     """Traceable Gate 1-3 audit protocol (A4-11, A4-17, A4-24)."""
 
@@ -478,6 +534,7 @@ class AuditProtocol(StrictModel):
     gate3_conflicts_marked: int = Field(ge=0)
     gate1_recheck_loops: int = Field(default=0, ge=0)
     rejected_entries: list[RejectedAuditEntry] = Field(default_factory=list)
+    s2_gate_changes: list[S2GateChange] = Field(default_factory=list)
     notices: list[str] = Field(default_factory=list)
     verification_events: list[VerificationEvent] = Field(default_factory=list)
     nli_status: Literal["NOT_RUN_UNAPPROVED", "CLASSIFIED", "UNAVAILABLE"] = "NOT_RUN_UNAPPROVED"
