@@ -69,6 +69,11 @@ class Assessment:
     evidence_graph: EvidenceGraph | None = None
     scientific_review: dict = field(default_factory=dict)
     scientific_snapshot_hash: str = ""
+    quality_filter: dict = field(default_factory=dict)
+    # Layer-2 run (S2Run dump); independent AI branch, served only after release.
+    s2_results: dict = field(default_factory=dict)
+    prose_draft: dict = field(default_factory=dict)
+    prose_draft_revisions: list[dict] = field(default_factory=list)
     review_job_id: str = ""
     academic_context: dict = field(default_factory=dict)
     # Layer-1 results, computed once in the independent AI review and served only after

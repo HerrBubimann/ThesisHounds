@@ -173,7 +173,7 @@ flowchart LR
 
 **Ausnahmeverfahren (strikt begrenzt):** Ausnahmen sind nur einzeln, begründet, befristet und per PR-Review zulässig — pauschale Ausnahmen für ganze Schweregrade, Pakete oder Images sind verboten:
 - **Trivy:** Eintrag in [`.trivyignore`](../.trivyignore) mit Kommentar (Image, Paket, Begründung, PR) und Ablaufdatum `exp:JJJJ-MM-TT`. *Aktueller Stand: `.trivyignore` enthält **0** CVE-Ausnahmen.*
-- **`pip-audit`:** `--ignore-vuln <ID>` im Workflow und in `run_ci.py` mit Kommentar und Ablaufdatum. *Aktueller Stand: **0** Ausnahmen.*
+- **`pip-audit`:** `--ignore-vuln <ID>` im Workflow und in `run_ci.py` mit Kommentar und Ablaufdatum. `pip-audit` prüft das Ablaufdatum nicht selbst. *Aktueller Stand: **1** Ausnahme:* `CVE-2026-137940` (`pillow 13.0.0`, über Streamlit), befristet bis 31.01.2027. Die Lücke betrifft nur `ImageMath`, das weder im Projekt noch in einem anderen installierten Paket verwendet wird; eine korrigierte Version gibt es noch nicht (Stand 23.12.2026).
 - **Bandit:** `# nosec BXXX - Begründung` direkt an der Zeile, niemals ohne konkrete Regel-ID. *Aktueller Stand: punktuelle, begründete Infrastruktur-/CI-Marker.*
 - **Gitleaks:** Zwei synthetische öffentliche DBLP-IDs in XML-Testfixtures tragen begründete Inline-Marker (`gitleaks:allow`; keine Zugangsdaten, keine globale Ausnahme).
 

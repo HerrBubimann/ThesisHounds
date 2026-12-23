@@ -390,7 +390,8 @@ def render_human(path, criteria):
             key = f"{path}_{criterion['id']}"
             required = criterion.get("required", True)
             with st.container(border=True):
-                st.markdown(f"**{index}. {criterion['description']}**")
+                st.markdown(f"**Kriterium {index}**")
+                st.text(criterion["description"])
                 st.caption(
                     ("Pflichtkriterium" if required else "Optional") + " · " + criterion["id"]
                 )
@@ -809,7 +810,139 @@ def render_combined(comparison):
         st.json(comparison.get("citation_style", {}))
 
 
-def render_decision_workspace(path, record, comparison):
+def render_s2_review(path):
+    """Read the released run once, even before discussion and after finalization."""
+    try:
+        run = request_backend("GET", path + "/s2-results")
+    except BackendError:
+        st.caption("Schicht 2 ist nicht verfügbar oder noch nicht freigegeben.")
+        return {}
+    spans = run.get("bibliography_spans") or []
+    if spans:
+        with st.expander(f"Als Literatur eingeordnete Textblöcke ({len(spans)})"):
+            st.caption(
+                "Als Literatur klassifiziert, in Teilen der Analyse ausgeblendet. "
+                "Abschnittsgrenzen am Original prüfen."
+            )
+            st.text(
+                "\n".join(
+                    f"Seite {s['page']} · Zeichen {s['start']}–{s['end']} · Block {s['block_id']}"
+                    for s in spans
+                )
+            )
+    changes = run.get("gate_changes") or []
+    if changes:
+        stopped = sum(c["effective_state"] == "GATE2_STOPPED" for c in changes)
+        with st.expander(
+            "Schicht 2 und Kriterienprüfung · Gate-2-Prüfspur "
+            f"({len(changes)} Einträge, {stopped} gestoppt)"
+        ):
+            st.caption(
+                "Maschinelle Prüfung. Gestoppte Befunde bleiben hier einsehbar und sind "
+                "nicht übernehmbar. Ein Texttreffer belegt nur den Fundort."
+            )
+            for change in changes:
+                with st.container(border=True):
+                    render_s2_change(change)
+    rejections = run.get("gate1_rejections") or []
+    if rejections:
+        raw = {f["finding_id"]: f for f in run.get("findings", [])}
+        with st.expander(f"Schicht 2 · in Gate 1 abgelehnt ({len(rejections)})"):
+            st.caption(
+                "Die deterministische Belegprüfung ist fehlgeschlagen. Nicht übernehmbar, "
+                "der KI-Erstbefund bleibt einsehbar."
+            )
+            for row in rejections:
+                st.text(
+                    f"Befund {row['source_finding_id']} · {row['reason_code']} · "
+                    f"PDF-Seite {row.get('claimed_page') or 'unbekannt'}"
+                )
+                st.code(row["reason_detail"], language=None, wrap_lines=True)
+                original = raw.get(row["source_finding_id"], {})
+                if original.get("description"):
+                    st.code(original["description"], language=None, wrap_lines=True)
+    with st.expander("Schicht 2 · Belegkarte, Fadenkarte, Methoden und Literatur"):
+        st.caption(
+            "Rohbefunde vor den Gates. Nur freigegebene Befunde sind unter Entscheidungen wählbar."
+        )
+        # Status reasons are backend values: plain text, never Markdown.
+        st.text(f"Laufstatus {run.get('status')} {run.get('reason', '')}".rstrip())
+        for report in run.get("agents", []):
+            st.text(f"{report['module']} {report['status']} {report.get('reason', '')}".rstrip())
+            if report.get("artifact"):
+                st.json(report["artifact"], expanded=False)
+    return run
+
+
+def render_s2_change(change):
+    original = change["original_finding"]
+    status = {
+        "GATE2_VERIFIED": (
+            "Keine Gegenstelle im Suchumfang gemeldet"
+            if change["stage"] == "G2B"
+            else "Modell sieht Zitatstützung, keine fachliche Bestätigung"
+        ),
+        "GATE2_CHALLENGED": "Befund infrage gestellt",
+        "GATE2_STOPPED": "Befund vom Filter gestoppt",
+        "GATE2_UNAVAILABLE": "Nachprüfung nicht verfügbar",
+    }.get(change["effective_state"], "Status nicht übersetzt")
+    st.text(f"Befund {original['finding_id']} · Kriterien {', '.join(original['criterion_ids'])}")
+    for key, title in (("primary_evidence", "Textstelle"), ("counter_evidence", "Gegenstelle")):
+        for ref in change.get(key, []):
+            position = f"{title} · PDF-Seite {ref.get('pdf_page') or 'unbekannt'}"
+            if ref.get("start") is not None and ref.get("end") is not None:
+                position += f" · Zeichen {ref['start']}–{ref['end']}"
+            st.text(position)
+            st.code(ref["quote"], language=None, wrap_lines=True)
+    if not change.get("counter_evidence"):
+        st.caption("Keine Gegenstelle hinterlegt. Das schließt Gegenbelege nicht aus.")
+    st.text(f"KI-Erstbefund · {original['kind']} · {change['original_state']}")
+    st.code(original["description"], language=None, wrap_lines=True)
+    if original.get("rationale"):
+        st.caption("Begründung des KI-Erstbefunds")
+        st.code(original["rationale"], language=None, wrap_lines=True)
+    for uncertainty in original.get("uncertainties", []):
+        st.text("Unsicherheit des KI-Erstbefunds · " + uncertainty)
+    st.text(
+        f"Nachprüfung {change['stage']} · {change['outcome']}\n"
+        f"Maschineller Status nach Gate 2 · {status} ({change['effective_state']})\n"
+        f"Grundcodes · {', '.join(change['reason_codes'])}"
+    )
+    for stage, scan in change.get("injection_scans", {}).items():
+        if scan["signals"]:
+            fields = ", ".join(scan["matched_fields"]) or "nur in Kombination"
+            st.text(
+                f"{stage} · Regelhinweis im Modelltext · {fields} · {', '.join(scan['signals'])}"
+            )
+    st.caption("Erläuterung zur Nachprüfung (Freitext)")
+    st.code(change["reason"], language=None, wrap_lines=True)
+    st.text(
+        f"Prüfmodell · {change.get('model_id') or 'nicht ausgewiesen'} · "
+        f"Digest {change.get('model_digest') or 'nicht ausgewiesen'}\n"
+        f"Prüfversion · {change['verifier_version']} · Zeitpunkt {change['timestamp']}"
+    )
+
+
+def s2_adoption_options(run, criterion):
+    """Only explicit adoption IDs count. The audit trail never authorizes an action."""
+    adoptable = set(run.get("adoptable_finding_ids", []))
+    assigned = run.get("assigned_to", {})
+    suggested = run.get("suggested_criterion", {})
+    rows = [
+        f
+        for f in run.get("findings", [])
+        if f["finding_id"] in adoptable and assigned.get(f["finding_id"], criterion) == criterion
+    ]
+    # Suggested findings first and marked; nothing is preselected (the reviewer decides).
+    rows.sort(key=lambda f: suggested.get(f["finding_id"]) != criterion)
+    return {
+        f["finding_id"]: ("Vorschlag · " if suggested.get(f["finding_id"]) == criterion else "")
+        + f"{f['criterion_ids'][0]} · S. {f.get('page') or '?'} · {f['description'][:140]}"
+        for f in rows
+    }
+
+
+def render_decision_workspace(path, record, comparison, s2_run):
     names = criterion_names(record)
     ids = [row["criterion_id"] for row in comparison["criteria"]]
     st.subheader("Schlussentscheidungen")
@@ -853,7 +986,14 @@ def render_decision_workspace(path, record, comparison):
         "decision",
         {d["criterion_id"]: d for d in comparison["decisions"]},
         ids,
-        ["conclusion", "rationale", "include_ai_finding", "resolution", "include_finding_ids"],
+        [
+            "conclusion",
+            "rationale",
+            "include_ai_finding",
+            "resolution",
+            "include_finding_ids",
+            "include_s2_finding_ids",
+        ],
     )
     # Outside the form: the supplemental findings below depend on the chosen criterion.
     criterion = st.selectbox(
@@ -868,6 +1008,23 @@ def render_decision_workspace(path, record, comparison):
         for f in (row.get("ai") or {}).get("supplemental", [])
         if f["criterion_id"] == criterion
     ]
+    human = next(
+        row.get("human") for row in comparison["criteria"] if row["criterion_id"] == criterion
+    )
+    if human:
+        st.caption("Ihre eingefrorene Erstbewertung zum gewählten Kriterium")
+        st.text(label(human.get("judgment")))
+        st.text(human.get("rationale") or "Keine Begründung hinterlegt.")
+    s2_options = s2_adoption_options(s2_run, criterion)
+    s2_key = f"{path}_s2_selection_{criterion}"
+    suggested = [
+        fid for fid in s2_options if s2_run.get("suggested_criterion", {}).get(fid) == criterion
+    ][:7]
+    # A deliberate click fills the selection; nothing is adopted before the decision is saved.
+    if suggested and st.button(
+        f"{len(suggested)} vorgeschlagene Schicht-2-Befunde auswählen", key=s2_key + "_fill"
+    ):
+        st.session_state[s2_key] = suggested
     with st.form(path + "_criterion_decision"):
         left, right = st.columns(2)
         include = left.selectbox(
@@ -893,6 +1050,15 @@ def render_decision_workspace(path, record, comparison):
             ),
             placeholder="Keine zusätzlichen Befunde",
         )
+        selected_s2 = st.multiselect(
+            "Schicht-2-Befunde diesem Kriterium zuordnen (nur nach Qualitätsfilter)",
+            list(s2_options),
+            format_func=s2_options.get,
+            placeholder="Keine Schicht-2-Befunde",
+            max_selections=7,
+            key=s2_key,
+            help="Die Zuordnung zum Kriterium treffen Sie selbst; jeder Befund nur einmal.",
+        )
         conclusion = st.text_area("Menschliche Schlussfolgerung", max_chars=1000)
         rationale = st.text_area("Begründung der Entscheidung", max_chars=1000)
         if st.form_submit_button("Entscheidung versioniert speichern", type="primary"):
@@ -908,6 +1074,7 @@ def render_decision_workspace(path, record, comparison):
                     "conclusion": conclusion,
                     "rationale": rationale,
                     "include_finding_ids": selected_extras,
+                    "include_s2_finding_ids": selected_s2,
                     "resolution": resolution,
                 },
                 decision_state,
@@ -931,6 +1098,11 @@ def render_comparison(path, record):
     )
     with overview:
         render_review_overview(comparison)
+        s2_run = (
+            render_s2_review(path)
+            if record.get("ai_released") and record.get("mode") != "MANUAL_ONLY"
+            else {}
+        )
         render_coverage(comparison)
         render_combined(comparison)
     with evidence:
@@ -940,7 +1112,7 @@ def render_comparison(path, record):
         render_s1_cockpit(path, record, request_backend)
         render_human_aids(path, record, request_backend)
     with decisions:
-        render_decision_workspace(path, record, comparison)
+        render_decision_workspace(path, record, comparison, s2_run)
         if comparison.get("reviewer_workspace"):
             render_reviewer_workspace(path, comparison, writable=writable)
     with report:
@@ -1021,8 +1193,10 @@ def render_scientific_evidence(payload):
         "Originaltext und Gegenbelege zuerst. Relevanz und Belegsicherheit sind getrennt. "
         "Modellübereinstimmung bestätigt keine wissenschaftliche Wahrheit."
     )
-    for finding in review["findings"]:
-        with st.expander("Offene Prüfung · " + finding["description"]):
+    for number, finding in enumerate(review["findings"], 1):
+        # Model text never enters a Markdown label (images/links/directives); plain text only.
+        with st.expander(f"Offene Prüfung {number}"):
+            st.text(finding["description"])
             for role, key in (("Beleg", "evidence_ids"), ("Gegenbeleg", "counter_evidence_ids")):
                 for sid in finding[key]:
                     span = spans[sid]
@@ -1069,7 +1243,9 @@ def render_draft(path, record=None):
     title = "Gutachtenentwurf · " + (
         case_title(record) if record.get("work_type") else "ThesisHounds"
     )
-    html, text_file, markdown = st.columns(3)
+    # No Markdown export: adopted model text could carry remote-image/link syntax that a
+    # Markdown viewer would fetch; TXT carries the identical content without that sink.
+    html, text_file = st.columns(2)
     html.download_button(
         "Druckansicht (HTML) herunterladen",
         draft_html(draft["text"], title=title, finalized=finalized),
@@ -1085,14 +1261,6 @@ def render_draft(path, record=None):
         draft["text"],
         file_name=stem + ".txt",
         mime="text/plain",
-        on_click="ignore",
-        width="stretch",
-    )
-    markdown.download_button(
-        "Markdown herunterladen",
-        draft["text"],
-        file_name=stem + ".md",
-        mime="text/markdown",
         on_click="ignore",
         width="stretch",
     )
@@ -1196,7 +1364,7 @@ def render_reviewer_workspace(path, comparison, *, writable=True):
             st.text(item["text"][:6000])
             st.caption("Extrahierter Text; Abbildung oder Tabellenlayout nicht visuell bestätigt.")
         for question in workspace["questions"]:
-            st.write(question["criterion_id"] + " · " + question["reason"])
+            st.text(question["criterion_id"] + " · " + question["reason"])
             st.text(question["text"])
             for passage in question["passages"]:
                 st.text(f"Seite {passage['page']}: {passage['quote']}")
@@ -1272,20 +1440,30 @@ def render_reviewer_workspace(path, comparison, *, writable=True):
                         st.rerun()
         with st.form(path + "_reviewer_applied_method"):
             criterion = st.selectbox("Methodenprüfung zu Kriterium", criteria)
+            method_rows: list[dict] = []
+            methods_error = False
+            try:
+                method_rows = list(
+                    request_backend("GET", "/api/v1/assessments/methods").get("methods", [])
+                )
+            except BackendError:
+                methods_error = True
+            catalog_methods = [row["id"] for row in method_rows if row.get("id")]
+            method_labels = {
+                row["id"]: (
+                    f"{row['id']} — {row.get('display_name') or row['id']} "
+                    f"({row.get('approval_status', 'DRAFT')})"
+                )
+                for row in method_rows
+                if row.get("id")
+            }
+            if methods_error or not catalog_methods:
+                st.warning("Methodenkatalog derzeit nicht vom Backend abrufbar.")
             family = st.selectbox(
                 "Tatsächlich angewandte Methode",
-                [
-                    "MACHINE_LEARNING",
-                    "DEEP_LEARNING",
-                    "STATISTICS",
-                    "QUALITATIVE",
-                    "EXPERT_INTERVIEWS",
-                    "LITERATURE_REVIEW",
-                    "SOFTWARE_ENGINEERING",
-                    "DATA_ENGINEERING",
-                    "ECONOMIC_ANALYSIS",
-                ],
+                catalog_methods,
                 index=None,
+                format_func=lambda item: method_labels.get(item, item),
             )
             page = st.number_input("Seite des Methodenbelegs", min_value=1, step=1)
             quote = st.text_area("Exaktes Originalzitat zur angewandten Methode")

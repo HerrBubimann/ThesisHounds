@@ -7,6 +7,7 @@ from app.assessments.provenance import content_digest
 from app.llm.errors import LLMError
 from app.schemas.domain import StrictModel
 from app.services.document_intelligence import structure_document
+from app.validation.evidence_validator import check_evidence_tolerant
 from pydantic import Field, model_validator
 
 SCHEMA = "scientific-evidence-graph.v1"
@@ -52,6 +53,11 @@ class Entity(StrictModel):
 
 
 class Relation(StrictModel):
+    agent: str = ""
+    claim_id: str = ""
+    finding_id: str = ""
+    edge_id: str = ""
+    label: str = ""
     id: str
     from_id: str
     to_id: str
@@ -280,6 +286,91 @@ def enrich_graph(document, graph, findings):
                                 evidence_ids=[anchor, sid],
                                 provenance="existing-scientific-claim.v1:model-candidate",
                             )
+    data = graph.model_dump(exclude={"id", "input_hash", "schema_version"})
+    data.update(
+        entities=[e.model_dump() for e in entities.values()],
+        relations=[r.model_dump() for r in relations.values()],
+    )
+    digest = content_digest(data)
+    return EvidenceGraph(id=digest, input_hash=digest, **data)
+
+
+def _resolve_span_anchor(document, graph: EvidenceGraph, page: int, quote: str) -> str | None:
+    """Resolve an exact or Gate-1-normalized quote to a unique verified graph span (A3-07)."""
+    if not quote.strip() or document.pages.get(page, "").count(quote) > 1:
+        return None
+    exact = graph.anchor(page, quote)
+    if exact is not None:
+        return exact
+    check = check_evidence_tolerant(document, page, quote)
+    if (
+        check.status != "QUOTE_MATCHED"
+        or check.pdf_page is None
+        or check.start is None
+        or check.end is None
+    ):
+        return None
+    target_page_idx = check.pdf_page - 1
+    enclosing = [
+        s
+        for s in graph.spans
+        if s.page_index == target_page_idx and s.start <= check.start and check.end <= s.end
+    ]
+    if len(enclosing) == 1:
+        return enclosing[0].id
+    return None
+
+
+def enrich_graph_with_s2(document, graph: EvidenceGraph, s2_edges) -> EvidenceGraph:
+    """Return a new immutable graph version enriched with verified INFERRED S2 edges (A3-07)."""
+    graph.require_document(document)
+    if not s2_edges:
+        return graph
+    entities = {e.id: e.model_copy(deep=True) for e in graph.entities}
+    relations = {r.id: r for r in graph.relations}
+    # Prefer structural block entities so claim entities from enrich_graph never clobber spans.
+    by_span: dict[str, str] = {}
+    for entity in graph.entities:
+        if entity.id.startswith("entity:"):
+            by_span[entity.evidence_ids[0]] = entity.id
+    for entity in graph.entities:
+        by_span.setdefault(entity.evidence_ids[0], entity.id)
+    added = False
+    for edge in s2_edges:
+        from_anchor = _resolve_span_anchor(document, graph, edge.from_page, edge.from_quote)
+        to_anchor = _resolve_span_anchor(document, graph, edge.to_page, edge.to_quote)
+        if not from_anchor or not to_anchor:
+            continue
+        if from_anchor not in by_span or to_anchor not in by_span:
+            continue
+        rid = content_digest(
+            [
+                by_span[from_anchor],
+                by_span[to_anchor],
+                edge.relation_type,
+                edge.module,
+                edge.edge_id,
+            ]
+        )
+        if rid in relations:
+            continue
+        relations[rid] = Relation(
+            id=rid,
+            from_id=by_span[from_anchor],
+            to_id=by_span[to_anchor],
+            type=edge.relation_type,
+            status="INFERRED",
+            evidence_ids=list(dict.fromkeys([from_anchor, to_anchor])),
+            provenance=edge.provenance,
+            agent=edge.module,
+            claim_id=edge.claim_id,
+            finding_id=edge.finding_id,
+            edge_id=edge.edge_id,
+            label=edge.label,
+        )
+        added = True
+    if not added:
+        return graph
     data = graph.model_dump(exclude={"id", "input_hash", "schema_version"})
     data.update(
         entities=[e.model_dump() for e in entities.values()],

@@ -19,6 +19,8 @@ class Criterion(StrictModel):
     max_points: float | None = Field(default=None, gt=0, le=100)
     required: bool = True
     source: str = Field(min_length=1, max_length=300)
+    # DHBW criteria (1.1-4.5) this criterion covers; only orders suggestions for the reviewer.
+    dhbw_criteria: list[str] = Field(default_factory=list, max_length=18)
     local_checks: list[Literal["language", "citation_style", "reproducibility"]] = Field(
         default_factory=list, max_length=3
     )

@@ -26,3 +26,11 @@ capture_inference_resources: false
 max_active_runs: 1
 max_retained_runs: 20
 retention_seconds: 3600
+enable_s2_agents: true
+s2_max_model_calls: 130
+s2_max_tokens: 1070000
+s2_stability_runs: 3
+s2_max_context_chars: 6000
+s2_max_output_tokens: 1536
+gate2_max_model_calls: 30
+gate2_max_tokens: 250000

@@ -1,0 +1,35 @@
+id: DEEP_LEARNING
+version: draft.v1
+approval_status: DRAFT
+display_name: Deep Learning / Neuronale Netze
+domain: DS_TECH
+pitfalls:
+  - Data Leakage durch Vorverarbeitung vor Train/Validation/Test-Split
+  - Fehlende Baseline oder nicht dokumentierte Trainingsstabilität/Seeds
+alternatives:
+  - Klassisches Machine Learning (Gradient Boosting / Random Forest)
+  - Statistisches Basismodell mit interpretierbaren Koeffizienten
+validity_dimensions: [internal_validity, generalization, reproducibility]
+detection_signals: [neural network architecture, training epochs, validation loss, backpropagation]
+exclusion_signals: [mention only, planned without applied training]
+prerequisites: [identified research objective, original procedure evidence]
+checks:
+  - id: data_leakage
+    dimension: CONSISTENCY
+    severity: HIGH
+    required_evidence_types: [split, preprocessing, training]
+    trigger: applied supervised learning
+    rule_or_module: methodology
+    expected_output: evidence and counterevidence about fit order; no automatic error judgment
+  - id: training_stability
+    dimension: QUALITY
+    severity: MEDIUM
+    required_evidence_types: [training protocol, hyperparameters, seed documentation]
+    trigger: applied deep learning model
+    rule_or_module: methodology
+    expected_output: anchored questions on variance, seeds and baseline comparison
+exceptions: [pretrained inference-only benchmarks differ from full training pipelines]
+applicable_work_types: [PA1, PA2, BA]
+criterion_ids: ['2.2', '2.6']
+reference_ids: []
+test_cases: [ORCH-01, ORCH-02]

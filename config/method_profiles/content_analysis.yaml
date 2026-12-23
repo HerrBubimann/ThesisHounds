@@ -1,6 +1,15 @@
 id: CONTENT_ANALYSIS
 version: draft.v1
 approval_status: DRAFT
+display_name: Qualitative Inhaltsanalyse
+domain: WI_EMPIRIE
+pitfalls:
+  - Kategoriensystem ohne Ankerbeispiele oder klare Abgrenzungsregeln
+  - Keine Prüfung der Kodierkonsistenz (Intra-/Intercoder)
+alternatives:
+  - Grounded Theory bei stark explorativer Theoriebildung
+  - Automatisierte Textanalyse mit manueller Validierungsstichprobe
+validity_dimensions: [coding_traceability, reliability, reflexivity]
 detection_signals:
 - categories
 - coding rules
@@ -12,8 +21,9 @@ prerequisites:
 - research objective
 - original procedure evidence
 checks:
-- id: coding_traceability
+- id: content_coding_traceability
   dimension: CONSISTENCY
+  severity: HIGH
   required_evidence_types:
   - codebook and original text examples
   trigger: expert confirmed applied method

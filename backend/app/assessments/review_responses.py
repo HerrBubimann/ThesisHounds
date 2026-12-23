@@ -3,9 +3,11 @@
 from datetime import datetime
 from typing import Any, Literal
 
+from app.agents.s2.runner import S2Run
 from app.assessments.contracts import UnifiedFinding, VerificationEvent
 from app.assessments.diagnostics import ReviewFailure
 from app.assessments.evidence_graph import EvidenceGraph
+from app.assessments.finding_interfaces import RejectedAuditEntry, S2GateChange
 from app.assessments.schemas import (
     AcademicDecision,
     AssessmentFinding,
@@ -21,7 +23,7 @@ from app.assessments.state import AIReviewState
 from app.schemas.domain import StrictModel
 from app.security.classification import Classification
 from app.security.document_security import SecurityFinding, SecurityState
-from pydantic import Field
+from pydantic import Field, model_validator
 
 
 class AcademicDecisionResponse(AcademicDecision):
@@ -370,6 +372,8 @@ class ProvenanceResponse(StrictModel):
     ai_state: AIReviewState
     analysis_complete: bool
     adaptive_planning: dict | None
+    s2_run_summary: dict | None = None
+    quality_filter_summary: dict | None = None
     findings: list[FindingProvenanceResponse]
     research_sources: list[dict]
     combined_result: dict
@@ -457,6 +461,64 @@ class HumanAidsResponse(StrictModel):
     classification: Classification
 
 
+class S1CounterEvidence(StrictModel):
+    evidence_id: str
+    page: int
+    start: int
+    end: int
+    # Document text at the located span (location only; whether it answers the question is
+    # not checked).
+    quote: str
+
+
+class S1GateChange(StrictModel):
+    """Read-only gate-2 trail of one routed S1 answer (PI-01 transparency, no rule effect)."""
+
+    question_id: str
+    process: Literal["S1_GATE_2A", "S1_GATE_2B"]
+    pre_gate_answer: str
+    pre_gate_rationale: str = ""
+    pre_gate_absence_reason: str = ""
+    pre_gate_answer_source: Literal["RECORDED", "ROUTE_INVARIANT"]
+    verdict: Literal[
+        "SUPPORTED",
+        "PARTIAL",
+        "MISINTERPRETED",
+        "NLI_CONTRADICTION",
+        "COUNTER_LOCATED",
+        "NO_COUNTER_IN_SENT_TEXT",
+        "NOT_RUN",
+        "NOT_RECORDED",
+    ]
+    gate_status: Literal["PASSED", "REJECTED", "PENDING"]
+    post_gate_answer: str | None = None
+    rule_gate_passed: bool
+    reason_codes: list[
+        Literal[
+            "S1_G2A_PARTIAL",
+            "S1_G2A_MISINTERPRETED",
+            "S1_G2A_NLI_CONTRADICTION",
+            "S1_G2B_COUNTER_QUOTE_LOCATED",
+            "S1_G2A_REJECTED_VERDICT_NOT_RECORDED",
+            "S1_GATE_2_NOT_RUN",
+            "QUALITY_FILTER_GATE_NOT_PASSED",
+            "ANSWER_CHANGED_WITHOUT_GATE_CODE",
+        ]
+    ] = Field(default_factory=list)
+    counter_evidence: S1CounterEvidence | None = None
+    gate_model_id: str | None = None
+    gate_version: str = ""
+    decided_at: str | None = None
+
+    @model_validator(mode="after")
+    def changes_carry_a_reason(self):
+        # Invariant: a changed answer or a not-passed gate is never left without a fixed code.
+        changed = self.post_gate_answer not in {None, self.pre_gate_answer}
+        if (changed or not self.rule_gate_passed) and not self.reason_codes:
+            raise ValueError("gate change without reason code")
+        return self
+
+
 class S1ResultsResponse(StrictModel):
     """Layer-1 results computed once in the independent AI review and served after release."""
 
@@ -483,6 +545,10 @@ class S1ResultsResponse(StrictModel):
     # Standard rule after gate 2: counts and K.o./block candidates; tendencies hidden, no points.
     standard_rule: dict | None = None
     standard_rule_status: Literal["COMPUTED", "GATE_2_PENDING"]
+    # QUALITY_FILTER_POST_GATE: the rule was recomputed on the shared Gate 1/2 statuses (A4-35).
+    standard_rule_source: Literal["S1_EXECUTOR", "QUALITY_FILTER_POST_GATE"] = "S1_EXECUTOR"
+    # Gate status per answer after the shared quality filter (P2 GateAnswer wire shape).
+    quality_filter_gate_report: list[dict] = Field(default_factory=list)
     catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
     automatic_grade_effect: Literal[False]
     classification: Classification
@@ -491,6 +557,8 @@ class S1ResultsResponse(StrictModel):
     s1_results_sha256: str | None = None
     # Recomputed after release with human G5 / 4.4-M1 inputs; None without such inputs.
     human_adjusted_rule: dict | None = None
+    # Read-time gate-2 trail (original -> gate -> final, reason codes, counter passage).
+    gate_changes: list[S1GateChange] = Field(default_factory=list)
 
 
 class ScientificEvidenceResponse(StrictModel):
@@ -500,3 +568,45 @@ class ScientificEvidenceResponse(StrictModel):
     job_coverage: dict
     catalog_status: Literal["DRAFT_APPROVAL_REQUIRED"]
     classification: Classification
+
+
+class S2ResultsResponse(S2Run):
+    """Layer-2 run (4 tracks) behind released(); raw findings plus their ledger eligibility."""
+
+    gate_changes: list[S2GateChange] = Field(default_factory=list)
+    gate1_rejections: list[RejectedAuditEntry] = Field(default_factory=list)
+    adoptable_finding_ids: list[str] = Field(default_factory=list)
+    assigned_to: dict[str, str] = Field(default_factory=dict)
+    # Display-only suggestion (not preselected, not normative); the reviewer decides.
+    suggested_criterion: dict[str, str] = Field(default_factory=dict)
+    classification: Classification
+
+
+class MethodCheckSummary(StrictModel):
+    id: str
+    dimension: Literal["EXISTENCE", "QUALITY", "CONSISTENCY"]
+    severity: Literal["HIGH", "MEDIUM", "LOW", "INFO"]
+
+
+class MethodCatalogEntry(StrictModel):
+    """Single canonical method entry (interface S4, A3-20)."""
+
+    id: str
+    display_name: str
+    domain: Literal["DS_TECH", "WI_EMPIRIE", "CROSS"]
+    version: str
+    approval_status: Literal["DRAFT", "APPROVED"]
+    applicable_work_types: list[Literal["PA1", "PA2", "BA"]]
+    criterion_ids: list[str]
+    checks: list[MethodCheckSummary]
+    pitfalls: list[str] = Field(default_factory=list)
+    alternatives: list[str] = Field(default_factory=list)
+
+
+class MethodCatalogResponse(StrictModel):
+    """Read-only S4 method list shared by Backend, Gate 1 severities, and P5 Cockpit (A3-20)."""
+
+    schema_version: Literal["method-catalog.v1"] = "method-catalog.v1"
+    registry_version: str
+    methods: list[MethodCatalogEntry]
+    all_draft_unapproved: bool = True

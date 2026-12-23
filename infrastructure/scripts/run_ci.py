@@ -136,9 +136,12 @@ def security() -> None:
     )  # fmt: skip
     run("bandit (>= medium blocks)", bandit, "-c", "pyproject.toml", "-r", *targets,
         "--severity-level", "medium", "--confidence-level", "medium")  # fmt: skip
+    # Exception CVE-2026-137940 (pillow 13.0.0, via streamlit), expires 2027-01-31:
+    # see the same entry in .github/workflows/ci.yml.
     run(
         "pip-audit",
         scanner("pip-audit"), "--strict", "--disable-pip", "--require-hashes",
+        "--ignore-vuln", "CVE-2026-137940",
         "--progress-spinner", "off",
         "-r", "backend/requirements.lock", "-r", "frontend/requirements.lock",
         "-r", "requirements-dev.lock", "-r", "requirements-security.lock",

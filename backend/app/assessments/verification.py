@@ -46,7 +46,7 @@ def scientific_review(document, profile, graph, findings, *, method_version, ref
             finding_id=original.finding_id,
             case_id=document.analysis_id,
             criterion_ids=[original.criterion_id],
-            layer="S2" if original.origin == "ADAPTIVE" else "S1",
+            layer="S1",
             module=original.agent_id,
             kind="STRENGTH"
             if original.kind == "STRENGTH"
@@ -66,7 +66,13 @@ def scientific_review(document, profile, graph, findings, *, method_version, ref
             ),
             evidence_ids=list(dict.fromkeys(supporting)),
             counter_evidence_ids=list(dict.fromkeys(counter)),
-            provenance=[{"module": original.agent_id, **original.provenance}],
+            provenance=[
+                {
+                    **original.provenance,
+                    "module": original.agent_id,
+                    "legacy_origin": original.origin,
+                }
+            ],
             versions=VersionManifest(
                 document=graph.document_hash,
                 catalog=content_digest(profile.model_dump()),

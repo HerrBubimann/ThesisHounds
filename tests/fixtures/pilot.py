@@ -35,7 +35,7 @@ def pdf_bytes(text="Forschungsfrage: Ist die Methode nachvollziehbar?"):
     return output.getvalue()
 
 
-def pilot_setup(tmp_path):
+def pilot_setup(tmp_path, *, synthetic_text=None):
     directory = tmp_path / "config"
     shutil.copytree(CONFIG, directory)
     models = yaml.safe_load((directory / "models.yaml").read_text("utf-8"))
@@ -62,7 +62,7 @@ def pilot_setup(tmp_path):
     catalog = tmp_path / "public-pilot"
     key = register_pilot_pdf(
         catalog,
-        pdf_bytes(),
+        pdf_bytes(synthetic_text) if synthetic_text else pdf_bytes(),
         PilotApproval(
             kind="SYNTHETIC",
             reviewed_by="synthetic-test-operator",

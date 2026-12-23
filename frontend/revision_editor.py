@@ -14,6 +14,7 @@ FIELD_LABELS = {
     "include_in_draft": "Für den Gutachtenentwurf freigegeben",
     "resolution": "Fachliche Konfliktentscheidung",
     "include_finding_ids": "Anzahl zusätzlich freigegebener Befunde",
+    "include_s2_finding_ids": "Anzahl zugeordneter Schicht-2-Befunde",
 }
 
 
@@ -47,7 +48,7 @@ def revision_editor(path, scope, current, targets, fields):
                         value = entry[field]
                         if isinstance(value, bool):
                             value = "Ja" if value else "Nein"
-                        elif field == "include_finding_ids":
+                        elif field in {"include_finding_ids", "include_s2_finding_ids"}:
                             value = len(value)
                         elif value is None:
                             value = "Keine Auswahl"

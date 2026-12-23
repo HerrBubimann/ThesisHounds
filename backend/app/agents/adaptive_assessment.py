@@ -9,7 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field
 
-from app.assessments.methods import MethodRegistry, MethodState
+from app.assessments.methods import MethodFamily, MethodRegistry, MethodState, procedure_evidence
 from app.llm.errors import LLMError
 from app.llm.model_router import TaskType
 from app.schemas.domain import AgentRecord, AgentSpec, CompactSchemaModel, StrictModel
@@ -69,27 +69,7 @@ class MethodUse(StrictModel):
     name: str = Field(min_length=1, max_length=120)
     use: MethodState
     evidence: list[PlanningReference] = Field(min_length=1, max_length=3)
-    family: Literal[
-        "MACHINE_LEARNING",
-        "DEEP_LEARNING",
-        "STATISTICS",
-        "QUALITATIVE",
-        "EXPERT_INTERVIEWS",
-        "LITERATURE_REVIEW",
-        "SOFTWARE_ENGINEERING",
-        "DATA_ENGINEERING",
-        "ECONOMIC_ANALYSIS",
-        "QUANTITATIVE_SURVEY",
-        "CONTENT_ANALYSIS",
-        "SYSTEMATIC_REVIEW",
-        "DESIGN_SCIENCE",
-        "CASE_STUDY",
-        "EXPERIMENT",
-        "UTILITY_ANALYSIS",
-        "SOFTWARE_PROTOTYPE",
-        "MIXED_METHODS",
-        "UNKNOWN",
-    ] = "UNKNOWN"
+    family: MethodFamily | Literal["UNKNOWN"] = "UNKNOWN"
 
 
 class ThesisUnderstanding(StrictModel):
@@ -180,13 +160,31 @@ def validate_semantic_plan(plan, document, profile, config, index, trace):
     ):
         raise LLMError(422, "PLANNING_CATALOG_OR_QUOTA_DENIED")
     resolved_methods = {}
+    unproven: set[str] = set()
     for method in methods.values():
         resolved_methods[method.id] = [
             resolve_reference(r, document, index, selected) for r in method.evidence
         ]
+        if method.use == "APPLIED" and not any(
+            procedure_evidence(document.pages[ref["page"]], ref["quote"])
+            for ref in resolved_methods[method.id]
+        ):
+            unproven.add(method.id)
+    if unproven:
+        # W9: an APPLIED claim without an action in its evidence is downgraded to UNCLEAR
+        # instead of discarding the whole plan; it never triggers a specialist or method check.
+        data = plan.model_dump()
+        for procedure in data["understanding"]["procedures"]:
+            if procedure["id"] in unproven:
+                procedure["use"] = "UNCLEAR"
+        plan = SemanticPlan.model_validate(data)
+        methods = {m.id: m for m in plan.understanding.procedures}
+        trace["unproven_applied_methods"] = sorted(unproven)
     proposals = []
     method_registry = MethodRegistry(config.directory / "method_profiles")
     for proposal in plan.agents:
+        if proposal.method_id in unproven:
+            continue  # its method was downgraded above: no specialist for a mere mention
         if (
             proposal.criterion_id not in catalog
             or proposal.method_id not in methods
@@ -349,9 +347,19 @@ async def plan_specialists(gateway, config, document, profile, budget, index, av
                     ),
                 )
             plan, proposals = validate_semantic_plan(plan, document, profile, config, index, trace)
+            understanding = plan.understanding.model_dump()
+            for item, procedure in zip(
+                understanding["procedures"], plan.understanding.procedures, strict=True
+            ):
+                item["evidence"] = [
+                    resolve_reference(
+                        ref, document, index, {row["chunk_id"] for row in trace["selection"]}
+                    )
+                    for ref in procedure.evidence
+                ]
             result.update(
                 status="VALIDATED_PROPOSAL",
-                understanding=plan.understanding.model_dump(),
+                understanding=understanding,
                 rationale=plan.rationale,
                 proposals=proposals,
             )

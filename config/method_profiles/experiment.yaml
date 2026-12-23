@@ -1,6 +1,15 @@
 id: EXPERIMENT
 version: draft.v1
 approval_status: DRAFT
+display_name: Experiment / Kontrollierte Studie
+domain: CROSS
+pitfalls:
+  - Fehlende Kontrollgruppe, Randomisierung oder Kontrolle von Störvariablen
+  - Ungeprüfte Messvalidität oder zu kleine Effekt-/Power-Diskussion
+alternatives:
+  - Quasi-Experiment mit expliziter Störvariablen-Kontrolle
+  - Simulationsstudie mit dokumentierten Modellannahmen
+validity_dimensions: [internal_validity, external_validity, construct_validity]
 detection_signals:
 - assignment
 - control
@@ -14,6 +23,7 @@ prerequisites:
 checks:
 - id: internal_validity
   dimension: CONSISTENCY
+  severity: HIGH
   required_evidence_types:
   - protocol and measurement evidence
   trigger: expert confirmed applied method

@@ -238,6 +238,100 @@ def standard_inputs_from_results(results: Mapping) -> dict[str, QuestionInput]:
     }
 
 
+_ROUTE_ORIGIN = {"2a": Answer.FULFILLED, "2b": Answer.NOT_FULFILLED}
+_VERDICT_REASON = {
+    "PARTIAL": "S1_G2A_PARTIAL",
+    "MISINTERPRETED": "S1_G2A_MISINTERPRETED",
+    "NLI_CONTRADICTION": "S1_G2A_NLI_CONTRADICTION",
+    "COUNTER_LOCATED": "S1_G2B_COUNTER_QUOTE_LOCATED",
+}
+
+
+def gate_changes_from_results(
+    results: Mapping, pages: Mapping[int, str], events: list[Mapping] = ()
+) -> list[dict]:
+    """Read-only gate-2 trail per routed question: original, gate result, final, reason, counter.
+
+    Pure projection of the stored S1 result (0 model calls, nothing written): the stored result,
+    its hash and every standard-rule input stay unchanged. Results stored before the typed
+    fields existed fall back to the route invariant (2a only routes "ja", 2b only a core "nein").
+    """
+    coverage = {r["question_id"]: r.get("answer") for r in results.get("question_coverage", [])}
+    findings = {
+        f.get("question_id"): f for f in results.get("findings", []) if f.get("question_id")
+    }
+    shared = results.get("standard_rule_source") == "QUALITY_FILTER_POST_GATE"
+    shared_passed = {
+        r["question_id"]
+        for r in results.get("quality_filter_gate_report", [])
+        if r.get("status") == "PASSED"
+    }
+    decided = {
+        e.get("finding_id"): e.get("timestamp")
+        for e in events
+        if e.get("gate_stage") in {"G2A", "G2B"}
+    }
+    rows = []
+    for gate in results.get("gate_report", []):
+        qid, route = gate["question_id"], gate.get("gate")
+        if route not in _ROUTE_ORIGIN:
+            continue
+        finding = findings.get(qid) or {}
+        recorded = gate.get("pre_gate_answer") is not None
+        verdict = gate.get("verdict") or "NOT_RUN"
+        counter_id = gate.get("counter_evidence_id") or ""
+        if not recorded and gate.get("status") == "REJECTED":
+            # Legacy result: 2b only rejects after locating a counter passage (last evidence).
+            verdict = "COUNTER_LOCATED" if route == "2b" else "NOT_RECORDED"
+            if route == "2b" and finding.get("evidence_ids"):
+                counter_id = finding["evidence_ids"][-1]
+        status = gate.get("status", "PENDING")
+        passed = qid in shared_passed if shared else status == "PASSED"
+        codes = [_VERDICT_REASON[verdict]] if verdict in _VERDICT_REASON else []
+        if verdict == "NOT_RECORDED":
+            codes.append("S1_G2A_REJECTED_VERDICT_NOT_RECORDED")
+        if status == "PENDING":
+            codes.append("S1_GATE_2_NOT_RUN")
+        if shared and status == "PASSED" and not passed:
+            codes.append("QUALITY_FILTER_GATE_NOT_PASSED")
+        pre = gate.get("pre_gate_answer") or _ROUTE_ORIGIN[route].value
+        if not codes and coverage.get(qid) not in {None, pre}:
+            # By construction a change never stays without a fixed code (no 500 on odd data).
+            codes.append("ANSWER_CHANGED_WITHOUT_GATE_CODE")
+        counter = None
+        if counter_id:
+            _, page, start, end = counter_id.split(":")
+            text = pages.get(int(page), "")
+            counter = {
+                "evidence_id": counter_id,
+                "page": int(page),
+                "start": int(start),
+                "end": int(end),
+                "quote": text[int(start) : int(end)],
+            }
+        provenance = (finding.get("provenance") or [{}])[0]
+        rows.append(
+            {
+                "question_id": qid,
+                "process": "S1_GATE_2A" if route == "2a" else "S1_GATE_2B",
+                "pre_gate_answer": pre,
+                "pre_gate_rationale": gate.get("pre_gate_rationale", ""),
+                "pre_gate_absence_reason": gate.get("pre_gate_absence_reason", ""),
+                "pre_gate_answer_source": "RECORDED" if recorded else "ROUTE_INVARIANT",
+                "verdict": verdict,
+                "gate_status": status,
+                "post_gate_answer": coverage.get(qid),
+                "rule_gate_passed": passed,
+                "reason_codes": codes,
+                "counter_evidence": counter,
+                "gate_model_id": results.get("gate_model_id"),
+                "gate_version": provenance.get("gate_version", ""),
+                "decided_at": gate.get("decided_at") or decided.get(finding.get("finding_id")),
+            }
+        )
+    return rows
+
+
 # ----------------------------------------------------------------------------- helpers
 
 

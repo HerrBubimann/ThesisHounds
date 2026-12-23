@@ -1,6 +1,15 @@
 id: UTILITY_ANALYSIS
 version: draft.v1
 approval_status: DRAFT
+display_name: Nutzwertanalyse (NWA / Scoring-Modell)
+domain: WI_EMPIRIE
+pitfalls:
+  - Willkürliche, unbegründete Kriteriengewichte ohne Sensitivitätsprüfung
+  - Vermischung ordinaler Skalen mit scheinexakter Gesamtpunktzahl oder doppelte Kriterien
+alternatives:
+  - Analytic Hierarchy Process (AHP) mit Konsistenzprüfung
+  - Wirtschaftlichkeitsanalyse (TCO/NPV) für monetär quantifizierbare Faktoren
+validity_dimensions: [weight_rationale, sensitivity, criteria_independence]
 detection_signals:
 - criteria
 - weights
@@ -14,6 +23,7 @@ prerequisites:
 checks:
 - id: sensitivity
   dimension: CONSISTENCY
+  severity: HIGH
   required_evidence_types:
   - decision matrix and weight rationale
   trigger: expert confirmed applied method

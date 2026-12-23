@@ -400,7 +400,7 @@ def handle_list_entries(ctx: HandlerContext) -> Outcome:
                 page_match.group(0).strip().lstrip(".\u2026 ").strip() if page_match else None
             )
             title = LIST_ENTRY_PAGE.sub("", raw_title).strip()
-            key = (kind, int(match.group("number")))
+            key = (kind, int(match.group("number")[:9]))
             # Everything before the text part is a list entry, everything after is a caption.
             if position(pages, page, match.start()) < part.begin:
                 listed.setdefault(

@@ -234,7 +234,7 @@ def test_synthesis_only_references_existing_findings_VER_05():
 
 def test_profiles_are_drafts_and_mentions_do_not_activate_ORCH_01_ORCH_02():
     registry = MethodRegistry(CONFIG / "method_profiles")
-    assert len(registry.profiles) == 11
+    assert len(registry.profiles) == 18
     assert all(p.approval_status == "DRAFT" for p in registry.profiles.values())
     uses = [
         {
@@ -245,7 +245,7 @@ def test_profiles_are_drafts_and_mentions_do_not_activate_ORCH_01_ORCH_02():
         },
         {
             "family": "EXPERT_INTERVIEWS",
-            "use": "COMBINED",
+            "use": "APPLIED",
             "expert_confirmed": True,
             "evidence_ids": ["s2"],
         },
@@ -260,7 +260,7 @@ def test_profiles_are_drafts_and_mentions_do_not_activate_ORCH_01_ORCH_02():
     combined = registry.checks(uses, "BA")
     assert len(combined) == 3
     assert len(next(c for c in combined if c["check"]["id"] == "reproducibility")["profiles"]) == 2
-    for state in ["MENTIONED", "PLANNED", "IMPLICIT", "UNCLEAR"]:
+    for state in ["MENTIONED", "PLANNED", "COMBINED", "PARTIAL", "IMPLICIT", "UNCLEAR"]:
         mentioned = deepcopy(uses)
         for use in mentioned:
             use["use"] = state

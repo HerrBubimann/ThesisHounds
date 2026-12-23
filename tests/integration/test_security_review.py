@@ -156,23 +156,35 @@ def test_optional_classifier_pauses_once_and_never_substitutes_a_human_grade(tmp
         assert client.get(path).json()["ai_state"] == "PENDING"
         report = client.get(path + "/document-security").json()
         assert report["state"] == "MANUAL_REVIEW_REQUIRED"
-        assert client.post(path + "/ai-review").status_code == 423
-        assert (
-            client.post(
-                path + "/document-security/review",
-                json={
-                    "finding_ids": [f["finding_id"] for f in report["findings"]],
-                    "allow_public_processing": True,
-                    "rationale": "Synthetischer Kontrolllauf",
-                    "confirmed": True,
-                },
-            ).status_code
-            == 200
+        record = app.state.runtime.assessments.records[response.json()["id"]]
+        assert record.document_security.findings[-1].context == "SCRIPTED_TEST_ONLY"
+        assert "SCRIPTED_TEST_ONLY" not in str(report)
+        assert report["findings"][-1]["context"] == (
+            "Optionale Sicherheitsprüfung erfordert menschliche Klärung."
         )
+        assert client.post(path + "/ai-review").status_code == 423
+        reviewed = client.post(
+            path + "/document-security/review",
+            json={
+                "finding_ids": [f["finding_id"] for f in report["findings"]],
+                "allow_public_processing": True,
+                "rationale": "Synthetischer Kontrolllauf",
+                "confirmed": True,
+            },
+        )
+        assert reviewed.status_code == 200
+        assert "SCRIPTED_TEST_ONLY" not in reviewed.text
         client.post(path + "/ai-review")
         client.portal.call(wait)
         assert client.get(path).json()["ai_state"] == "COMPLETED"
         assert not app.state.runtime.assessments.records[response.json()["id"]].decisions
+        assert "SCRIPTED_TEST_ONLY" not in client.get(path + "/document-security").text
+        assert client.post(path + "/release", json={"confirmed": True}).status_code == 200
+        workflow = app.state.runtime.assessments
+        with patch.object(workflow, "released", wraps=workflow.released) as release_gate:
+            released_report = client.get(path + "/document-security").json()
+            release_gate.assert_called_once_with(record.id)
+        assert released_report["findings"][-1]["context"] == "SCRIPTED_TEST_ONLY"
 
 
 def test_security_ui_requires_an_explicit_review_and_displays_plain_original_text():
@@ -208,3 +220,16 @@ def test_security_ui_requires_an_explicit_review_and_displays_plain_original_tex
             b for b in ui.button if b.label == "Sicherheitsentscheidung dokumentieren"
         ).click().run()
         assert ui.warning and not any(c[0] == "POST" for c in calls)
+
+
+def test_security_status_stays_readable_after_release_and_cancel(tmp_path):
+    from tests.fixtures.assessments import assessment
+
+    with assessment(tmp_path) as (app, client, path, key, _):
+        record = app.state.runtime.assessments.records[key]
+        assert record.ai_released
+        assert client.get(path + "/document-security").status_code == 200
+        client.post(path + "/cancel")
+        assert record.terminal == "CANCELLED"
+        assert client.get(path + "/comparison").status_code == 409
+        assert client.get(path + "/document-security").status_code == 200

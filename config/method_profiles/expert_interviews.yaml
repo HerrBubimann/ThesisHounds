@@ -1,18 +1,29 @@
 id: EXPERT_INTERVIEWS
 version: draft.v1
 approval_status: DRAFT
+display_name: Experteninterviews (Leitfadengestützt)
+domain: WI_EMPIRIE
+pitfalls:
+  - Intransparente Expertenauswahl oder fehlender Leitfadenbezug zur Forschungsfrage
+  - Fehlende dokumentierte Kodier- und Auswertungsregeln (z. B. Mayring/Meuser-Nagel)
+alternatives:
+  - Quantitative Online-Befragung für breitere Stichprobe
+  - Dokumentenanalyse oder Fallstudie mit Triangulation
+validity_dimensions: [traceability, intercoder_transparency, sampling_rationale]
 detection_signals: [documented participant selection, interview protocol, coding procedure]
 exclusion_signals: [interviews mentioned only, planned interviews without collected data]
 prerequisites: [identified research objective, original procedure evidence]
 checks:
   - id: coding_traceability
     dimension: QUALITY
+    severity: HIGH
     required_evidence_types: [sampling, protocol, coding]
     trigger: applied interview study
     rule_or_module: methodology
     expected_output: anchored questions on selection and interpretation; preserve alternatives
   - id: reproducibility
     dimension: QUALITY
+    severity: MEDIUM
     required_evidence_types: [procedure, parameters]
     trigger: applied empirical method
     rule_or_module: methodology

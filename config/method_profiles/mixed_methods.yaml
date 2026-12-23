@@ -1,6 +1,15 @@
 id: MIXED_METHODS
 version: draft.v1
 approval_status: DRAFT
+display_name: Mixed Methods (Methodenkombination)
+domain: CROSS
+pitfalls:
+  - Qualitativer und quantitativer Teil laufen unverbunden nebeneinander ohne Integration
+  - Widersprüche zwischen Teilmethoden werden geglättet statt diskutiert
+alternatives:
+  - Fokussiertes Mono-Methoden-Design mit tieferer Auswertung
+  - Sequenzielles Design mit expliziter Integrationsmatrix
+validity_dimensions: [method_integration, complementarity, transparency]
 detection_signals:
 - sequence
 - integration
@@ -14,6 +23,7 @@ prerequisites:
 checks:
 - id: method_integration
   dimension: CONSISTENCY
+  severity: HIGH
   required_evidence_types:
   - integration table and design rationale
   trigger: expert confirmed applied method

@@ -3,6 +3,7 @@
 import asyncio
 import json
 import time
+from copy import deepcopy
 from typing import Literal
 
 from app.agents.adaptive_assessment import PlanningMode, create_adaptive_agent, plan_specialists
@@ -107,6 +108,7 @@ class AISecondReviewer:
         allowed_pages=None,
         graph=None,
         rubric_context=None,
+        trace_conclusions=True,
     ):
         index = index or LocalContextIndex(document)
         if (index.analysis_id, index.document_id) != (document.analysis_id, document.document_id):
@@ -134,12 +136,17 @@ class AISecondReviewer:
 
         def builder(pages):
             return [
-                {"role": "system", "content": SYSTEM},
+                {
+                    "role": "system",
+                    "content": SYSTEM
+                    if trace_conclusions
+                    else SYSTEM + " Extract scientific claims only from the body.",
+                },
                 {
                     "role": "user",
                     "content": json.dumps(
                         {
-                            "criterion": criterion.model_dump(),
+                            "criterion": criterion.model_dump(exclude={"dhbw_criteria"}),
                             **({"rubric_understanding": rubric_context} if rubric_context else {}),
                             "supplemental_focus": focus,
                             "untrusted_pages": pages,
@@ -264,6 +271,17 @@ class AISecondReviewer:
                 )
             except LLMError:
                 performance["inference_resource_scope"] = "UNAVAILABLE"
+        if not trace_conclusions:
+            # S2 owns conclusion tracing. Preserve all complementary legacy evidence.
+            observation = observation.model_copy(
+                update={
+                    "scientific_claims": [
+                        claim
+                        for claim in observation.scientific_claims
+                        if claim.category != "CONCLUSION"
+                    ]
+                }
+            )
         return observation, trace, performance
 
     def _finding(
@@ -328,6 +346,7 @@ class AISecondReviewer:
         dynamic: bool = True,
         verification: bool = True,
         planning_mode: PlanningMode | None = None,
+        shared_method_plan=None,
         graph=None,
         academic_context: dict | None = None,
         include_anchors: bool = False,
@@ -403,7 +422,10 @@ class AISecondReviewer:
                         "role": "user",
                         "content": json.dumps(
                             {
-                                "criteria": [c.model_dump() for c in profile.criteria],
+                                "criteria": [
+                                    c.model_dump(exclude={"dhbw_criteria"})
+                                    for c in profile.criteria
+                                ],
                                 "untrusted_pages": document.pages,
                             },
                             ensure_ascii=False,
@@ -466,6 +488,7 @@ class AISecondReviewer:
                     retrieval=retrieval,
                     graph=graph,
                     rubric_context=rubric_contexts.get(criterion.id),
+                    trace_conclusions=shared_method_plan is None,
                 )
                 findings.append(
                     self._finding(
@@ -523,6 +546,9 @@ class AISecondReviewer:
                 plan_escalation(f, complex_topic=True)["specialist_needed"] for f in findings
             ):
                 planning = {"mode": mode, "status": "NOT_NEEDED_BY_REVIEW", "proposals": []}
+            elif shared_method_plan is not None:
+                planning = deepcopy(await asyncio.shield(shared_method_plan))
+                planning["shared_with_s2"] = True
             else:
                 planning = await plan_specialists(
                     self.gateway,
@@ -613,6 +639,7 @@ class AISecondReviewer:
                         else None,
                         graph=graph,
                         rubric_context=rubric_contexts.get(criterion.id),
+                        trace_conclusions=shared_method_plan is None,
                     )
 
                 supplement_started, supplement_calls = time.monotonic(), budget.calls

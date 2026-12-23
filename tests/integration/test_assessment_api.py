@@ -66,8 +66,10 @@ def test_independent_reviews_comparison_discussion_and_finalization(tmp_path, hu
         # Independent AI prompts never contain a human first review.
         assert "HUMAN_PRIVATE_MARKER" not in json.dumps(provider.contexts)
         # Three mandatory calls, a scripted zero-agent semantic plan, three blind independent
-        # passes and three adversarial reviews.
-        assert len(provider.contexts) == 10
+        # passes and three adversarial reviews; layer-2 calls run beside them and are counted
+        # separately (they see the same document, never the human review).
+        assert provider.s2_calls >= 1
+        assert len(provider.contexts) - provider.s2_calls == 10
         assert (
             sum("adversarial academic verifier" in c[0]["content"] for c in provider.contexts) == 3
         )

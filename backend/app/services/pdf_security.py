@@ -158,7 +158,8 @@ def inspect_pdf(data: bytes, *, progress=None, partial=False, max_pages=200) -> 
             operations += 1
             if operations > 200000:
                 raise ValueError("PDF_OPERATION_LIMIT")
-            if op in {b"Do", b"BI", b"sh"}:
+            # pypdf normalizes the BI/ID/EI sequence to a single visitor operation.
+            if op in {b"Do", b"BI", b"INLINE IMAGE", b"sh"}:
                 page_warnings[number] = ["VISUAL_OBJECT_NOT_VERIFIED"]
             if op == b"q":
                 saved.append(dict(state))

@@ -1,6 +1,15 @@
 id: SYSTEMATIC_REVIEW
 version: draft.v1
 approval_status: DRAFT
+display_name: Systematisches Literaturreview (SLR)
+domain: CROSS
+pitfalls:
+  - Fehlende Suchstrings, Datenbank-Dokumentation oder Ausschlussbegründungen (PRISMA)
+  - Fehlende Qualitätsbewertung der eingeschlossenen Primärstudien
+alternatives:
+  - Narratives Literaturreview mit expliziter Schwerpunktsetzung
+  - Scoping Review zur Kartierung eines breiten Forschungsfelds
+validity_dimensions: [search_traceability, selection_transparency, reproducibility]
 detection_signals:
 - search strings
 - screening
@@ -14,6 +23,7 @@ prerequisites:
 checks:
 - id: search_traceability
   dimension: CONSISTENCY
+  severity: HIGH
   required_evidence_types:
   - search log and screening decisions
   trigger: expert confirmed applied method

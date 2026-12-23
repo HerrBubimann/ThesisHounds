@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from contextlib import suppress
 
 from app.agents.agent_registry import AgentRegistry
@@ -18,6 +19,8 @@ from app.security.retention_service import purge_orphan_documents
 from app.services.document_store import DocumentStore
 from app.services.hpc_job_service import HPCJobService
 from app.workflows.assessment_workflow import AssessmentWorkflow
+
+logger = logging.getLogger(__name__)
 
 
 class AnalysisRuntime:
@@ -65,10 +68,19 @@ class AnalysisRuntime:
     async def _maintain(self) -> None:
         while True:
             await asyncio.sleep(min(30, self.config.limits.retention_seconds))
-            self.cleanup()
+            try:
+                self.cleanup()
+            except Exception as exc:  # noqa: BLE001 - one failed pass must not end retention
+                # Kept cases stay due and are retried in the next pass. No path, no content.
+                logger.warning("retention_pass_incomplete error_type=%s", type(exc).__name__)
 
     def cleanup(self, *, make_room: bool = False) -> None:
-        self.assessments.cleanup()
+        """Remove everything that is due; the first failure is raised after the full pass."""
+        failure: Exception | None = None
+        try:
+            self.assessments.cleanup()
+        except Exception as exc:  # noqa: BLE001 - raised below
+            failure = exc
         completed = sorted(
             (r for r in self.runs.values() if r.finished_at is not None), key=lambda r: r.created_at
         )
@@ -78,13 +90,24 @@ class AnalysisRuntime:
             ).total_seconds() >= self.config.limits.retention_seconds
             full = make_room and len(self.runs) >= self.config.limits.max_retained_runs
             if expired or full:
-                self.store.remove(run.run_id)
+                try:
+                    self.store.remove(run.run_id)
+                except OSError as exc:
+                    logger.warning(
+                        "retention_erasure_failed case_id=%s error_type=%s",
+                        run.run_id,
+                        type(exc).__name__,
+                    )
+                    failure = failure or exc
+                    continue
                 self.runs.pop(run.run_id, None)
                 self.findings.pop(run.run_id, None)
                 self.tasks.pop(run.run_id, None)
                 self.budgets.pop(run.run_id, None)
                 self.agents.remove_run(run.run_id)
                 self.access.remove(run.run_id)
+        if failure is not None:
+            raise failure
 
     def start(self, request: RunRequest) -> RunRecord:
         if self.assessments.settings.inference_mode == "local_pilot":
@@ -237,7 +260,13 @@ class AnalysisRuntime:
                 with suppress(asyncio.CancelledError):
                     await self._cancel(self.runs[run_id])
         for run_id in self.runs:
-            self.store.remove(run_id)
+            try:
+                self.store.remove(run_id)
+            except OSError as exc:
+                # purge_orphan_documents() removes the file at a later start.
+                logger.warning(
+                    "shutdown_erasure_failed case_id=%s error_type=%s", run_id, type(exc).__name__
+                )
         self.runs.clear()
         self.findings.clear()
         self.tasks.clear()

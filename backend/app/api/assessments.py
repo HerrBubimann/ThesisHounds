@@ -14,6 +14,13 @@ from app.assessments.catalog_import import (
     CatalogImportRequest,
 )
 from app.assessments.catalog_responses import PilotCatalogResponse, RulesResponse
+from app.assessments.finding_interfaces import (
+    CockpitFilterPackage,
+    ProseDraftPayload,
+    ProseDraftRequest,
+    ProseDraftRevisionRequest,
+    ProseDraftRevisionResponse,
+)
 from app.assessments.human_import import extract_review
 from app.assessments.pdf_import import PDFImportConfirmation, PDFImportRequest, PDFImportResponse
 from app.assessments.profile_registry import AssessmentProfile
@@ -39,11 +46,13 @@ from app.assessments.review_responses import (
     HumanImportResponse,
     HumanQuestionsResponse,
     HumanReviewResponse,
+    MethodCatalogResponse,
     MethodConfirmationResponse,
     ProvenanceResponse,
     ReviewerNoteResponse,
     ReviewTimeResponse,
     S1ResultsResponse,
+    S2ResultsResponse,
     ScientificEvidenceResponse,
 )
 from app.assessments.rubric_understanding import (
@@ -115,14 +124,33 @@ async def listing(service: Dependency):
     )
     for key in list(service.records):
         if service.access.allows(key):
-            row = service.status(key, include_analysis=False)
-            rows.append({name: row[name] for name in fields})
+            error = None
+            try:
+                row = service.status(key, include_analysis=False)
+            except LLMError as exc:
+                # One inconsistent case must stay visible and must not hide all others.
+                if exc.status_code != 409:
+                    raise
+                error, row = exc.detail, service.unverified_status(key)
+            rows.append({**{name: row[name] for name in fields}, "integrity_error": error})
     return sorted(rows, key=lambda row: row["created_at"], reverse=True)
 
 
 @router.post("/rules-preview", response_model=RulesResponse, response_model_exclude_unset=True)
 async def rules_preview(payload: RulesPreview, service: Dependency):
     return service.academic.rules(payload.program, payload.cohort, payload.work_type)
+
+
+@router.get("/methods", response_model=MethodCatalogResponse)
+async def method_catalog(service: Dependency):
+    """Single canonical S4 method list readable by Cockpit & Intake (A3-20, no case data)."""
+    entries = service.methods.catalog_list()
+    return {
+        "schema_version": "method-catalog.v1",
+        "registry_version": service.methods.version,
+        "methods": entries,
+        "all_draft_unapproved": all(e["approval_status"] != "APPROVED" for e in entries),
+    }
 
 
 @router.get(
@@ -445,6 +473,48 @@ async def human_aid_inputs(assessment_id: UUID, payload: HumanAidInputs, service
 async def human_aids(assessment_id: UUID, service: Dependency):
     """Deterministic hints for MENSCH questions; embargoed until release."""
     return service.human_aids(str(assessment_id))
+
+
+@router.get(
+    "/{assessment_id}/s2-results",
+    response_model=S2ResultsResponse,
+)
+async def s2_results(assessment_id: UUID, service: Dependency):
+    return service.s2_results_view(str(assessment_id))
+
+
+@router.get(
+    "/{assessment_id}/quality-filter",
+    response_model=CockpitFilterPackage,
+)
+async def quality_filter(assessment_id: UUID, service: Dependency):
+    return service.quality_filter_view(str(assessment_id))
+
+
+@router.get(
+    "/{assessment_id}/prose-draft",
+    response_model=ProseDraftPayload,
+)
+async def get_prose_draft(assessment_id: UUID, service: Dependency):
+    return service.prose_draft_view(str(assessment_id))
+
+
+@router.post(
+    "/{assessment_id}/prose-draft",
+    response_model=ProseDraftPayload,
+)
+async def create_prose_draft(assessment_id: UUID, payload: ProseDraftRequest, service: Dependency):
+    return await service.create_prose_draft(str(assessment_id), payload)
+
+
+@router.post(
+    "/{assessment_id}/prose-draft/revisions",
+    response_model=ProseDraftRevisionResponse,
+)
+async def save_prose_draft_revision(
+    assessment_id: UUID, payload: ProseDraftRevisionRequest, service: Dependency
+):
+    return service.save_prose_draft_revision(str(assessment_id), payload)
 
 
 @router.get(

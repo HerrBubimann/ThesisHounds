@@ -2,6 +2,7 @@ from typing import Literal
 from uuid import uuid4
 
 from app.assessments.error_taxonomy import ScientificErrorClass
+from app.assessments.methods import MethodFamily
 from app.schemas.domain import CompactSchemaModel, StrictModel
 from pydantic import ConfigDict, Field, model_validator
 
@@ -381,6 +382,8 @@ class CriterionDecisionContent(HumanInput):
     conclusion: str = Field(min_length=1, max_length=1000)
     rationale: str = Field(min_length=1, max_length=1000)
     include_finding_ids: list[str] = Field(default_factory=list, max_length=7)
+    # Layer-2 findings the reviewer explicitly assigns to this criterion (only gate-passed ones).
+    include_s2_finding_ids: list[str] = Field(default_factory=list, max_length=7)
     resolution: DecisionResolution | None = None
 
 
@@ -414,26 +417,7 @@ class ReviewerNote(ReviewerNoteContent):
 
 class MethodConfirmation(StrictModel):
     criterion_id: str = Field(min_length=1, max_length=40)
-    family: Literal[
-        "MACHINE_LEARNING",
-        "DEEP_LEARNING",
-        "STATISTICS",
-        "QUALITATIVE",
-        "EXPERT_INTERVIEWS",
-        "LITERATURE_REVIEW",
-        "SOFTWARE_ENGINEERING",
-        "DATA_ENGINEERING",
-        "ECONOMIC_ANALYSIS",
-        "QUANTITATIVE_SURVEY",
-        "CONTENT_ANALYSIS",
-        "SYSTEMATIC_REVIEW",
-        "DESIGN_SCIENCE",
-        "CASE_STUDY",
-        "EXPERIMENT",
-        "UTILITY_ANALYSIS",
-        "SOFTWARE_PROTOTYPE",
-        "MIXED_METHODS",
-    ]
+    family: MethodFamily
     evidence: list[EvidencePassage] = Field(min_length=1, max_length=3)
     confirmed_applied: Literal[True]
 

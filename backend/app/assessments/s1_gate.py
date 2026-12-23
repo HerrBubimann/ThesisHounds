@@ -14,6 +14,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from typing import Literal
 
 from app.assessments.contracts import Answer
@@ -337,6 +338,16 @@ def _unique_replies(replies):
     return by_id
 
 
+def _gate_answer(item: GateItem, **decision) -> GateAnswer:
+    return GateAnswer(
+        decided_at=datetime.now(UTC).isoformat(),
+        pre_gate_answer=item.outcome.answer,
+        pre_gate_rationale=item.outcome.rationale,
+        pre_gate_absence_reason=item.outcome.absence_reason,
+        **decision,
+    )
+
+
 async def run_gate2(
     items: list[GateItem],
     pages: Mapping[int, str],
@@ -353,8 +364,11 @@ async def run_gate2(
     if gate is None:
         result.notes.append("Gate 2 model not configured (needs another manufacturer)")
         for item in items:
-            result.answers[item.question["id"]] = GateAnswer(
-                question_id=item.question["id"], gate=item.route, status="PENDING"
+            result.answers[item.question["id"]] = _gate_answer(
+                item,
+                question_id=item.question["id"],
+                gate=item.route,
+                status="PENDING",
             )
         return result
     await _gate_2a([i for i in items if i.route == "2a"], pages, gate, nli_backend, result)
@@ -366,7 +380,12 @@ def _pending(result: GateRun, items, route, why: str):
     result.notes.append(f"Gate {route} not run ({why}); answers stay pending")
     for item in items:
         qid = item.question["id"]
-        result.answers[qid] = GateAnswer(question_id=qid, gate=route, status="PENDING")
+        result.answers[qid] = _gate_answer(
+            item,
+            question_id=qid,
+            gate=route,
+            status="PENDING",
+        )
 
 
 async def _gate_2a(items, pages, gate, nli_backend, result: GateRun):
@@ -395,17 +414,21 @@ async def _gate_2a(items, pages, gate, nli_backend, result: GateRun):
                 nli_backend, quotes[qid], _nli_hypothesis(item.question["frage"])
             )
             flags = [f"NLI_{f}" for f in nli.deterministic_flags]
+            recorded = verdict.verdict
             if nli.status == "CLASSIFIED" and nli.label == "CONTRADICTION":
                 verdict = ClaimVerdict(
                     question_id=qid, verdict="MISINTERPRETED", reasoning="NLI: contradiction"
                 )
+                recorded = "NLI_CONTRADICTION"
             result.uncertainties[qid] = flags
             supported = verdict.verdict == "SUPPORTED"
-            result.answers[qid] = GateAnswer(
+            result.answers[qid] = _gate_answer(
+                item,
                 question_id=qid,
                 gate="2a",
                 status="PASSED" if supported else "REJECTED",
                 quote_supports_claim=supported,
+                verdict=recorded,
             )
             if not supported:
                 downgraded = Answer.PARTIAL if verdict.verdict == "PARTIAL" else Answer.UNCLEAR
@@ -470,7 +493,14 @@ async def _gate_2b(items, pages, area_map, gate, allowed_of, result: GateRun):
                 else None
             )
             if found:
-                result.answers[qid] = GateAnswer(question_id=qid, gate="2b", status="REJECTED")
+                result.answers[qid] = _gate_answer(
+                    item,
+                    question_id=qid,
+                    gate="2b",
+                    status="REJECTED",
+                    verdict="COUNTER_LOCATED",
+                    counter_evidence_id=locator(*found),
+                )
                 result.outcomes[qid] = replace(
                     item.outcome,
                     answer=Answer.UNCLEAR,
@@ -481,5 +511,11 @@ async def _gate_2b(items, pages, area_map, gate, allowed_of, result: GateRun):
                 )
                 result.uncertainties[qid] = ["GATE_2B_CHALLENGED"]
                 continue
-            result.answers[qid] = GateAnswer(question_id=qid, gate="2b", status="PASSED")
+            result.answers[qid] = _gate_answer(
+                item,
+                question_id=qid,
+                gate="2b",
+                status="PASSED",
+                verdict="NO_COUNTER_IN_SENT_TEXT",
+            )
             result.uncertainties[qid] = ["GATE_2B_NO_COUNTER_EVIDENCE_IN_SENT_TEXT"]

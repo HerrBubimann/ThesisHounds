@@ -271,7 +271,8 @@ class EvidenceStore:
                 )
             ]
             if existing:
-                if existing != events:
+                # Rows written before the additive gate_stage field are compared normalized.
+                if _normalized_events(existing) != _normalized_events(events):
                     raise LLMError(409, "IMMUTABLE_VERIFICATION_CONFLICT")
                 return
             for i, event in enumerate(events, 1):
@@ -303,6 +304,16 @@ class EvidenceStore:
                 (case_id, revision + 1, previous_hash, claimed_hash, json.dumps(entry)),
             )
 
+    def decision_head(self, case_id) -> tuple[int, str | None]:
+        """Revision and hash of the last stored ledger entry, ``(0, None)`` without entries."""
+        with self.lock:
+            row = self.db.execute(
+                "SELECT revision,hash FROM decision_event WHERE case_id=? "
+                "ORDER BY revision DESC LIMIT 1",
+                (case_id,),
+            ).fetchone()
+        return (row[0], row[1]) if row else (0, None)
+
     def delete_case(self, case_id):
         # Explicit lifecycle deletion, separate from append-only review operations.
         with self.transaction() as db:
@@ -316,3 +327,9 @@ class EvidenceStore:
                 "DELETE FROM decision_event WHERE case_id=?",
             ):
                 db.execute(statement, (case_id,))
+
+
+def _normalized_events(events) -> list[dict]:
+    from app.assessments.contracts import VerificationEvent
+
+    return [VerificationEvent.model_validate(event).model_dump() for event in events]

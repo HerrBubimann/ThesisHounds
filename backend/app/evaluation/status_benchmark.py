@@ -9,6 +9,7 @@ import tempfile
 import time
 from pathlib import Path
 
+from app.assessments.integrity import ai_review_entry
 from app.assessments.provenance import content_digest, review_snapshot
 from app.assessments.schemas import AssessmentFinding, AssessmentRequest
 from app.assessments.state import AIReviewState
@@ -54,6 +55,11 @@ def synthetic_record(service, pages):
     record.ai_snapshot = review_snapshot(
         record, "AI_INDEPENDENT_REVIEW", [finding.model_dump() for finding in record.ai]
     )
+    token = current_principal.set(DEMO_PRINCIPAL)
+    try:
+        service.ledger(record, "AI_INDEPENDENT_REVIEW", ai_review_entry(record.ai_snapshot))
+    finally:
+        current_principal.reset(token)
     record.review_bundle = {
         "document_sha256": content_digest(record.document.pages),
         "profile_sha256": content_digest(record.profile.model_dump()),

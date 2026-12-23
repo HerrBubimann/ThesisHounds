@@ -3,6 +3,7 @@
 import json
 import math
 import os
+import re
 
 import httpx
 
@@ -10,6 +11,8 @@ from frontend.egress import PinnedBackendTransport
 
 MAX_BACKEND_RESPONSE_BYTES = 8_000_000
 MAX_PDF_RESPONSE_BYTES = 30_000_000
+# The only PUT route of the backend; every other PUT stays refused.
+_PUT_PATH = re.compile(r"/api/v1/assessments/[0-9a-f-]{36}/human-aids/inputs")
 
 # Fixed text only: backend detail, prompts and unknown codes never become UI messages.
 DOMAIN_ERROR_MESSAGES = {
@@ -134,7 +137,9 @@ def _request(method: str, path: str, *, pdf=False, **kwargs):
         or relative.query
         or relative.fragment
         or path.startswith("//")
-        or method not in {"GET", "POST", "DELETE"}
+        or not (
+            method in {"GET", "POST", "DELETE"} or (method == "PUT" and _PUT_PATH.fullmatch(path))
+        )
         or not set(kwargs) <= {"json"}
         or not (path == "/health" or path.startswith("/api/v1/"))
     ):
@@ -177,7 +182,10 @@ def read_response(response):
             401: "Eine verifizierte Anmeldung ist erforderlich.",
             405: "Diese Schnittstelle erlaubt keine Änderung.",
             423: (
-                "Weitere Dokumentverarbeitung ist bis zur menschlichen Sicherheitsprüfung gesperrt."
+                "Gesperrt wegen eines Sicherheitsbefunds. Das betrifft KI-Start, Freigabe und "
+                "Abschluss. Nur eine zulässige positive Prüfung unter „Lokale "
+                "Dokumentsicherheit“ hebt die Sperre auf, nicht bei Sperrvermerk, Status "
+                "BLOCKED oder nicht öffentlichen Dokumenten."
             ),
             422: "Eingabe entspricht nicht dem freigegebenen API-Schema.",
             403: "Aktion ist durch die Datenschutzrichtlinie gesperrt.",

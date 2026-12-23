@@ -9,6 +9,7 @@ from collections.abc import Iterable
 from enum import StrEnum
 from typing import Literal
 
+from app.assessments.contracts import Answer
 from app.schemas.domain import StrictModel
 from pydantic import Field
 
@@ -154,6 +155,19 @@ class S1Inputs(StrictModel):
     layout_metrics: LayoutMetrics | None = None
 
 
+# Machine-readable gate-2 outcome (transparency only, never read by the standard rule):
+# the model verdict of 2a, the deterministic NLI override, or what 2b located.
+GateVerdict = Literal[
+    "SUPPORTED",
+    "PARTIAL",
+    "MISINTERPRETED",
+    "NLI_CONTRADICTION",
+    "COUNTER_LOCATED",
+    "NO_COUNTER_IN_SENT_TEXT",
+    "NOT_RUN",
+]
+
+
 class GateAnswer(StrictModel):
     question_id: str = Field(min_length=1)
     # Gate 2a (strength candidates) or 2b (NOT_FULFILLED core questions), run by P4.
@@ -161,6 +175,15 @@ class GateAnswer(StrictModel):
     status: Literal["PASSED", "REJECTED", "PENDING"] = "PENDING"
     # Added by P4 (gate 2a); None means not yet evaluated.
     quote_supports_claim: bool | None = None
+    # Frozen layer-1 answer before gate 2 changed it (typed, never parsed from the rationale).
+    # None only in results stored before this field existed.
+    pre_gate_answer: Answer | None = None
+    pre_gate_rationale: str = ""
+    pre_gate_absence_reason: str = ""
+    decided_at: str | None = None
+    verdict: GateVerdict = "NOT_RUN"
+    # 2b COUNTER_LOCATED: locator of the located counter passage (also the last evidence id).
+    counter_evidence_id: str = Field(default="", max_length=64)
 
 
 class GateReport(StrictModel):

@@ -1,18 +1,29 @@
 id: MACHINE_LEARNING
 version: draft.v1
 approval_status: DRAFT
+display_name: Machine Learning (Klassisch / Überwacht & Unüberwacht)
+domain: DS_TECH
+pitfalls:
+  - Data Leakage (z. B. Skalierung oder Feature-Selektion vor Train/Test-Split)
+  - Fehlende Baseline, ungeeignete Metrik bei Klassenungleichgewicht oder Überanpassung
+alternatives:
+  - Interpretierbares statistisches Modell (z. B. logistische/lineare Regression)
+  - Regelbasiertes Referenzverfahren als Baseline
+validity_dimensions: [internal_validity, generalization, reproducibility]
 detection_signals: [documented training procedure, fitted preprocessing, train/test split]
 exclusion_signals: [literature mention only, future work, hypothetical example]
 prerequisites: [identified research objective, original procedure evidence]
 checks:
   - id: data_leakage
     dimension: CONSISTENCY
+    severity: HIGH
     required_evidence_types: [split, preprocessing, training]
     trigger: applied supervised learning
     rule_or_module: methodology
     expected_output: evidence and counterevidence about fit order; no automatic error judgment
   - id: reproducibility
     dimension: QUALITY
+    severity: MEDIUM
     required_evidence_types: [procedure, parameters]
     trigger: applied empirical method
     rule_or_module: methodology

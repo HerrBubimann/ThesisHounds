@@ -33,6 +33,9 @@ def draft_html(text: str, *, title: str, finalized: bool, generated_at: datetime
     return (
         "<!DOCTYPE html>\n"
         '<html lang="de"><head><meta charset="utf-8">'
+        # The exported file loads nothing: no scripts, images, fonts or network requests.
+        '<meta http-equiv="Content-Security-Policy" '
+        "content=\"default-src 'none'; style-src 'unsafe-inline'\">"
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="robots" content="noindex">'
         f"<title>{escape(title)}</title><style>{PRINT_CSS}</style></head><body>"
