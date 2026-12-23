@@ -193,7 +193,7 @@ Windows, Basis `ffd5c12` plus Arbeitsbaum, synthetische Fixtures und lokale Mode
 | I16 | OFFEN | Assessment-Löschung mit Audit, HPC-Löschung ohne gleichwertigen Eintrag. `test_authorized_deletion_remains_available_after_integrity_failure` |
 | I17 | OFFEN | `test_hpc_requires_process_for_all_demo_permission_combinations` prüft die Bedingung, die Middleware liefert immer das Recht. |
 | I18 | OFFEN | `test_snapshot_integrity` prüft lokale Konsistenz. Unabhängiger Anker fehlt. |
-| I19 | OFFEN | `test_pi07_policy` reproduziert 423. Die Soll-Tests sind deaktiviert. |
+| I19 | OFFEN | `test_pi07_policy` reproduziert 423. Die Soll-Tests laufen mit und belegen, dass der Vorschlag nicht umgesetzt ist. |
 | I20 | TEST teilweise | `test_text_match_only_labels_location` und Gate-Spur trennen Ort und Aussage. Visuelle Prüfung bleibt offen. |
 
 ### 2.0i Prompt-Injection-Review Runde 2 — Verifikation & Härtung (22.12.2026)

@@ -163,7 +163,11 @@ jobs:
       - name: pip-audit (blocks every known vulnerability in all lock files)
         if: ${{ !cancelled() }}
         run: |
+          # Exception CVE-2026-137940 (pillow 13.0.0, via streamlit), expires 2027-01-31:
+          # crash in ImageMath, which is not used here; no fixed release exists yet.
+          # Remove it here and in run_ci.py once a fixed release is locked.
           "$RUNNER_TEMP/scanners/bin/pip-audit" --strict --disable-pip --require-hashes \
+            --ignore-vuln CVE-2026-137940 \
             --progress-spinner off -f json -o reports/security/pip-audit.json \
             -r backend/requirements.lock -r frontend/requirements.lock \
             -r requirements-dev.lock -r requirements-security.lock

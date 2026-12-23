@@ -119,20 +119,26 @@ def test_pending_security_keeps_ai_assisted_branch_closed(local_case, classifica
     assert client.post(path + "/finalize", json=CONFIRM).status_code == 409
 
 
-@pytest.mark.skip(reason="PI-07 proposal awaits subject approval and implementation")
 @pytest.mark.parametrize("classification,text,state", PENDING)
-def test_proposed_manual_finalization_preserves_pending_warning_and_embargo(
-    local_case, classification, text, state
-):
+def test_proposed_manual_finalization_is_not_implemented(local_case, classification, text, state):
+    """The PI-07 proposal awaits subject approval, so its new assertions must still fail.
+
+    Runs instead of being skipped (CI rejects skips). After approval and implementation, drop
+    the ``pytest.raises`` lines: the assertions below them are the proposed behaviour.
+    """
     client, _, _ = local_case
     path, report = _review(local_case, classification, text, state)
-    assert client.post(path + "/finalize", json=CONFIRM).status_code == 409
+    with pytest.raises(AssertionError, match="PI-07 not implemented: 423"):
+        response = client.post(path + "/finalize", json=CONFIRM)
+        assert response.status_code == 409, f"PI-07 not implemented: {response.status_code}"
     _complete(client, path)
     assert client.post(path + "/ai-review").status_code == 403
-    assert client.post(path + "/finalize", json=CONFIRM).is_success
-    assert client.get(path).json()["state"] == "FINALIZED"
-    assert client.get(path + "/document-security").json() == report
-    assert client.get(path + "/comparison").status_code == 409
+    with pytest.raises(AssertionError, match="PI-07 not implemented: 423"):
+        response = client.post(path + "/finalize", json=CONFIRM)
+        assert response.is_success, f"PI-07 not implemented: {response.status_code}"
+        assert client.get(path).json()["state"] == "FINALIZED"
+        assert client.get(path + "/document-security").json() == report
+        assert client.get(path + "/comparison").status_code == 409
 
 
 def test_suspicion_alone_allows_manual_finalization_without_processing_permission(local_case):
